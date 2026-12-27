@@ -1,0 +1,320 @@
+import { useEffect, useRef, useState } from 'react';
+import type { Classroom } from '../engine/classroom';
+import { runMath } from '../engine/math';
+import type { ActionResult } from '../engine/types';
+import { listSessions, loadResume, loadSession, saveResume, saveSession } from '../persist';
+import { createSyncChannel, type SyncChannel } from '../sync';
+import { useClassroom } from '../useClassroom';
+import { Stage } from '../components/Stage';
+
+const QUICK: { label: string; action: Parameters<Classroom['apply']>[0] }[] = [
+  { label: 'শুরু / Start', action: { kind: 'WRITING_START' } },
+  { label: 'চালাও / Continue', action: { kind: 'WRITING_CONTINUE' } },
+  { label: 'থামি / Pause', action: { kind: 'WRITING_PAUSE' } },
+  { label: 'আবার / Resume', action: { kind: 'WRITING_RESUME' } },
+  { label: 'শেষ / Finish', action: { kind: 'WRITING_STOP' } },
+];
+
+const MOVES: { label: string; dir: 'left' | 'right' | 'up' | 'down' | 'front' | 'back' | 'center' | 'board' | 'students' | 'reset' }[] = [
+  { label: '←', dir: 'left' },
+  { label: '→', dir: 'right' },
+  { label: '↑', dir: 'up' },
+  { label: '↓', dir: 'down' },
+  { label: 'সামনে', dir: 'front' },
+  { label: 'পেছনে', dir: 'back' },
+  { label: 'মাঝে', dir: 'center' },
+  { label: 'বোর্ড', dir: 'board' },
+  { label: 'শিক্ষার্থী', dir: 'students' },
+  { label: 'Reset', dir: 'reset' },
+];
+
+export function TeacherView() {
+  const classroom = useClassroom();
+  const [utterance, setUtterance] = useState('');
+  const [lastResult, setLastResult] = useState<{ text: string; ok: boolean } | null>(null);
+  const [mathInput, setMathInput] = useState('');
+  const [sessions, setSessions] = useState<{ id: string; title: string; updatedAt: number }[]>([]);
+  const [listening, setListening] = useState(false);
+  const [avatarSelected, setAvatarSelected] = useState(false);
+  const [savingState, setSavingState] = useState<string>('');
+  const sync = useRef<SyncChannel | null>(null);
+  const publishTimer = useRef<number | null>(null);
+  const recognition = useRef<{ stop: () => void } | null>(null);
+
+  const revision = classroom.getRevision();
+
+  // publish the authoritative snapshot to any open student window (debounced)
+  useEffect(() => {
+    if (publishTimer.current) window.clearTimeout(publishTimer.current);
+    publishTimer.current = window.setTimeout(() => sync.current?.publish(classroom.snapshot()), 50);
+  }, [revision, classroom]);
+
+  useEffect(() => {
+    const channel = createSyncChannel('teacher');
+    sync.current = channel;
+    const off = channel.onHello(() => channel.publish(classroom.snapshot()));
+    return () => {
+      off();
+      channel.close();
+      sync.current = null;
+    };
+  }, [classroom]);
+
+  useEffect(() => {
+    void listSessions().then(setSessions);
+  }, [revision]);
+
+  // restore the class that was on the board before this reload
+  const restored = useRef(false);
+  useEffect(() => {
+    void loadResume().then((snapshot) => {
+      if (snapshot && !restored.current) classroom.load(snapshot);
+      restored.current = true;
+    });
+  }, [classroom]);
+
+  // crash recovery: write the board to IndexedDB shortly after every change
+  useEffect(() => {
+    if (!restored.current) return;
+    const timer = window.setTimeout(() => {
+      void saveResume(classroom.snapshot()).catch(() => {});
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [revision, classroom]);
+
+  const report = (results: ActionResult[]) => {
+    const r = results[0];
+    if (!r) return;
+    setLastResult({ text: r.message, ok: r.ok });
+  };
+
+  const send = () => {
+    const text = utterance.trim();
+    if (!text) return;
+    const { results, parse } = classroom.say(text);
+    report(results.length ? results : [{ ok: false, action: { kind: 'UNKNOWN', text }, message: parse.reason }]);
+    setUtterance('');
+  };
+
+  const toggleMic = () => {
+    type SR = new () => {
+      lang: string;
+      continuous: boolean;
+      interimResults: boolean;
+      onresult: (ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+      onend: () => void;
+      onerror: () => void;
+      start: () => void;
+      stop: () => void;
+    };
+    const Ctor = (window as unknown as { webkitSpeechRecognition?: SR; SpeechRecognition?: SR }).SpeechRecognition ??
+      (window as unknown as { webkitSpeechRecognition?: SR }).webkitSpeechRecognition;
+    if (!Ctor) {
+      setSavingState('This browser has no speech API. Type the teacher sentence instead — the intent engine is identical.');
+      return;
+    }
+    if (listening) {
+      recognition.current?.stop();
+      setListening(false);
+      return;
+    }
+    const rec = new Ctor();
+    rec.lang = classroom.lang === 'en' ? 'en-US' : 'bn-BD';
+    rec.continuous = true;
+    rec.interimResults = false;
+    rec.onresult = (ev) => {
+      const last = ev.results[ev.results.length - 1];
+      const text = last[0].transcript;
+      setUtterance(text);
+      const { results } = classroom.say(text);
+      report(results);
+      setUtterance('');
+    };
+    rec.onend = () => setListening(false);
+    rec.onerror = () => setListening(false);
+    recognition.current = rec;
+    rec.start();
+    setListening(true);
+  };
+
+  const save = async () => {
+    const id = `session-${new Date().toISOString().slice(0, 19)}`;
+    await saveSession({ id, title: `Class ${new Date().toLocaleString()}`, updatedAt: Date.now(), snapshot: classroom.snapshot() });
+    setSavingState('Saved locally');
+    setSessions(await listSessions());
+  };
+
+  const load = async (id: string) => {
+    const rec = await loadSession(id);
+    if (!rec) return;
+    classroom.load(rec.snapshot);
+    setSavingState(`Loaded ${rec.title}`);
+  };
+
+  const writing = classroom.writing.state;
+  const live = classroom.board.live();
+
+  return (
+    <div className="app teacher">
+      <header className="topbar">
+        <div className="brand">
+          <span className="logo">V</span>
+          <div>
+            <strong>V-Class</strong>
+            <span className="sub">Teacher Control View</span>
+          </div>
+        </div>
+        <div className="topbar-right">
+          <span className={`chip state-${writing.toLowerCase()}`}>{stateLabel(writing)}</span>
+          <div className="seg">
+            {(['bn', 'en', 'mixed'] as const).map((l) => (
+              <button key={l} className={classroom.lang === l ? 'on' : ''} onClick={() => classroom.apply({ kind: 'SET_LANG', lang: l })}>
+                {l === 'bn' ? 'বাংলা' : l === 'en' ? 'English' : 'Mixed'}
+              </button>
+            ))}
+          </div>
+          <button className="ghost" onClick={() => window.open(`${location.pathname}?view=student`, 'vclass-student', 'width=1280,height=800')}>
+            Open student view
+          </button>
+          <button className="ghost" onClick={save}>Save</button>
+        </div>
+      </header>
+
+      <main className="layout">
+        <section className="board-column">
+          <Stage
+            classroom={classroom}
+            interactive
+            avatarSelected={avatarSelected}
+            onSelectObject={() => setAvatarSelected(false)}
+            onSelectAvatar={() => setAvatarSelected(true)}
+          />
+          <div className="board-footer">
+            <span>
+              {live.length} object{live.length === 1 ? '' : 's'} · avatar at ({Math.round(classroom.avatarView().x)},{' '}
+              {Math.round(classroom.avatarView().y)}) · {classroom.avatarView().facing}
+            </span>
+            {savingState && <span className="hint">{savingState}</span>}
+          </div>
+        </section>
+
+        <aside className="sidebar">
+          <div className="panel">
+            <h3>Teacher speech</h3>
+            <div className="row">
+              <input
+                value={utterance}
+                onChange={(e) => setUtterance(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && send()}
+                placeholder="প্রথমে সমীকরণটি লিখে নিই…"
+                aria-label="Teacher utterance"
+              />
+              <button className="primary" onClick={send}>Send</button>
+            </div>
+            <div className="row">
+              <button className={listening ? 'rec on' : 'rec'} onClick={toggleMic}>
+                {listening ? '● Listening' : '🎙 Mic'}
+              </button>
+              <small>Mic uses the browser speech API (needs network). Offline: type the sentence.</small>
+            </div>
+            {lastResult && <div className={lastResult.ok ? 'result ok' : 'result bad'}>{lastResult.text}</div>}
+          </div>
+
+          <div className="panel">
+            <h3>Writing</h3>
+            <div className="grid2">
+              {QUICK.map((q) => (
+                <button key={q.label} onClick={() => report([classroom.apply(q.action)])}>
+                  {q.label}
+                </button>
+              ))}
+            </div>
+            <div className="row">
+              <button onClick={() => report([classroom.apply({ kind: 'UNDO' })])}>Undo</button>
+              <button onClick={() => report([classroom.apply({ kind: 'REDO' })])}>Redo</button>
+              <button onClick={() => report([classroom.apply({ kind: 'ERASE_LAST_LINE' })])}>Erase last line</button>
+            </div>
+          </div>
+
+          <div className="panel">
+            <h3>Mathematics</h3>
+            <div className="row">
+              <input value={mathInput} onChange={(e) => setMathInput(e.target.value)} placeholder="x^2 + 5x + 6 = 0" aria-label="Expression" />
+            </div>
+            <div className="grid3">
+              {(['solve', 'simplify', 'expand', 'factor', 'evaluate', 'mean'] as const).map((op) => (
+                <button
+                  key={op}
+                  onClick={() => {
+                    const res = classroom.runMathAction(op, mathInput.trim() || null);
+                    report([res]);
+                  }}
+                >
+                  {op}
+                </button>
+              ))}
+            </div>
+            <small>
+              engine check: {mathInput.trim() ? (runMath('simplify', mathInput).ok ? 'parses' : 'cannot parse') : 'idle'} · SymPy
+              parity comes with the Python bridge; this build is an exact rational engine
+            </small>
+          </div>
+
+          <div className="panel">
+            <h3>Avatar</h3>
+            <div className="grid5">
+              {MOVES.map((m) => (
+                <button key={m.dir} onClick={() => classroom.moveAvatar(m.dir)}>{m.label}</button>
+              ))}
+            </div>
+            <div className="row">
+              <button onClick={() => report([classroom.apply({ kind: 'ROTATE', direction: 'left' })])}>⟲</button>
+              <button onClick={() => report([classroom.apply({ kind: 'ROTATE', direction: 'right' })])}>⟳</button>
+              <small>or drag the avatar on the board</small>
+            </div>
+          </div>
+
+          <div className="panel">
+            <h3>Session</h3>
+            <div className="sessions">
+              {sessions.length === 0 && <small>No saved sessions yet.</small>}
+              {sessions.slice(0, 5).map((s) => (
+                <button key={s.id} className="session" onClick={() => load(s.id)}>
+                  {s.title}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="panel log">
+            <h3>Activity</h3>
+            {classroom.log.slice(-7).reverse().map((e, i) => (
+              <div key={i} className={`logline ${e.kind}`}>
+                <span>{e.message}</span>
+                {e.transcript && <em>“{e.transcript}”</em>}
+              </div>
+            ))}
+          </div>
+        </aside>
+      </main>
+      <footer className="disclosure">Instructor is an AI-generated virtual teacher. Controls shown here are teacher-only.</footer>
+    </div>
+  );
+}
+
+function stateLabel(state: string): string {
+  switch (state) {
+    case 'IDLE':
+      return 'Idle';
+    case 'WRITING':
+      return 'Writing';
+    case 'PAUSED':
+      return 'Paused';
+    case 'RESUMING':
+      return 'Resuming';
+    case 'COMPLETED':
+      return 'Completed';
+    default:
+      return state;
+  }
+}

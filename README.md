@@ -13,13 +13,37 @@ every student in the room.
 
 | | |
 |---|---|
-| **Phase** | 1 — feasibility, architecture, technology selection, cost model **complete** |
-| **Code** | none yet. This repository currently contains design documents + a verified database schema |
-| **Verified on this machine** | PostgreSQL schema applies cleanly; event idempotency and the single-writer session lease behave as specified (`docs/03-architecture/database-design.md` §9) |
-| **Not verified** | every accuracy figure, latency target, price, and capacity claim. They are **targets and assumptions**, labelled as such |
+| **Phase** | 1 complete (design + cost model) · 2 started — a **running local MVP** in `apps/web` |
+| **Code** | TypeScript browser app: teacher view, student view, board engine, intent parser, maths solver, sessions, offline shell |
+| **Verified on this machine** | 73 unit tests; a full teacher→student classroom session driven in two live windows; save → reload → restore; service worker registered with the app shell cached (`docs/06-delivery/mvp-verification.md`) |
+| **Not verified** | anything audio-related (speech recognition ran through the browser API, not a self-hosted model), any network path (there is no backend yet), and every accuracy figure, latency target, price and capacity claim in `docs/` — those are **targets and assumptions** |
 
-Nothing here has been benchmarked on real Bengali audio, load-tested, pen-tested, or deployed. Do not
-treat the documents as evidence that a feature works.
+The MVP is genuinely usable software, with honest edges: no accounts, no self-hosted ASR, no TTS, no
+lip-sync, no video transport, and a maths engine that stops at linear/quadratic equations. Each of
+those is listed with its plan in `apps/web/README.md`. Do not treat the documents as evidence that a
+missing feature works.
+
+## Run it
+
+```bash
+cd apps/web
+npm install
+npm run dev      # http://localhost:12000  — teacher view
+npm test         # 73 unit tests
+npm run build    # production build + offline shell
+```
+
+Open the teacher view, press **শুরু / Start**, then type (or speak) into the box:
+
+```
+আমি লিখতেছি।            → the virtual teacher walks to the board
+x^2 + 5x + 6 = 0        → written as a rendered equation
+এটার সমাধান করো।        → Δ, the formula, the substitution, then x = -2 or x = -3
+ABC মুছে দাও।           → erases only the line labelled ABC
+```
+
+**Open student view** opens `?view=student`: same board, same teacher, no controls, no cursor.
+
 
 ## The one design decision that matters
 
@@ -68,7 +92,7 @@ Start at [`docs/README.md`](docs/README.md). Bengali summary: [`docs/00-executiv
 ## Proposed repository layout (built incrementally, no empty placeholders)
 
 ```
-apps/web/                  Next.js (teacher, student, admin, marketing)
+apps/web/                  React + Vite browser app — teacher view + student view (working MVP)
 services/api/              Go modular monolith — auth, classroom, board authority, registry
 services/rt/               Go realtime gateway — ordered board fan-out
 services/ai/               Python — ASR, speaker ID, intent, SymPy, TTS

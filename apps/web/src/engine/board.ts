@@ -1,0 +1,217 @@
+import { BOARD_HEIGHT, BOARD_WIDTH, type BoardObject, type BoardStyle, type BoardObjectType, type Geometry, type ShapeKind } from './types';
+
+export interface NewObjectInput {
+  type: BoardObjectType;
+  text?: string;
+  latex?: string | null;
+  shape?: ShapeKind | null;
+  label?: string;
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
+  style?: Partial<BoardStyle>;
+}
+
+const DEFAULT_STYLE: BoardStyle = {
+  ink: '#12263a',
+  width: 3,
+  fontSize: 30,
+  highlight: null,
+  underline: false,
+};
+
+interface HistoryEntry {
+  objects: BoardObject[];
+  zCounter: number;
+  label: string;
+}
+
+/**
+ * Object-based board. History is stored as object snapshots (shallow copies) because a classroom
+ * board is small and snapshot-undo is impossible to get wrong, unlike inverse-operation stacks.
+ */
+export class Board {
+  objects: BoardObject[] = [];
+  zCounter = 0;
+  idCounter = 0;
+  /** Vertical slide of the writing surface: content moves up when the bottom of the board fills. */
+  scroll = 0;
+  private undoStack: HistoryEntry[] = [];
+  private redoStack: HistoryEntry[] = [];
+
+  add(input: NewObjectInput): BoardObject {
+    this.pushHistory('add');
+    const obj: BoardObject = {
+      id: this.nextId(),
+      type: input.type,
+      text: input.text ?? '',
+      latex: input.latex ?? null,
+      shape: input.shape ?? null,
+      label: input.label ?? (input.text ? deriveLabel(input.text) : ''),
+      geometry: {
+        x: input.x ?? 80,
+        y: input.y ?? this.nextY(),
+        w: input.w ?? 360,
+        h: input.h ?? 52,
+        rotation: 0,
+        scale: 1,
+      },
+      style: { ...DEFAULT_STYLE, ...input.style },
+      z: ++this.zCounter,
+      version: 1,
+      createdAt: Date.now(),
+      deleted: false,
+    };
+    this.objects.push(obj);
+    this.reveal(obj);
+    return obj;
+  }
+
+  /** Keeps the newest line visible: the surface slides up instead of writing over the top lines. */
+  private reveal(obj: BoardObject) {
+    const bottom = obj.geometry.y + obj.geometry.h + 40;
+    if (bottom > BOARD_HEIGHT + this.scroll) this.scroll = bottom - BOARD_HEIGHT;
+  }
+
+  update(id: string, patch: Partial<Omit<BoardObject, 'id' | 'createdAt'>>): BoardObject | null {
+    const obj = this.live().find((o) => o.id === id);
+    if (!obj) return null;
+    this.pushHistory('update');
+    Object.assign(obj, patch, { version: obj.version + 1 });
+    if (patch.geometry) obj.geometry = { ...obj.geometry, ...patch.geometry };
+    if (patch.style) obj.style = { ...obj.style, ...patch.style };
+    return obj;
+  }
+
+  moveBy(id: string, dx: number, dy: number): BoardObject | null {
+    const obj = this.live().find((o) => o.id === id);
+    if (!obj) return null;
+    return this.update(id, {
+      geometry: { ...obj.geometry, x: clamp(obj.geometry.x + dx, 0, BOARD_WIDTH - obj.geometry.w), y: clamp(obj.geometry.y + dy, 0, BOARD_HEIGHT - obj.geometry.h) } as Geometry,
+    });
+  }
+
+  eraseIds(ids: string[]): BoardObject[] {
+    const targets = this.live().filter((o) => ids.includes(o.id));
+    if (targets.length === 0) return [];
+    this.pushHistory('erase');
+    for (const t of targets) {
+      t.deleted = true;
+      t.version += 1;
+    }
+    return targets;
+  }
+
+  /** Resolves a spoken reference ("ABC", "শেষের লাইন") to objects. Ambiguity is reported, not guessed. */
+  findByLabel(query: string): { matches: BoardObject[]; ambiguous: boolean } {
+    const q = normaliseLabel(query);
+    if (!q) return { matches: [], ambiguous: false };
+    const live = this.live();
+    const exact = live.filter((o) => normaliseLabel(o.label) === q || normaliseLabel(o.text) === q);
+    if (exact.length > 0) return { matches: exact, ambiguous: exact.length > 1 };
+    const contains = live.filter((o) => normaliseLabel(o.label).includes(q) || normaliseLabel(o.text).includes(q));
+    return { matches: contains, ambiguous: contains.length > 1 };
+  }
+
+  lastLine(): BoardObject | null {
+    const lines = this.live().filter((o) => o.type === 'text' || o.type === 'equation');
+    if (lines.length === 0) return null;
+    return lines.reduce((a, b) => (a.z > b.z ? a : b));
+  }
+
+  clear(): BoardObject[] {
+    const live = this.live();
+    if (live.length === 0) return [];
+    this.pushHistory('clear');
+    for (const o of live) {
+      o.deleted = true;
+      o.version += 1;
+    }
+    return live;
+  }
+
+  live(): BoardObject[] {
+    return this.objects.filter((o) => !o.deleted).sort((a, b) => a.z - b.z);
+  }
+
+  canUndo(): boolean {
+    return this.undoStack.length > 0;
+  }
+  canRedo(): boolean {
+    return this.redoStack.length > 0;
+  }
+
+  undo(): boolean {
+    const entry = this.undoStack.pop();
+    if (!entry) return false;
+    this.redoStack.push({ objects: this.objects.map(clone), zCounter: this.zCounter, label: entry.label });
+    this.objects = entry.objects.map(clone);
+    this.zCounter = entry.zCounter;
+    return true;
+  }
+
+  redo(): boolean {
+    const entry = this.redoStack.pop();
+    if (!entry) return false;
+    this.undoStack.push({ objects: this.objects.map(clone), zCounter: this.zCounter, label: entry.label });
+    this.objects = entry.objects.map(clone);
+    this.zCounter = entry.zCounter;
+    return true;
+  }
+
+  toJSON() {
+    return {
+      objects: this.objects.map(clone),
+      zCounter: this.zCounter,
+      idCounter: this.idCounter,
+      scroll: this.scroll,
+    };
+  }
+
+  load(state: { objects: BoardObject[]; zCounter: number; idCounter: number; scroll?: number }) {
+    this.objects = state.objects.map(clone);
+    this.zCounter = state.zCounter;
+    this.idCounter = state.idCounter;
+    this.scroll = state.scroll ?? 0;
+    this.undoStack = [];
+    this.redoStack = [];
+  }
+
+  private pushHistory(label: string) {
+    this.undoStack.push({ objects: this.objects.map(clone), zCounter: this.zCounter, label });
+    if (this.undoStack.length > 100) this.undoStack.shift();
+    this.redoStack = [];
+  }
+
+  private nextId(): string {
+    this.idCounter += 1;
+    return `WB-${String(this.idCounter).padStart(6, '0')}`;
+  }
+
+  private nextY(): number {
+    const lines = this.live().filter((o) => o.type === 'text' || o.type === 'equation');
+    const last = lines.length ? lines[lines.length - 1].geometry : null;
+    return last ? last.y + last.h + 26 : 70;
+  }
+}
+
+function clone(o: BoardObject): BoardObject {
+  return { ...o, geometry: { ...o.geometry }, style: { ...o.style } };
+}
+
+export function normaliseLabel(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/[\u0964।.,!?"'`]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function deriveLabel(text: string): string {
+  return text.trim().slice(0, 48);
+}
+
+export function clamp(v: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, v));
+}

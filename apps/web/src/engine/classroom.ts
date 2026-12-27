@@ -1,0 +1,410 @@
+import { Board } from './board';
+import { parseUtterance, type ParseResult } from './intent';
+import { looksMathematical, runMath } from './math';
+import { parseEquation, parseExpression } from './math/parser';
+import { polyToLatex } from './math/poly';
+import type { Action, ActionResult, AvatarPose, AvatarState, BoardObject, ClassroomSnapshot, Lang } from './types';
+import { BOARD_WIDTH, BOARD_HEIGHT } from './types';
+import { WritingMachine } from './writing';
+
+/** LaTeX → short readable text for teacher-facing messages (never shown to students). */
+export function plainFromLatex(latex: string): string {
+  return latex
+    .replace(/\\text\{([^}]*)\}/g, '$1')
+    .replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, '($1)/($2)')
+    .replace(/\\sqrt\{([^}]*)\}/g, 'sqrt($1)')
+    .replace(/\\(?:left|right|;|,|!|quad|qquad)/g, ' ')
+    .replace(/[{}]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export interface ClassroomEvent {
+  at: number;
+  kind: 'action' | 'error' | 'info' | 'confirm';
+  message: string;
+  transcript?: string;
+  action?: Action;
+}
+
+export interface AvatarView extends AvatarState {
+  /** convenience for the renderer */
+  scale: number;
+}
+
+const AVATAR_DEFAULT: AvatarState = { x: BOARD_WIDTH - 250, y: 560, depth: 0, rotation: 0, facing: 'students', pose: 'idle' };
+
+/**
+ * The authoritative classroom state. Both the teacher view and the student view render from this.
+ * Actions are validated here; the UI never mutates the board directly.
+ */
+export class Classroom {
+  readonly board = new Board();
+  readonly writing = new WritingMachine();
+  lang: Lang = 'bn';
+  log: ClassroomEvent[] = [];
+
+  private avatar: AvatarState = { ...AVATAR_DEFAULT };
+  private poseUntil = 0;
+  private pose: AvatarPose = 'idle';
+  private listeners = new Set<() => void>();
+  private selection: string[] = [];
+  /** monotonic counter used by React's useSyncExternalStore */
+  private revisionCounter = 0;
+
+  subscribe(fn: () => void): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  getRevision(): number {
+    return this.revisionCounter;
+  }
+
+  private emit() {
+    this.revisionCounter += 1;
+    for (const fn of this.listeners) fn();
+  }
+
+  /* ------------------------------------------------------------------ snapshot */
+
+  snapshot(): ClassroomSnapshot {
+    return {
+      schema: 1,
+      lang: this.lang,
+      objects: this.board.objects.map((o) => ({ ...o, geometry: { ...o.geometry }, style: { ...o.style } })),
+      avatar: { ...this.avatar },
+      writing: this.writing.snapshot(),
+      zCounter: this.board.zCounter,
+      idCounter: this.board.idCounter,
+      updatedAt: Date.now(),
+      problem: this.problem,
+      scroll: this.board.scroll,
+    };
+  }
+
+  load(s: ClassroomSnapshot) {
+    this.board.load({ objects: s.objects, zCounter: s.zCounter, idCounter: s.idCounter, scroll: s.scroll });
+    this.lang = s.lang;
+    this.avatar = { ...s.avatar };
+    this.writing.load(s.writing);
+    this.problem = s.problem ?? null;
+    this.emit();
+  }
+
+  /* ------------------------------------------------------------------ selection */
+
+  select(ids: string[]) {
+    this.selection = ids;
+    this.emit();
+  }
+  get selected(): string[] {
+    return this.selection;
+  }
+
+  /* ------------------------------------------------------------------ speech */
+
+  /** Entry point for one teacher utterance. Returns the parse result and what actually happened. */
+  say(raw: string): { parse: ParseResult; results: ActionResult[] } {
+    const lastEq = this.lastEquationSource();
+    const parse = parseUtterance(raw, {
+      writingState: this.writing.state,
+      lang: this.lang,
+      hasBoardContent: this.board.live().length > 0,
+      lastEquation: lastEq,
+      hasSelection: this.selection.length > 0,
+    });
+
+    if (parse.needsConfirmation) {
+      this.log.push({ at: Date.now(), kind: 'confirm', message: `needs confirmation: ${parse.reason}`, transcript: raw });
+      this.emit();
+      return { parse, results: [{ ok: false, action: parse.actions[0], message: parse.reason, needsConfirmation: true }] };
+    }
+
+    const results = parse.actions.map((a) => this.apply(a, raw));
+    this.emit();
+    return { parse, results };
+  }
+
+  apply(action: Action, transcript?: string): ActionResult {
+    const result = this.applyInner(action);
+    this.log.push({
+      at: Date.now(),
+      kind: result.ok ? 'action' : 'error',
+      message: result.message,
+      transcript,
+      action,
+    });
+    if (this.log.length > 200) this.log.shift();
+    return result;
+  }
+
+  private applyInner(action: Action): ActionResult {
+    switch (action.kind) {
+      case 'WRITING_START': {
+        const t = this.writing.start();
+        return { ok: true, action, message: t.message };
+      }
+      case 'WRITING_CONTINUE': {
+        const t = this.writing.continueWriting();
+        return { ok: t.effect !== 'noop', action, message: t.message };
+      }
+      case 'WRITING_PAUSE': {
+        const t = this.writing.pause();
+        return { ok: t.effect === 'pause', action, message: t.message };
+      }
+      case 'WRITING_RESUME': {
+        const t = this.writing.resume();
+        if (t.effect === 'noop') return { ok: false, action, message: t.message };
+        this.writing.confirmResume();
+        return { ok: true, action, message: t.message };
+      }
+      case 'WRITING_STOP': {
+        const t = this.writing.stop();
+        return { ok: t.effect === 'complete', action, message: t.message };
+      }
+      case 'DICTATE': {
+        const obj = this.dictate(action.text);
+        if (!obj) return { ok: false, action, message: 'dictation ignored: no active writing task' };
+        return { ok: true, action, message: `written: ${obj.type === 'equation' ? obj.latex : obj.text}`, createdObjectId: obj.id };
+      }
+      case 'ERASE_LAST_LINE': {
+        const target = this.board.lastLine();
+        if (!target) return { ok: false, action, message: 'nothing on the board to erase' };
+        this.board.eraseIds([target.id]);
+        this.writing.setCursor(null);
+        return { ok: true, action, message: `erased ${target.id}` };
+      }
+      case 'ERASE_REFERENCED': {
+        if (!action.query && this.selection.length > 0) {
+          const erased = this.board.eraseIds(this.selection);
+          this.select([]);
+          return { ok: true, action, message: `erased ${erased.length} selected object(s)` };
+        }
+        const { matches, ambiguous } = this.board.findByLabel(action.query);
+        if (matches.length === 0) return { ok: false, action, message: `could not find "${action.query}" on the board`, needsConfirmation: true };
+        if (ambiguous) {
+          this.select(matches.map((m) => m.id));
+          return {
+            ok: false,
+            action,
+            message: `"${action.query}" matches ${matches.length} objects; they are highlighted — say the object ID or erase again to remove them all`,
+            needsConfirmation: true,
+          };
+        }
+        this.board.eraseIds([matches[0].id]);
+        return { ok: true, action, message: `erased ${matches[0].id}` };
+      }
+      case 'CORRECT_LAST': {
+        const target = this.board.lastLine();
+        if (!target) return { ok: false, action, message: 'nothing to correct' };
+        this.board.eraseIds([target.id]);
+        this.writing.start();
+        this.writing.setCursor(null);
+        return { ok: true, action, message: `last line removed and writing reopened for correction` };
+      }
+      case 'UNDO': {
+        const ok = this.board.undo();
+        return { ok, action, message: ok ? 'undo' : 'nothing to undo' };
+      }
+      case 'REDO': {
+        const ok = this.board.redo();
+        return { ok, action, message: ok ? 'redo' : 'nothing to redo' };
+      }
+      case 'MOVE': {
+        this.moveAvatar(action.direction);
+        return { ok: true, action, message: `avatar moved: ${action.direction}` };
+      }
+      case 'ROTATE': {
+        this.avatar = { ...this.avatar, rotation: this.avatar.rotation + (action.direction === 'left' ? -15 : 15) };
+        this.setPose('walk', 400);
+        return { ok: true, action, message: `rotated ${action.direction}` };
+      }
+      case 'MATH':
+        return this.runMathAction(action.op, action.input);
+      case 'SET_LANG': {
+        this.lang = action.lang;
+        return { ok: true, action, message: `language: ${action.lang}` };
+      }
+      case 'UNKNOWN':
+      default:
+        return { ok: false, action, message: 'not understood; nothing changed' };
+    }
+  }
+
+  /* ------------------------------------------------------------------ dictation */
+
+  private dictate(raw: string): BoardObject | null {
+    if (!this.writing.isActive()) return null;
+
+    const equation = this.toEquation(raw);
+    if (equation) {
+      if ((raw.match(/=/g) ?? []).length === 1) this.problem = raw.trim();
+      const obj = this.board.add({ type: 'equation', text: raw.trim(), latex: equation, label: raw.trim().slice(0, 40) });
+      this.writing.setCursor(obj.id);
+      this.setPose('write', 1200);
+      return obj;
+    }
+
+    const cursor = this.writing.cursorObjectId ? this.board.live().find((o) => o.id === this.writing.cursorObjectId) : null;
+    if (cursor && cursor.type === 'text') {
+      this.board.update(cursor.id, { text: `${cursor.text}\n${raw.trim()}` });
+      const updated = this.board.live().find((o) => o.id === cursor.id)!;
+      this.board.update(cursor.id, { geometry: { ...updated.geometry, h: Math.max(52, updated.text.split('\n').length * 40 + 12) } });
+      this.setPose('write', 1200);
+      return updated;
+    }
+    const obj = this.board.add({ type: 'text', text: raw.trim() });
+    this.writing.setCursor(obj.id);
+    this.setPose('write', 1200);
+    return obj;
+  }
+
+  private problem: string | null = null;
+
+  private toEquation(raw: string): string | null {
+    if (!looksMathematical(raw)) return null;
+    try {
+      if (raw.includes('=')) {
+        const { lhs, rhs } = parseEquation(raw);
+        return `${polyToLatex(lhs)} = ${polyToLatex(rhs)}`;
+      }
+      return polyToLatex(parseExpression(raw));
+    } catch {
+      return null;
+    }
+  }
+
+  /* ------------------------------------------------------------------ maths */
+
+  runMathAction(op: Extract<Action, { kind: 'MATH' }>['op'], input: string | null): ActionResult {
+    const source = input ?? this.lastEquationSource();
+    if (input && (input.match(/=/g) ?? []).length === 1) this.problem = input;
+    const action: Action = { kind: 'MATH', op, input };
+    if (!source) return { ok: false, action, message: 'no expression to work with — dictate an equation first' };
+
+    const result = runMath(op, source);
+    if (!result.ok) return { ok: false, action, message: `maths engine: ${result.error}` };
+
+    const outcome = result.outcome;
+    const onBoard = new Set(
+      this.board
+        .live()
+        .map((o) => o.latex)
+        .filter((l): l is string => Boolean(l)),
+    );
+    if (onBoard.has(outcome.resultLatex)) {
+      return { ok: true, action, message: 'the board already shows this solution — nothing rewritten' };
+    }
+    let lastId: string | undefined;
+    for (const step of outcome.steps) {
+      // never re-write a line the board already shows (the dictated equation, or the answer object below)
+      if (step.latex === outcome.resultLatex || onBoard.has(step.latex)) continue;
+      onBoard.add(step.latex);
+      const obj = this.board.add({
+        type: 'equation',
+        text: step.note,
+        latex: step.latex,
+        label: step.note,
+        style: { ink: step.note === 'result' || step.note === 'roots' ? '#0b6b3a' : '#12263a', fontSize: 28 },
+      });
+      lastId = obj.id;
+    }
+    const answer = this.board.add({
+      type: 'equation',
+      text: outcome.resultLatex,
+      latex: outcome.resultLatex,
+      label: `${outcome.title}: ${outcome.resultLatex}`,
+      style: { ink: '#0b6b3a', fontSize: 32, underline: true },
+    });
+    lastId = answer.id;
+    this.writing.setCursor(lastId);
+    this.setPose('write', 1500);
+    return { ok: true, action, message: `${outcome.title}: ${plainFromLatex(outcome.resultLatex)}`, createdObjectId: lastId };
+  }
+
+  lastEquationSource(): string | null {
+    if (this.problem) return this.problem;
+    const solvable = this.board
+      .live()
+      .filter((o) => o.type === 'equation' && (o.text.match(/=/g) ?? []).length === 1);
+    return solvable.length ? solvable[solvable.length - 1].text : null;
+  }
+
+  /* ------------------------------------------------------------------ avatar */
+
+  moveAvatar(direction: Extract<Action, { kind: 'MOVE' }>['direction']) {
+    const step = 90;
+    const a = { ...this.avatar };
+    switch (direction) {
+      case 'left':
+        a.x -= step;
+        break;
+      case 'right':
+        a.x += step;
+        break;
+      case 'up':
+        a.y -= step * 0.5;
+        break;
+      case 'down':
+        a.y += step * 0.5;
+        break;
+      case 'front':
+        a.y += 24;
+        a.depth = Math.min(1, a.depth + 0.2);
+        break;
+      case 'back':
+        a.y -= 24;
+        a.depth = Math.max(-1, a.depth - 0.2);
+        break;
+      case 'center':
+        a.x = BOARD_WIDTH / 2 - 90;
+        break;
+      case 'board':
+        a.facing = 'board';
+        a.x = BOARD_WIDTH / 2 - 320;
+        break;
+      case 'students':
+        a.facing = 'students';
+        break;
+      case 'reset':
+        Object.assign(a, AVATAR_DEFAULT);
+        break;
+    }
+    a.x = Math.min(BOARD_WIDTH - 120, Math.max(60, a.x));
+    a.y = Math.min(BOARD_HEIGHT - 40, Math.max(280, a.y));
+    this.avatar = a;
+    this.setPose('walk', 900);
+    this.emit();
+  }
+
+  /** Pointer drag from the teacher view. Clamped so the avatar cannot leave the classroom. */
+  dragAvatarTo(x: number, y: number) {
+    this.setAvatarPosition(x, y);
+  }
+
+  setAvatarPosition(x: number, y: number) {
+    this.avatar = {
+      ...this.avatar,
+      x: Math.min(BOARD_WIDTH - 120, Math.max(60, x)),
+      y: Math.min(BOARD_HEIGHT - 40, Math.max(280, y)),
+    };
+    this.setPose('walk', 300);
+    this.emit();
+  }
+
+  setAvatarRotation(deg: number) {
+    this.avatar = { ...this.avatar, rotation: deg };
+    this.emit();
+  }
+
+  private setPose(pose: AvatarPose, ms: number) {
+    this.pose = pose;
+    this.poseUntil = Date.now() + ms;
+  }
+
+  avatarView(now = Date.now()): AvatarView {
+    const pose: AvatarPose = now < this.poseUntil ? this.pose : this.writing.isActive() ? 'write' : 'idle';
+    return { ...this.avatar, pose, scale: 1 + this.avatar.depth * 0.12 };
+  }
+}

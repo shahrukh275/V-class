@@ -1,0 +1,36 @@
+import type { Classroom } from '../engine/classroom';
+import { AvatarLayer } from './AvatarLayer';
+import { BoardLayer } from './BoardLayer';
+
+interface Props {
+  classroom: Classroom;
+  interactive: boolean;
+  avatarSelected?: boolean;
+  onSelectObject?: (id: string | null) => void;
+  onSelectAvatar?: () => void;
+}
+
+/** Shared presentation stage: board layer + avatar layer. Both views render from the same state. */
+export function Stage({ classroom, interactive, avatarSelected, onSelectObject, onSelectAvatar }: Props) {
+  const objects = classroom.board.live();
+  const avatar = classroom.avatarView();
+  return (
+    <div className={`stage${interactive ? ' stage-interactive' : ' stage-presentation'}`}>
+      <BoardLayer
+        objects={objects}
+        scroll={classroom.board.scroll}
+        selected={classroom.selected}
+        interactive={interactive}
+        onSelect={onSelectObject}
+      />
+      <AvatarLayer
+        avatar={avatar}
+        scale={avatar.scale}
+        interactive={interactive}
+        selected={avatarSelected}
+        onSelect={onSelectAvatar}
+        onDrag={(x, y) => classroom.dragAvatarTo(x, y)}
+      />
+    </div>
+  );
+}
