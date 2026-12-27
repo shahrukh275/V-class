@@ -12,7 +12,7 @@ device joins over the LAN; with the Go gateway, a class can run across the inter
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 492 unit tests, 35 files (engine, intent, maths, board, sync, replay, lipsync, rig3d, rtc, assessment)
+npm test         # 496 unit tests, 36 files (engine, intent, maths, board, sync, replay, lipsync, rig3d, rtc, assessment, room feed)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -34,6 +34,10 @@ npm run preview    # serve the build
 | Students across the internet through the Go gateway | works on loopback; gateway shards rooms by prefix; public NAT/TURN not measured | `services/gateway`, `src/relay.ts` |
 | Two-way media: student camera/mic to teacher, teacher camera to student, teacher mute controls | works in unit tests; no two-device camera run yet | `src/engine/rtc.ts`, `TeacherCamera`, `StudentVideo` |
 | Online quiz/exam: teacher publishes, student answers, teacher sees a live report | works on loopback; in-memory and link-scoped | `src/assessment.ts`, `AssessmentPanel`, `StudentQuiz`, `services/gateway/assessment.go` |
+| Class messages, links and PDF/image delivery | works on loopback; teacher posts public to the room | `src/roomfeed.ts`, `ClassFeed`, `StudentFeed`, `services/gateway/feed.go` |
+| Private student messages/links and exam-paper photos | works on loopback; teacher token required to read | `StudentFeed`, `services/gateway/feed.go` |
+| Exam camera gate | UI gate plus `camera: true`; submit stays disabled until a video track is active; the classroom media link auto-joins so the teacher can see it | `StudentQuiz`, `StudentVideo`, `services/gateway/assessment.go` |
+| Teacher local recording (camera+mic or screen+mic) | works where `MediaRecorder` exists; downloads a WebM; student video is not recorded separately | `RecordingPanel` |
 | Selective erase of one named object | works (`"ABC মুছে দাও"`) | `Board.findByLabel` |
 | Undo / redo over object snapshots | works | `src/engine/board.ts` |
 | Align a selection (6 edges/centres) and distribute even gaps (3+) | works, one undo step | `Board.align`, `Board.distribute`, `ObjectTools` |
@@ -73,8 +77,8 @@ Read this before trusting a demo.
    student and, in the other direction, the student's camera and microphone back to the teacher; the teacher
    can mute either student track and can mute their own camera/voice. LAN peers use host candidates; a
    non-private gateway adds a free STUN server. The Go gateway can shard many rooms across Rust processes, but
-   there is no TURN, SFU, recording or cloud media service, so a
-   strict NAT can still fail. Camera/microphone capture needs a secure context (localhost or HTTPS).
+   there is no TURN, SFU or cloud media service, so a strict NAT can still fail. The teacher can record
+   their own camera/microphone locally with `MediaRecorder`; student video is not recorded. Camera/microphone capture needs a secure context (localhost or HTTPS).
 6. **The maths engine is our own exact-rational implementation, not SymPy.** It is deterministic and
    unit-tested, but it covers polynomials, linear and quadratic equations, and pairs of linear
    equations in two unknowns (determinant method, answer substituted back into both equations before
@@ -84,6 +88,14 @@ Read this before trusting a demo.
    licensing-gated (`docs/03-architecture/avatar-engine.md`). A low-poly 3D figure is the default where
    WebGL2 exists (ADR-043, `src/avatar3d/`, Three.js as a lazy chunk) but it is not photoreal, and it was
    watched only in this container's Chromium — not on Windows/macOS or student devices.
+8. **One teacher tab publishes to one room.** The share panel can create several rooms, but the board,
+   quiz and feed in one tab belong to one room; separate rooms with different content need separate
+   teacher windows/browser profiles. The resume slot is per classroom file, not per room.
+9. **The class feed is in memory and link-scoped.** Teacher messages/links/PDFs and private student
+   messages/photos live in the Go gateway (not the LAN relay) and clear on restart. Student names are self-declared; the room
+   id is a capability, not an account. Uploads are allow-listed and capped (5 MB/file, 64 MB/room, 256 MB total) but not virus-scanned or
+   re-encoded. The exam camera gate (including its `camera: true` assertion) and local teacher recording are
+   UI/device features, not proctoring or a cloud recording store.
 
 ## Architecture in one screen
 
@@ -128,25 +140,26 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-492 tests in 35 files:
+496 tests in 36 files:
 
 | File | Tests | Covers |
 |---|---|---|
 | `intent.test.ts` | 29 | Bengali/English/mixed utterances, ambiguity guards, mode separation |
 | `speech-control.test.ts` | 53 | the speech-control matrix: start/pause/resume/finish, teacher-vs-explanation |
 | `writing-machine.test.ts` | 34 | the five writing states and every transition |
-| `classroom.test.ts` | 44 | dictation, commands, erase, undo, persistence, sliding board, "solve it" against the teacher's own problem, simultaneous equations |
-| `math.test.ts` | 20 | parser and solver: signs, fractions, no duplicated steps |
+| `classroom.test.ts` | 57 | dictation, commands, erase, undo, persistence, sliding board, "solve it" against the teacher's own problem, simultaneous equations |
+| `math.test.ts` | 22 | parser and solver: signs, fractions, no duplicated steps |
 | `spoken.test.ts` | 13 | spoken Bengali maths ("দুই এক্স যোগ পাঁচ সমান সাত"), prose around a maths run |
-| `system.test.ts` | 5 | two-unknown pairs: coefficients, fractions, parallel and coincident lines |
+| `system.test.ts` | 8 | two-unknown pairs: coefficients, fractions, parallel and coincident lines |
 | `board.test.ts` | 52 | object model, history, labels, move/resize, groups, lock, stacking, align/distribute |
 | `writing.test.ts` | 6 | cursor across pause and resume |
 | `replay.test.ts` | 5 | tape capture, thinning, first and last frame kept exactly |
 | `share.test.ts` | 7 | link encoding, password, expiry |
 | `lipsync.test.ts` | 5 | RMS → mouth openness, attack vs release, clamping, store subscribe/reset |
 | `rig3d.test.ts` | 10 | 3D pose: yaw/turn, mouth clamp, blink window, opposite legs, write arm, arm aim, hostile input |
-| `rtc.test.ts` | 9 | WebRTC teacher answers, ICE, bye, student offer/answer/track, peer id, two-way student stream, teacher mute control |
-| `assessment.test.ts` | 3 | quiz client: publish, student read without answers, submit answer |
+| `rtc.test.ts` | 8 | WebRTC teacher answers, ICE, bye, student offer/answer/track, peer id, two-way student stream, teacher mute control |
+| `assessment.test.ts` | 2 | quiz client: publish, student read without answers, submit answer |
+| `roomfeed.test.ts` | 4 | room feed URLs, teacher/student tokens, multipart upload, file allow-list |
 
 Unit tests do not cover audio, rendering, or the two-window link; those were verified by hand — see
 `docs/06-delivery/mvp-verification.md`. The Rust server (`cargo test -p vclass-server`) covers the relay,

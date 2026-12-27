@@ -6,6 +6,7 @@ import { Stage } from '../components/Stage';
 import { StudentAudio } from '../components/StudentAudio';
 import { StudentVideo } from '../components/StudentVideo';
 import { StudentQuiz } from '../components/StudentQuiz';
+import { StudentFeed } from '../components/StudentFeed';
 import {
   ShareRequestError,
   checkShare,
@@ -238,6 +239,7 @@ export function StudentView() {
       <StudentAudio hasRelay={hasRelay} />
       <StudentVideo hasRelay={hasRelay} />
       <StudentQuiz hasRelay={hasRelay} />
+      <StudentFeed hasRelay={hasRelay} />
       <div className="student-badge" role="note" aria-label="Virtual teacher disclosure">
         <span className="dot" aria-hidden="true" />
         <span className="student-badge-copy">

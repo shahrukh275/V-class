@@ -20,8 +20,8 @@ sees in sync.
 - **Milestones delivered** (details and evidence in `PROJECT_STATUS.md`): classroom + speech control,
   sharing (link, QR, password, expiry), spoken mathematics, any single unknown, offline server, LAN
   relay, drawing and pointing, lesson replay, simultaneous equations in two unknowns, a saved class on
-  disk (`crates/vclass-core` + `crates/vclass-server/src/store_api.rs`, ADR-017), crash-recovery autosave, and the
-  optional SymPy service (ADR-018).
+  disk (`crates/vclass-core` + `crates/vclass-server/src/store_api.rs`, ADR-017), crash-recovery autosave, the optional SymPy service (ADR-018), and the online
+  gateway with sharded rooms, quizzes, class messages/materials and private student submissions (ADR-050/051/052).
 - **Optional AI sidecar** (`services/ai`, ADR-018/020): Python + SymPy for the mathematics the offline
   engine does not own (calculus, cubics, equation pairs) and a second opinion on speech the fast parser
   rejected. The Rust server starts it when Python and SymPy exist, proxies `/api/ai/*` for a loopback peer
@@ -64,7 +64,7 @@ sees in sync.
 - **3D avatar** (ADR-043; on by default where WebGL2 exists): `avatar3d/scene3d.ts` builds a low-poly humanoid from Three.js primitives
   (no mesh download; MIT only) driven by the pure `engine/rig3d.ts` rig. Three.js is a lazy chunk behind the
   teacher's `3D avatar` toggle; a missing WebGL2 context or a context loss falls back to the SVG figure.
-- **Verified**: 492 web tests in 35 files, 29 Pytest cases (`services/ai`), 14 Go gateway tests
+- **Verified**: 496 web tests in 36 files, 29 Pytest cases (`services/ai`), 19 Go gateway tests
   (`go test ./...` in `services/gateway`) and 38 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
@@ -78,10 +78,11 @@ sees in sync.
   same-browser windows also share a `BroadcastChannel`. Teacher authority is a token/UI boundary (no accounts),
   the microphone uses the browser Speech API (not self-hosted), the virtual teacher stays silent and lip-syncs
   only by energy envelope, the 3D figure is a low-poly beta, internet media still needs TURN/SFU on strict NATs,
-  the gateway shards rooms across Rust processes but quizzes are in memory, the offline maths engine stops at polynomials,
-  linear/quadratic equations and pairs of linear equations (calculus and cubics need `services/ai` running),
-  there are no graphs, and Tauri is not built (ADR-019). Keep this list in `apps/web/README.md` current whenever
-  a gap closes.
+  the gateway shards rooms across Rust processes but quizzes, the class feed and private student submissions are
+  in memory, the offline maths engine stops at polynomials, linear/quadratic equations and pairs of linear
+  equations (calculus and cubics need `services/ai` running), there are no graphs, and Tauri is not built
+  (ADR-019). The exam camera gate and local teacher recording are UI/device features, not proctoring or a
+  cloud recording store. Keep this list in `apps/web/README.md` current whenever a gap closes.
 
 ## Working in `apps/web`
 
@@ -89,7 +90,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 492 tests: engine, intent, maths (incl. two-unknown pairs), board, replay, share, relay, lipsync, rig3d, rtc, assessment, session store
+npm test         # vitest — 496 tests: engine, intent, maths (incl. two-unknown pairs), board, replay, share, relay, lipsync, rig3d, rtc, assessment, room feed, session store
 npm run build    # production build + sw.js/manifest offline shell
 ```
 

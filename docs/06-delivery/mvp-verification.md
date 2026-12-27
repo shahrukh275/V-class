@@ -9,6 +9,29 @@ What was actually run, on what, and what it showed. Anything not in this file is
 Date: 2026-12-27. Environment: Chromium via the Agent Canvas browser, app served by `vite` on
 `localhost:12000` from `/workspace/project/V-class/apps/web`.
 
+## Milestone 41 — class feed, private submissions, exam camera (2026-12-27)
+
+The Go gateway gained a room notice board and a private student inbox. A live smoke run used a fake
+upstream on `127.0.0.1:7999` and the gateway on `127.0.0.1:8093`; the feed is gateway-only, so the
+upstream was not involved in these checks.
+
+| Check | What was run | Result |
+|---|---|---|
+| Teacher message | `POST /api/gateway/room/s_a_.../feed` with `x-vclass-token` | `200`; public `GET .../feed` returned the message |
+| No teacher token | same POST without the token | `401`, nothing stored |
+| Room isolation | read `s_a_...` and another room | the message appeared only in its room |
+| Student inbox | `POST .../inbox` with a name and a link | `200`; `GET .../inbox` without token `401`; with token returned the private link |
+| Private not public | `GET .../feed` after the student post | the student link did not appear |
+| Teacher PDF | multipart upload of `%PDF` with token | `200`, `application/pdf`; `GET .../file/<id>` returned an attachment with `nosniff` and `no-store` |
+| Student photo | multipart PNG without token | `200`, private; file without token `401`, with teacher token `200` `image/png` |
+| Bad file | text upload | `415`; SVG is not in the allow-list |
+| Exam camera flag | publish `mode: "exam"`, answer without/with `camera` | `400 exam answers need the camera on` / `200` |
+| Tests | `go vet`, `go test -count=1 ./...`, `npx tsc --noEmit`, `npm test`, `npm run build` | 19 Go, 496 web in 36 files, 38 Rust; all green |
+
+Not verified: a real two-device exam camera, a full class recording including student video, virus scanning
+or image re-encode, and 100,000-teacher/1,000,000-student load. The exam camera gate is a UI rule, not
+server-verified proctoring; local recording captures only the teacher's camera and microphone.
+
 ## Milestone 40 — sharded multi-room gateway (2026-12-27)
 
 The Go gateway was extended from one upstream to a route file of shards. A live smoke run started two real

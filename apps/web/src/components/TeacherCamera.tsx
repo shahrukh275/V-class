@@ -131,6 +131,15 @@ export function TeacherCamera() {
     for (const track of streamRef.current?.getVideoTracks() ?? []) track.enabled = !next;
   };
 
+  const muteAll = () => {
+    for (const feed of feeds) {
+      if (feed.audio) linkRef.current?.control(feed.peer, { audio: false });
+      if (feed.video) linkRef.current?.control(feed.peer, { video: false });
+    }
+    setFeeds((current) => current.map((feed) => ({ ...feed, audio: false, video: false })));
+    setNote('সব শিক্ষার্থীর মাইক ও ক্যামেরা বন্ধ · all student microphones and cameras muted');
+  };
+
   const setStudentTrack = (peer: string, kind: 'audio' | 'video') => {
     setFeeds((current) =>
       current.map((feed) => {
@@ -160,6 +169,11 @@ export function TeacherCamera() {
           </button>
         )}
         {on && <span className="camera-count">{peers} student(s) · {peers === 1 ? 'viewer' : 'viewers'}</span>}
+        {on && feeds.length > 0 && (
+          <button type="button" onClick={muteAll}>
+            🔇 সব মিউট · mute all
+          </button>
+        )}
       </div>
       {on && <video ref={videoRef} className="camera-preview" muted playsInline autoPlay aria-label="Teacher camera preview" />}
       {feeds.length > 0 && (

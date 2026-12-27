@@ -56,9 +56,9 @@ describe('online assessment client', () => {
       return { ok: true, status: 200, json: async () => ({ ok: true, quiz: { id: 'quiz-1', questions: [] } }) } as Response;
     }) as typeof fetch;
     await publishQuiz({ title: 'Quiz', mode: 'quiz', questions: [{ prompt: '?', options: ['a', 'b'], answer: 0 }] });
-    await submitAnswer('Rahim', 'q1', 0);
+    await submitAnswer('Rahim', 'q1', 0, true);
     expect((calls[0].headers as Record<string, string>)['x-vclass-token']).toBe('teacher-a');
     expect((calls[1].headers as Record<string, string>)['x-vclass-token']).toBeUndefined();
-    expect(JSON.parse(String(calls[1].body))).toMatchObject({ student: 'Rahim', question: 'q1', choice: 0 });
+    expect(JSON.parse(String(calls[1].body))).toMatchObject({ student: 'Rahim', question: 'q1', choice: 0, camera: true });
   });
 });

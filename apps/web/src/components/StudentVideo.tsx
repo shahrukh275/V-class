@@ -21,6 +21,8 @@ export function StudentVideo({ hasRelay }: { hasRelay: boolean }) {
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
   const remoteStreamRef = useRef<MediaStream | null>(null);
+  const onRef = useRef(false);
+  const autoRef = useRef(false);
 
   const stop = () => {
     unsubRef.current?.();
@@ -37,6 +39,25 @@ export function StudentVideo({ hasRelay }: { hasRelay: boolean }) {
   };
 
   useEffect(() => stop, []);
+
+  useEffect(() => {
+    onRef.current = on;
+  }, [on]);
+
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const wanted = Boolean((event as CustomEvent<boolean>).detail);
+      if (wanted && !onRef.current) {
+        autoRef.current = true;
+        void start();
+      } else if (!wanted && onRef.current && autoRef.current) {
+        autoRef.current = false;
+        stop();
+      }
+    };
+    window.addEventListener('vclass:exam-camera', handler);
+    return () => window.removeEventListener('vclass:exam-camera', handler);
+  }, []);
 
   useEffect(() => {
     if (on && localVideoRef.current && localRef.current) {

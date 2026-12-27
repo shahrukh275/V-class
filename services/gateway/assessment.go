@@ -38,6 +38,7 @@ type Answer struct {
 	Student  string `json:"student"`
 	Question string `json:"question"`
 	Choice   int    `json:"choice"`
+	Camera   bool   `json:"camera,omitempty"`
 	At       int64  `json:"at"`
 }
 
@@ -248,6 +249,10 @@ func (a *Assessment) answer(w http.ResponseWriter, r *http.Request, room string)
 	entry := a.rooms[room]
 	if entry == nil || entry.quiz == nil {
 		http.Error(w, "no active quiz", http.StatusNotFound)
+		return
+	}
+	if entry.quiz.Mode == "exam" && !incoming.Camera {
+		http.Error(w, "exam answers need the camera on", http.StatusBadRequest)
 		return
 	}
 	question := findQuestion(entry.quiz, incoming.Question)

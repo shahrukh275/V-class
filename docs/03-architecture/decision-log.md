@@ -1079,3 +1079,50 @@ one binary, and is documented as such.
 all rooms in one Rust process (the single-writer SQLite and relay are not designed for it); deriving the
 share id from the room (breaks the existing privacy test); a custom C++ SFU now (no native media boundary,
 no load test, and the browser already runs the native WebRTC/Opus C++ stack).
+
+## ADR-052 — Room materials, private student submissions, exam camera gate and local recording
+
+**Context.** The owner's requirements add teacher→class PDF/link/message delivery, student→teacher
+messages/links and exam-paper photos, a mandatory camera during an exam, and class/exam recording. The
+classroom already has a board, shared links, two-way WebRTC media, mute controls and an in-memory quiz
+service. The new work must not turn the Go gateway into an unbounded file host, and it must not claim
+proctoring or cloud recording that the code does not provide.
+
+**Decision.**
+
+1. **Go owns the room feed.** `services/gateway/feed.go` keeps a public teacher notice board and a private
+   student inbox per room. Teacher messages/links/files are public to the room; student messages, links and
+   exam-paper photos are private and require the teacher token to read. The gateway is the internet edge,
+   so this is a Go/distributed-service concern, not a Rust local-store concern.
+2. **Uploads are bounded and allow-listed.** PDF, PNG, JPEG and WebP only, checked by magic bytes; one file
+   is at most 5 MB, a room holds at most 100 files / 64 MB and 200 posts, the whole service holds at most
+   256 MB of files, and there are at most 4096 room feeds. Files are served with `nosniff`, a no-script CSP, `no-store`, and PDFs as attachments. There is no
+   virus scan or image re-encode yet; that is a documented gap.
+3. **The exam camera is a client-side gate, not proctoring.** When a paper has `mode: "exam"`, the student
+   card asks for `getUserMedia({video:true})`, disables submit until a camera track is active, and sends
+   `camera: true`; the gateway rejects an exam answer without that flag. The student card also asks the
+   existing classroom media link to join, so the teacher can see the camera while the exam is open. A
+   modified client can still lie, so this is a classroom rule, not identity verification, lockdown, or an
+   audit trail.
+4. **Recording is local and teacher-only.** `RecordingPanel` records the teacher's camera and microphone, or
+   the screen/board with the microphone, with the browser `MediaRecorder` and downloads a WebM. Student
+   cameras are not recorded separately, nothing is uploaded, and there is no retention policy because there
+   is no server-side recording store.
+5. **Rooms stay independent.** The feed, quiz, board and share are keyed by the same room id; a teacher who
+   wants separate rooms creates separate shares/rooms (one teacher window per room for now). The room id is
+   a capability, not a named account.
+6. **No language swap.** The feed is Go because it is a distributed edge service. TypeScript stays the UI;
+   Rust stays the local core, store and security boundary; Python stays the optional SymPy sidecar. The
+   browser's MediaRecorder/WebRTC/Opus path is already native C++, and a custom C++ SFU/TURN is not
+   justified without a native media boundary and a measured load test.
+
+**Consequences.** A class can send a worksheet, a link, a message, and collect a photo without a second
+service. The feed is in-memory and link-scoped: a gateway restart clears it, a student name is self-declared,
+and the same room id can be used by anyone who obtains it. Large classes still need TURN/SFU for camera,
+and a real exam needs accounts, identity and a proctoring design that this ADR does not claim.
+
+**Rejected.** Storing PDFs in the Rust classroom SQLite file (the online gateway is the edge and the file is
+local); allowing SVG/HTML/zip uploads (XSS/zip-bomb risk); making student submissions public (privacy);
+server-side recording without an SFU and retention policy (false capability); blocking exam submit only in
+the UI without a camera check (no evidence at all); rewriting the feed in C++/Rust for a label (no measured
+bottleneck).

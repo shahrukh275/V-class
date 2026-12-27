@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.1.5 — 2026-12-27
+
+### Added
+- **Class materials and messages** (ADR-052): the teacher can send a message, link, PDF or image to the
+  room; students see it in their class-messages card. Student messages, links and exam-paper photos go to
+  a private inbox that needs the teacher token. Uploads are allow-listed by magic bytes, capped at 5 MB per
+  file, 100 files / 64 MB per room and 256 MB total, and served with `nosniff` and `no-store`.
+- **Exam camera gate**: an exam asks the student for a camera, disables submit until a video track is
+  active, and sends `camera: true`; the gateway rejects an exam answer without it. The student card also
+  asks the classroom media link to join so the teacher can see the camera. A modified client can still
+  lie, so it is a classroom rule, not server-verified proctoring.
+- **Local recording**: the teacher can record their own camera and microphone, or the screen/board with the
+  microphone, with `MediaRecorder` and download a WebM. Student cameras are not recorded separately;
+  nothing is uploaded.
+- **Mute all**: one button mutes every student microphone and camera in the teacher camera panel.
+
+### Verified
+- 19 Go gateway tests, 496 web tests in 36 files, 38 Rust tests; `go vet`, `go test`, `tsc --noEmit`,
+  `npm run build` pass. Live smoke: teacher message, public feed, private student link, private PDF/PNG
+  download and the expected `401`.
+
 ## 0.1.4 — 2026-12-27
 
 ### Added

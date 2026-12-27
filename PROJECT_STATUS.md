@@ -1,6 +1,6 @@
 # V-Class — Project Status
 
-Updated: 2026-12-27 (milestone 40)
+Updated: 2026-12-27 (milestone 41)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 Current code notes after the milestone log: browser speech recognition feeds finalized transcripts to the
@@ -8,8 +8,37 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 492 web tests in 35 files, 14 Go gateway tests and 38 Rust
+Latest local verification after these changes: 496 web tests in 36 files, 19 Go gateway tests and 38 Rust
 tests pass; Python tests need SymPy and run in CI.
+
+## Milestone 41 — class materials, private submissions and exam camera (2026-12-27)
+
+The online class can now carry the work around the lesson, not only the board and voice. The Go gateway
+owns a room notice board and a private student inbox (`services/gateway/feed.go`):
+
+- **Teacher → class:** a message, an http(s) link, or a PDF/PNG/JPEG/WebP file appears in every student's
+  class-messages card. Teacher posts are public to that room only.
+- **Student → teacher:** a message, a link, or an exam-paper photo goes to a private inbox; the inbox and a
+  private file need the teacher token, and a private file without it returns `401`. The public feed never
+  shows student posts.
+- **Bounded uploads:** 5 MB per file, 100 files / 64 MB and 200 posts per room, 256 MB total, 4096 rooms; magic-byte
+  allow-list (PDF/PNG/JPEG/WebP); `nosniff`, no-script CSP, `no-store`; PDFs download as attachments.
+- **Exam camera gate:** an exam paper asks the student for a video track, disables submit until it is
+  active, and sends `camera: true`; the gateway rejects an exam answer without the flag, and the student
+  card asks the existing classroom media link to join so the teacher can see the camera. A modified client
+  can still lie, so this is a classroom rule, not server-verified proctoring.
+- **Local recording:** `RecordingPanel` records the teacher's camera and microphone, or the screen/board
+  with the microphone, using the browser `MediaRecorder` and downloads a WebM. Student cameras are not
+  recorded separately and nothing is uploaded.
+- **Mute all:** the teacher can mute every student microphone and camera from the camera panel.
+
+**Verified here.** `go vet ./...`, `go test ./...` and `go build ./...` pass with 19 gateway tests; the
+live smoke run posted a teacher message, read it from the public feed, posted a student link, saw it only
+in the token-protected inbox, uploaded a PDF (public) and a PNG (private), downloaded both with the right
+headers, and got `401` for the private file without the token. 496 web tests in 36 files pass; `tsc
+--noEmit` and `npm run build` pass. Not verified: a real two-device exam-camera session, a full
+class-recording capture including students (there is no SFU), virus scanning/image re-encode, or
+100,000-teacher/1,000,000-student load. The feed is in memory and clears on restart.
 
 ## Milestone 40 — sharded multi-room gateway (2026-12-27)
 

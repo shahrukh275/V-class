@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { fetchActiveQuiz, submitAnswer, type ActiveQuiz } from '../assessment';
 import { onRelayConfigChange, readRelayConfig } from '../relay';
 
@@ -19,8 +19,52 @@ export function StudentQuiz({ hasRelay }: { hasRelay: boolean }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [online, setOnline] = useState(() => Boolean(readRelayConfig()));
+  const [cameraOn, setCameraOn] = useState(false);
+  const cameraRef = useRef<MediaStream | null>(null);
+  const cameraVideoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => onRelayConfigChange(() => setOnline(Boolean(readRelayConfig()))), []);
+
+  const stopCamera = () => {
+    cameraRef.current?.getTracks().forEach((track) => track.stop());
+    cameraRef.current = null;
+    if (cameraVideoRef.current) cameraVideoRef.current.srcObject = null;
+    setCameraOn(false);
+    window.dispatchEvent(new CustomEvent('vclass:exam-camera', { detail: false }));
+  };
+
+  useEffect(() => {
+    if (cameraOn && cameraVideoRef.current && cameraRef.current) {
+      cameraVideoRef.current.srcObject = cameraRef.current;
+      void cameraVideoRef.current.play().catch(() => {});
+    }
+  }, [cameraOn]);
+
+  useEffect(() => stopCamera, []);
+
+  useEffect(() => {
+    if (quiz?.mode !== 'exam') stopCamera();
+  }, [quiz?.mode]);
+
+  const startCamera = async () => {
+    setNote('');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 15, max: 20 } },
+        audio: false,
+      });
+      cameraRef.current = stream;
+      setCameraOn(true);
+      window.dispatchEvent(new CustomEvent('vclass:exam-camera', { detail: true }));
+    } catch (err) {
+      setNote(
+        err instanceof Error && err.name === 'NotAllowedError'
+          ? 'পরীক্ষার জন্য ক্যামেরার অনুমতি দিন · allow the camera for this exam'
+          : `ক্যামেরা খোলা যায়নি · the exam camera could not be opened (${err instanceof Error ? err.message : 'unknown'})`,
+      );
+      stopCamera();
+    }
+  };
 
   useEffect(() => {
     if (!hasRelay || !online) return;
@@ -58,12 +102,16 @@ export function StudentQuiz({ hasRelay }: { hasRelay: boolean }) {
       setNote('সব প্রশ্নের উত্তর দিন · answer every question');
       return;
     }
+    if (quiz.mode === 'exam' && !cameraOn) {
+      setNote('পরীক্ষায় ক্যামেরা চালু করা বাধ্যতামূলক · the camera must be on during an exam');
+      return;
+    }
     setBusy(true);
     setNote('');
     try {
       localStorage.setItem(NAME_KEY, clean);
       for (const question of quiz.questions) {
-        await submitAnswer(clean, question.id, answers[question.id]);
+        await submitAnswer(clean, question.id, answers[question.id], quiz.mode === 'exam' && cameraOn);
       }
       setSubmitted(quiz.id);
       setNote('জমা হয়েছে · submitted');
@@ -82,6 +130,20 @@ export function StudentQuiz({ hasRelay }: { hasRelay: boolean }) {
         <strong>{quiz.title}</strong>
         <span>{quiz.mode === 'exam' ? 'পরীক্ষা · exam' : 'কুইজ · quiz'}</span>
       </header>
+      {quiz.mode === 'exam' && (
+        <div className="exam-camera">
+          {cameraOn ? (
+            <>
+              <video ref={cameraVideoRef} muted playsInline autoPlay aria-label="Exam camera" />
+              <small>ক্যামেরা চালু আছে · exam camera is on</small>
+            </>
+          ) : (
+            <button type="button" className="primary" onClick={() => void startCamera()}>
+              📷 পরীক্ষার ক্যামেরা চালু করুন · start exam camera
+            </button>
+          )}
+        </div>
+      )}
       {submitted === quiz.id ? (
         <p className="student-quiz-done">✓ উত্তর জমা হয়েছে · answers submitted</p>
       ) : (
@@ -108,7 +170,12 @@ export function StudentQuiz({ hasRelay }: { hasRelay: boolean }) {
               ))}
             </fieldset>
           ))}
-          <button type="button" className="primary" onClick={() => void send()} disabled={busy}>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => void send()}
+            disabled={busy || (quiz.mode === 'exam' && !cameraOn)}
+          >
             {busy ? '…' : 'জমা দিন · submit'}
           </button>
         </>

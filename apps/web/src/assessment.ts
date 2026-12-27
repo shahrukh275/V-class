@@ -20,6 +20,7 @@ export interface AnswerResult {
   student: string;
   question: string;
   choice: number;
+  camera?: boolean;
   at: number;
   correct: boolean;
 }
@@ -92,14 +93,14 @@ export async function fetchActiveQuiz(): Promise<ActiveQuiz | null> {
   return body.quiz ?? null;
 }
 
-export async function submitAnswer(student: string, question: string, choice: number): Promise<void> {
+export async function submitAnswer(student: string, question: string, choice: number, camera = false): Promise<void> {
   const url = endpoint(room(), '/answer');
   if (!url) throw new Error('no classroom relay');
   await parse(
     await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ student, question, choice }),
+      body: JSON.stringify({ student, question, choice, camera }),
     }),
   );
 }
@@ -120,8 +121,10 @@ export async function closeQuiz(): Promise<void> {
 
 /** True only when the Go gateway is in front; the Rust LAN server has no gateway routes. */
 export async function gatewayAvailable(fetchImpl: typeof fetch = fetch): Promise<boolean> {
+  const root = base();
+  if (!root) return false;
   try {
-    const res = await fetchImpl('/api/gateway/health', { headers: { accept: 'application/json' } });
+    const res = await fetchImpl(`${root}/api/gateway/health`, { headers: { accept: 'application/json' } });
     return res.ok;
   } catch {
     return false;

@@ -116,3 +116,38 @@ func TestAssessmentRejectsBadPapers(t *testing.T) {
 		t.Fatalf("path traversal: %d", rec.Code)
 	}
 }
+func TestExamAnswersNeedTheCameraFlag(t *testing.T) {
+	h := newGateway(t, "http://127.0.0.1:1")
+	quiz := map[string]any{
+		"title": "exam",
+		"mode":  "exam",
+		"questions": []map[string]any{{
+			"prompt":  "?",
+			"options": []string{"a", "b"},
+			"answer":  0,
+		}},
+	}
+	if rec := assessmentRequest(t, h, http.MethodPost, "/api/gateway/assessment/room-exam", quiz, true); rec.Code != http.StatusOK {
+		t.Fatalf("publish exam: %d %s", rec.Code, rec.Body.String())
+	}
+	active := assessmentRequest(t, h, http.MethodGet, "/api/gateway/assessment/room-exam", nil, false)
+	var public struct {
+		Quiz struct {
+			Questions []struct {
+				ID string `json:"id"`
+			} `json:"questions"`
+		} `json:"quiz"`
+	}
+	if err := json.Unmarshal(active.Body.Bytes(), &public); err != nil {
+		t.Fatal(err)
+	}
+	question := public.Quiz.Questions[0].ID
+	answer := map[string]any{"student": "Rahim", "question": question, "choice": 0}
+	if rec := assessmentRequest(t, h, http.MethodPost, "/api/gateway/assessment/room-exam/answer", answer, false); rec.Code != http.StatusBadRequest {
+		t.Fatalf("exam answer without camera: %d", rec.Code)
+	}
+	answer["camera"] = true
+	if rec := assessmentRequest(t, h, http.MethodPost, "/api/gateway/assessment/room-exam/answer", answer, false); rec.Code != http.StatusOK {
+		t.Fatalf("exam answer with camera: %d %s", rec.Code, rec.Body.String())
+	}
+}

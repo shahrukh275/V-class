@@ -26,17 +26,21 @@ Real limits of the code in this repository today, not roadmap wishes.
 5. **Sharing is relay + WebRTC, with an optional internet gateway.** The relay carries base64 PCM16 frames
    of the teacher's microphone (`event: audio`, ADR-041). WebRTC carries the teacher's camera to each student
    and the student's camera/microphone back to the teacher; the teacher can mute either student track and can
-   mute their own camera/voice (ADR-050). Nothing is recorded. LAN peers use host candidates; a non-private
+   mute their own camera/voice (ADR-050). The teacher can record their own camera and microphone locally
+   (ADR-052); student video is not recorded. LAN peers use host candidates; a non-private
    gateway adds a free STUN server, but there is **no TURN/SFU**, so a strict NAT can still fail. Camera and
    microphone capture need a secure context (localhost or HTTPS). Share definitions persist beside the
    classroom database; a restart ends live streams and invalidates tickets, but the teacher can reopen an
    unexpired share from its existing link (password is still required where configured). The Go gateway
    routes rooms across Rust shards, but each shard is one process (default caps 4096 rooms and 1000 viewers);
-   the 100,000-teacher/1,000,000-student target is a fleet, not one binary. Quiz/exam papers live in gateway
+   the 100,000-teacher/1,000,000-student target is a fleet, not one binary. Quiz/exam papers and the class feed live in gateway
    memory and are cleared on restart.
 6. **Quizzes/exams are classroom tools, not proctoring.** The online gateway keeps one active MCQ paper per
    room, hides answers from the student read, and reports named answers to the teacher. It has no identity
-   verification, lockdown, timer, gradebook persistence or audit trail. Local-only classes have no quiz card.
+   verification, lockdown, timer, gradebook persistence or audit trail. An exam asks the student for a
+   camera, disables submit until a video track is active, sends `camera: true` (the gateway rejects an exam
+   answer without it), and asks the classroom media link to join so the teacher can see the camera. A
+   modified client can still lie; it is a classroom rule, not proctoring. Local-only classes have no quiz card.
 7. **Mathematics** covers one unknown, linear/quadratic (cubic through the optional service), factoring,
    statistics and exact polynomial plots. No trigonometry, vectors, matrices, probability, geometric
    construction or numerical methods.
@@ -74,3 +78,27 @@ Real limits of the code in this repository today, not roadmap wishes.
 
 16. Remote classrooms, public-internet NAT/TURN, real LAN latency, multi-shard load beyond unit tests,
     penetration testing and accessibility audits are **not** done. `TESTING.md` lists exactly what is and is not covered.
+
+## Class materials and recordings
+
+- **One teacher view publishes to one room at a time.** The share panel can create several rooms and the
+  gateway shards them, but the board, quiz and feed in one browser tab belong to one room. Separate rooms
+  with different content need separate teacher windows/browser profiles; the resume slot is per classroom
+  file, not per room.
+- **The class feed is online-gateway only and in memory.** Teacher messages/links/files and the private
+  student inbox live in the Go gateway (`services/gateway/feed.go`), not in the LAN relay; they are cleared
+  on restart. A student name is
+  self-declared; the room id is a capability, not a named account. The feed is not a gradebook or an
+  evidence store.
+- **Uploads have a baseline, not a full scanner.** PDF/PNG/JPEG/WebP are checked by magic bytes, capped at
+  5 MB per file, 100 files / 64 MB per room and 256 MB across the gateway, and served with `nosniff` and a no-script CSP. There is no
+  virus scan, image re-encode, EXIF strip, separate origin or malware sandbox yet.
+- **Recording is teacher-side and local.** `RecordingPanel` records the teacher's camera and microphone, or
+  the screen/board with the microphone, using the browser `MediaRecorder` and downloads a WebM. Student
+  cameras are not recorded separately, nothing is uploaded, and there is no retention policy or
+  server-side recording store. Full-class recording needs an
+  SFU/recording tier that is not built.
+- **The exam camera gate is client-asserted.** It proves a video track is active in that browser tab and
+  sends a flag; it does not
+  prove identity, prevent a second device, or stop screen sharing. Accounts, proctoring and lockdown are
+  future work.

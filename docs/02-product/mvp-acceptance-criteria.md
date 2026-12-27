@@ -125,6 +125,20 @@ All 18 steps must pass **in one continuous session**. A pass built from separate
 | AC-OPS-3 | Observability | one trace shows ASR → intent → engine → board → client for a single command |
 | AC-OPS-4 | Runbook | an on-call engineer who did not build the system can restart a failed media node using only `docs/` |
 
+### 2.9 Online class materials and assessment
+
+| ID | Criterion | Pass condition | Evidence |
+|---|---|---|---|
+| AC-CLASS-1 | Teacher material reaches the class | A teacher message, link and PDF appear in the student feed for the same room and not in another room | `feed_test.go` teacher post/room isolation; `roomfeed.test.ts` |
+| AC-CLASS-2 | Student submissions are private | A student message, link or photo appears in the teacher inbox, never in the public feed, and a private file without the teacher token returns 401 | `feed_test.go` inbox/private file cases; live smoke |
+| AC-CLASS-3 | Upload safety baseline | SVG, text and oversized files are rejected; PDF/PNG/JPEG/WebP are accepted by magic bytes and served with `nosniff` and no-store | `feed_test.go` allow-list and headers |
+| AC-CLASS-4 | Exam camera gate | In exam mode the student cannot submit until a video track is active and the answer carries `camera: true`; the gateway rejects an exam answer without it; the UI states that this is a classroom rule, not proctoring | `TestExamAnswersNeedTheCameraFlag`; `StudentQuiz` code review; no server-side camera verification claimed |
+| AC-CLASS-5 | Recording scope is honest | The teacher can record their own camera/mic and download a WebM; the UI states that student cameras are not recorded | `RecordingPanel` code review; no server recording path |
+| AC-CLASS-6 | Room separation | Board, share, quiz and feed for room A do not appear in room B | `feed_test.go`; gateway shard tests |
+
+The camera gate and local recording are **UI/device features**, not server-enforced identity or a recording
+store. They must not be described as proctoring or cloud recording.
+
 ---
 
 ## 3. Capability disclosure (required at beta)

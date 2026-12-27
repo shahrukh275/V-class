@@ -15,7 +15,7 @@ for native audio/video/speech work, and Python only for AI/scientific modules.
 | Browser board state and exact maths (`apps/web/src/engine/classroom.ts`, `engine/math/*`) | TypeScript | The board must update synchronously inside a React render and the student view has no local server. `Languages.md` §1.2/§7 assigns the desktop core and Rust calculation to Rust, but that is a native/WASM boundary, not a reason to put an HTTP hop in front of every keystroke. | **No for the browser MVP** — a Rust/WASM kernel needs a measured board/maths bottleneck and a fallback; a network round-trip would be slower. |
 | Browser PCM16 audio (`apps/web/src/engine/audio.ts`) | TypeScript | The samples come from the browser's `AudioWorklet`/`MediaStream`; the hot path is the browser audio callback. | **No for now** — C++ enters only through a native Tauri boundary or a measured WASM kernel, and Tauri is not built (ADR-019). |
 | Opus codec, noise suppression, native VAD | not shipped | `Languages.md` §1.3 assigns native audio/speech processing to C++. | **Not yet** — there is no native audio pipeline to replace; the current PCM16 path is the honest offline baseline. |
-| `services/gateway` — public TLS listener, teacher-token mapping, shard routing, HTTP/SSE proxy, online quiz/exam API | Go | `Languages.md` §1.5 assigns remote/cloud/distributed services to Go. The gateway now routes teacher tokens and `s_<shard>_` rooms to many Rust processes, so it is the distributed edge, not a single-upstream helper. | **Shipped (expanded)** — stdlib only; Rust stays the local core and security boundary. |
+| `services/gateway` — public TLS listener, teacher-token mapping, shard routing, HTTP/SSE proxy, online quiz/exam API, room feed and file uploads | Go | `Languages.md` §1.5 assigns remote/cloud/distributed services to Go. The gateway now routes teacher tokens and `s_<shard>_` rooms to many Rust processes, so it is the distributed edge, not a single-upstream helper. | **Shipped (expanded)** — stdlib only; Rust stays the local core and security boundary. |
 | Internet media transport (STUN/TURN/SFU) | not shipped | C++/Go would own an SFU at scale; the browser already runs a native C++ WebRTC/Opus stack. | **Not yet** — a self-hosted TURN (coturn) or SFU is the next measured step. A custom C++ media engine is not justified without a native media boundary and a load test. |
 
 ## What was actually deleted
@@ -39,6 +39,19 @@ and relay. The Rust relay caps became configurable (`VCLASS_MAX_ROOMS`, default 
 default 1000) because a shard is still one process. The 100,000-teacher/1,000,000-student target is a fleet
 of shards plus an SFU/TURN tier for camera video, not one binary. The browser mesh is unchanged and still
 documented as suitable for a small class.
+
+## Room feed and materials (ADR-052)
+
+The online class now also needs teacher messages/links/PDFs, private student messages and exam-paper
+photos. These live in `services/gateway/feed.go` in Go: the gateway is the public edge and already owns
+the room-scoped quiz service. Rust still owns the local classroom file, share tickets and relay; the feed
+does not enter the Rust core. TypeScript renders the composer and list; the browser's `FormData` uploads
+the file; Go validates the magic bytes and stores it in memory with size/count caps.
+
+No new language swap follows from this. C++ remains absent because the browser's `MediaRecorder` and
+WebRTC/Opus path is already native C++ and a custom SFU/TURN has no measured boundary or load test. Python
+stays the optional SymPy sidecar. The feed is an expansion of Go's existing remote-edge role, not a
+replacement for a working Rust/TypeScript module.
 
 ## Measured C++ trial — the browser audio path is not a win
 

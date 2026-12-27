@@ -10,6 +10,12 @@ Rule followed: a row says "done" only when code **and** a test exist; everything
 > Electron can expose the engine differently from a regular browser. Browser Web Speech recognition is
 > wired to final classroom transcripts when available. Launcher share definitions now persist beside the
 > classroom DB; process restart closes live streams/invalidates tickets, but valid original links can rejoin.
+> **Addendum (milestone 41):** the Go gateway now carries online classes, WebRTC two-way media, quizzes,
+> a room feed for teacher messages/links/PDFs, private student messages/photos, a client-asserted exam
+> camera gate and local teacher-side recording (ADR-050/051/052). Still missing: accounts/identity,
+> TURN/SFU for strict NATs, full-class/student recording, PDF/image objects on the board, self-hosted ASR,
+> a bundled TTS/voice model, persistence for quizzes/feed across a gateway restart, virus scanning/image
+> re-encode, and a measured 100,000-teacher load. The old rows below are kept as the commit-era record.
 
 Sources read for this report: `Instructions.md` (1915 lines), `Languages.md` (1218), `vclass.md` (985),
 `VClass_Complete_Bangla_Requirements.md` (771), `PROJECT_STATUS.md`, `KNOWN_LIMITATIONS.md`,

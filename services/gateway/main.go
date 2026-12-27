@@ -48,6 +48,7 @@ type gateway struct {
 	teacherShards map[string]string // sha256(token) -> shard id
 	defaultShard  string
 	assessment    *Assessment
+	feed          *Feed
 }
 
 func main() {
@@ -113,7 +114,7 @@ func New(cfg Config) (*gateway, error) {
 		return nil, errInvalidUpstream
 	}
 
-	g := &gateway{shards: map[string]*shard{}, teacherShards: map[string]string{}, assessment: NewAssessment()}
+	g := &gateway{shards: map[string]*shard{}, teacherShards: map[string]string{}, assessment: NewAssessment(), feed: NewFeed()}
 	for _, config := range shardConfigs {
 		if err := validShard(config); err != nil {
 			return nil, err
@@ -173,6 +174,13 @@ func newShard(config ShardConfig) (*shard, error) {
 }
 
 func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if strings.HasPrefix(r.URL.Path, "/api/gateway/room/") {
+		g.feed.ServeHTTP(w, r, func(req *http.Request) bool {
+			_, ok := g.authorizedShard(req)
+			return ok
+		})
+		return
+	}
 	if strings.HasPrefix(r.URL.Path, "/api/gateway/assessment/") {
 		g.assessment.ServeHTTP(w, r, func(req *http.Request) bool {
 			_, ok := g.authorizedShard(req)

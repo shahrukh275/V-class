@@ -65,14 +65,14 @@ go run . --listen :8080 --routes /etc/vclass/routes.json --cert cert.pem --key k
 ```
 
 Each shard owns its own SQLite classroom file, share list and SSE relay. Add shards for capacity; the
-gateway is stateless apart from the quiz service, so a load balancer can run several gateway replicas in
-front of the same shard set. This scales the board, audio relay and quiz control plane; it does not by
-itself scale camera video (see the limits below).
+gateway is stateless for routing, but the quiz and class-feed stores are in memory, so use sticky sessions
+for those endpoints before running several gateway replicas. This scales the board, audio relay and quiz
+control plane; it does not by itself scale camera video (see the limits below).
 
 ## What it protects
 
-- `/api/commands`, `/api/sessions`, `/api/system`, `/api/ai` and share create/revoke require a gateway
-  teacher token. The Rust server sees a loopback request through the proxy, so the gateway must enforce this
+- `/api/commands`, `/api/sessions`, `/api/system`, `/api/ai`, share create/revoke and the class-feed
+  teacher routes require a gateway teacher token. The Rust server sees a loopback request through the proxy, so the gateway must enforce this
   itself. `/api/share/{id}/close` stays public: it is a student closing their own viewer.
 - Students keep using the Rust share ticket; the gateway does not replace it. `/api/classroom/*/stream`,
   share info/open and the public quiz read are open by design.
@@ -92,16 +92,40 @@ The in-memory assessment service lives beside the proxy:
 | `DELETE` | `/api/gateway/assessment/{room}` | teacher |
 
 It keeps one active paper per room (at most 4096 rooms) and at most 2000 answers per room, and it is
-cleared on restart. The teacher panel polls the results every three seconds; the student card appears
+cleared on restart. An `exam` paper requires `camera: true` on each answer; that flag is client-asserted,
+not proof that a camera was on. The teacher panel polls the results every three seconds; the student card appears
 when a paper is published.
+
+## Class feed, links and exam-paper photos
+
+The gateway also owns a per-room notice board and a private student inbox (`services/gateway/feed.go`):
+
+| Method | Path | Who |
+|---|---|---|
+| `POST` | `/api/gateway/room/{room}/feed` | teacher (message or link) |
+| `GET` | `/api/gateway/room/{room}/feed` | student (teacher posts only) |
+| `POST` | `/api/gateway/room/{room}/inbox` | student (private message or link) |
+| `GET` | `/api/gateway/room/{room}/inbox` | teacher (private inbox) |
+| `POST` | `/api/gateway/room/{room}/upload` | teacher (public) or student (private) |
+| `GET` | `/api/gateway/room/{room}/file/{id}` | public file, or teacher for a private file |
+
+Teacher posts are visible to the whole room. Student messages, links and exam-paper photos are private:
+the inbox and a private file require the teacher token. Files are allow-listed to PDF, PNG, JPEG and WebP
+by magic bytes; one file is at most 5 MB, a room holds at most 100 files / 64 MB and 200 posts, the whole service
+holds at most 256 MB of files and 4096 room feeds. Files are served with `X-Content-Type-Options: nosniff`,
+`Content-Security-Policy: default-src 'none'`, `Cache-Control: no-store`, and PDFs are an attachment.
+
+The feed is in memory and link-scoped: a restart clears it, there is no per-student identity, and there is
+no virus scan or image re-encode yet. Treat it as a classroom notice board and submission tray, not a
+gradebook or an evidence store.
 
 ## Honest limits
 
 - **No TURN server.** Internet WebRTC uses a free STUN server for discovery; symmetric NAT or a strict
   firewall still needs a self-hosted TURN (coturn) or an SFU. Without it, media may fail even though the
   board and quiz work.
-- **The gateway is stateless for routing, but quizzes are in memory.** Use sticky sessions for the quiz
-  endpoints or move the quiz store to Redis/Postgres before running several gateway replicas. Board,
+- **The gateway is stateless for routing, but quizzes and the class feed are in memory.** Use sticky sessions
+  for those endpoints or move the stores to Redis/Postgres before running several gateway replicas. Board,
   share and classroom routes already route by token/room prefix and can use any replica.
 - **A shard is still a single Rust process.** The relay caps are `VCLASS_MAX_ROOMS` (default 4096) and
   `VCLASS_MAX_VIEWERS` per room (default 1000). Run more shards for more simultaneous rooms; the gateway

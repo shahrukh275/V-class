@@ -15,6 +15,8 @@ import { useClassroom } from '../useClassroom';
 import { Stage } from '../components/Stage';
 import { SharePanel } from '../components/SharePanel';
 import { AssessmentPanel } from '../components/AssessmentPanel';
+import { ClassFeed } from '../components/ClassFeed';
+import { RecordingPanel } from '../components/RecordingPanel';
 import { ReplayPanel } from '../components/ReplayPanel';
 import { SystemCard } from '../components/SystemCard';
 import { ModelsCard } from '../components/ModelsCard';
@@ -479,6 +481,7 @@ export function TeacherView() {
 
           <SharePanel />
           <AssessmentPanel />
+          <ClassFeed />
 
           <div className="panel">
             <h3>Writing</h3>
@@ -575,6 +578,7 @@ export function TeacherView() {
           <SystemCard />
             <ModelsCard />
           <TeacherCamera />
+          <RecordingPanel />
           <VoicePanel
             recognitionLang={classroom.lang === 'en' ? 'en-US' : 'bn-BD'}
             onUtterance={(text) => {
