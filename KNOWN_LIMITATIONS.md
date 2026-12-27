@@ -4,13 +4,11 @@ Real limits of the code in this repository today, not roadmap wishes.
 
 ## The classroom
 
-1. **No self-hosted speech recognition.** Voice input is the browser's Speech API (needs internet and a
-   Chromium browser). Bengali accuracy is unmeasured. The `voice` row of the hardware report says
-   "not built yet" and stays that way until a model ships.
-   **Inside the installed Electron app there is now a microphone, but still no recogniser.** 0.1.4 asks for
-   audio, feeds it to the model-free detector and shows the level, the speech light and an utterance count.
-   Words never appear: the browser Speech API still needs the vendor key Electron does not have, and no ASR
-   model is bundled. Typing and the keyboard commands remain the working path.
+1. **No self-hosted speech recognition.** The app now connects final transcripts from the browser's
+   `SpeechRecognition`/`webkitSpeechRecognition` API to the classroom when available. This may need a
+   browser-vendor network service; Bengali accuracy and availability in packaged Electron are unmeasured.
+   The installed app's own microphone/VAD meter detects speech but is not an ASR engine. Typing remains
+   the reliable offline path.
 2. **No bundled offline TTS or measured lip-sync.** Browser speech synthesis is now used when it is available
    (and the avatar mouth animates during the talk pose), but Electron/browser voice packs differ by host and
    no self-hosted Bengali TTS model or audio-envelope lip-sync ships.
@@ -19,8 +17,9 @@ Real limits of the code in this repository today, not roadmap wishes.
    scanned teacher, no moving face beyond the pose animations.
 4. **No accounts.** "Teacher only" is enforced by the interface, the loopback rule and the publish token,
    not by a signed-in person. A share link is a capability for a class, not for a named student.
-5. **Sharing is board-only, over SSE.** No audio, no video, no WebRTC, no SFU. Restarting the launcher ends
-   every share session.
+5. **Sharing is board-only, over SSE.** No audio, no video, no WebRTC, no SFU. Share definitions now persist
+   beside the classroom database; a restart ends live streams and invalidates tickets, but the teacher can
+   reopen an unexpired share from its existing link (password is still required where configured).
 6. **Mathematics** covers one unknown, linear/quadratic (cubic through the optional service), factoring,
    statistics and exact polynomial plots. No trigonometry, vectors, matrices, probability, geometric
    construction or numerical methods.
@@ -43,11 +42,10 @@ Real limits of the code in this repository today, not roadmap wishes.
     slow machine a heavy board can still feel slow long before the ceiling. The `low` profile now also
     removes blur, shadows and long transitions, but no frame time has been measured on real hardware,
     and the board still renders every object on each paint.
-13. **The speech models are planned, not present.** `engine/resources.ts` says which free models a machine
-   may hold together and `engine/vad.ts` detects speech without any model, but **no recogniser is bundled
-   and no audio ever reaches text**: the app still cannot hear. There is also no way to install one: a table (`ModelsCard`) states each
-   candidate's estimated size, memory, Bengali quality and licence, and says plainly that nothing ships in
-   this build. No automatic updates, no crash reporting.
+13. **The offline speech models are planned, not present.** Browser speech recognition can provide text
+   where the host exposes it, but no recogniser or TTS model is bundled, downloadable, or managed by the
+   app. `engine/vad.ts` is model-free speech activity detection, not transcription. `ModelsCard` reports
+   candidate size/memory/licence estimates only. No automatic updates or crash reporting.
 14. **No installer for macOS or Linux.** A `.app` bundle and a `.desktop` entry exist through `install.mjs`,
     but they are launchers, not signed installers.
 

@@ -7,7 +7,9 @@ Rule followed: a row says "done" only when code **and** a test exist; everything
 > written, Electron's microphone permission and a model-free VAD have shipped, and `speechSynthesis`
 > plus a 2D mouth animation now provide host/browser-dependent spoken explanations. This is **not**
 > bundled offline ASR/TTS: no recognizer or voice model ships, Bengali quality is unmeasured, and
-> Electron can expose the engine differently from a regular browser.
+> Electron can expose the engine differently from a regular browser. Browser Web Speech recognition is
+> wired to final classroom transcripts when available. Launcher share definitions now persist beside the
+> classroom DB; process restart closes live streams/invalidates tickets, but valid original links can rejoin.
 
 Sources read for this report: `Instructions.md` (1915 lines), `Languages.md` (1218), `vclass.md` (985),
 `VClass_Complete_Bangla_Requirements.md` (771), `PROJECT_STATUS.md`, `KNOWN_LIMITATIONS.md`,
@@ -135,7 +137,7 @@ These are not "partial" — with the current code they cannot work, and each has
 | Accounts, MFA, per-student identity | `mfa` exists only in an unused SQL schema file. | `infrastructure/database/schema/0001_init.sql` |
 | Quiz, attendance, assignments, reports | No table, no screen, no test: `quiz|attendance|assignment` = 0 files. | grep |
 | PDF or image on the board | No PDF.js, no image object, no upload path. | grep |
-| Remote classrooms | LAN only; a restart ends every share. | `KNOWN_LIMITATIONS.md` #5 |
+| Remote classrooms | LAN only; no internet media. Restart closes live streams, but persisted links can rejoin. | `KNOWN_LIMITATIONS.md` #5 |
 | Auto-update, crash report, repair | No `autoUpdater`, no crash reporter, no repair step in the installer. | grep |
 | Code signing | Installer unsigned; SmartScreen warns. | release notes |
 | Linux/macOS installers | `install.mjs` launchers only, not installers. | `KNOWN_LIMITATIONS.md` #14 |

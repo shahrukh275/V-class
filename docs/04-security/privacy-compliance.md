@@ -6,6 +6,12 @@
 | Status | Design. **Not legal advice.** Every jurisdiction claim must be confirmed by local counsel before launch. |
 | Core rule | We process a teacher's face and voice, and record children. Both are high-harm if mishandled. Design accordingly — before the first table, not after the first complaint. |
 
+> **Current app behavior:** the opt-in browser speech control can use the browser's Web Speech provider,
+> which may transmit microphone audio to that provider and may require internet. V-Class does not store raw
+> microphone audio. No self-hosted ASR model or voiceprint is currently bundled. The provider's processing
+> and retention terms are outside V-Class's control; teachers should use typing if that transfer is not
+> acceptable.
+
 ---
 
 ## 1. Data inventory

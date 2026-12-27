@@ -72,10 +72,12 @@ const relay = attachRelay({
 
 const shares = createShareApi({
   token,
+  storageFile: `${dataPath}.shares.json`,
   // revoking a link ends the streams that are already open, not only the next one
   closeRoom: (room) => relay.closeRoom(room),
   viewerCount: (room) => relay.roomStats(room).viewers,
 });
+await shares.ready;
 
 const storeApi = createStoreApi({ core, token });
 
@@ -254,6 +256,7 @@ server.listen(port, host, () => {
   console.log(`Teacher publish token: ${token}`);
   if (core) console.log(`Classes are stored in ${dataPath}`);
   else console.log('No classroom store found: classes stay in the browser (build crates/vclass-core).');
+  console.log(`Share sessions are stored in ${dataPath}.shares.json`);
   if (ai?.ok) console.log(`AI service: SymPy at ${ai.base} (mathematics, unclear speech)`);
   else console.log(`AI service: not started — ${ai?.reason ?? 'unknown'} (the offline engine still answers).`);
   console.log('Offline classroom. Press Ctrl+C to stop.');

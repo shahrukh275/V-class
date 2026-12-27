@@ -563,6 +563,7 @@ export function TeacherView() {
           <SystemCard />
             <ModelsCard />
           <VoicePanel
+            recognitionLang={classroom.lang === 'en' ? 'en-US' : 'bn-BD'}
             onUtterance={(text) => {
               void classroom.sayWithAi(text).then(({ results, parse }) => report(results, parse.speech));
             }}

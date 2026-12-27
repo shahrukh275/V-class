@@ -389,15 +389,19 @@ per room. The relay's stream **fails closed**: with no `authorizeViewer` it refu
 launcher always passes one. Every heartbeat re-checks the ticket, so revocation and expiry end open streams;
 `DELETE /api/share/:id` also writes an `event: closed` frame and closes viewers immediately (`closed: n` back
 to the teacher). Passwords are compared with `timingSafeEqual` over scrypt output, wrong attempts are counted
-per share and peer (8 in 5 minutes → 429), and the whole registry is in memory: a restart invalidates every
-ticket, which is the safe default for a desktop app. The portable payload link remains for the no-launcher
+per share and peer (8 in 5 minutes → 429). In the initial implementation the registry was in memory; the
+current persisted-share lifecycle is described below. The portable payload link remains for the no-launcher
 case, labelled as unrevocable in the UI.
+
+**Current implementation note (2026-12-27).** Share definitions now persist as a mode-0600 JSON sidecar
+next to the classroom database. The per-process HMAC secret intentionally does not persist: restart closes
+active streams and invalidates old cookies, while an unexpired original share link can issue a fresh ticket.
 
 **Consequences.** "Stop sharing" is now true: the student's screen shows *শেয়ার বন্ধ / sharing ended* and a
 reload gets `403`, while the teacher's own lesson continues (verified in Chromium). Nothing needs the
-internet. The cost is that a launcher restart ends every open class share — a deliberate trade for an offline
-app with no persistent identity — and a cross-origin student page cannot use the cookie (the LAN page served
-by the launcher is same-origin, which is the documented path). Accounts, per-student identity and revocable
+internet. Restart ends open streams; the original persisted share link can be rejoined. A cross-origin
+student page cannot use the cookie (the LAN page served by the launcher is same-origin, which is the
+documented path). Accounts, per-student identity and revocable
 links across restarts belong to the remote backend phase.
 
 ## ADR-026 — What actually ships now, and how it differs from the requested stack

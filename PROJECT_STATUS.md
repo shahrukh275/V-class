@@ -3,6 +3,15 @@
 Updated: 2026-12-27 (milestone 16)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
+Current code notes after the milestone log: browser speech recognition feeds finalized transcripts to the
+classroom when the host exposes the Web Speech API; browser `speechSynthesis` is an optional voice output.
+Neither is an offline model or verified in packaged Electron. Launcher share definitions persist beside the
+classroom database; restarting still closes active streams and invalidates their tickets, but valid links can
+rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
+
+Latest local verification after these changes: 460 web tests, 89 launcher tests and 31 Rust tests pass;
+Python tests were not run in this environment.
+
 ## Current milestone
 
 **Milestone 16 — a share link the teacher can end.**
@@ -98,7 +107,7 @@ Shell: installable PWA, offline app shell, bundled OFL Bengali font.
 |---|---|---|
 | Speech input | browser Speech API only | no self-hosted ASR (Whisper/Sherpa), so Bengali accuracy is unmeasured |
 | Student sync | `BroadcastChannel`, same machine | no LAN or internet transport |
-| Sharing | launcher share sessions: independent room, scrypt password, expiry, revocable, ticket-gated stream (11 launcher + 11 web tests, browser run) | no accounts or per-student identity; a launcher restart ends every share; a cross-origin student page cannot use the ticket cookie (same-origin LAN page is the documented path); the portable payload link remains for the no-launcher case and is still unrevocable |
+| Sharing | launcher share sessions: independent room, scrypt password, expiry, revocable, ticket-gated stream; definitions persist beside the classroom DB | no accounts or per-student identity; restart ends streams and invalidates tickets but existing links can rejoin; cross-origin student pages cannot use the ticket cookie; portable payload links remain unrevocable |
 | Maths | offline engine: single unknown of any letter, linear/quadratic solving, factoring, statistics, exact polynomial plots to degree 6; with the optional AI service: cubics, calculus, equation pairs, substitution | non-polynomial functions, spoken x-ranges/zoom, trigonometry, numerical methods |
 | AI service | `services/ai` (Python + SymPy) — calculus, cubics, pairs, and an intent second opinion; started by the launcher, proxied same-origin, loopback only (ADR-018/020) | not bundled into an installer yet; no ASR/TTS/LLM in it |
 | Avatar | stylised 2D/SVG figure; browser speech output and talk-pose mouth animation | no 3D model or measured audio-envelope lip-sync; no bundled offline TTS |
@@ -112,10 +121,11 @@ Shell: installable PWA, offline app shell, bundled OFL Bengali font.
   on the wire, but "teacher" means "has the token, or is on this machine" — not a signed-in person.
 - A command deleted in the editor on one device is not deleted in the file, so it reappears on the next pull
   from another device. Deletions need tombstones and a compaction story before they can replicate.
-- The microphone path needs the browser speech service, i.e. network; typing is fully offline.
+- The browser recognition path may need the browser speech service/network; no offline ASR model ships, so typing is the reliable offline path.
 - A **portable** share link (no launcher running) still cannot be recalled once copied — the panel says so.
-  With the launcher running the link is a revocable session, but the registry lives in memory, so restarting
-  the launcher ends every share; there is no per-student identity, so a link is a capability for the class,
+  With the launcher running the link is a revocable session persisted beside the classroom database.
+  Restarting ends open streams and invalidates tickets; an unexpired share can be rejoined from its link.
+  There is no per-student identity, so a link is a capability for the class,
   not for a named person.
 
 ## Architecture decisions

@@ -11,7 +11,7 @@ on the same machine receives the board through `BroadcastChannel`; sessions pers
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 459 unit tests, 32 files (engine, intent, maths, board, sync, replay)
+npm test         # 460 unit tests, 32 files (engine, intent, maths, board, sync, replay)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -103,7 +103,7 @@ cannot diverge silently.
 npm test
 ```
 
-459 tests in 32 files:
+460 tests in 32 files:
 
 | File | Tests | Covers |
 |---|---|---|

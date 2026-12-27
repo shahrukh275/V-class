@@ -299,9 +299,13 @@ Defects found and fixed while verifying:
 - **A refused publish was invisible when the panel was closed by scroll** — the panel now prints the
   launcher's reason (`relay refused the class (401) …`) instead of only freezing.
 
-Not verified in this milestone, and not claimed: accounts or per-student identity, revocation surviving a
-launcher restart (the registry is in memory), a cross-origin student page using the ticket cookie, an audit
-log of joins, and any WebRTC media path.
+Not verified in this milestone, and not claimed: accounts or per-student identity, a cross-origin student
+page using the ticket cookie, an audit log of joins, and any WebRTC media path.
+
+**Current implementation note:** share definitions now persist in a mode-0600 JSON sidecar beside the
+classroom database. A launcher restart closes active streams and invalidates their tickets; an unexpired
+original share link can obtain a fresh ticket and rejoin. See ADR-025 for the persistence and recovery
+details.
 
 ## Milestone 17 — install it on a laptop or desktop
 

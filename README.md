@@ -23,7 +23,8 @@ every student in the room.
 
 It is genuinely usable software, with honest edges: no accounts, no self-hosted ASR, no bundled offline TTS, no
 measured audio-envelope lip-sync, no video transport, at most two unknowns and only linear pairs in the maths engine, and a share link
-that cannot be revoked once copied. Each is listed with its plan in [`PROJECT_STATUS.md`](PROJECT_STATUS.md) and
+that cannot be revoked once copied. Launcher share definitions persist across restarts, while active streams
+and browser tickets do not. Each is listed with its plan in [`PROJECT_STATUS.md`](PROJECT_STATUS.md) and
 `apps/web/README.md`. Do not treat the documents as evidence that a missing feature works.
 
 ## Install it on your laptop or desktop
@@ -80,7 +81,7 @@ voice layer that does not exist yet. The same report appears in the teacher side
 cd apps/web
 npm install
 npm run dev      # http://localhost:12000  — teacher view
-npm test         # 459 tests
+npm test         # 460 tests
 npm run build    # production build + offline shell
 ```
 
@@ -94,7 +95,8 @@ npm start        # serves it on the LAN and prints a teacher token
 
 Students on the same Wi-Fi open the address it prints (`http://192.168.x.x:7777/`) and watch the live
 board on their own phones — the teacher's window publishes to the relay with the printed token, students
-only read. Nothing leaves the room.
+only read. Board traffic stays on the LAN. If the teacher enables browser speech recognition, that browser
+may send microphone audio to its own speech provider; V-Class does not store microphone audio.
 
 Open the teacher view, press **শুরু / Start**, then type (or speak) into the box:
 

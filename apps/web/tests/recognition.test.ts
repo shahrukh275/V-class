@@ -36,7 +36,11 @@ describe('free browser recognition controller', () => {
     expect(Recognition.last?.start).toHaveBeenCalledOnce();
 
     Recognition.last?.onresult?.({
-      results: [[{ transcript: 'দুই এক্স সমান দশ', confidence: 0.91 }]],
+      results: [
+        Object.assign([{ transcript: 'interim' }], { isFinal: false }),
+        Object.assign([{ transcript: 'দুই এক্স সমান দশ', confidence: 0.91 }], { isFinal: true }),
+      ],
+      resultIndex: 0,
     });
     expect(received).toHaveBeenCalledWith({
       transcript: 'দুই এক্স সমান দশ',
@@ -46,5 +50,29 @@ describe('free browser recognition controller', () => {
 
     controller.stop();
     expect(Recognition.last?.stop).toHaveBeenCalledOnce();
+  });
+
+  it('surfaces browser recognition errors', () => {
+    class Recognition {
+      static last: Recognition | null = null;
+      lang = '';
+      continuous = false;
+      interimResults = false;
+      onresult: ((event: unknown) => void) | null = null;
+      onend: (() => void) | null = null;
+      onerror: ((event: unknown) => void) | null = null;
+      start = vi.fn();
+      stop = vi.fn();
+      constructor() {
+        Recognition.last = this;
+      }
+    }
+    const failed = vi.fn();
+    const controller = createRecognitionController(() => {}, {
+      SpeechRecognition: Recognition as never,
+    }, failed);
+    controller.start('en-US');
+    Recognition.last?.onerror?.({ error: 'network' });
+    expect(failed).toHaveBeenCalledWith({ code: 'network' });
   });
 });

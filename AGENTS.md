@@ -30,7 +30,7 @@ sees in sync.
   version rules. The book lives in this browser for now.
 - **Relay lease** (`relay.mjs`, `relay.ts`): one publisher per room via `x-vclass-publisher` + a 10-second
   TTL; a second window gets 409, stops publishing, and the teacher sees why in the activity list.
-- **Verified**: 459 web tests in 32 files, 87 launcher tests (`node --test tests/*.test.mjs`), 29 Pytest
+- **Verified**: 460 web tests in 32 files, 89 launcher tests (`node --test tests/*.test.mjs`), 29 Pytest
   cases (`services/ai`) and 31 Rust tests (`cargo test`); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
@@ -158,8 +158,8 @@ npm run build    # production build + sw.js/manifest offline shell
   no-store` on the server does not help: `caches.match()` ignores HTTP headers.
 - **The classroom stream is a credential, not a room name.** `attachRelay` now refuses every viewer unless it is
   given `authorizeViewer` (`requireViewerAuth` defaults to true). Any new transport that serves board content
-  must pass the share check too; a test pins the deny-by-default path. The share registry is in memory, so a
-  launcher restart ends every share — say so in the UI rather than letting students see "reconnecting".
+  must pass the share check too; a test pins the deny-by-default path. Share definitions persist beside the
+  classroom DB; restart closes active streams and rotates the ticket secret, but an unexpired link can rejoin.
 - **A share id and its room are independent randoms.** The student link carries the room in the query and the
   id in the fragment, because Referer headers, proxy logs and browser history remember query strings. Do not
   "simplify" this by deriving one from the other: a test asserts the query never contains the id.

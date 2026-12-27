@@ -11,6 +11,15 @@
 
 ## Unreleased
 
+### Added
+- **Browser speech bridge**: when a host exposes Web Speech Recognition, final Bengali/English transcripts
+  now enter the classroom command path. It may use the browser provider/network; no offline ASR model ships.
+- **Browser speech output**: teacher explanations use `speechSynthesis` when available, with a pose-driven
+  2D mouth animation. No offline voice model or waveform-synchronized lip-sync is bundled.
+- **Share recovery across launcher restarts**: session definitions are stored in a mode-restricted JSON
+  sidecar next to the classroom database. Active streams and old tickets still expire on restart; unexpired
+  links can issue a fresh ticket.
+
 ### Fixed
 - **v0.1.0 crashed on launch on a real Windows machine**: `readiness.mjs` was imported by the shell but
   not copied into the installer. It is packaged now, and a test reads the entry points' imports and

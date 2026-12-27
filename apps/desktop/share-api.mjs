@@ -7,11 +7,13 @@
  * and the stream is only served to a caller holding a signed ticket for that room. Revoking ends the
  * teacher's link and closes the viewers already watching.
  *
- * Everything is in memory and dies with the process: a classroom is a lesson, not an account, and a
- * restart invalidating every ticket is the safe default for an offline desktop app.
- * Nothing here needs the internet.
+ * The launcher may persist share definitions beside the classroom database; per-process tickets and
+ * password-attempt counters remain memory-only. Restart invalidates old tickets but lets an unexpired
+ * link issue a fresh one. Nothing here needs the internet.
  */
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { cookieValue, cookie, json, mayWrite, peerKey, readBody } from './http-guards.mjs';
 
 const MAX_BODY = 8 * 1024;
@@ -46,12 +48,79 @@ export function createShareApi({
   now = () => Date.now(),
   ticketTtlMs = TICKET_TTL,
   maxShares = MAX_SHARES,
+  storageFile = null,
 } = {}) {
   if (!token) throw new Error('the share service needs the launcher token');
   // per-run secret: a restart invalidates every ticket, which is the safe default offline
   const secret = randomBytes(32);
   const shares = new Map();
   const attempts = new Map();
+  let persistQueue = Promise.resolve();
+
+  const ready = (async () => {
+    if (!storageFile) return;
+    let raw;
+    try {
+      raw = await readFile(storageFile, 'utf8');
+    } catch (error) {
+      if (error.code === 'ENOENT') return;
+      throw new Error(`could not read saved share sessions: ${error.message}`);
+    }
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      throw new Error('saved share sessions are not valid JSON; no sessions were changed');
+    }
+    if (data?.schema !== 1 || !Array.isArray(data.shares)) {
+      throw new Error('saved share sessions have an unsupported format; no sessions were changed');
+    }
+    for (const share of data.shares) {
+      const valid =
+        share &&
+        /^[a-f0-9]{16}$/.test(share.id) &&
+        /^s_[a-f0-9]{16}$/.test(share.room) &&
+        MODES.has(share.mode) &&
+        typeof share.title === 'string' &&
+        Number.isFinite(share.createdAt) &&
+        (share.expiresAt === null || Number.isFinite(share.expiresAt)) &&
+        (share.revokedAt === null || Number.isFinite(share.revokedAt)) &&
+        (share.salt === null || /^[a-f0-9]{32}$/.test(share.salt)) &&
+        (share.passwordHash === null || /^[a-f0-9]{64}$/.test(share.passwordHash)) &&
+        (share.mode !== 'password' || (share.salt && share.passwordHash));
+      if (!valid || shares.has(share.id) || [...shares.values()].some((item) => item.room === share.room)) {
+        throw new Error('saved share sessions contain an invalid or duplicate entry; no sessions were changed');
+      }
+      shares.set(share.id, {
+        id: share.id,
+        room: share.room,
+        mode: share.mode,
+        title: share.title.slice(0, 80),
+        createdAt: share.createdAt,
+        expiresAt: share.expiresAt,
+        revokedAt: share.revokedAt,
+        salt: share.salt,
+        passwordHash: share.passwordHash,
+      });
+    }
+  })();
+
+  const persist = () => {
+    if (!storageFile) return Promise.resolve();
+    persistQueue = persistQueue.catch(() => {}).then(async () => {
+      const snapshot = JSON.stringify({ schema: 1, shares: [...shares.values()] });
+      const temp = `${storageFile}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
+      await mkdir(dirname(storageFile), { recursive: true });
+      try {
+        await writeFile(temp, snapshot, { encoding: 'utf8', mode: 0o600 });
+        await rename(temp, storageFile);
+      } catch (error) {
+        await unlink(temp).catch(() => {});
+        throw new Error(`could not save share sessions: ${error.message}`);
+      }
+    });
+    return persistQueue;
+  };
 
   const mint = (shareId, exp) => {
     const sig = createHmac('sha256', secret).update(`${shareId}.${exp}`).digest('hex').slice(0, 32);
@@ -119,6 +188,7 @@ export function createShareApi({
 
   /** Returns true when the request belonged to this module. */
   async function handle(req, res) {
+    await ready;
     const url = new URL(req.url ?? '/', 'http://launcher');
     if (!url.pathname.startsWith('/api/share')) return false;
     if (req.method === 'OPTIONS') {
@@ -180,6 +250,13 @@ export function createShareApi({
         };
         if (mode === 'password') share.passwordHash = hashPassword(password, share.salt);
         shares.set(id, share);
+        try {
+          await persist();
+        } catch (error) {
+          shares.delete(id);
+          json(res, 500, { error: error.message });
+          return true;
+        }
         json(res, 201, { share: describe(share) });
         return true;
       }
@@ -208,7 +285,15 @@ export function createShareApi({
         json(res, 404, { error: 'unknown share link' });
         return true;
       }
+      const previousRevokedAt = share.revokedAt;
       share.revokedAt = share.revokedAt ?? now();
+      try {
+        await persist();
+      } catch (error) {
+        share.revokedAt = previousRevokedAt;
+        json(res, 500, { error: error.message });
+        return true;
+      }
       const closed = closeRoom(share.room);
       json(res, 200, { ok: true, revoked: true, closed });
       return true;
@@ -288,5 +373,5 @@ export function createShareApi({
     return true;
   }
 
-  return { handle, authorizeViewer, shares, openTicket, describe };
+  return { handle, authorizeViewer, shares, openTicket, describe, ready };
 }

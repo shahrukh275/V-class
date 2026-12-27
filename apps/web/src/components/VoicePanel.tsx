@@ -8,19 +8,39 @@ import { createRecognitionController } from '../engine/recognition';
  *
  * Pressing start asks the browser for the microphone, feeds 20 ms blocks to the detector and shows what the
  * detector knows: the room's level, whether the teacher is speaking, and how many utterances were heard.
- * It never shows words, because no recogniser is bundled yet — the panel says that in the same breath as
- * it shows the level, so nobody mistakes a working meter for a working transcriber.
+ * The host browser's speech API may provide transcripts; model-free VAD only reports speech activity.
  */
-export function VoicePanel({ onUtterance }: { onUtterance?: (text: string) => void } = {}) {
+export function VoicePanel({
+  onUtterance,
+  recognitionLang = 'bn-BD',
+}: {
+  onUtterance?: (text: string) => void;
+  recognitionLang?: 'bn-BD' | 'en-US';
+} = {}) {
   const [state, setState] = useState<ListenState>(EMPTY_LISTEN);
   const [error, setError] = useState<string | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const contextRef = useRef<AudioContext | null>(null);
   const timerRef = useRef<number | null>(null);
   const listenerRef = useRef<Listener | null>(null);
-  const recognitionRef = useRef(createRecognitionController((result) => {
-    if (result.isFinal) onUtterance?.(result.transcript);
-  }));
+  const onUtteranceRef = useRef(onUtterance);
+  onUtteranceRef.current = onUtterance;
+  const recognitionRef = useRef<ReturnType<typeof createRecognitionController> | null>(null);
+  if (!recognitionRef.current) {
+    recognitionRef.current = createRecognitionController(
+      (result) => {
+        if (result.isFinal) onUtteranceRef.current?.(result.transcript);
+      },
+      undefined,
+      (issue) => {
+        setError(
+          issue.code === 'not-allowed'
+            ? 'মাইকের অনুমতি মেলেনি · browser speech permission was refused. টাইপ করে কমান্ড দিন · type instead.'
+            : `কথা চেনা বন্ধ (${issue.code}) · speech recognition stopped. টাইপ করুন বা আবার চেষ্টা করুন · type or retry.`,
+        );
+      },
+    );
+  }
 
   const stop = () => {
     if (timerRef.current !== null) window.clearInterval(timerRef.current);
@@ -31,7 +51,7 @@ export function VoicePanel({ onUtterance }: { onUtterance?: (text: string) => vo
     contextRef.current = null;
     listenerRef.current?.stop();
     listenerRef.current = null;
-    recognitionRef.current.stop();
+    recognitionRef.current?.stop();
     setState(EMPTY_LISTEN);
   };
 
@@ -61,9 +81,9 @@ export function VoicePanel({ onUtterance }: { onUtterance?: (text: string) => vo
       listenerRef.current = listener;
       listener.start();
       timerRef.current = window.setInterval(() => listener.tick(), frameMs);
-      if (!recognitionRef.current.start(document.documentElement.lang === 'en' ? 'en-US' : 'bn-BD')) {
+      if (!recognitionRef.current?.start(recognitionLang)) {
         setError(
-          document.documentElement.lang === 'en'
+          recognitionLang === 'en-US'
             ? 'No browser recogniser is available. The microphone meter and typing controls still work.'
             : 'ব্রাউজারে recognizer নেই। মাইকের meter এবং typing control চালু থাকবে।',
         );
@@ -83,8 +103,9 @@ export function VoicePanel({ onUtterance }: { onUtterance?: (text: string) => vo
       <h3>মাইক শোনা · listening</h3>
       <p>
         <small>
-          এই প্যানেল শুধু শোনে — কথাকে লেখায় বদলাতে এখনো কোনো মডেল ইনস্টল করা নেই, তাই কোনো কমান্ড তৈরি হবে
-          না। · This panel only listens. No recogniser is installed, so nothing is written on the board from it.
+          ব্রাউজারের speech recognition থাকলে ব্যবহার হবে; এটি provider-এ audio পাঠাতে পারে। V-Class audio রাখে
+          না, offline model নেই। · Browser recognition may send audio to its provider; V-Class does not store it.
+          No offline model ships, and the level meter alone never creates a command.
         </small>
       </p>
       {error && <p className="voice-error">{error}</p>}

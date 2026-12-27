@@ -1,5 +1,9 @@
 # Repository audit — V-Class, December 2026
 
+> **Historical audit note:** findings below describe the commit named in each section. Later changes add
+> optional browser speech recognition/output and persisted launcher share definitions; these still do not
+> provide bundled offline models, 3D/avatar identity, or remote audio/video.
+
 > **Counts in this file are from the commit it audited and are kept as a record, not as current status.**
 > The suites have grown since: as of `main` after ADR-037 the numbers are web 436 in 27 files, launcher 82,
 > Rust 31, Python 29. `PROJECT_STATUS.md` is the current summary.
