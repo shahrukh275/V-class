@@ -17,6 +17,10 @@ jobs:
         working-directory: apps/web
     steps:
       - uses: actions/checkout@v4
+        with:
+          # fetch branch refs instead of a bare commit sha: a sha fetch needs server-side support
+          # that this repository's runner does not have (observed: "couldn't find remote ref <sha>")
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -36,6 +40,10 @@ jobs:
         working-directory: apps/desktop
     steps:
       - uses: actions/checkout@v4
+        with:
+          # fetch branch refs instead of a bare commit sha: a sha fetch needs server-side support
+          # that this repository's runner does not have (observed: "couldn't find remote ref <sha>")
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -47,6 +55,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # fetch branch refs instead of a bare commit sha: a sha fetch needs server-side support
+          # that this repository's runner does not have (observed: "couldn't find remote ref <sha>")
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -58,5 +70,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # fetch branch refs instead of a bare commit sha: a sha fetch needs server-side support
+          # that this repository's runner does not have (observed: "couldn't find remote ref <sha>")
+          fetch-depth: 0
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo test --release
