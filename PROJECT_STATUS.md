@@ -454,7 +454,7 @@ the classroom server prints, every crash (with stack), and a BOOT line with vers
 Crash and exit dialogs now name the log file, and the Class menu has "Show today's log file". A logger
 that cannot write never throws.
 
-Tests: desktop **85** (73 + 4 packaging + 4 run-log + 4 readiness were already counted). Version bumped
+Tests: desktop **81** (73 + 4 packaging + 4 run-log). Version bumped
 to **0.1.1**, so the fixed installer is a new release rather than a silent replacement of a broken one.
 
 ## Next task
