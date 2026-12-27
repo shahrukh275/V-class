@@ -21,7 +21,7 @@ interface Props {
  * and every joint come from human proportions, so a 720-unit board and a projector both get a person
  * rather than a doll.
  */
-const AVATAR_H = BOARD_HEIGHT;
+const AVATAR_H = BOARD_HEIGHT * 0.8;
 const FIGURE = teacherFigure(AVATAR_H, AVATAR_H);
 
 export function AvatarLayer({ avatar, scale, interactive, selected, onDragStart, onDrag, onDragEnd, onSelect }: Props) {

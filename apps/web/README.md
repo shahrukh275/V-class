@@ -11,7 +11,7 @@ on the same machine receives the board through `BroadcastChannel`; sessions pers
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 477 unit tests, 34 files (engine, intent, maths, board, sync, replay, lipsync)
+npm test         # 485 unit tests, 35 files (engine, intent, maths, board, sync, replay, lipsync, rig3d)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -71,7 +71,9 @@ Read this before trusting a demo.
    it is written). No graphs, inequalities, or three-unknown systems. SymPy parity arrives with the
    Python bridge; today's UI says so in the maths panel.
 7. **Only the stylised avatar tier (B) exists.** Photo-derived likeness and MetaHuman tiers are
-   licensing-gated (`docs/03-architecture/avatar-engine.md`).
+   licensing-gated (`docs/03-architecture/avatar-engine.md`). A low-poly 3D figure is the default where
+   WebGL2 exists (ADR-043, `src/avatar3d/`, Three.js as a lazy chunk) but it is not photoreal, and it was
+   watched only in this container's Chromium — not on Windows/macOS or student devices.
 
 ## Architecture in one screen
 
@@ -104,13 +106,19 @@ cannot diverge silently.
 - **No silent failure.** An unexpected render error shows a readable message (`ErrorBoundary`) rather
   than an empty window.
 
+## Dependency advisories
+
+`npm audit --omit=dev` reports one low advisory (KaTeX 0.16.x, prototype-pollution bypass of `trust`); the
+fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full `npm audit` are dev-only
+(vite/esbuild/vitest/tinypool) and do not ship in `dist/`.
+
 ## Tests
 
 ```bash
 npm test
 ```
 
-477 tests in 34 files:
+485 tests in 35 files:
 
 | File | Tests | Covers |
 |---|---|---|
@@ -128,6 +136,7 @@ npm test
 | `relay.test.ts` | 12 | relay publish/subscribe against a real socket |
 | `desktop-launcher.test.ts` | 7 | the launcher: MIME types, path escape, method guard, headers |
 | `lipsync.test.ts` | 5 | RMS → mouth openness, attack vs release, clamping, store subscribe/reset |
+| `rig3d.test.ts` | 8 | 3D pose: yaw/turn, mouth clamp, blink window, opposite legs, write arm, hostile input |
 
 Unit tests do not cover audio, rendering, or the two-window link; those were verified by hand — see
 `docs/06-delivery/mvp-verification.md`.

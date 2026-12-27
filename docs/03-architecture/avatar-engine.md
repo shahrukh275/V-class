@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Date | 2026-12-26 |
-| Status | Design + tier analysis. **Nothing built. No model benchmarked.** |
+| Status | Design + tier analysis. **Tier B procedural 3D exists** (`apps/web/src/avatar3d`, ADR-043): low-poly, not photoreal, no model benchmarked. |
 | Core decision | MVP ships **Tier B: stylized 3D avatar, rendered in the browser**. Photoreal tiers are gated. See ADR-002. |
 
 ---

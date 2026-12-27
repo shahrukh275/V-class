@@ -14,9 +14,10 @@ Real limits of the code in this repository today, not roadmap wishes.
    the LAN (see item 5). No self-hosted or bundled Bengali TTS model ships. The avatar's mouth does follow
    the relayed voice by an energy envelope (ADR-042: 16 kHz RMS → smoothed openness), but there are no
    phoneme visemes and no measured audio-envelope accuracy on real devices.
-3. **The avatar is a stylised 2D SVG human**, not a photorealistic model (ADR-026). It has a face with eyes,
-   brows, nose and mouth, ears, hair and hands, stands as tall as the board and is drawn from human
-   proportions (ADR-036). It is still a drawing: no photoreal likeness, no scanned teacher, no 3D.
+3. **The avatar is a stylised human**, not a photorealistic model (ADR-026). The default is a 2D SVG figure
+   with human proportions and a face (ADR-036); a low-poly 3D figure (ADR-043, Three.js, lazy chunk) replaces
+   it by default where WebGL2 exists, and is not photoreal either. Neither is a scanned teacher or a likeness.
+   The 3D figure has been watched in Chromium here, not on Windows/macOS or student devices.
 4. **No accounts.** "Teacher only" is enforced by the interface, the loopback rule and the publish token,
    not by a signed-in person. A share link is a capability for a class, not for a named student.
 5. **Sharing is SSE: board + real-teacher audio only.** The same LAN relay that carries the board now also

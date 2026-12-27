@@ -63,7 +63,7 @@ describe('acceptance Test C — avatar movement', () => {
     expect(c.avatarView().x).toBeCloseTo(BOARD_WIDTH / 2 - 90, 0);
     c.dragAvatarTo(-9999, 99999);
     expect(c.avatarView().x).toBeGreaterThanOrEqual(60);
-    expect(c.avatarView().y).toBeLessThanOrEqual(720 - 40);
+    expect(c.avatarView().y).toBeLessThanOrEqual(720);
   });
 });
 

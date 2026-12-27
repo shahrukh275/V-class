@@ -27,6 +27,11 @@
 - **The mouth follows the real voice**: `engine/lipsync.ts` maps each frame's RMS to a smoothed mouth
   openness (attack faster than release); the teacher's microphone and the student's decoded frames push it,
   so the silent figure mimes the teacher the student hears. A CSS blink replaces the old canned mouth loop.
+- **A free 3D teacher, on by default where WebGL2 exists** (ADR-043): `engine/rig3d.ts` is a pure ten-joint rig and
+  `avatar3d/scene3d.ts` builds a low-poly humanoid from Three.js primitives — no downloaded mesh or character
+  licence. Three.js loads lazily behind the teacher's `3D avatar` toggle (opt-out); without WebGL2, or if the context
+  is lost, the SVG figure stays. The avatar stands on the board's floor at 80% of its height, so the head is
+  no longer clipped. 30 fps, DPR ≤ 2, no shadows, paused when hidden, disposed on unmount.
 - **Audio is bounded**: `/api/classroom/<room>/audio` refuses an oversized frame with `413` and a flooding
   publisher with `429` before parsing, so one token holder cannot amplify arbitrary data to every student.
 - **Align and distribute a selection**: with two or more board objects selected, line them up on the left,

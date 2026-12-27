@@ -39,7 +39,10 @@ sees in sync.
 - **Bounded audio fan-out** (ADR-042): `/audio` refuses a frame over 24 000 base64 chars with 413 and a
   publisher over 40 frames/second with 429, before parsing — one POST fans out to every student, so an
   unbounded sender would be an amplifier.
-- **Verified**: 477 web tests in 34 files, 94 launcher tests (`node --test tests/*.test.mjs`), 29 Pytest
+- **3D avatar** (ADR-043; on by default where WebGL2 exists): `avatar3d/scene3d.ts` builds a low-poly humanoid from Three.js primitives
+  (no mesh download; MIT only) driven by the pure `engine/rig3d.ts` rig. Three.js is a lazy chunk behind the
+  teacher's `3D avatar` toggle; a missing WebGL2 context or a context loss falls back to the SVG figure.
+- **Verified**: 485 web tests in 35 files, 94 launcher tests (`node --test tests/*.test.mjs`), 29 Pytest
   cases (`services/ai`) and 31 Rust tests (`cargo test`); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
@@ -52,7 +55,8 @@ sees in sync.
 - **Honest gaps in `apps/web`**: classes reach a second device only through the LAN relay (same-browser
   windows also share a `BroadcastChannel`), teacher authority is a UI boundary (no auth), the microphone uses the
   browser Speech API (not self-hosted), the virtual teacher stays silent and lip-syncs only by energy
-  envelope (no phoneme visemes) while
+  envelope (no phoneme visemes), the 3D figure is a low-poly beta (watched only in this container's Chromium)
+  that is not photoreal, while
   students hear the real teacher only over the LAN relay (no WebRTC, no video, no student audio),
   students on the same
   machine sync through `BroadcastChannel` (elsewhere only through the LAN relay), the offline maths engine
@@ -66,7 +70,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 477 tests: engine, intent, maths (incl. two-unknown pairs), board, replay, share, relay, lipsync, launcher, session store
+npm test         # vitest — 485 tests: engine, intent, maths (incl. two-unknown pairs), board, replay, share, relay, lipsync, rig3d, launcher, session store
 npm run build    # production build + sw.js/manifest offline shell
 ```
 
@@ -75,6 +79,9 @@ npm run build    # production build + sw.js/manifest offline shell
   forever).
 - Any new board write goes through `Board.add/update/eraseIds` so undo, labels, and the sliding
   surface keep working. Never compute a `y` by hand.
+- The avatar box is **80% of `BOARD_HEIGHT`**, anchored at `y = BOARD_HEIGHT` (feet on the floor). At
+  100% the head leaves the board whenever the avatar stands above the floor; the 3D canvas is wider than
+  the box (260%) so a raised writing arm is not clipped. ADR-036 has the amendment.
 - Maths: `parseEquation` → polynomial → `solver.ts`. Deterministic only; the solver never guesses.
   "solve it" resolves against `Classroom.problem` (the teacher's own statement), not the last
   equation-shaped object — an answer line has two `=` signs.
@@ -187,6 +194,10 @@ npm run build    # production build + sw.js/manifest offline shell
 - **A browser measurement from a hidden tab is a lie.** Chrome clamps timers in background tabs to ~1 s, so a
   poll-based latency figure read 658–995 ms for work that takes 5–21 ms. Activate the tab
   (`Target.activateTarget`) and poll with microtasks, or record the moment from a `MutationObserver`.
+- **The 3D avatar is a lazy chunk with a fallback.** `scene3d` is imported on demand; keep Three.js out of the
+  main bundle. It is on by default but only watched in this container's Chromium — verify on Windows/macOS and
+  low-end GPUs before removing the SVG fallback, and a failed or lost WebGL context must call `onFail` so
+  `Stage` falls back to `AvatarLayer` instead of blanking the teacher.
 - **The resume slot is per classroom file, not per room.** `__resume` is one row in the SQLite file, so every
   window — and every new room — opens the same restored class. A "clean" measurement needs a fresh `--data`
   file, not just a new room name.

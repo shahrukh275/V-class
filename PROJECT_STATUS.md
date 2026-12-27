@@ -9,8 +9,21 @@ Neither is an offline model or verified in packaged Electron. Launcher share def
 classroom database; restarting still closes active streams and invalidates their tickets, but valid links can
 rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 477 web tests in 34 files, 94 launcher tests and 31 Rust
+Latest local verification after these changes: 485 web tests in 35 files, 94 launcher tests and 31 Rust
 tests pass; Python tests were not run in this environment.
+
+## Milestone 33 — a free 3D teacher (2026-12-27)
+
+`engine/rig3d.ts` is a pure ten-joint rig (`poseAt`, `blinkAt`) tested without a display; `avatar3d/scene3d.ts`
+builds a low-poly humanoid from Three.js primitives — no mesh, texture or character licence, MIT dependency
+only — and animates walk, write, erase, point, talk, turn, blink and the mouth from the same classroom state.
+Three.js is a **lazy** chunk (538 kB / 134 kB gzip) behind the teacher's `3D avatar` toggle, persisted in
+`localStorage`; WebGL2 absence, scene failure or context loss falls back to the SVG figure. The loop is capped
+at 30 fps, DPR at 2, has no shadows, pauses in a hidden tab and disposes all GPU resources on unmount. The
+renderer was watched in this container's Chromium (head, face, torso, hands, marker, shadow, writing pose), so
+it is on by default; Windows/macOS, low-end GPUs and student devices are still unverified (ADR-043). The avatar
+box is 80% of the board height and stands on its floor, so the head is no longer clipped (ADR-036 amendment).
+485 web tests in 35 files; 94 launcher tests.
 
 ## Milestone 32 — the mouth follows the real voice (2026-12-27)
 
@@ -121,7 +134,7 @@ Shell: installable PWA, offline app shell, bundled OFL Bengali font.
 | Sharing | launcher share sessions: independent room, scrypt password, expiry, revocable, ticket-gated stream; definitions persist beside the classroom DB | no accounts or per-student identity; restart ends streams and invalidates tickets but existing links can rejoin; cross-origin student pages cannot use the ticket cookie; portable payload links remain unrevocable |
 | Maths | offline engine: single unknown of any letter, linear/quadratic solving, factoring, statistics, exact polynomial plots to degree 6; with the optional AI service: cubics, calculus, equation pairs, substitution | non-polynomial functions, spoken x-ranges/zoom, trigonometry, numerical methods |
 | AI service | `services/ai` (Python + SymPy) — calculus, cubics, pairs, and an intent second opinion; started by the launcher, proxied same-origin, loopback only (ADR-018/020) | not bundled into an installer yet; no ASR/TTS/LLM in it |
-| Avatar | stylised 2D/SVG figure; energy-envelope lip-sync to the relayed voice (ADR-042); CSS blink | no 3D model, no phoneme visemes, no on-device measurement; no bundled offline TTS |
+| Avatar | low-poly procedural 3D figure by default where WebGL2 exists (ADR-043); SVG fallback and toggle; energy-envelope lip-sync to the relayed voice (ADR-042); CSS blink | the 3D figure is not photoreal and was watched only in Chromium here; no glTF rig, no phoneme visemes, no on-device measurement; no bundled offline TTS |
 | Accounts / roles | none | teacher-only control is a UI boundary, not a security boundary |
 | Custom commands | registry, editor, packs, book in the classroom file (schema 2) with a two-way version merge, 48 + 10 web and 10 Rust tests | deletions are not replicated between devices (no tombstones); no multi-step macros; no partial-prefix matching |
 | One writer per room | publisher lease (`x-vclass-publisher`, 10 s), a second window gets `409` and a visible warning | the lease trusts the id a client sends: it protects cooperating pages, not an attacker — the token is the authority boundary |
@@ -640,7 +653,7 @@ than trust in earlier status reports. This is that audit, section by section, at
 | ৪ | Choosing a subject, making a class | Subject/level/chapter fields and a lesson library; no country/board/department picker. |
 | ৫ | Teacher-controlled AI teacher | Typed commands work; voice does not run inside Electron. Writing state machine (idle/writing/paused/completed) exists in `writing.ts`. |
 | ৬ | Custom command registry | Exists: add/edit/enable/delete with Bengali+English aliases, versioned, stored in SQLite with history. |
-| ৭ | Avatar and teacher view | 2D SVG avatar, drag and move commands, writing gesture, gaze. No 3D, no lip-sync. |
+| ৭ | Avatar and teacher view | Low-poly 3D figure by default where WebGL2 exists (ADR-043), with drag, writing gesture, gaze and lip-sync to the real voice; SVG fallback. No photoreal model. |
 | ৮ | Teacher view / student view | Two views; student view is read-only over a token-guarded LAN link. |
 | ৯ | Whiteboard | Text, Bengali, equations (KaTeX), shapes, plots; move, resize, rotate, ink, highlight, copy/paste, undo/redo, save, replay. No PDF import, no image upload. |
 | ১০ | Subject tools | None beyond maths and plots; no chemistry/biology/engineering modules. |

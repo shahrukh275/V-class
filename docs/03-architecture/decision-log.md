@@ -614,6 +614,12 @@ likeness is claimed or possible without a 3D pipeline (ADR-026 stands).
 **Tests.** Five cases pin the canon: 7.5 heads, joint order head→foot, feet on the floor, shoulders wider
 than waist, and identical proportions at double the height.
 
+**Amended 2026-12-27.** The avatar box is **80% of `BOARD_HEIGHT`**, anchored on the floor (`y = BOARD_HEIGHT`)
+and 36% as wide. At 100% the head left the board whenever the avatar stood anywhere above the floor — the
+default `y = 560` produced a headless torso, and pointing at a high object clipped it further. The 80% box keeps
+the head visible, leaves headroom above it, and still reads as a teacher standing at the board. Pointing now
+keeps the feet on the floor instead of pinning them to the target's bottom.
+
 ## ADR-037 — Turning by hand, as one gesture
 
 **Context.** Turning a formula was three buttons (±15°, 90°) or the bracket keys. A teacher standing at a
@@ -770,3 +776,39 @@ phoneme visemes, 3D, and per-student audio mixing.
 **Rejected.** A TTS-driven viseme track (it would put a synthetic voice back in the class, against ADR-041);
 driving the mouth from a random timer (that was the defect); Opus now (adds a codec path before the LAN PCM
 path has a real two-device test).
+
+## ADR-043 — A procedural 3D avatar, not a downloaded human
+
+**Context.** The product goal is a teacher a student cannot tell is virtual. The 2D SVG figure is honest but
+flat. Tier B in `avatar-engine.md` is a stylised 3D human built in Three.js; Tier C/D (neural heads,
+MetaHuman pixel streaming) need paid GPUs or non-commercial weights. The owner will not buy cloud capacity,
+so the 3D step must run in the student's browser with free software and no asset fees.
+
+**Decision.**
+
+1. **Procedural geometry, no mesh download.** `avatar3d/scene3d.ts` builds a low-poly humanoid from Three.js
+   primitives (boxes, cylinders, spheres) and a ten-joint group hierarchy. No glTF, texture or character
+   licence is involved; the only dependency is Three.js (MIT).
+2. **A pure rig, tested without WebGL.** `engine/rig3d.ts` maps `AvatarState` + mouth level + time to joint
+   rotations, body yaw, bob and blink. `poseAt` and `blinkAt` are pure and unit-tested, so behaviour is
+   verified even though the renderer needs a display.
+3. **Lazy, default on, opt-out.** `scene3d` is a dynamic import, so a browser without WebGL2 downloads none of
+   it (build: one 538 kB / 134 kB gzip chunk). The teacher's top bar has a `3D avatar` toggle persisted in
+   `localStorage` (`?avatar3d=1|0` overrides). It is on by default now that the figure has been watched in a
+   browser; `supportsWebGL2()` gates it, and scene-creation failure or `webglcontextlost` falls back to the SVG figure.
+4. **Performance bounds.** 30 fps cap, DPR capped at 2, no shadows, Lambert materials, a cached joint map and
+   no per-frame object graph rebuild beyond the pure pose; the loop pauses in a hidden tab and disposes every
+   geometry, material and renderer on unmount.
+5. **Security.** No network requests, no external assets, no eval, no model output in the render path; the
+   canvas is `role="img"` and the figure still obeys the same drag/select handlers as the SVG avatar.
+
+**Consequences.** A free stylised 3D teacher that walks, points, writes, turns, blinks and moves its mouth with
+the real teacher's voice, at zero marginal cost and with a safe fallback. It is not photoreal and has no glTF
+rig yet. The renderer was watched in this container's Chromium (head, face, torso, hands, marker, shadow and
+writing pose); it has not been watched on Windows/macOS, low-end GPUs or student devices, so those remain
+unverified and the SVG figure remains the fallback.
+
+**Rejected.** A downloaded MakeHuman/MPFB mesh now (needs Blender and asset review before it can ship);
+MetaHuman pixel streaming (paid GPU per viewer); loading Three.js in the main bundle (every classroom pays
+for an avatar it may not use); shipping default-on without any visual check (it is now watched in Chromium,
+not merely built).

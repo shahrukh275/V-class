@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { Classroom } from '../engine/classroom';
+import { avatar3DFlag, setAvatar3D, subscribeAvatar3D, supportsWebGL2 } from '../avatar3d/flag';
 import { applyProfile, fetchSystemReport } from '../system';
 import { runMath } from '../engine/math';
 import type { ActionResult } from '../engine/types';
@@ -56,6 +57,7 @@ function describeSync(report: SyncReport): string {
 
 export function TeacherView() {
   const { classroom, ai } = useClassroom();
+  const avatar3d = useSyncExternalStore(subscribeAvatar3D, avatar3DFlag);
   const book = useMemo(() => new CommandBook(), []);
   // The teacher's own commands are matched before the built-in phrases, so they are in place from the
   // first utterance — not after the panel has been opened once.
@@ -402,6 +404,14 @@ export function TeacherView() {
             aria-label="Toggle smartboard theme"
           >
             {classroom.boardTheme === 'white' ? 'সাদা বোর্ড · Whiteboard' : 'কালো বোর্ড · Blackboard'}
+          </button>
+          <button
+            className="ghost"
+            onClick={() => setAvatar3D(!avatar3d)}
+            aria-pressed={avatar3d}
+            title="Procedural 3D avatar (beta). Free, runs in this browser; falls back to 2D when WebGL2 is unavailable."
+          >
+            {avatar3d ? (supportsWebGL2() ? '3D avatar · on' : '3D avatar · no WebGL2') : '3D avatar · off'}
           </button>
           {/* a link, not window.open: when the popup is blocked the teacher's own view must survive */}
           <a className="ghost" href="?view=student" target="vclass-student" rel="noreferrer">

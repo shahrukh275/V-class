@@ -59,7 +59,7 @@ export interface AvatarView extends AvatarState {
   scale: number;
 }
 
-const AVATAR_DEFAULT: AvatarState = { x: BOARD_WIDTH - 250, y: 560, depth: 0, rotation: 0, facing: 'students', pose: 'idle' };
+const AVATAR_DEFAULT: AvatarState = { x: BOARD_WIDTH - 250, y: BOARD_HEIGHT, depth: 0, rotation: 0, facing: 'students', pose: 'idle' };
 
 /**
  * The authoritative classroom state. Both the teacher view and the student view render from this.
@@ -588,7 +588,7 @@ export class Classroom {
         if (targets.length === 0) return { ok: false, action, message: `nothing on the board matches "${action.query}"`, needsConfirmation: true };
         const target = targets[targets.length - 1];
         const beside = Math.max(40, Math.min(BOARD_WIDTH - 200, target.geometry.x - 60));
-        this.avatar = { ...this.avatar, x: beside, y: target.geometry.y + target.geometry.h + 40, facing: 'board' };
+        this.avatar = { ...this.avatar, x: beside, y: BOARD_HEIGHT, facing: 'board' };
         this.setPose('point', 2600);
         return { ok: true, action, message: `pointing at ${target.id}` };
       }
@@ -873,7 +873,7 @@ export class Classroom {
         break;
     }
     a.x = Math.min(BOARD_WIDTH - 120, Math.max(60, a.x));
-    a.y = Math.min(BOARD_HEIGHT - 40, Math.max(280, a.y));
+    a.y = Math.min(BOARD_HEIGHT, Math.max(280, a.y));
     this.avatar = a;
     this.setPose('walk', 900);
     this.emit();
@@ -888,7 +888,7 @@ export class Classroom {
     this.avatar = {
       ...this.avatar,
       x: Math.min(BOARD_WIDTH - 120, Math.max(60, x)),
-      y: Math.min(BOARD_HEIGHT - 40, Math.max(280, y)),
+      y: Math.min(BOARD_HEIGHT, Math.max(280, y)),
     };
     this.setPose('walk', 300);
     this.emit();
