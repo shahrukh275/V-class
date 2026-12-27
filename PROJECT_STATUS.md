@@ -522,6 +522,16 @@ packaged at all (wrong target path for a cargo workspace). Added: the run log an
 - Keyboard: Ctrl+C / Ctrl+V / Ctrl+D, `[` / `]` for a 15° turn, ignored while typing in a field.
 - Tests: web **418/26 files** (5 new in board.test.ts), tsc and build clean.
 
+## Milestone 26: a selection of several objects (2026-12-27)
+
+- **Shift-click selects more than one object** (ADR-034), and the row under the stage acts on the whole
+  selection: turn ±15°/90°, text size 14–96 px, copy, five inks, highlight toggle, with a count.
+- `Board.updateMany` puts a multi-object change behind **one** undo snapshot, so one press takes the
+  gesture back. An empty selection changes nothing and pushes no history.
+- Documentation drift fixed: `KNOWN_LIMITATIONS.md` items 7, 12 and 13 no longer describe a board without
+  rotation/copy/colour or a board that paints every object; `ARCHITECTURE.md` names ADR-034.
+- Tests: web **423/26 files** (5 new), tsc and build clean.
+
 ## Next task
 
 Milestone 18 — the virtual teacher speaks. Every classroom behaviour exists except the voice: the figure

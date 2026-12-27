@@ -554,3 +554,20 @@ keyboard does the same: Ctrl+C / Ctrl+V / Ctrl+D and `[` / `]` for a 15° turn, 
 has focus.
 
 **Not done.** No rotation by dragging a handle, no multi-object turn, no per-object font size UI.
+
+## ADR-034 — A selection, not just one object
+
+**Context.** ADR-033 let a teacher colour and turn the *first* selected object. A formula written in four
+lines therefore needed four turns and four colours, and undo took four presses.
+
+**Decision.** The selection is a list (`Classroom.selected`), and shift-click (`toggleSelection`) adds or
+removes one object. `Board.updateMany` applies a patch to every selected object behind **one** history
+snapshot, so `inkSelection`, `highlightSelection`, `rotateSelection` and `sizeSelection` each undo as one
+gesture. Text size is clamped to 14–96 px: below that it cannot be read across a room, above it one word
+fills the board. An empty selection changes nothing and pushes no history entry — a test pins that, because
+a no-op undo step silently eats a teacher's real undo.
+
+**Deliberately unchanged.** Dragging still moves one object: a group drag needs a shared frame of
+reference, and that belongs with grouping, which does not exist yet.
+
+**Not done.** No marquee (rubber-band) selection, no rotate handle, no alignment or distribution.

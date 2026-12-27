@@ -408,10 +408,14 @@ export function TeacherView() {
             classroom={classroom}
             interactive
             avatarSelected={avatarSelected}
-            onSelectObject={() => setAvatarSelected(false)}
+            onSelectObject={(id, additive) => {
+              setAvatarSelected(false);
+              if (additive && id) classroom.toggleSelection(id);
+              else classroom.select(id ? [id] : []);
+            }}
             onSelectAvatar={() => setAvatarSelected(true)}
           />
-            <ObjectTools classroom={classroom} selectedId={classroom.selected[0] ?? null} />
+            <ObjectTools classroom={classroom} />
           <div className="board-footer">
             <span>
               {live.length} object{live.length === 1 ? '' : 's'} · avatar at ({Math.round(classroom.avatarView().x)},{' '}

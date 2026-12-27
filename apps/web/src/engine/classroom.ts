@@ -68,6 +68,8 @@ const AVATAR_DEFAULT: AvatarState = { x: BOARD_WIDTH - 250, y: 560, depth: 0, ro
 /** The operations the TypeScript engine owns; anything else needs the AI service. */
 const LOCAL_MATH_OPS = new Set<string>(['solve', 'simplify', 'expand', 'factor', 'evaluate', 'mean', 'median', 'mode']);
 
+const HEX = /^#[0-9a-f]{6}$/i;
+
 export class Classroom {
   readonly board = new Board();
   readonly writing = new WritingMachine();
@@ -218,6 +220,50 @@ export class Classroom {
   select(ids: string[]) {
     this.selection = ids;
     this.emit();
+  }
+
+  /** Shift-click: add an object to the selection, or take it out again. */
+  toggleSelection(id: string) {
+    this.selection = this.selection.includes(id)
+      ? this.selection.filter((other) => other !== id)
+      : [...this.selection, id];
+    this.emit();
+  }
+
+  /** Ink every selected object in one undo step. Returns how many changed. */
+  inkSelection(ink: string): number {
+    if (!HEX.test(ink)) return 0;
+    const changed = this.board.updateMany(this.selection, () => ({ style: { ink } }), 'ink');
+    if (changed.length) this.emit();
+    return changed.length;
+  }
+
+  highlightSelection(colour: string | null): number {
+    if (colour !== null && !HEX.test(colour)) return 0;
+    const changed = this.board.updateMany(this.selection, () => ({ style: { highlight: colour } }), 'highlight');
+    if (changed.length) this.emit();
+    return changed.length;
+  }
+
+  rotateSelection(degrees: number): number {
+    const changed = this.board.updateMany(
+      this.selection,
+      (obj) => ({ geometry: { ...obj.geometry, rotation: ((Math.round(obj.geometry.rotation + degrees) % 360) + 360) % 360 } }),
+      'rotate',
+    );
+    if (changed.length) this.emit();
+    return changed.length;
+  }
+
+  /** Grow (or shrink) the text of every selected object, in one undo step. */
+  sizeSelection(delta: number): number {
+    const changed = this.board.updateMany(
+      this.selection,
+      (obj) => ({ style: { fontSize: Math.max(14, Math.min(96, obj.style.fontSize + delta)) } }),
+      'size',
+    );
+    if (changed.length) this.emit();
+    return changed.length;
   }
   get selected(): string[] {
     return this.selection;

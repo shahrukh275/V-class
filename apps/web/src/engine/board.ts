@@ -16,6 +16,10 @@ export interface NewObjectInput {
   style?: Partial<BoardStyle>;
 }
 
+/** A size below this is unreadable across a room; above it, one word fills the board. */
+export const MIN_FONT = 14;
+export const MAX_FONT = 96;
+
 const DEFAULT_STYLE: BoardStyle = {
   ink: '#12263a',
   width: 3,
@@ -159,6 +163,43 @@ export class Board {
     if (!obj) return null;
     const next = ((Math.round(obj.geometry.rotation + degrees) % 360) + 360) % 360;
     return this.update(id, { geometry: { ...obj.geometry, rotation: next } as Geometry });
+  }
+
+  /**
+   * One undo step for a change that touches several objects. Multi-select colour and turning must undo
+   * as one gesture, or a teacher needs five presses to take back one.
+   */
+  updateMany(
+    ids: string[],
+    patch: (obj: BoardObject) => Partial<Omit<BoardObject, 'id' | 'createdAt' | 'style'>> & { style?: Partial<BoardStyle> },
+    label = 'change',
+  ): BoardObject[] {
+    const wanted = new Set(ids);
+    const targets = this.live().filter((o) => wanted.has(o.id));
+    if (targets.length === 0) return [];
+    this.pushHistory(label);
+    const changed: BoardObject[] = [];
+    for (const target of targets) {
+      const part = patch(target);
+      const next: BoardObject = {
+        ...target,
+        ...part,
+        geometry: part.geometry ?? target.geometry,
+        style: { ...target.style, ...(part.style ?? {}) },
+      };
+      const at = this.objects.findIndex((o) => o.id === target.id);
+      if (at >= 0) {
+        this.objects[at] = next;
+        changed.push(next);
+      }
+    }
+    return changed;
+  }
+
+  /** Text size, kept in a range a board can actually show. */
+  fontSize(id: string, px: number): BoardObject | null {
+    const size = Math.max(MIN_FONT, Math.min(MAX_FONT, Math.round(px)));
+    return this.update(id, { style: { fontSize: size } });
   }
 
   /** Ink a teacher picked for the selected objects. */

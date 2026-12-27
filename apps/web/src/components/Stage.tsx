@@ -6,7 +6,7 @@ interface Props {
   classroom: Classroom;
   interactive: boolean;
   avatarSelected?: boolean;
-  onSelectObject?: (id: string | null) => void;
+  onSelectObject?: (id: string | null, additive?: boolean) => void;
   onSelectAvatar?: () => void;
 }
 

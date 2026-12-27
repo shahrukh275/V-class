@@ -4,37 +4,54 @@ const INKS = ['#12263a', '#c2261f', '#1d7dfa', '#0a7d43', '#b45309'];
 const HIGHLIGHT = '#fde68a';
 
 /**
- * What a teacher reaches for while the class is running: turn it, copy it, colour it.
+ * What a teacher reaches for while the class is running: turn it, copy it, colour it, size it.
  *
- * It acts only on the selected object, and every button is a real board change (one undo step). With
- * nothing selected the row says so instead of pretending a click did something.
+ * It acts on the whole selection (shift-click adds an object), and every change is one board step, so
+ * one undo takes the gesture back. With nothing selected the row says so instead of pretending.
  */
-export function ObjectTools({ classroom, selectedId }: { classroom: Classroom; selectedId: string | null }) {
-  if (!selectedId) {
+export function ObjectTools({ classroom }: { classroom: Classroom }) {
+  const selected = classroom.selected;
+
+  if (selected.length === 0) {
     return (
       <div className="object-tools object-tools-idle">
-        <small>কোনো লেখা/ছবি বাছা হয়নি · select something on the board to turn, copy or colour it</small>
+        <small>কিছু বাছা হয়নি · click an object to select it, shift-click to add more</small>
       </div>
     );
   }
 
-  const object = classroom.board.live().find((o) => o.id === selectedId);
-  const rotation = object?.geometry.rotation ?? 0;
+  const first = classroom.board.live().find((o) => o.id === selected[0]);
+  const rotation = first?.geometry.rotation ?? 0;
+  const fontSize = first?.style.fontSize ?? 30;
+  const allHighlighted = selected.every(
+    (id) => classroom.board.live().find((o) => o.id === id)?.style.highlight ?? false,
+  );
 
   return (
     <div className="object-tools">
-      <button onClick={() => classroom.rotateObject(selectedId, -15)} title="turn 15° left">
+      <span className="object-tools-count">
+        {selected.length > 1 ? `${selected.length} বাছা · selected` : '1 বাছা · selected'}
+      </span>
+      <button onClick={() => classroom.rotateSelection(-15)} title="turn 15° left">
         ↺ 15°
       </button>
-      <button onClick={() => classroom.rotateObject(selectedId, 15)} title="turn 15° right">
+      <button onClick={() => classroom.rotateSelection(15)} title="turn 15° right">
         ↻ 15°
       </button>
-      <button onClick={() => classroom.rotateObject(selectedId, 90)} title="turn 90°">
+      <button onClick={() => classroom.rotateSelection(90)} title="turn 90°">
         90°
       </button>
       <span className="object-tools-value">{rotation}°</span>
       <span className="object-tools-sep" />
-      <button onClick={() => classroom.duplicateObject(selectedId)} title="copy this here">
+      <button onClick={() => classroom.sizeSelection(-4)} title="smaller text">
+        A−
+      </button>
+      <span className="object-tools-value">{fontSize}</span>
+      <button onClick={() => classroom.sizeSelection(4)} title="bigger text">
+        A+
+      </button>
+      <span className="object-tools-sep" />
+      <button onClick={() => selected.forEach((id) => classroom.duplicateObject(id))} title="copy these here">
         copy
       </button>
       <span className="object-tools-sep" />
@@ -43,15 +60,15 @@ export function ObjectTools({ classroom, selectedId }: { classroom: Classroom; s
           key={ink}
           className="swatch"
           style={{ background: ink }}
-          onClick={() => classroom.setInk(selectedId, ink)}
+          onClick={() => classroom.inkSelection(ink)}
           title={`write in ${ink}`}
           aria-label={`ink ${ink}`}
         />
       ))}
       <button
-        className={object?.style.highlight ? 'swatch swatch-on' : 'swatch swatch-off'}
-        onClick={() => classroom.setHighlight(selectedId, object?.style.highlight ? null : HIGHLIGHT)}
-        title="highlight this"
+        className={allHighlighted ? 'swatch swatch-on' : 'swatch swatch-off'}
+        onClick={() => classroom.highlightSelection(allHighlighted ? null : HIGHLIGHT)}
+        title="highlight the selection"
       >
         highlight
       </button>

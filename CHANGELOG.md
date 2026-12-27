@@ -15,6 +15,8 @@
   whose resources are incomplete.
 
 ### Added
+- **Select several objects with shift-click** and turn, colour, highlight, resize the text of or copy the
+  whole selection at once — one undo step per gesture.
 - **Turn, copy and colour a board object**: ±15° and 90° rotation, copy with Ctrl+D, copy/paste with
   Ctrl+C/Ctrl+V (each paste steps away from the last), five ink colours and a highlight toggle, all one
   undo step each.

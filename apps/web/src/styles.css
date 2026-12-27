@@ -475,3 +475,11 @@ html[data-profile='low'] .board-object { transition: none; }
   background: #fde68a;
   border-color: #b45309;
 }
+
+.object-tools-count {
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #13202e;
+  color: #f6f8fb;
+}

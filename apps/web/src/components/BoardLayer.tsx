@@ -16,7 +16,7 @@ interface Props {
   theme?: 'white' | 'black';
   /** axis labels follow the language the teacher writes in */
   lang?: Lang;
-  onSelect?: (id: string | null) => void;
+  onSelect?: (id: string | null, additive?: boolean) => void;
   /** a pointer drag on an object: dx/dy are already in board units */
   onMoveObject?: (id: string, dx: number, dy: number) => void;
   /** a corner drag on the selection: the new width and height, in board units */
@@ -107,7 +107,7 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
               interactive
                 ? (e) => {
                     e.stopPropagation();
-                    onSelect?.(obj.id);
+                    onSelect?.(obj.id, e.shiftKey);
                     startDrag(e, obj, 'move');
                   }
                 : undefined

@@ -23,4 +23,4 @@ services/ai             Python + SymPy: optional maths service, loopback only
 - **One application, many machines.** The hardware profile changes budgets (board objects, background
   tasks, 3D allowed) — never the feature set, and never the installer.
 
-Decisions with their reasoning: `docs/03-architecture/decision-log.md` (ADR-001 … ADR-028).
+Decisions with their reasoning: `docs/03-architecture/decision-log.md` (ADR-001 … ADR-034).

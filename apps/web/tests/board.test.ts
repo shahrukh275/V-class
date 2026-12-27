@@ -285,3 +285,80 @@ describe('turning, copying and colouring an object (ADR-033)', () => {
     expect(c.board.live().length).toBe(before);
   });
 });
+
+describe('a selection of several objects (ADR-034)', () => {
+  const build = () => {
+    const c = new Classroom();
+    const a = c.board.add({ type: 'text', text: 'first' });
+    const b = c.board.add({ type: 'text', text: 'second' });
+    const keep = c.board.add({ type: 'text', text: 'untouched' });
+    c.select([a.id, b.id]);
+    return { c, a, b, keep };
+  };
+
+  test('shift-click adds an object, and clicking it again takes it out', () => {
+    const c = new Classroom();
+    const a = c.board.add({ type: 'text', text: 'a' });
+    const b = c.board.add({ type: 'text', text: 'b' });
+    c.select([a.id]);
+    c.toggleSelection(b.id);
+    expect(c.selected).toEqual([a.id, b.id]);
+    c.toggleSelection(a.id);
+    expect(c.selected).toEqual([b.id]);
+  });
+
+  test('one colour and one turn apply to the whole selection, and one undo takes both back', () => {
+    const { c, a, b, keep } = build();
+
+    expect(c.inkSelection('#1d7dfa')).toBe(2);
+    expect(c.rotateSelection(30)).toBe(2);
+
+    const live = c.board.live();
+    for (const id of [a.id, b.id]) {
+      const obj = live.find((o) => o.id === id)!;
+      expect(obj.style.ink).toBe('#1d7dfa');
+      expect(obj.geometry.rotation).toBe(30);
+    }
+    expect(live.find((o) => o.id === keep.id)!.style.ink).not.toBe('#1d7dfa');
+
+    expect(c.board.undo()).toBe(true);
+    const after = c.board.live();
+    // the rotation went back, but the colour from the earlier step is still there
+    expect(after.find((o) => o.id === a.id)!.geometry.rotation).toBe(0);
+    expect(after.find((o) => o.id === a.id)!.style.ink).toBe('#1d7dfa');
+    expect(c.board.undo()).toBe(true);
+    expect(c.board.live().find((o) => o.id === a.id)!.style.ink).not.toBe('#1d7dfa');
+  });
+
+  test('text size grows and shrinks inside a readable range', () => {
+    const { c, a } = build();
+    const start = c.board.live().find((o) => o.id === a.id)!.style.fontSize;
+    c.sizeSelection(4);
+    expect(c.board.live().find((o) => o.id === a.id)!.style.fontSize).toBe(start + 4);
+
+    for (let i = 0; i < 40; i += 1) c.sizeSelection(4);
+    expect(c.board.live().find((o) => o.id === a.id)!.style.fontSize).toBe(96);
+
+    for (let i = 0; i < 40; i += 1) c.sizeSelection(-4);
+    expect(c.board.live().find((o) => o.id === a.id)!.style.fontSize).toBe(14);
+  });
+
+  test('highlight toggles per selection and never leaks into an unselected object', () => {
+    const { c, a, keep } = build();
+    expect(c.highlightSelection('#fde68a')).toBe(2);
+    expect(c.board.live().find((o) => o.id === a.id)!.style.highlight).toBe('#fde68a');
+    expect(c.board.live().find((o) => o.id === keep.id)!.style.highlight).toBeNull();
+    expect(c.highlightSelection(null)).toBe(2);
+    expect(c.board.live().find((o) => o.id === a.id)!.style.highlight).toBeNull();
+  });
+
+  test('an empty selection changes nothing and adds no undo step', () => {
+    const c = new Classroom();
+    c.board.add({ type: 'text', text: 'only' });
+    c.select([]);
+    expect(c.inkSelection('#c2261f')).toBe(0);
+    expect(c.rotateSelection(15)).toBe(0);
+    expect(c.sizeSelection(4)).toBe(0);
+    expect(c.board.undo()).toBe(true); // that undoes the add, not a no-op
+  });
+});

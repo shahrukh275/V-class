@@ -20,9 +20,11 @@ Real limits of the code in this repository today, not roadmap wishes.
 6. **Mathematics** covers one unknown, linear/quadratic (cubic through the optional service), factoring,
    statistics and exact polynomial plots. No trigonometry, vectors, matrices, probability, geometric
    construction or numerical methods.
-7. **Board editing** has write, erase, label, undo/redo, plot, draw, and now move/resize by dragging, but
-   still no rotation, multi-select, copy/paste, or colour and highlight tools. The resize handle is the
-   only visible affordance: there is no rotate handle and no menu for the same operations.
+7. **Board editing** covers write, erase, label, undo/redo, plot, draw, drag-move, corner-resize, turning
+   (±15° / 90°), copy, copy/paste, ink colour, highlight and text size, over one object or a shift-clicked
+   selection. What is still absent: a **rotate handle** (turning is done with buttons or `[` / `]`), a
+   **marquee selection**, group/ungroup, alignment, tables, matrices, number lines, and PDF or image
+   import. Dragging moves one object at a time.
 8. **Deletions of custom commands do not replicate** between devices (no tombstones).
 
 ## Packaging and hardware
@@ -36,7 +38,9 @@ Real limits of the code in this repository today, not roadmap wishes.
     slow machine a heavy board can still feel slow long before the ceiling. The `low` profile now also
     removes blur, shadows and long transitions, but no frame time has been measured on real hardware,
     and the board still renders every object on each paint.
-13. **No speech or TTS model packs**, no model manager UI, no automatic updates, no crash reporting.
+13. **No speech or TTS model packs**, and no way to install one: a table (`ModelsCard`) states each
+   candidate's estimated size, memory, Bengali quality and licence, and says plainly that nothing ships in
+   this build. No automatic updates, no crash reporting.
 14. **No installer for macOS or Linux.** A `.app` bundle and a `.desktop` entry exist through `install.mjs`,
     but they are launchers, not signed installers.
 
