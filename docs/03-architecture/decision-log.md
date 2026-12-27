@@ -681,3 +681,26 @@ again (87 cases).
 
 **What this is not.** Still no words. Nothing typed by voice reaches the board until a model ships; the
 microphone work makes the front of that pipeline real and testable.
+
+## ADR-040 — Aligning and distributing a selection
+
+**Context.** A teacher could turn, colour, size and copy a selection (ADR-034), but could not line several
+objects up. A column of equations written by voice arrives slightly ragged, and the only cure was dragging
+each line by hand. "Alignment" stood in the known-limitations list as absent.
+
+**Decision.**
+
+1. `Board.align(ids, mode)` lines the chosen objects up on **their own bounding box** — left, centre,
+   right, top, middle or bottom. Using the selection's box, not the whole board, means an alignment never
+   drags a line off the edge, and a single object is a no-op rather than a jump to a board edge.
+2. `Board.distribute(ids, axis)` gives even gaps between **three or more** objects: the outer two keep their
+   edges and the rest move so the space between every neighbouring pair is equal. Two objects have nothing
+   to distribute and are left alone.
+3. Both go through `Board.updateMany`, so one undo takes the whole alignment back — the same rule the colour
+   and turn tools follow. Rotated objects align by their unrotated box; alignment never changes the angle.
+4. `ObjectTools` shows the alignment row once two objects are selected and the distribute row once three
+   are; both are labelled in Bengali and English.
+
+**Not done.** Objects are not *grouped* — there is no persistent group object, so a rubber band or
+shift-click still selects members individually. Alignment is measured on the unrotated rectangle; a heavily
+turned object aligns by its original box, which is honest but not pixel-exact for rotated ink.

@@ -18,6 +18,9 @@
 - Teachers can switch between whiteboard and blackboard themes; the chosen theme follows the student view and saved lessons.
 
 ### Added
+- **Align and distribute a selection**: with two or more board objects selected, line them up on the left,
+  centre, right, top, middle or bottom of their own bounding box; with three or more, spread even gaps across
+  or down. One undo takes a whole alignment back (ADR-040).
 - **Browser speech bridge**: when a host exposes Web Speech Recognition, final Bengali/English transcripts
   now enter the classroom command path. It may use the browser provider/network; no offline ASR model ships.
 - **Browser speech output**: teacher explanations use `speechSynthesis` when available, with a pose-driven

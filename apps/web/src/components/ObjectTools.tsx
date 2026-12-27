@@ -72,6 +72,42 @@ export function ObjectTools({ classroom }: { classroom: Classroom }) {
       >
         highlight
       </button>
+      {selected.length > 1 && (
+        <>
+          <span className="object-tools-sep" />
+          <span className="object-tools-label">সারি · align</span>
+          <button onClick={() => classroom.alignSelection('left')} title="align left · বামে">
+            ⇤
+          </button>
+          <button onClick={() => classroom.alignSelection('center')} title="align centre · মাঝে">
+            ↔
+          </button>
+          <button onClick={() => classroom.alignSelection('right')} title="align right · ডানে">
+            ⇥
+          </button>
+          <button onClick={() => classroom.alignSelection('top')} title="align top · উপরে">
+            ⤒
+          </button>
+          <button onClick={() => classroom.alignSelection('middle')} title="align middle · মাঝ বরাবর">
+            ↕
+          </button>
+          <button onClick={() => classroom.alignSelection('bottom')} title="align bottom · নিচে">
+            ⤓
+          </button>
+        </>
+      )}
+      {selected.length > 2 && (
+        <>
+          <span className="object-tools-sep" />
+          <span className="object-tools-label">সমান ফাঁক · distribute</span>
+          <button onClick={() => classroom.distributeSelection('horizontal')} title="even gaps horizontally · আড়াআড়ি">
+            ⇹
+          </button>
+          <button onClick={() => classroom.distributeSelection('vertical')} title="even gaps vertically · খাড়া">
+            ⇳
+          </button>
+        </>
+      )}
     </div>
   );
 }

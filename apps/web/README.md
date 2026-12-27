@@ -11,7 +11,7 @@ on the same machine receives the board through `BroadcastChannel`; sessions pers
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 460 unit tests, 32 files (engine, intent, maths, board, sync, replay)
+npm test         # 465 unit tests, 32 files (engine, intent, maths, board, sync, replay)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -32,6 +32,7 @@ npm run preview    # serve the build
 | Students on the same Wi-Fi through a relay | works, verified against a second host | `src/relay.ts`, `apps/desktop/relay.mjs` |
 | Selective erase of one named object | works (`"ABC মুছে দাও"`) | `Board.findByLabel` |
 | Undo / redo over object snapshots | works | `src/engine/board.ts` |
+| Align a selection (6 edges/centres) and distribute even gaps (3+) | works, one undo step | `Board.align`, `Board.distribute`, `ObjectTools` |
 | Sliding writing surface (a full board scrolls, never overwrites) | works | `Board.reveal` |
 | Object model: id, version, z-order, label, geometry | works | `src/engine/board.ts` |
 | Stylised virtual teacher: idle / walk / write / erase / point, facing board or students | works | `src/components/AvatarLayer.tsx` |
@@ -103,7 +104,7 @@ cannot diverge silently.
 npm test
 ```
 
-460 tests in 32 files:
+465 tests in 32 files:
 
 | File | Tests | Covers |
 |---|---|---|

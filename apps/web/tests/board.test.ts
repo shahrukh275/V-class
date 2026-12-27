@@ -377,6 +377,123 @@ describe('a selection of several objects (ADR-034)', () => {
   });
 });
 
+describe('align and distribute a selection (ADR-040)', () => {
+  const make = () => {
+    const c = new Classroom();
+    const a = c.board.add({ type: 'text', text: 'a', x: 100, y: 100, w: 200, h: 40 });
+    const b = c.board.add({ type: 'text', text: 'b', x: 400, y: 300, w: 120, h: 60 });
+    const d = c.board.add({ type: 'text', text: 'c', x: 700, y: 500, w: 80, h: 40 });
+    return { c, a, b, d };
+  };
+  const g = (c: Classroom, id: string) => c.board.live().find((o) => o.id === id)!.geometry;
+
+  test('left aligns every object to the leftmost edge', () => {
+    const { c, a, b, d } = make();
+    c.select([a.id, b.id, d.id]);
+    expect(c.alignSelection('left')).toBe(3);
+    expect(g(c, a.id).x).toBe(100);
+    expect(g(c, b.id).x).toBe(100);
+    expect(g(c, d.id).x).toBe(100);
+    expect(g(c, b.id).y).toBe(300); // only x moved
+  });
+
+  test('right and centre align on the selection bounding box', () => {
+    const { c, a, b, d } = make();
+    c.select([a.id, b.id, d.id]);
+    c.alignSelection('right');
+    // right edge = max(x + w) = 700 + 80 = 780
+    expect(g(c, a.id).x).toBe(580); // 780 - 200
+    expect(g(c, b.id).x).toBe(660); // 780 - 120
+    expect(g(c, d.id).x).toBe(700);
+
+    c.board.undo();
+    c.alignSelection('center');
+    // centre = (100 + 780) / 2 = 440
+    expect(g(c, a.id).x).toBe(340); // 440 - 200/2
+    expect(g(c, b.id).x).toBe(380); // 440 - 120/2
+  });
+
+  test('top, middle and bottom move on the y axis only', () => {
+    const { c, a, b, d } = make();
+    c.select([a.id, b.id, d.id]);
+    c.alignSelection('top');
+    expect(g(c, a.id).y).toBe(100);
+    expect(g(c, b.id).y).toBe(100);
+    expect(g(c, d.id).y).toBe(100);
+    expect(g(c, b.id).x).toBe(400); // x untouched
+
+    c.board.undo();
+    c.alignSelection('bottom');
+    // bottom edge = max(y + h) = 500 + 40 = 540
+    expect(g(c, a.id).y).toBe(500); // 540 - 40
+    expect(g(c, b.id).y).toBe(480); // 540 - 60
+    expect(g(c, d.id).y).toBe(500);
+
+    c.board.undo();
+    c.alignSelection('middle');
+    // centre = (100 + 540) / 2 = 320
+    expect(g(c, a.id).y).toBe(300); // 320 - 20
+    expect(g(c, b.id).y).toBe(290); // 320 - 30
+    expect(g(c, d.id).y).toBe(300);
+  });
+
+  test('one object is a no-op and adds no undo step', () => {
+    const { c, a } = make();
+    c.select([a.id]);
+    expect(c.alignSelection('left')).toBe(0);
+    // three adds were the only undo steps; the first undo still removes the last add
+    expect(c.board.live()).toHaveLength(3);
+    expect(c.board.undo()).toBe(true);
+    expect(c.board.live()).toHaveLength(2);
+  });
+
+  test('horizontal distribute gives equal gaps and keeps the outer edges', () => {
+    const c = new Classroom();
+    const a = c.board.add({ type: 'text', text: 'a', x: 100, y: 100, w: 200, h: 40 });
+    const b = c.board.add({ type: 'text', text: 'b', x: 250, y: 100, w: 120, h: 40 });
+    const d = c.board.add({ type: 'text', text: 'c', x: 700, y: 100, w: 80, h: 40 });
+    c.select([a.id, b.id, d.id]);
+    expect(c.distributeSelection('horizontal')).toBe(3);
+    expect(g(c, a.id).x).toBe(100);
+    expect(g(c, b.id).x).toBe(440); // 100 + 200 + gap(140)
+    expect(g(c, d.id).x).toBe(700);
+    const gap1 = g(c, b.id).x - (g(c, a.id).x + g(c, a.id).w);
+    const gap2 = g(c, d.id).x - (g(c, b.id).x + g(c, b.id).w);
+    expect(gap1).toBe(gap2);
+  });
+
+  test('vertical distribute spaces rows evenly', () => {
+    const c = new Classroom();
+    const a = c.board.add({ type: 'text', text: 'a', x: 100, y: 100, w: 200, h: 40 });
+    const b = c.board.add({ type: 'text', text: 'b', x: 100, y: 200, w: 200, h: 40 });
+    const d = c.board.add({ type: 'text', text: 'c', x: 100, y: 600, w: 200, h: 40 });
+    c.select([a.id, b.id, d.id]);
+    expect(c.distributeSelection('vertical')).toBe(3);
+    expect(g(c, a.id).y).toBe(100);
+    expect(g(c, d.id).y).toBe(600);
+    const gap1 = g(c, b.id).y - (g(c, a.id).y + g(c, a.id).h);
+    const gap2 = g(c, d.id).y - (g(c, b.id).y + g(c, b.id).h);
+    expect(gap1).toBe(gap2);
+  });
+
+  test('distribution needs three objects; a pair is left alone', () => {
+    const { c, a, b } = make();
+    c.select([a.id, b.id]);
+    expect(c.distributeSelection('horizontal')).toBe(0);
+    expect(g(c, a.id).x).toBe(100);
+    expect(g(c, b.id).x).toBe(400);
+  });
+
+  test('one undo takes a whole alignment back', () => {
+    const { c, a, b, d } = make();
+    c.select([a.id, b.id, d.id]);
+    c.alignSelection('left');
+    expect(c.board.undo()).toBe(true);
+    expect(g(c, b.id).x).toBe(400);
+    expect(g(c, d.id).x).toBe(700);
+  });
+});
+
 describe('rubber-band selection (ADR-035)', () => {
   test('a rectangle is built from whichever corners the drag ends went through', () => {
     expect(normaliseRect({ x: 10, y: 20 }, { x: 60, y: 5 })).toEqual({ x: 10, y: 5, w: 50, h: 15 });

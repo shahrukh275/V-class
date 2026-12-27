@@ -1,4 +1,4 @@
-import { Board } from './board';
+import { Board, type AlignMode, type DistributeAxis } from './board';
 import { commandToAction, matchCommands, type CustomCommand } from './commands';
 import { isCancel, isConfirm, parseUtterance, type ParseResult } from './intent';
 import { looksMathematical, runMath, type MathOp, type MathOutcome } from './math';
@@ -312,6 +312,20 @@ export class Classroom {
     if (changed.length) this.emit();
     return changed.length;
   }
+  /** Line up the selection on one edge or centre, in one undo step. Returns how many moved. */
+  alignSelection(mode: AlignMode): number {
+    const changed = this.board.align(this.selection, mode);
+    if (changed.length) this.emit();
+    return changed.length;
+  }
+
+  /** Even gaps across the selection (three or more objects), in one undo step. */
+  distributeSelection(axis: DistributeAxis): number {
+    const changed = this.board.distribute(this.selection, axis);
+    if (changed.length) this.emit();
+    return changed.length;
+  }
+
   get selected(): string[] {
     return this.selection;
   }

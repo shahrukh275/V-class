@@ -2,6 +2,10 @@ import type { PlotSpec } from './math/plot';
 import { nounOf } from './nouns';
 import { BOARD_HEIGHT, BOARD_WIDTH, type BoardObject, type BoardStyle, type BoardObjectType, type Geometry, type ShapeKind } from './types';
 
+/** Which edge or centre of the selection's bounding box the chosen objects line up on. */
+export type AlignMode = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom';
+export type DistributeAxis = 'horizontal' | 'vertical';
+
 export interface NewObjectInput {
   type: BoardObjectType;
   plot?: PlotSpec | null;
@@ -275,6 +279,67 @@ export class Board {
     const nextW = clamp(Math.round(w), 40, BOARD_WIDTH - obj.geometry.x);
     const nextH = clamp(Math.round(h), 24, BOARD_HEIGHT - obj.geometry.y);
     return this.update(id, { geometry: { ...obj.geometry, w: nextW, h: nextH } as Geometry });
+  }
+
+  /**
+   * Line selected objects up on their own bounding box, so nothing leaves the board and one object is
+   * a no-op. Rotated objects align by their unrotated box; turning does not change `x`/`y` here.
+   */
+  align(ids: string[], mode: AlignMode): BoardObject[] {
+    const targets = this.live().filter((o) => ids.includes(o.id));
+    if (targets.length < 2) return [];
+    const left = Math.min(...targets.map((o) => o.geometry.x));
+    const right = Math.max(...targets.map((o) => o.geometry.x + o.geometry.w));
+    const top = Math.min(...targets.map((o) => o.geometry.y));
+    const bottom = Math.max(...targets.map((o) => o.geometry.y + o.geometry.h));
+    const centreX = (left + right) / 2;
+    const centreY = (top + bottom) / 2;
+    return this.updateMany(
+      ids,
+      (o) => {
+        const g = o.geometry;
+        if (mode === 'left') return { geometry: { ...g, x: left } as Geometry };
+        if (mode === 'right') return { geometry: { ...g, x: right - g.w } as Geometry };
+        if (mode === 'center') return { geometry: { ...g, x: Math.round(centreX - g.w / 2) } as Geometry };
+        if (mode === 'top') return { geometry: { ...g, y: top } as Geometry };
+        if (mode === 'bottom') return { geometry: { ...g, y: bottom - g.h } as Geometry };
+        return { geometry: { ...g, y: Math.round(centreY - g.h / 2) } as Geometry };
+      },
+      'align',
+    );
+  }
+
+  /**
+   * Even gaps between three or more objects along one axis: the outer two keep their edges, the rest
+   * are moved so the space between every neighbouring pair is equal. Two objects have nothing to
+   * distribute, so they are left alone.
+   */
+  distribute(ids: string[], axis: DistributeAxis): BoardObject[] {
+    const targets = this.live().filter((o) => ids.includes(o.id));
+    if (targets.length < 3) return [];
+    const horizontal = axis === 'horizontal';
+    const extent = (o: BoardObject) => (horizontal ? o.geometry.w : o.geometry.h);
+    const start = (o: BoardObject) => (horizontal ? o.geometry.x : o.geometry.y);
+    const end = (o: BoardObject) => (horizontal ? o.geometry.x + o.geometry.w : o.geometry.y + o.geometry.h);
+    const ordered = [...targets].sort((a, b) => start(a) - start(b));
+    const first = Math.min(...targets.map(start));
+    const last = Math.max(...targets.map(end));
+    const total = ordered.reduce((sum, o) => sum + extent(o), 0);
+    const gap = (last - first - total) / (ordered.length - 1);
+    const position = new Map<string, number>();
+    let cursor = first;
+    for (const o of ordered) {
+      position.set(o.id, Math.round(cursor));
+      cursor += extent(o) + gap;
+    }
+    return this.updateMany(
+      ids,
+      (o) =>
+        horizontal
+          ? { geometry: { ...o.geometry, x: position.get(o.id)! } as Geometry }
+          : { geometry: { ...o.geometry, y: position.get(o.id)! } as Geometry },
+      'distribute',
+    );
   }
 
   eraseIds(ids: string[]): BoardObject[] {
