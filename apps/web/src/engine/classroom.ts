@@ -267,6 +267,30 @@ export class Classroom {
         this.setPose('walk', 400);
         return { ok: true, action, message: `rotated ${action.direction}` };
       }
+      case 'DRAW': {
+        const drawn = this.board.live().filter((o) => o.type === 'shape').length;
+        const obj = this.board.add({
+          type: 'shape',
+          shape: action.shape,
+          label: action.label,
+          x: 140 + (drawn % 3) * 70,
+          y: 220 + drawn * 30,
+          w: action.shape === 'line' || action.shape === 'arrow' ? 320 : 260,
+          h: action.shape === 'line' || action.shape === 'arrow' ? 60 : 220,
+        });
+        this.avatar = { ...this.avatar, facing: 'board' };
+        this.setPose('write', 900);
+        return { ok: true, action, message: `drew a ${action.shape} (${obj.id})` };
+      }
+      case 'POINT': {
+        const targets = action.query ? this.board.findByLabel(action.query).matches : this.board.live().slice(-1);
+        if (targets.length === 0) return { ok: false, action, message: `nothing on the board matches "${action.query}"`, needsConfirmation: true };
+        const target = targets[targets.length - 1];
+        const beside = Math.max(40, Math.min(BOARD_WIDTH - 200, target.geometry.x - 60));
+        this.avatar = { ...this.avatar, x: beside, y: target.geometry.y + target.geometry.h + 40, facing: 'board' };
+        this.setPose('point', 2600);
+        return { ok: true, action, message: `pointing at ${target.id}` };
+      }
       case 'MATH':
         return this.runMathAction(action.op, action.input);
       case 'SET_LANG': {

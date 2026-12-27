@@ -1,13 +1,13 @@
 # V-Class — Project Status
 
-Updated: 2026-12-27 (milestone 7)
+Updated: 2026-12-27 (milestone 8)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 ## Current milestone
 
-**Milestone 7 — students on their own devices, over the classroom network.**
-Milestones 1-6 (classroom, speech control, sharing, spoken mathematics, any single unknown, offline
-launcher) are merged. Milestone 8 (diagram drawing and pointing by voice) is next.
+**Milestone 8 — drawing a figure and pointing at it by voice.**
+Milestones 1-7 (classroom, speech control, sharing, spoken mathematics, any single unknown, offline
+launcher, LAN relay) are merged. Milestone 9 (lesson replay from the session log) is next.
 
 ## Implemented and tested
 
@@ -82,7 +82,7 @@ No server, no external API, no CDN, no paid service.
 | Check | Result |
 |---|---|
 | `npx tsc --noEmit` | clean |
-| `npx vitest run` | **222 passing** in 12 files |
+| `npx vitest run` | **227 passing** in 12 files |
 | `npx vite build` | success, 462 kB JS (143 kB gzip) |
 | Browser verification | pause keeps the board; an explanation is not written and poses the avatar as talking; a password share link gates the student page, rejects a wrong password, then mirrors live updates; a spoken Bengali quadratic is written as a rendered equation; a spoken equation in *y* is written and solved step by step to `y = 4` |
 
@@ -107,6 +107,17 @@ folder on `127.0.0.1` and opens it, so the class runs with no internet and no CD
 Native shells are **not** claimed: this container has no Rust toolchain, no GTK/WebKit development
 packages and no display, so Tauri and Electron cannot be built or verified here.
 
+## Figures and pointing (milestone 8)
+
+"একটা বৃত্ত আঁকো" adds a real board object (circle, line, arrow, triangle, rectangle) with a Bengali
+label the teacher can erase later; "এইটা দেখাও" walks the virtual teacher beside the newest object and
+holds the `point` pose. Pointing is non-destructive, so it may fall back to the newest object; on an
+empty board it asks what to point at instead of guessing. Words like "লিখি" or a maths sentence never
+become a drawing — the draw verb must be present.
+
+Verified in two live windows: the teacher on `work-1` said "একটা বৃত্ত আঁকো" then "এইটা দেখাও", and the
+student on `work-2` saw the circle with the avatar standing beside it, arm raised.
+
 ## LAN classroom (milestone 7)
 
 `apps/desktop/relay.mjs` turns the launcher into a classroom relay, so students on the same Wi-Fi watch
@@ -129,5 +140,6 @@ is why the Tier-B avatar exists. Camera-based classes over the internet are the 
 
 ## Next task
 
-Milestone 8 — diagram drawing and pointing by voice: "একটা বৃত্ত আঁকো", "এই জায়গায় দেখাও" should add
-and point at board objects with named ids, so the teacher can build a figure while explaining.
+Milestone 9 — lesson replay: the session log already records every action with a timestamp; add a
+scrubber in the teacher view that replays the period from the start of the class, so a teacher can show
+"how we got here" without re-writing anything.

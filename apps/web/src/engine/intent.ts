@@ -1,5 +1,5 @@
 import { spokenMath } from './spoken';
-import type { Action, Lang, WritingState } from './types';
+import type { Action, Lang, ShapeKind, WritingState } from './types';
 
 /**
  * Teacher speech is classified before anything executes (spec Part 8):
@@ -84,6 +84,17 @@ const BOARD_MARKER = /(বোর্ডে লেখো|বোর্ডে লি
 
 const CONFIRM = /^(?:হ্যাঁ|হা|ঠিক আছে|আচ্ছা|করো|করে ফেলো|yes|yeah|yep|ok|okay|confirm|do it|go ahead)(?:\s|$)/u;
 const CANCEL = /^(?:না|নাহ|থাক|রাখো|no|nope|cancel|leave it|drop it)(?:\s|$)/u;
+
+/** Shapes a teacher names in class, in the order that matters ("সরলরেখা" is a line, not a rect). */
+const DRAW_SHAPES: Array<{ shape: ShapeKind; label: string; re: RegExp }> = [
+  { shape: 'circle', label: 'বৃত্ত', re: /(বৃত্ত|গোল|circle|round)/u },
+  { shape: 'triangle', label: 'ত্রিভুজ', re: /(ত্রিভুজ|triangle)/u },
+  { shape: 'rect', label: 'আয়ত', re: /(আয়ত|চতুর্ভুজ|rectangle|square|rect)\b/u },
+  { shape: 'arrow', label: 'তীর', re: /(তীর|arrow)/u },
+  { shape: 'line', label: 'রেখা', re: /(রেখা|line)/u },
+];
+const DRAW_VERB = /(আঁক|এঁক|draw|sketch)/u;
+const POINT_VERB = /(দেখাও|দেখাই|দেখাচ্ছি|দেখিয়ে|point|show (?:it|that|this))/u;
 
 const MATH = {
   solve: /(সমাধান|solve)/u,
@@ -181,6 +192,21 @@ export function parseUtterance(raw: string, ctx: ParseContext): ParseResult {
       const input = extractExpression(text) ?? null;
       return done([{ kind: 'MATH', op, input }], input ? 0.95 : 0.85, `math:${op}${input ? '' : ' (uses last equation)'}`, 'action');
     }
+  }
+
+  // 7b. drawing a figure: "একটা বৃত্ত আঁকো" builds a board object the class can point at later
+  if (DRAW_VERB.test(text)) {
+    const shape = DRAW_SHAPES.find((entry) => entry.re.test(text));
+    if (shape) return done([{ kind: 'DRAW', shape: shape.shape, label: shape.label }], 0.92, `draw:${shape.shape}`, 'action');
+  }
+
+  // 7c. pointing is non-destructive, so it may fall back to the newest object
+  if (POINT_VERB.test(text)) {
+    if (!ctx.hasBoardContent) {
+      return ask([{ kind: 'POINT', query: '' }], 'বোর্ডে এখনো কিছু নেই — কী দেখাব? / nothing on the board yet — what should I point at?', 'pointing intent but the board is empty');
+    }
+    const label = extractQuotedLabel(raw);
+    return done([{ kind: 'POINT', query: label ?? '' }], 0.9, label ? `point at "${label}"` : 'point at the newest object', 'action');
   }
 
   // 8. erasing — a destructive action needs a target the parser can identify

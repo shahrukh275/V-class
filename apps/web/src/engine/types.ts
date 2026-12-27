@@ -100,6 +100,10 @@ export type Action =
       direction: 'left' | 'right' | 'up' | 'down' | 'front' | 'back' | 'center' | 'reset' | 'board' | 'students';
     }
   | { kind: 'ROTATE'; direction: 'left' | 'right' }
+  /** draw a figure the class can refer to later */
+  | { kind: 'DRAW'; shape: ShapeKind; label: string }
+  /** point at a board object: a quoted label, or the newest object */
+  | { kind: 'POINT'; query: string }
   | {
       kind: 'MATH';
       op: 'solve' | 'simplify' | 'expand' | 'factor' | 'evaluate' | 'mean' | 'median' | 'mode';

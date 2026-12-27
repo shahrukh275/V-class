@@ -421,3 +421,51 @@ describe('a teacher who works in another letter', () => {
     expect(results[0].message).toMatch(/dictate an equation first/i);
   });
 });
+
+describe('drawing and pointing by voice', () => {
+  it('draws a circle when the teacher says "একটা বৃত্ত আঁকো"', () => {
+    const c = new Classroom();
+    c.say('শুরু করি।');
+    const { results } = c.say('একটা বৃত্ত আঁকো।');
+    expect(results[0].ok).toBe(true);
+    const shape = c.board.live().find((o) => o.type === 'shape');
+    expect(shape?.shape).toBe('circle');
+    expect(shape?.label).toBe('বৃত্ত');
+  });
+
+  it('draws a line and an arrow in English', () => {
+    const c = new Classroom();
+    c.say('Start writing.');
+    c.say('draw a line');
+    c.say('draw an arrow');
+    expect(c.board.live().filter((o) => o.type === 'shape').map((o) => o.shape)).toEqual(['line', 'arrow']);
+  });
+
+  it('does not turn "লিখি" or a maths sentence into a drawing', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    c.say('তিন এক্স যোগ দুই সমান আট');
+    expect(c.board.live().every((o) => o.type !== 'shape')).toBe(true);
+  });
+
+  it('points at the newest object and stands beside it', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    c.say('x = 9');
+    const target = c.board.live()[0];
+    const { results } = c.say('এইটা দেখাও।');
+    expect(results[0].ok).toBe(true);
+    const view = c.avatarView();
+    expect(view.pose).toBe('point');
+    expect(view.facing).toBe('board');
+    expect(Math.abs(view.x - (target.geometry.x - 60))).toBeLessThan(120);
+  });
+
+  it('asks what to point at when the board is empty', () => {
+    const c = new Classroom();
+    const { results, parse } = c.say('ওখানটা দেখাও।');
+    expect(parse.needsConfirmation).toBe(true);
+    expect(results[0].ok).toBe(false);
+    expect(parse.question).toMatch(/কী দেখাব/);
+  });
+});

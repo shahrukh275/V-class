@@ -15,7 +15,7 @@ every student in the room.
 |---|---|
 | **Phase** | 1 complete (design + cost model) · 2 in progress — a **running, offline-capable classroom** in `apps/web` plus a desktop launcher in `apps/desktop` |
 | **Code** | TypeScript: teacher view, student view, board engine, intent parser, spoken-mathematics normaliser, exact maths solver, share links + QR, offline shell, zero-dependency desktop launcher |
-| **Verified on this machine** | 210 tests; teacher→student sessions driven in live windows; save → reload → restore; spoken Bengali dictation written and solved; password share link gating and mirroring; launcher serving a build from a folder. Details in [`PROJECT_STATUS.md`](PROJECT_STATUS.md) |
+| **Verified on this machine** | 227 tests; teacher→student sessions driven in live windows; save → reload → restore; spoken Bengali dictation written and solved; password share link gating and mirroring; launcher serving a build from a folder. Details in [`PROJECT_STATUS.md`](PROJECT_STATUS.md) |
 | **Not verified** | anything audio-related (speech recognition ran through the browser API, not a self-hosted model), any network path (there is no backend yet), and every accuracy figure, latency target, price and capacity claim in `docs/` — those are **targets and assumptions** |
 
 It is genuinely usable software, with honest edges: no accounts, no self-hosted ASR, no TTS, no
@@ -29,7 +29,7 @@ be revoked once copied. Each is listed with its plan in [`PROJECT_STATUS.md`](PR
 cd apps/web
 npm install
 npm run dev      # http://localhost:12000  — teacher view
-npm test         # 210 tests
+npm test         # 227 tests
 npm run build    # production build + offline shell
 ```
 
@@ -61,6 +61,8 @@ More of the same, all by voice or typing:
 তিন ওয়াই বিয়োগ চার সমান আট       → 3y - 4 = 8, then সমাধান করো → y = 4 in four steps
 two plus three equals five       → 2+3=5
 বোর্ডে লেখো: একুশ                 → 21 (Bengali number words, 0-99 and beyond)
+একটা বৃত্ত আঁকো                   → the avatar draws a circle the class can refer to
+এইটা দেখাও                        → the avatar steps beside it and points
 ```
 
 **Share with students** builds a link and a QR code on the device: public, password, or time-limited.
