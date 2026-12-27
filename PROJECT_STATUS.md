@@ -184,6 +184,25 @@ the live board on their own phones instead of crowding around one screen.
 Audio and video are **not** streamed: the avatar and voice are rendered in each student's browser, which
 is why the Tier-B avatar exists. Camera-based classes over the internet are the SFU milestone.
 
+## Autosave, restore, and a saved class on disk (verified 2026-12-27)
+
+- `crates/vclass-core` (Rust, `cargo test --release`: 15 passed) owns one SQLite file: sessions, the event
+  log, the audit trail, monotonic revisions, and a `verify` that reports an edited snapshot or a rewritten
+  event row. `apps/desktop/store-api.mjs` is the HTTP face; `apps/web/src/session-store.ts` the client.
+  Without the binary the launcher says so and the app keeps classes in IndexedDB (ADR-017).
+- The teacher page autosaves a dirty board every 3 s and restores it on load; an empty board is never
+  written over a real class, and a failed restore is shown instead of a silent blank board.
+- Verified in one fresh Chromium profile against the built app: maths panel solve → autosave row with all
+  5 lines → reload → `5 objects … Previous class restored`; `একটা ত্রিভুজ আঁকো ABC` → `ABC মুছে দাও`
+  removed only that figure; `3x + 4y = 12 মুছে দাও` erased exactly that line; a second window opened as
+  `?view=student` through the SSE relay showed the same board with `AI-generated instructor` and no
+  teacher controls; narration wrote nothing while dictation wrote; `এখন বাংলায় লেখো` → `Now write in
+  English` switched inside one lesson and the saved snapshot ended with `lang: "en"`.
+- Defects this found and fixed: maths results never notified (so autosave and students never saw them);
+  an empty snapshot could overwrite a good class; spaced equations never matched board text, and the draw
+  intent dropped the figure's name; `y = 3x + 1` was written as `y = 3y + 1`; store reads could be served
+  from the browser cache.
+
 ## Next task
 
 Milestone 11 — plot by voice: "এক্স স্কোয়ার বিয়োগ চার এর গ্রাফ আঁকো" should place a real plot on the

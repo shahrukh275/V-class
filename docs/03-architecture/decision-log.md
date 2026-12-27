@@ -171,3 +171,29 @@ rendered client-side by each student's browser, which is what Tier-B avatars are
 
 **Rejected.** WebRTC + SFU now (a media server, TURN, and NAT work for a board that is JSON); WebSocket
 (SSE reconnects by itself and is one-directional, which matches a read-only student view).
+
+## ADR-017 — A small Rust core owns the classroom file; the launcher talks to it over stdio
+
+**Context.** ADR-015 shipped the offline classroom without a Rust core and kept sessions in IndexedDB,
+so a cleared browser profile, a second browser, or a different machine lost every saved class. Teachers
+asked for a class that lives in a file next to the app. The Rust toolchain is present in this workspace
+(`cargo` 1.9x), unlike when ADR-015 was written.
+
+**Decision.** `crates/vclass-core` is a single binary that owns one SQLite file
+(`sessions`, `session_events`, `audit`) and speaks JSON-RPC over stdio. `apps/desktop/store-api.mjs`
+spawns it per request, exposes `/api/sessions` to the web app, and keeps the teacher's write token check
+in front of every mutation. `apps/web/src/session-store.ts` is the client; `persist.ts` still falls back
+to IndexedDB when `/api/health` reports no core, so the same build works as a plain static site.
+
+**Consequences.** A saved class survives a cleared profile and can be copied as one file. Revisions are
+monotonic per class, and `verify` recomputes the snapshot checksum plus a hash chain over the event rows,
+so a hand-edited file is reported instead of loaded. Storage is synchronous and single-writer by
+construction, which matches one teacher per classroom. Building requires a Rust toolchain; without one the
+launcher prints that classes stay in the browser and works anyway.
+
+**Rejected.** `better-sqlite3` in Node (native build per platform, prebuilds and a compiler for every
+install, for a store the size of one classroom); IndexedDB only (loses the class with the profile);
+running SQLite from the web app through OPFS (no file next to the app for a teacher to back up).
+
+**Follow-up.** Wrap the same binary in Tauri when a machine with WebKitGTK is available; nothing in the
+web app changes.

@@ -422,6 +422,9 @@ export class Classroom {
     lastId = answer.id;
     this.writing.setCursor(lastId);
     this.setPose('write', 1500);
+    // writeOutcome is also called straight from the maths panel, bypassing apply(): without this
+    // notify the new lines would never reach autosave or the students' screens
+    this.emit();
     return { ok: true, action, message: `${outcome.title}: ${plainFromLatex(outcome.resultLatex)}`, createdObjectId: lastId };
   }
 

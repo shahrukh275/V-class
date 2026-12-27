@@ -13,10 +13,12 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { extname, join, normalize, resolve, sep } from 'node:path';
-import { networkInterfaces } from 'node:os';
+import { homedir, networkInterfaces } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { attachRelay } from './relay.mjs';
+import { createCoreClient, findCore } from './core.mjs';
+import { createStoreApi } from './store-api.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 
@@ -27,12 +29,26 @@ const arg = (name, fallback) => {
 };
 
 const root = resolve(arg('--root', join(here, '..', 'web', 'dist')));
+const shellPath = join(root, 'index.html');
 const port = Number(arg('--port', process.env.VCLASS_PORT ?? '7777'));
 const open = !args.includes('--no-open');
 // 0.0.0.0 so students on the same Wi-Fi can join; pass --host 127.0.0.1 for a private session
 const host = arg('--host', process.env.VCLASS_HOST ?? '0.0.0.0');
 const token = arg('--token', process.env.VCLASS_TOKEN ?? randomUUID());
-const relay = attachRelay({ token });
+
+// Durable classes live in SQLite through the Rust core. Pass --data to move the file; without a core
+// binary the classroom still runs, on IndexedDB inside the browser.
+const dataPath = resolve(arg('--data', process.env.VCLASS_DATA ?? join(homedir(), '.vclass', 'classroom.sqlite')));
+const coreBinary = args.includes('--no-store')
+  ? null
+  : findCore({ flag: arg('--core', process.env.VCLASS_CORE), repoRoot: join(here, '..', '..') });
+const core = coreBinary ? createCoreClient({ binary: coreBinary, database: dataPath }) : null;
+const relay = attachRelay({
+  token,
+  healthExtra: () => (core ? { store: 'sqlite', dataPath } : { store: 'unavailable' }),
+});
+
+const storeApi = createStoreApi({ core, token });
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -68,12 +84,39 @@ function headersFor(file) {
       "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:",
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
-    'Cache-Control': file.endsWith('index.html') ? 'no-cache' : 'public, max-age=31536000, immutable',
+    // the shell, the worker and the manifest must always revalidate: an immutable worker
+    // would pin students to a stale offline copy of the app forever
+    'Cache-Control': /(index\.html|sw\.js|manifest\.webmanifest)$/.test(file)
+      ? 'no-cache'
+      : 'public, max-age=31536000, immutable',
   };
 }
 
+/** The app shell, marked with the store this launcher has so the app never has to guess. */
+async function shellHtml() {
+  // read per request: a rebuilt app must never be shadowed by an earlier copy of the shell
+  const raw = await readFile(shellPath, 'utf8');
+  const meta = `<meta name="vclass-store" content="${core ? 'sqlite' : 'unavailable'}" />`;
+  const marked = raw.includes('</title>') ? raw.replace('</title>', `</title>${meta}`) : raw.replace('</head>', `${meta}</head>`);
+  return Buffer.from(marked);
+}
+
 const server = createServer(async (req, res) => {
-  if (await relay.handle(req, res)) return;
+  if (process.env.VCLASS_DEBUG) console.log(`req ${req.method} ${req.url}`);
+  try {
+    if (await storeApi.handle(req, res)) return;
+    if (await relay.handle(req, res)) return;
+  } catch (e) {
+    // a broken request must never take the classroom down mid-lesson
+    if (!res.headersSent) {
+      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('the request failed\n');
+    } else {
+      res.end();
+    }
+    console.error(`request failed: ${e?.message ?? e}`);
+    return;
+  }
 
   const url = req.url ?? '/';
   if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -97,9 +140,14 @@ const server = createServer(async (req, res) => {
       res.end(`V-Class is not built yet. Run "npm run build" in apps/web.\nLooked for ${shell}`);
       return;
     }
-    const html = await readFile(shell);
     res.writeHead(200, headersFor('index.html'));
-    res.end(req.method === 'HEAD' ? undefined : html);
+    res.end(req.method === 'HEAD' ? undefined : await shellHtml());
+    return;
+  }
+
+  if (file === shellPath) {
+    res.writeHead(200, headersFor('index.html'));
+    res.end(req.method === 'HEAD' ? undefined : await shellHtml());
     return;
   }
 
@@ -146,6 +194,8 @@ server.listen(port, host, () => {
   console.log(`Serving ${root}`);
   if (others.length) console.log(`Students on this network: ${others.join('  ')}`);
   console.log(`Teacher publish token: ${token}`);
+  if (core) console.log(`Classes are stored in ${dataPath}`);
+  else console.log('No classroom store found: classes stay in the browser (build crates/vclass-core).');
   console.log('Offline classroom. Press Ctrl+C to stop.');
   if (open) {
     const { cmd, args: cmdArgs } = launcher(url);
@@ -159,6 +209,7 @@ server.listen(port, host, () => {
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
+    core?.close();
     server.close(() => process.exit(0));
   });
 }

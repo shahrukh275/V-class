@@ -2,7 +2,7 @@
  * Offline shell for V-Class. The app is local-first: nothing here talks to a server, so the service
  * worker only has to make the already-downloaded build work with no network at all.
  */
-const CACHE = 'vclass-shell-v1';
+const CACHE = 'vclass-shell-v2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {

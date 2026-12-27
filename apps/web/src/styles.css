@@ -305,3 +305,10 @@ input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194, 2
   color: #7dd3fc;
   font-weight: 600;
 }
+
+.store-note {
+  display: block;
+  margin-bottom: 0.4rem;
+  line-height: 1.35;
+  opacity: 0.72;
+}
