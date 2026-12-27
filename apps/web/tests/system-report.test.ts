@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { fetchSystemReport, summarise, verdictLabel, type SystemReport } from '../src/system';
+import { fetchSystemReport, profileLine, summarise, verdictLabel, type SystemReport } from '../src/system';
 
 const report: SystemReport = {
   os: { platform: 'linux', release: '6.8.0', arch: 'x64' },
@@ -11,6 +11,16 @@ const report: SystemReport = {
     classroom: { status: 'comfortable', why: 'needs 2 cores' },
     maths: { status: 'workable', why: 'cpu only' },
     voice: { status: 'unavailable', why: 'no local voice yet', wouldNeed: '4 cores and 8 GB' },
+  },
+  profile: {
+    name: 'balanced',
+    bn: 'ভারসাম্যপূর্ণ',
+    boardObjects: 500,
+    backgroundTasks: 2,
+    avatar3d: false,
+    speech: 'medium model options',
+    llm: 'off by default: optional model pack',
+    reasons: ['8 GB RAM and 4 cores'],
   },
   notes: ['No GPU detected.'],
 };
@@ -42,5 +52,12 @@ describe('the hardware card', () => {
   test('the one-line summary names the parts a teacher would quote', () => {
     expect(summarise(report)).toBe('8 cores · 8 GB RAM');
     expect(summarise({ ...report, gpu: 'NVIDIA RTX 3050' })).toBe('8 cores · 8 GB RAM · NVIDIA RTX 3050');
+  });
+});
+
+describe('the hardware profile', () => {
+  test('the card states what the application will do with this machine', () => {
+    expect(profileLine(report.profile)).toBe('balanced (ভারসাম্যপূর্ণ) · 500 board objects · 3D avatar off');
+    expect(profileLine({ ...report.profile, name: 'advanced', avatar3d: true })).toContain('3D avatar allowed');
   });
 });

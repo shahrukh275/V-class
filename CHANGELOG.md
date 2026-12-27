@@ -1,0 +1,26 @@
+# Changelog
+
+## Unreleased
+
+### Added
+- **Windows installer pipeline.** Electron 33 shell (`apps/desktop/electron`) that runs the existing
+  classroom server on Electron's bundled Node and loads it in a sandboxed window; `electron-builder` NSIS
+  target; `release-windows.yml` builds and uploads `V-Class-Setup-<version>-x64.exe`.
+- **Hardware profiles** (`low`, `balanced`, `high`, `advanced`) with enforceable budgets, reported by
+  `node install.mjs --check`, `GET /api/system` and the teacher's **This computer** card.
+- **Launcher installer** (`install.mjs`): `.desktop` + `vclass` (Linux), `V-Class.app` (macOS),
+  `vclass.cmd` + Start-menu shortcut (Windows), with `--check` and `--uninstall`.
+- **Browser app window** (`--app=`) so the launcher opens without tabs or an address bar.
+- The documents a product needs to stay honest: `INSTALLATION.md`, `BUILD.md`, `KNOWN_LIMITATIONS.md`,
+  `TESTING.md`, `SECURITY.md`, `THIRD_PARTY_LICENSES.md`, `ARCHITECTURE.md`, this file.
+
+### Fixed
+- **Windows CI found a real bug:** the service-worker test asserted against CRLF text and failed on a
+  Windows checkout. The test now normalises newlines, and `.gitattributes` pins LF.
+- `HOME` mishandling while testing hid the git identity and pip's user site; recorded in `AGENTS.md`.
+
+## 0.1.0 — classroom milestones 1–17
+
+Share sessions the teacher can revoke, password/expiry gating, ticket-based viewer auth, LAN relay over SSE,
+teacher-defined voice commands with a versioned book, plots by voice, lesson replay, autosave and restore, an
+optional SymPy service, and an offline-first PWA with a bundled Bengali font.

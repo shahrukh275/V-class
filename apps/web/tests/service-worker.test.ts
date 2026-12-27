@@ -7,7 +7,9 @@ import { describe, expect, it } from 'vitest';
  * load-bearing and easy to delete by accident: build assets are cache-first, and the launcher's live API
  * must never be cached. This pins both by reading the file.
  */
-const source = readFileSync(fileURLToPath(new URL('../public/sw.js', import.meta.url)), 'utf8');
+// read as it is, then normalise: a Windows checkout has CRLF, and the assertions below are about
+// code shape, not about which newline the platform prefers (Windows CI found exactly this)
+const source = readFileSync(fileURLToPath(new URL('../public/sw.js', import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
 
 describe('the offline app shell', () => {
   it('never caches the launcher API: saved classes and the command book are live state', () => {

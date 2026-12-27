@@ -13,6 +13,17 @@ export interface SystemVerdict {
   gpuHelps?: boolean;
 }
 
+export interface SystemProfile {
+  name: 'low' | 'balanced' | 'high' | 'advanced';
+  bn: string;
+  boardObjects: number;
+  backgroundTasks: number;
+  avatar3d: boolean;
+  speech: string;
+  llm: string;
+  reasons: string[];
+}
+
 export interface SystemReport {
   os: { platform: string; release: string; arch: string };
   cpu: { model: string; cores: number };
@@ -20,6 +31,7 @@ export interface SystemReport {
   gpu: string | null;
   node: string;
   verdicts: { classroom: SystemVerdict; maths: SystemVerdict; voice: SystemVerdict };
+  profile: SystemProfile;
   notes: string[];
 }
 
@@ -45,6 +57,11 @@ const LABELS: Record<VerdictStatus, { bn: string; en: string; tone: 'good' | 'wa
 export function verdictLabel(status: VerdictStatus): { text: string; tone: 'good' | 'warn' | 'off' } {
   const label = LABELS[status] ?? LABELS['too small'];
   return { text: `${label.bn} / ${label.en}`, tone: label.tone };
+}
+
+/** The profile as one line: what the application will do with the hardware it found. */
+export function profileLine(profile: SystemProfile): string {
+  return `${profile.name} (${profile.bn}) · ${profile.boardObjects} board objects · 3D avatar ${profile.avatar3d ? 'allowed' : 'off'}`;
 }
 
 /** One line the teacher can read out when someone asks "will this laptop manage?". */

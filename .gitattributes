@@ -1,0 +1,9 @@
+# One line ending everywhere. Windows checkouts with CRLF made a source-shape test fail (a real
+# failure on the Windows installer job) and make patches noisy; keep the repository LF.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary
+*.zip binary
+*.sqlite binary

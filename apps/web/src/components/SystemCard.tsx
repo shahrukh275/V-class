@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { fetchSystemReport, summarise, verdictLabel, type SystemReport } from '../system';
+import { fetchSystemReport, profileLine, summarise, verdictLabel, type SystemReport } from '../system';
 
 const ROWS: { key: 'classroom' | 'maths' | 'voice'; label: string }[] = [
   { key: 'classroom', label: 'ক্লাসরুম / classroom' },
@@ -23,6 +23,7 @@ export function SystemCard() {
       <small className="muted">
         {report.os.platform} {report.os.arch} · {summarise(report)}
       </small>
+      {report.profile && <small className="muted">প্রোফাইল / profile: {profileLine(report.profile)}</small>}
       <div className="system-rows">
         {ROWS.map(({ key, label }) => {
           const verdict = report.verdicts[key];

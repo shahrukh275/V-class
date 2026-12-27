@@ -344,6 +344,29 @@ is why the Tier-B avatar exists. Camera-based classes over the internet are the 
   hidden the git identity when the intended commit ran. The diff is the installer; the subject is wrong,
   the history is not rewritten.
 
+## Desktop application and hardware profiles (milestone 18, in progress 2026-12-27)
+
+- `apps/desktop/electron/` — Electron 33 shell. `main.mjs` spawns the existing classroom server on Electron's
+  bundled Node (`ELECTRON_RUN_AS_NODE=1`), reads its printed address and token, and loads that page in a
+  window with `nodeIntegration: false`, `contextIsolation: true`, `sandbox: true` and navigation locked to
+  the classroom origin. Menu: copy student link, copy teacher token, open the classes folder, this computer,
+  reload, quit. Server is supervised and stopped on quit. ADR-027 explains why Electron and not Tauri.
+- `electron-builder` NSIS configuration: per-user install, desktop and Start-menu shortcuts,
+  `deleteAppDataOnUninstall: false` so classes survive an uninstall, `extraResources` carrying the server, the
+  built classroom and `vclass-core.exe`.
+- `.github/workflows/release-windows.yml` builds that installer on `windows-latest` and uploads
+  `V-Class-Setup-<version>-x64.exe`. Real failures it has already caught: the repository's SHA-256 object
+  format needed `init.defaultObjectFormat=sha256` plus `fetch-depth: 0`, and a source-shape test compared
+  against CRLF text on Windows (fixed in the test, and `.gitattributes` now pins LF).
+- **Hardware profiles** (ADR-028): `chooseProfile()` turns RAM/cores into `low | balanced | high | advanced`
+  with enforceable budgets (board objects, background tasks, 3D allowed) and readable reasons; a GPU is
+  reported but never promotes a machine. Surfaced by `node install.mjs --check`, `GET /api/system` and the
+  teacher's **This computer** card (`profileLine()`).
+- Documents added because the product needs them: `INSTALLATION.md`, `BUILD.md`, `KNOWN_LIMITATIONS.md`,
+  `TESTING.md`, `SECURITY.md`, `THIRD_PARTY_LICENSES.md`, `ARCHITECTURE.md`, `CHANGELOG.md`.
+- Not done: nobody has launched the installer on a real Windows machine, no profile has been measured on real
+  i3/i5 hardware, the budgets are reported but not enforced, the installer is unsigned.
+
 ## Next task
 
 Milestone 18 — the virtual teacher speaks. Every classroom behaviour exists except the voice: the figure

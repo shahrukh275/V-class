@@ -16,6 +16,71 @@ export const THRESHOLDS = {
   voice: { cores: 4, ramGB: 8 },
 };
 
+/**
+ * Performance profiles (8 / 16 / 32 GB and up). One application, one installer: only the model
+ * choice, the rendering budget and the number of background tasks change. The numbers are budgets
+ * this application enforces itself, not predictions of what a model will do on this CPU — nothing
+ * here has been benchmarked on the target hardware yet.
+ */
+export const PROFILE_CAPS = {
+  low: {
+    label: 'low',
+    bn: 'কম রিসোর্স',
+    boardObjects: 200,
+    backgroundTasks: 1,
+    avatar3d: false,
+    speech: 'small quantised model only',
+    llm: 'off: no local LLM is bundled',
+  },
+  balanced: {
+    label: 'balanced',
+    bn: 'ভারসাম্যপূর্ণ',
+    boardObjects: 500,
+    backgroundTasks: 2,
+    avatar3d: false,
+    speech: 'medium model options',
+    llm: 'off by default: optional model pack',
+  },
+  high: {
+    label: 'high',
+    bn: 'উচ্চ',
+    boardObjects: 1000,
+    backgroundTasks: 4,
+    avatar3d: true,
+    speech: 'larger model options',
+    llm: 'optional model pack',
+  },
+  advanced: {
+    label: 'advanced',
+    bn: 'উন্নত',
+    boardObjects: 2000,
+    backgroundTasks: 8,
+    avatar3d: true,
+    speech: 'largest model options',
+    llm: 'optional model pack',
+  },
+};
+
+/** Pure: RAM first, cores second, a GPU as a note (nothing in the classroom uses one yet). */
+export function chooseProfile({ cores = 1, ramGB = 0, gpu = null } = {}) {
+  let name = 'low';
+  if (ramGB >= 32) name = 'advanced';
+  else if (ramGB >= 16 && cores >= 8) name = 'high';
+  else if (ramGB >= 16 || (ramGB >= 8 && cores >= 4)) name = 'balanced';
+
+  const caps = PROFILE_CAPS[name];
+  const reasons = [`${ramGB} GB RAM and ${cores} cores`];
+  if (name === 'balanced' && ramGB < 16) reasons.push('8 GB with 4 or more cores: the classroom fits, big AI models do not');
+  if (name === 'low') reasons.push('under 8 GB or under 4 cores: the board and the classroom still run, AI stays off');
+  if (name === 'high') reasons.push('16 GB or more with 8 or more cores; the high profile needs both');
+  if (name === 'balanced' && ramGB >= 16) reasons.push('16 GB or more but fewer than 8 cores: the high profile needs 8 cores');
+  if (name === 'advanced') reasons.push('32 GB or more: larger optional models and 3D become reasonable');
+  if (gpu) reasons.push(`GPU seen (${gpu}); it changes nothing today because no bundled component uses one`);
+  else reasons.push('no GPU detected, and none is required');
+
+  return { name, ...caps, reasons, ramGB, cores, gpu };
+}
+
 const GB = 1024 ** 3;
 
 function verdictFor(need, cores, ramGB) {
@@ -59,6 +124,7 @@ export function describeSystem({
         gpuHelps: true,
       },
     },
+    profile: chooseProfile({ cores, ramGB, gpu }),
     notes: [
       gpu
         ? `GPU seen: ${gpu}. Nothing in the classroom needs it today.`
@@ -131,6 +197,9 @@ export function formatReport(report) {
     `RAM     ${report.ramGB} GB`,
     `GPU     ${report.gpu ?? 'none detected'}`,
     `Node    ${report.node}`,
+    '',
+    `Profile ${report.profile.name} (${report.profile.bn}) — ${report.profile.reasons.join('; ')}`,
+    `Budgets: ${report.profile.boardObjects} board objects, ${report.profile.backgroundTasks} background task(s), 3D avatar ${report.profile.avatar3d ? 'allowed' : 'off'}`,
     '',
     'What this machine can do:',
   ];

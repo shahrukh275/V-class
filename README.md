@@ -26,9 +26,25 @@ that cannot be revoked once copied. Each is listed with its plan in [`PROJECT_ST
 
 ## Install it on your laptop or desktop
 
-The honest version: V-Class installs as **a folder plus a launcher entry**, not a signed `.exe`/`.dmg`/`.AppImage`
-(that needs a Tauri build on a machine with the desktop toolchain — see `docs/03-architecture/decision-log.md`,
-ADR-015 and ADR-019). You need [Node.js 18+](https://nodejs.org) once; after that the classroom is offline.
+There are two installers, and the difference matters:
+
+- **Windows:** `V-Class-Setup-<version>-x64.exe` — an Electron application that carries Chromium, Node and the
+  classroom server, so the teacher installs **nothing else**. Built by
+  `.github/workflows/release-windows.yml`; it is unsigned, so SmartScreen warns.
+- **Everywhere else (or from source):** `node install.mjs` writes a launcher for this OS. That one needs
+  [Node.js 18+](https://nodejs.org) once; after that the classroom is offline.
+
+```bash
+git clone https://github.com/shahrukh275/V-class.git
+cd V-class/apps/desktop
+node install.mjs          # or: run the .exe on Windows
+```
+
+The launcher opens the classroom in a browser **app window** (no tabs, no address bar) when Chrome, Edge,
+Brave or Chromium is installed, and prints the teacher token plus the address students should open.
+
+Hardware is detected, not assumed: **Class → This computer** reports the machine's profile (`low`, `balanced`,
+`high`, `advanced`), its budgets, and the honest verdict for the voice layer (*not built yet*).
 
 ```bash
 git clone https://github.com/shahrukh275/V-class.git

@@ -422,3 +422,46 @@ one, so the difference is recorded here.
 deliberate, reversible simplification — none of them blocks the classroom. The honest gaps (self-hosted ASR,
 TTS, lip-sync, 3D, media transport, accounts, installer) are tracked in `PROJECT_STATUS.md` and are the
 remaining milestones, in that order of value.
+
+## ADR-027 — Electron carries the runtime; Tauri stays the target for a Rust-native build
+
+**Status:** accepted (milestone 18), revisit when the classroom server moves to Rust.
+
+The product requirement is a Windows installer that needs no Node.js, no browser and no server on the
+teacher's machine. Two candidates:
+
+- **Tauri 2** (recommended by the user, and by ADR-015): ~5 MB, uses the OS WebView, Rust backend. But it has
+  no Node and no browser: the classroom server (`apps/desktop/server.mjs`, ~1,400 lines of HTTP/SSE/share
+  logic, all tested) would have to be rewritten in Rust before a single lesson opens.
+- **Electron 33**: ~90 MB compressed, bundles Chromium and Node. The existing server runs unmodified as a
+  child process with `ELECTRON_RUN_AS_NODE=1`, so the installer ships working code on day one.
+
+Chosen: Electron, because it converts an existing, tested classroom into an installable product without a
+rewrite, and because a ~90 MB installer is acceptable when the alternative is months of Rust work before the
+first installable build. Cost: bundle size, memory (~120 MB for the shell) and a second runtime to update.
+
+Migration path kept open: the shell only knows how to start a process and load a URL. When the classroom
+server becomes a Rust/Axum binary, the shell can be replaced by Tauri without touching the classroom code.
+
+## ADR-028 — Hardware profiles change budgets, never features
+
+**Status:** accepted (milestone 18).
+
+Requested: one application that runs on 8, 16, 32 GB and up, on Core i3/i5/i7/i9 and Ryzen, with or without a
+GPU. Rejected: separate editions, and "detect and hope" (shipping one build whose behaviour silently varies).
+
+Chosen: `chooseProfile()` in `apps/desktop/system-info.mjs` maps RAM and cores to one of four profiles
+(`low`, `balanced`, `high`, `advanced`) and returns **budgets the application can enforce** — board objects,
+background tasks, whether a 3D avatar is allowed — plus the reasons, which the teacher can read.
+
+Rules this encodes:
+
+- RAM first, cores second: 32 GB ⇒ advanced; 16 GB with 8+ cores ⇒ high; 8 GB with 4+ cores (or 16 GB with
+  fewer cores) ⇒ balanced; anything less ⇒ low.
+- A GPU is **reported and never promoted over**: no shipped component uses one, so pretending otherwise would
+  be a benchmark claim nobody has made.
+- An unknown machine gets `low`, not a generous guess.
+- The profile never disables the board, the classroom, the database or sharing: those are the promises.
+
+Open work: the budgets are not yet enforced in the UI (the board does not refuse its 201st object), and no
+profile has been measured on real i3/i5 hardware. Both are listed in `KNOWN_LIMITATIONS.md`.

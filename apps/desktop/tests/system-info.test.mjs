@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { THRESHOLDS, describeSystem, formatReport, gpuCommand, probeGpu } from '../system-info.mjs';
+import { PROFILE_CAPS, THRESHOLDS, chooseProfile, describeSystem, formatReport, gpuCommand, probeGpu } from '../system-info.mjs';
 
 /**
  * Hardware detection (Vclass.md §15). The verdicts are estimates for choosing a machine, so the tests
@@ -77,4 +77,50 @@ test('the printed report is readable and marks the missing voice row', () => {
   assert.match(text, /CPU\s+Intel Core i5-8250U, 8 cores/);
   assert.match(text, /RAM\s+8 GB/);
   assert.match(text, /voice\s+not built yet/);
+});
+
+// ---- performance profiles (8 / 16 / 32 GB and up) -------------------------------------------
+test('the three RAM classes the product must support pick their own profile', () => {
+  assert.equal(chooseProfile({ cores: 4, ramGB: 8 }).name, 'balanced', 'i3/i5 with 8 GB');
+  assert.equal(chooseProfile({ cores: 8, ramGB: 16 }).name, 'high', '16 GB with 8 threads');
+  assert.equal(chooseProfile({ cores: 8, ramGB: 32 }).name, 'advanced', '32 GB');
+  assert.equal(chooseProfile({ cores: 16, ramGB: 64 }).name, 'advanced', '64 GB stays advanced');
+});
+
+test('a small machine is still supported, at the low profile', () => {
+  assert.equal(chooseProfile({ cores: 2, ramGB: 4 }).name, 'low');
+  assert.equal(chooseProfile({ cores: 4, ramGB: 4 }).name, 'low');
+  assert.equal(chooseProfile({}).name, 'low', 'unknown hardware must not claim a strong profile');
+});
+
+test('16 GB without the cores is balanced, not high', () => {
+  assert.equal(chooseProfile({ cores: 4, ramGB: 16 }).name, 'balanced');
+  assert.match(chooseProfile({ cores: 4, ramGB: 16 }).reasons.join(' '), /needs 8 cores/);
+});
+
+test('each profile carries budgets the application can enforce', () => {
+  for (const name of ['low', 'balanced', 'high', 'advanced']) {
+    const profile = chooseProfile({ cores: 8, ramGB: name === 'low' ? 4 : name === 'balanced' ? 8 : name === 'high' ? 16 : 32 });
+    assert.equal(profile.name, name);
+    assert.equal(profile.label, PROFILE_CAPS[name].label);
+    assert.ok(profile.boardObjects >= 200);
+    assert.ok(profile.backgroundTasks >= 1);
+    assert.equal(typeof profile.avatar3d, 'boolean');
+    assert.match(profile.speech, /model/);
+  }
+});
+
+test('a GPU is mentioned and never silently promoted into a faster profile', () => {
+  const withGpu = chooseProfile({ cores: 4, ramGB: 8, gpu: 'Intel UHD 620' });
+  assert.equal(withGpu.name, 'balanced');
+  assert.match(withGpu.reasons.join(' '), /GPU seen \(Intel UHD 620\)/);
+  assert.match(chooseProfile({ cores: 4, ramGB: 8 }).reasons.join(' '), /no GPU detected/);
+});
+
+test('the report and the printed check both state the profile', () => {
+  const report = machine({ cores: 4, ramBytes: 8 * GB });
+  assert.equal(report.profile.name, 'balanced');
+  const text = formatReport(report);
+  assert.match(text, /Profile balanced \(ভারসাম্যপূর্ণ\)/);
+  assert.match(text, /Budgets: 500 board objects, 2 background task\(s\)/);
 });
