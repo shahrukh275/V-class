@@ -1,6 +1,6 @@
 # V-Class — Project Status
 
-Updated: 2026-12-27 (milestone 38)
+Updated: 2026-12-27 (milestone 39)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 Current code notes after the milestone log: browser speech recognition feeds finalized transcripts to the
@@ -8,10 +8,43 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 487 web tests in 34 files and 37 Rust tests pass; Python tests
-need SymPy and run in CI.
+Latest local verification after these changes: 491 web tests in 35 files, 10 Go gateway tests and 37 Rust
+tests pass; Python tests need SymPy and run in CI.
+
+## Milestone 39 — online classes, two-way media and quizzes (2026-12-27)
+
+The classroom can now run across the internet. **Go** enters where `Languages.md` reserved it: a stdlib-only
+gateway (`services/gateway`) listens on a public TLS port, validates one or more teacher tokens, maps them to
+the Rust server's single token, and reverse-proxies HTTP + SSE to a loopback Rust server. The Rust server,
+classroom file, share tickets and local offline mode are unchanged.
+
+- **Two-way media.** `StudentCameraLink` sends the student's microphone and camera and receives the teacher's
+  video; `TeacherCameraLink` answers each student offer with the teacher's camera and hands every student
+  stream to the teacher view. The teacher can mute a student's audio or video (`control` messages); the
+  student can mute themselves. The teacher can mute their own camera and voice. The teacher's voice keeps the
+  PCM relay, so the student hears one copy; the student's voice uses WebRTC.
+- **Internet discovery.** A non-private gateway host uses a free STUN server; LAN keeps host candidates only.
+  There is **no TURN/SFU**, so a strict NAT can still fail.
+- **Quizzes and exams.** The gateway keeps one active paper per room (`/api/gateway/assessment/*`), hides
+  answers from the student read, accepts named answers, and returns a teacher report. The teacher panel
+  publishes/closes and polls results; the student card appears while a paper is active. It is in-memory,
+  link-scoped and not a proctoring system.
+- **Several teachers.** Multiple gateway teacher tokens can write, share and publish a quiz in one room. The
+  Rust publisher lease sees one gateway publisher, so the last board snapshot wins (no CRDT merge); one
+  teacher should run the student-media link at a time.
+
+**Verified here.** `go vet ./...`, `go test ./...` and `go build ./...` pass (10 tests, including publish
+without a token → 401, answer/report, bad paper and path traversal). A live gateway on `127.0.0.1:8081`
+proxied the static shell (`200`), rejected `/api/commands` without a token (`401`), served it with a teacher
+token, created a public share, accepted a student ticket, streamed `event: state`, and published → answered →
+reported a quiz. `cargo test --release -p vclass-server` passes with the new `control` message; 491 web tests
+pass, including new two-way RTC/control and assessment-client tests. Not verified: a real two-device camera/
+microphone session, public-internet NAT traversal with TURN, and real exam proctoring.
 
 ## Milestone 38 — language boundaries audited, no blind swap (2026-12-27)
+
+> Superseded for Go by milestone 39: the remote classroom now exists, so the Go gateway is shipped. The
+> C++/TypeScript/Rust conclusions below still stand.
 
 The owner asked for C++ on the hottest path, Rust for the safe maintainable core, Go for distributed
 services and Python for AI/ML. The audit against `Languages.md` found the working tree already matches that
@@ -720,18 +753,18 @@ than trust in earlier status reports. This is that audit, section by section, at
 | ৫ | Teacher-controlled AI teacher | Typed commands work; voice uses the browser Speech API, not a bundled model. Writing state machine (idle/writing/paused/completed) exists in `writing.ts`. |
 | ৬ | Custom command registry | Exists: add/edit/enable/delete with Bengali+English aliases, versioned, stored in SQLite with history. |
 | ৭ | Avatar and teacher view | Low-poly 3D figure by default where WebGL2 exists (ADR-043), with drag, writing gesture, gaze and lip-sync to the real voice; SVG fallback. No photoreal model. |
-| ৮ | Teacher view / student view | Two views; student view is read-only over a token-guarded LAN link. |
+| ৮ | Teacher view / student view | Two views; student view is read-only over a token-guarded LAN relay or the Go internet gateway. |
 | ৯ | Whiteboard | Text, Bengali, equations (KaTeX), shapes, plots; move, resize, rotate, ink, highlight, copy/paste, undo/redo, save, replay. No PDF import, no image upload. |
 | ১০ | Subject tools | None beyond maths and plots; no chemistry/biology/engineering modules. |
 | ১১ | Deterministic maths | Rust + TS engines: arithmetic, algebra, linear/quadratic/simultaneous, factorisation, statistics, plots. Cubic/calculus need Python and are not bundled. |
 | ১২ | Speech system | No ASR/TTS in this build. A model table states what each candidate needs and that nothing ships. |
 | ১৩ | Lessons and curriculum | Lesson save/list/search/filing with schema migrations; no slides, documents, question bank. |
-| ১৪ | Student classroom and sharing | LAN only (SSE + token); no internet, no audio/video, no QR image (link can be shared). |
-| ১৫ | Assessment | None. No quiz, assignment, attendance or marks. |
+| ১৪ | Student classroom and sharing | LAN relay or internet through the Go gateway; two-way WebRTC audio/video (no TURN/SFU); link and QR. |
+| ১৫ | Assessment | Online MCQ quiz/exam through the Go gateway with a teacher report; no assignment, attendance, marks book, timer or proctoring. |
 | ১৬ | Bilingual UI and typography | Bengali and English throughout; Bengali labels tested through the store round trip; no font QA on Windows yet. |
 | ১৭ | Desktop app and installer | One Rust server with the built web app and SQLite store; portable Windows zip; **no Tauri/NSIS installer yet**. |
 | ১৮ | Hardware-aware performance | Hardware probe picks a profile that caps board objects and background tasks; model table applies the memory rule. **No measurement on 8/16/32 GB hardware.** |
-| ১৯ | Technology architecture | TypeScript/React UI + Rust server/core + Python sidecar for symbolic maths. Node/Electron deleted; Tauri not built yet. |
+| ১৯ | Technology architecture | TypeScript/React UI + Rust server/core + Go online gateway + Python sidecar for symbolic maths. Node/Electron deleted; Tauri not built yet. |
 | ২০ | Database and storage | SQLite (schema 3) with WAL, migrations, chain checksums, audit table, backups; single-writer by design, no file locking. |
 | ২১ | Security and privacy | Loopback-only system/AI routes, teacher-only write guard, parametrised SQL, bounded inputs, colour strings restricted to `#rrggbb`. No accounts, no signing, no SBOM. |
 | ২২ | Accessibility | Keyboard shortcuts, labels on inputs, Bengali/English text; no screen-reader audit, no captions (nothing speaks yet). |

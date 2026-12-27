@@ -41,6 +41,8 @@ pub struct RtcMessage {
     pub sdp: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub candidate: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub control: Option<Value>,
 }
 
 #[derive(Default)]
@@ -133,6 +135,7 @@ struct RtcBody {
     kind: Option<String>,
     sdp: Option<Value>,
     candidate: Option<Value>,
+    control: Option<Value>,
 }
 
 pub async fn relay_handler(
@@ -366,10 +369,10 @@ fn rtc(
     {
         return error(StatusCode::BAD_REQUEST, "the rtc message needs a peer id and an allowed kind");
     }
-    let allowed = if teacher {
-        ["answer", "ice", "bye"]
+    let allowed: &[&str] = if teacher {
+        &["answer", "ice", "bye", "control"]
     } else {
-        ["offer", "ice", "bye"]
+        &["offer", "ice", "bye"]
     };
     if !allowed.contains(&kind.as_str()) {
         return error(StatusCode::BAD_REQUEST, "the rtc message needs a peer id and an allowed kind");
@@ -396,6 +399,7 @@ fn rtc(
         kind: kind.clone(),
         sdp: None,
         candidate: None,
+        control: None,
     };
     if kind == "offer" || kind == "answer" {
         let valid = parsed.sdp.as_ref().and_then(|sdp| {
@@ -427,6 +431,23 @@ fn rtc(
             return error(StatusCode::BAD_REQUEST, "the rtc candidate is not valid");
         };
         message.candidate = Some(candidate);
+    }
+    if kind == "control" {
+        let valid = parsed.control.as_ref().and_then(|control| {
+            let audio = control.get("audio").and_then(Value::as_bool);
+            let video = control.get("video").and_then(Value::as_bool);
+            if audio.is_none() && video.is_none() {
+                return None;
+            }
+            Some(json!({
+                "audio": audio,
+                "video": video,
+            }))
+        });
+        let Some(control) = valid else {
+            return error(StatusCode::BAD_REQUEST, "the rtc control is not valid");
+        };
+        message.control = Some(control);
     }
     room.rtc_seq += 1;
     room.rtc.push_back(message.clone());

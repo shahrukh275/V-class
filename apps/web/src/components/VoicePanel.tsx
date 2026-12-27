@@ -22,6 +22,8 @@ export function VoicePanel({
 } = {}) {
   const [state, setState] = useState<ListenState>(EMPTY_LISTEN);
   const [error, setError] = useState<string | null>(null);
+  const [muted, setMuted] = useState(false);
+  const mutedRef = useRef(false);
   const streamRef = useRef<MediaStream | null>(null);
   const contextRef = useRef<AudioContext | null>(null);
   const timerRef = useRef<number | null>(null);
@@ -58,6 +60,8 @@ export function VoicePanel({
       voiceRef.current = null;
     }
     resetMouth();
+    setMuted(false);
+    mutedRef.current = false;
     void contextRef.current?.close().catch(() => {});
     contextRef.current = null;
     listenerRef.current?.stop();
@@ -84,7 +88,9 @@ export function VoicePanel({
       processor.onaudioprocess = (event) => {
         const input = event.inputBuffer.getChannelData(0);
         pushMouthLevel(rmsToMouth(rms(input)));
-        if (relay?.token) publishAudio(relay, encodeFrame(downsample(input, context.sampleRate)));
+        if (relay?.token && !mutedRef.current) {
+          publishAudio(relay, encodeFrame(downsample(input, context.sampleRate)));
+        }
       };
       const sink = context.createGain();
       sink.gain.value = 0;
@@ -146,7 +152,18 @@ export function VoicePanel({
           {state.running ? (state.speaking ? 'কথা শোনা যাচ্ছে · speech' : 'নীরব · quiet') : 'বন্ধ · off'}
         </span>
         {state.running && relaying && (
-          <span className="voice-count">🔊 ক্লাসে কণ্ঠ · voice → class</span>
+          <button
+            type="button"
+            className={muted ? '' : 'on'}
+            onClick={() => {
+              const next = !muted;
+              setMuted(next);
+              mutedRef.current = next;
+            }}
+            aria-pressed={!muted}
+          >
+            {muted ? '🔇 কণ্ঠ মিউট · voice muted' : '🔊 কণ্ঠ ক্লাসে · voice live'}
+          </button>
         )}
         <span className="voice-count">
           {state.utterances} utterance(s) · last {state.lastSpeechMs} ms

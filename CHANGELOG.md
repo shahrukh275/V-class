@@ -11,12 +11,27 @@
 
 ## Unreleased
 
+### Added
+- **Online classes through a Go gateway** (ADR-050): `services/gateway` terminates TLS, validates one or
+  more teacher tokens, maps them to the Rust server's token, proxies HTTP + SSE to a loopback Rust server,
+  and exposes `/api/gateway/health`. The Rust server remains the classroom core and offline runtime.
+- **Two-way media**: the student's camera and microphone reach the teacher, the teacher's camera reaches the
+  student, and `control` messages let the teacher mute a student's audio/video. The student can mute
+  themselves; the teacher can mute their own camera and voice. Internet peers use a free STUN server; LAN
+  peers stay host-only. No TURN/SFU is bundled.
+- **Quizzes and exams** (`/api/gateway/assessment/*`): the teacher publishes an MCQ paper, students answer
+  by name, and the teacher sees a live report. Answers are omitted from the student read; papers are
+  in-memory, link-scoped and cleared on restart.
+- **Several teacher tokens** can write, share and publish a quiz in one room. The gateway uses one Rust
+  publisher id, so the last board snapshot wins; one teacher should run the student-media link at a time.
+
 ### Changed
 - **No blind language swap.** A full audit against `Languages.md` kept TypeScript for the browser UI, Rust
-  for the local server/store/security boundary, and Python for the SymPy sidecar. C++ and Go stay future
-  layers: C++ needs a native/WASM audio/video boundary with a benchmark, Go needs a real remote gateway.
+  for the local server/store/security boundary, and Python for the SymPy sidecar. C++ needs a native/WASM
+  audio/video boundary with a benchmark; Go now has a real remote gateway.
   The audit and its entry criteria are in `docs/03-architecture/language-boundaries.md` (ADR-049). The old
-  Node/Electron code was already deleted in ADR-048; no `.go`/`.cpp` source remains to delete.
+  Node/Electron code was already deleted in ADR-048. Go now ships as the online gateway (ADR-050); no
+  custom C++ hot path ships because the browser's WebRTC/Opus stack is already native C++.
 - **The desktop runtime is Rust.** `crates/vclass-server` replaces the Node launcher and Electron shell:
   one binary serves the app, the SSE board/audio relay, WebRTC signalling, share tickets, saved classes,
   the hardware report and the loopback-only AI proxy. The Node modules, Electron shell and their 103 tests

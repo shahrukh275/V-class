@@ -2,16 +2,63 @@ import { useEffect, useRef, useState } from 'react';
 import { TeacherCameraLink } from '../engine/rtc';
 import { readRelayConfig } from '../relay';
 
+interface StudentFeed {
+  peer: string;
+  stream: MediaStream;
+  audio: boolean;
+  video: boolean;
+}
+
+function StudentTile({
+  feed,
+  onAudio,
+  onVideo,
+}: {
+  feed: StudentFeed;
+  onAudio: () => void;
+  onVideo: () => void;
+}) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  useEffect(() => {
+    if (videoRef.current) {
+      videoRef.current.srcObject = feed.stream;
+      void videoRef.current.play().catch(() => {});
+    }
+    if (audioRef.current) {
+      audioRef.current.srcObject = feed.stream;
+      void audioRef.current.play().catch(() => {});
+    }
+  }, [feed.stream]);
+  return (
+    <div className="student-tile">
+      <video ref={videoRef} playsInline autoPlay muted aria-label={`Student ${feed.peer} camera`} />
+      <audio ref={audioRef} autoPlay aria-label={`Student ${feed.peer} microphone`} />
+      <div className="student-tile-bar">
+        <span>{feed.peer.slice(0, 8)}</span>
+        <button type="button" className={feed.audio ? 'on' : ''} onClick={onAudio} aria-pressed={feed.audio}>
+          {feed.audio ? '🎙' : '🔇'}
+        </button>
+        <button type="button" className={feed.video ? 'on' : ''} onClick={onVideo} aria-pressed={feed.video}>
+          {feed.video ? '📷' : '🚫'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /**
- * The teacher's camera, sent to the class over WebRTC.
+ * The teacher's camera and the students' cameras/microphones.
  *
- * The microphone stays on its own PCM path (ADR-041); this adds a video track. Peers use host
- * candidates only — the classroom is one network, so there is no STUN/TURN and no paid service.
- * Without a relay the camera is a local preview, and the panel says so instead of pretending.
+ * One WebRTC peer per student: the teacher sends video, receives the student's audio/video, and
+ * can mute either track. The teacher's own voice still travels on the PCM relay, so the student
+ * hears one copy only. A public gateway adds STUN automatically; a LAN classroom stays host-only.
  */
 export function TeacherCamera() {
   const [on, setOn] = useState(false);
+  const [muted, setMuted] = useState(false);
   const [peers, setPeers] = useState(0);
+  const [feeds, setFeeds] = useState<StudentFeed[]>([]);
   const [note, setNote] = useState('');
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -24,7 +71,9 @@ export function TeacherCamera() {
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
     setPeers(0);
+    setFeeds([]);
     setOn(false);
+    setMuted(false);
   };
 
   useEffect(() => stop, []);
@@ -47,12 +96,24 @@ export function TeacherCamera() {
       setOn(true);
       const relay = readRelayConfig();
       if (relay?.token) {
-        const link = new TeacherCameraLink({ config: relay, stream, onPeers: setPeers });
+        const link = new TeacherCameraLink({
+          config: relay,
+          stream,
+          onPeers: setPeers,
+          onPeerList: (list) => setFeeds((current) => current.filter((feed) => list.includes(feed.peer))),
+          onStudentStream: (peer, studentStream) => {
+            setFeeds((current) => {
+              const existing = current.find((feed) => feed.peer === peer);
+              if (existing) return current.map((feed) => (feed.peer === peer ? { ...feed, stream: studentStream } : feed));
+              return [...current, { peer, stream: studentStream, audio: true, video: true }];
+            });
+          },
+        });
         linkRef.current = link;
         link.start();
-        setNote('ক্যামেরা ক্লাসে যাচ্ছে · camera is live for students on this network');
+        setNote('ক্যামেরা ক্লাসে যাচ্ছে; শিক্ষার্থীদের ক্যামেরা ও মাইক এখানে আসছে · camera and student media are live');
       } else {
-        setNote('শুধু এই ডিভাইসে দেখা যাচ্ছে · local preview only — start the LAN relay to send it to students');
+        setNote('শুধু এই ডিভাইসে দেখা যাচ্ছে · local preview only — start the relay to reach students');
       }
     } catch (err) {
       setNote(
@@ -64,21 +125,55 @@ export function TeacherCamera() {
     }
   };
 
+  const toggleMute = () => {
+    const next = !muted;
+    setMuted(next);
+    for (const track of streamRef.current?.getVideoTracks() ?? []) track.enabled = !next;
+  };
+
+  const setStudentTrack = (peer: string, kind: 'audio' | 'video') => {
+    setFeeds((current) =>
+      current.map((feed) => {
+        if (feed.peer !== peer) return feed;
+        const next = !feed[kind];
+        linkRef.current?.control(peer, { [kind]: next });
+        return { ...feed, [kind]: next };
+      }),
+    );
+  };
+
   return (
     <section className="card camera-card">
-      <h3>ক্যামেরা · camera</h3>
+      <h3>ক্যামেরা ও শ্রেণিকক্ষ · camera & classroom</h3>
       <p>
         <small>
-          শিক্ষকের ক্যামেরা ছাত্রদের কাছে WebRTC-তে যায় — কোনো paid service, STUN বা TURN নেই; একই নেটওয়ার্কে
-          চলে। · The teacher's camera reaches students over WebRTC with no paid service, STUN or TURN; it works
-          on the same network.
+          শিক্ষকের ক্যামেরা যায়, শিক্ষার্থীর ক্যামেরা ও মাইক আসে — WebRTC; ইন্টারনেটে gateway-র সঙ্গে STUN,
+          LAN-এ host-only। · Teacher camera goes out; student camera and microphone come back. Internet
+          uses STUN with the gateway; LAN stays host-only.
         </small>
       </p>
       <div className="camera-row">
         <button onClick={on ? stop : start}>{on ? 'ক্যামেরা বন্ধ · stop camera' : 'ক্যামেরা চালু · start camera'}</button>
+        {on && (
+          <button type="button" className={muted ? '' : 'on'} onClick={toggleMute} aria-pressed={!muted}>
+            {muted ? '🚫 ক্যামেরা মিউট · camera muted' : '📷 ক্যামেরা চালু · camera live'}
+          </button>
+        )}
         {on && <span className="camera-count">{peers} student(s) · {peers === 1 ? 'viewer' : 'viewers'}</span>}
       </div>
       {on && <video ref={videoRef} className="camera-preview" muted playsInline autoPlay aria-label="Teacher camera preview" />}
+      {feeds.length > 0 && (
+        <div className="student-feeds">
+          {feeds.map((feed) => (
+            <StudentTile
+              key={feed.peer}
+              feed={feed}
+              onAudio={() => setStudentTrack(feed.peer, 'audio')}
+              onVideo={() => setStudentTrack(feed.peer, 'video')}
+            />
+          ))}
+        </div>
+      )}
       {note && <small className="camera-note">{note}</small>}
     </section>
   );

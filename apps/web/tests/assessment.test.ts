@@ -1,0 +1,64 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { fetchActiveQuiz, publishQuiz, submitAnswer } from '../src/assessment';
+
+const originalWindow = (globalThis as { window?: unknown }).window;
+const originalLocation = (globalThis as { location?: unknown }).location;
+const originalSession = (globalThis as { sessionStorage?: unknown }).sessionStorage;
+
+function onlineWindow() {
+  const storage = new Map<string, string>();
+  const localStorage = {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+    removeItem: (key: string) => storage.delete(key),
+  };
+  (globalThis as { window?: unknown }).window = {
+    location: { search: '?relay=https%3A%2F%2Fgateway.test&room=class8', hash: '', origin: 'https://gateway.test' },
+    localStorage,
+  };
+  (globalThis as { location?: unknown }).location = { search: '', hash: '' };
+  (globalThis as { sessionStorage?: unknown }).sessionStorage = {
+    getItem: (key: string) => (key === 'vclass-token' ? 'teacher-a' : null),
+    setItem: () => {},
+  };
+}
+
+afterEach(() => {
+  (globalThis as { window?: unknown }).window = originalWindow;
+  (globalThis as { location?: unknown }).location = originalLocation;
+  (globalThis as { sessionStorage?: unknown }).sessionStorage = originalSession;
+});
+
+describe('online assessment client', () => {
+  it('reads the active quiz from the gateway room', async () => {
+    onlineWindow();
+    const calls: string[] = [];
+    globalThis.fetch = (async (url: string) => {
+      calls.push(url);
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          quiz: { id: 'quiz-1', title: 'Fractions', mode: 'quiz', publishedAt: 1, questions: [{ id: 'q1', prompt: '?', options: ['a', 'b'] }] },
+        }),
+      } as Response;
+    }) as typeof fetch;
+    const quiz = await fetchActiveQuiz();
+    expect(quiz?.id).toBe('quiz-1');
+    expect(calls[0]).toBe('https://gateway.test/api/gateway/assessment/class8');
+  });
+
+  it('publishes with the teacher token and submits answers without it', async () => {
+    onlineWindow();
+    const calls: RequestInit[] = [];
+    globalThis.fetch = (async (_url: string, init: RequestInit) => {
+      calls.push(init);
+      return { ok: true, status: 200, json: async () => ({ ok: true, quiz: { id: 'quiz-1', questions: [] } }) } as Response;
+    }) as typeof fetch;
+    await publishQuiz({ title: 'Quiz', mode: 'quiz', questions: [{ prompt: '?', options: ['a', 'b'], answer: 0 }] });
+    await submitAnswer('Rahim', 'q1', 0);
+    expect((calls[0].headers as Record<string, string>)['x-vclass-token']).toBe('teacher-a');
+    expect((calls[1].headers as Record<string, string>)['x-vclass-token']).toBeUndefined();
+    expect(JSON.parse(String(calls[1].body))).toMatchObject({ student: 'Rahim', question: 'q1', choice: 0 });
+  });
+});

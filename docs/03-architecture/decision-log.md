@@ -1005,3 +1005,46 @@ its own benchmark and tests, and must delete the code it replaces.
 the React UI in C++/Rust (browser cannot run it); adding a Go gateway with no remote classroom (dead code);
 moving SymPy maths to Rust (loses exact symbolic coverage); swapping working code without deleting the old
 implementation (two sources of truth).
+
+## ADR-050 — An online classroom: Go gateway, two-way media and a link-scoped quiz
+
+**Context.** The product was LAN-only: the Rust server bound a local port, students had to share the same
+Wi-Fi, and the only camera was one-way teacher→student with host ICE candidates. The owner now wants classes
+over the internet, students seen and heard by the teacher, the teacher able to mute student camera/voice and
+their own camera/voice, several teachers in one room, and quizzes/exams from the requirements documents.
+
+**Decision.**
+
+1. **Go owns the public edge.** `services/gateway` is a stdlib-only Go process that listens on a public TLS
+   port, validates one of `VCLASS_GATEWAY_TEACHERS`, maps it to the Rust server's single token, reverse-proxies
+   HTTP and SSE to a loopback Rust server, and exposes `/api/gateway/health`. This satisfies the remote-stage
+   condition in ADR-049 without replacing the Rust core.
+2. **The gateway enforces teacher auth itself.** The Rust server sees a loopback peer, so its loopback trust
+   cannot be the public boundary. The gateway gates `/api/commands`, `/api/sessions`, `/api/system`, `/api/ai`
+   and share create/revoke. Student share tickets remain the Rust server's job.
+3. **Two-way media over one peer per student.** `StudentCameraLink` sends the student's microphone and camera
+   and receives the teacher's video; `TeacherCameraLink` answers with the teacher's video and hands each
+   student stream to the teacher view. The teacher sends `control` messages to mute a student's audio/video.
+   The teacher's own camera/voice mute is local. The teacher's voice keeps the existing PCM relay, so the
+   student hears one copy; the student's voice uses WebRTC.
+4. **Internet ICE uses STUN, not a custom SFU.** A non-private gateway host adds a free STUN server for
+   discovery; a LAN host keeps host candidates only. TURN/SFU is deliberately not bundled; a strict NAT can
+   still fail and that is documented.
+5. **Quizzes and exams are a gateway service.** `services/gateway/assessment.go` keeps one active paper per
+   room, omits answers from the student read, accepts named answers, and returns a teacher-only report. The
+   teacher panel publishes/close and polls results; the student card appears when a paper is active. It is
+   in-memory, link-scoped and not a proctoring system.
+6. **Several teacher tokens, one publisher id.** Co-teachers can write, share and publish quizzes; the Rust
+   publisher lease sees one gateway publisher, so the last snapshot wins. One teacher should run the media
+   link at a time.
+
+**Consequences.** An internet class works through one TLS host and one Go process; the Rust local server
+still works offline and unchanged. The gateway is a single process with in-memory quizzes, no TURN, no CRDT
+merge, and no identity-backed exam security. The UI needs HTTPS for camera/microphone capture. The free-only
+gate and a new `gateway` CI job cover the Go code.
+
+**Rejected.** Exposing the Rust server directly (no token mapping, no multi-teacher tokens, no TLS
+termination); a full SFU/WebRTC media server (a second deployment and cost, unmeasured for this class size);
+rewriting the relay in Go (Rust already owns the core and passes its tests); a database-backed gradebook
+(no accounts yet, and the MVP must run offline); deriving the share id from the room (the existing test
+forbids it).

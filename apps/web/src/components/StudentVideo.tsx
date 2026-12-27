@@ -3,26 +3,35 @@ import { StudentCameraLink } from '../engine/rtc';
 import { onRelayRtc, readRelayConfig } from '../relay';
 
 /**
- * The teacher's camera for a student. The student taps once (autoplay policy), offers a recvonly
- * video transceiver and re-offers until the teacher answers. The answer and ICE arrive on the same
- * SSE stream as the board; no cloud media service is involved.
+ * The student's side of the classroom media.
+ *
+ * One peer connection carries both directions: the teacher's camera arrives, and the student's
+ * microphone/camera go back. The teacher can mute either track; the student can mute themselves.
+ * The teacher's voice still uses the PCM relay, so this stream is video-only from the teacher.
  */
 export function StudentVideo({ hasRelay }: { hasRelay: boolean }) {
   const [on, setOn] = useState(false);
+  const [micOn, setMicOn] = useState(true);
+  const [camOn, setCamOn] = useState(true);
   const [state, setState] = useState('');
   const [note, setNote] = useState('');
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
+  const localRef = useRef<MediaStream | null>(null);
   const linkRef = useRef<StudentCameraLink | null>(null);
   const unsubRef = useRef<(() => void) | null>(null);
+  const localVideoRef = useRef<HTMLVideoElement | null>(null);
+  const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
+  const remoteStreamRef = useRef<MediaStream | null>(null);
 
   const stop = () => {
     unsubRef.current?.();
     unsubRef.current = null;
     linkRef.current?.stop();
     linkRef.current = null;
-    streamRef.current = null;
-    if (videoRef.current) videoRef.current.srcObject = null;
+    localRef.current?.getTracks().forEach((track) => track.stop());
+    localRef.current = null;
+    if (localVideoRef.current) localVideoRef.current.srcObject = null;
+    if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
+    remoteStreamRef.current = null;
     setOn(false);
     setState('');
   };
@@ -30,44 +39,107 @@ export function StudentVideo({ hasRelay }: { hasRelay: boolean }) {
   useEffect(() => stop, []);
 
   useEffect(() => {
-    if (on && videoRef.current && streamRef.current) {
-      videoRef.current.srcObject = streamRef.current;
-      void videoRef.current.play().catch(() => {});
+    if (on && localVideoRef.current && localRef.current) {
+      localVideoRef.current.srcObject = localRef.current;
+      void localVideoRef.current.play().catch(() => {});
+    }
+    if (on && remoteVideoRef.current && remoteStreamRef.current) {
+      remoteVideoRef.current.srcObject = remoteStreamRef.current;
+      void remoteVideoRef.current.play().catch(() => {});
     }
   }, [on]);
 
-  const start = () => {
+  const applyControl = (control: { audio?: boolean | null; video?: boolean | null }) => {
+    if (typeof control.audio === 'boolean') setMicOn(control.audio);
+    if (typeof control.video === 'boolean') setCamOn(control.video);
+    if (typeof control.audio === 'boolean' || typeof control.video === 'boolean') {
+      setNote('শিক্ষক আপনার মিডিয়া নিয়ন্ত্রণ করছেন · the teacher is controlling your media');
+    }
+  };
+
+  const start = async () => {
     const relay = readRelayConfig();
     if (!relay) {
-      setNote('relay ছাড়া ক্যামেরা আসে না · the camera needs the LAN relay');
+      setNote('relay ছাড়া ক্যামেরা আসে না · the camera needs the classroom relay');
       return;
     }
     setNote('');
-    const link = new StudentCameraLink({
-      config: relay,
-      onStream: (stream) => {
-        streamRef.current = stream;
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          void videoRef.current.play().catch(() => {});
-        }
-      },
-      onState: (next) => setState(next),
-    });
-    linkRef.current = link;
-    unsubRef.current = onRelayRtc((signal) => void link.handle(signal));
-    link.start();
-    setOn(true);
+    try {
+      const local = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        video: { width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 15, max: 20 } },
+      });
+      localRef.current = local;
+      setMicOn(true);
+      setCamOn(true);
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = local;
+        void localVideoRef.current.play().catch(() => {});
+      }
+      const link = new StudentCameraLink({
+        config: relay,
+        localStream: local,
+        onStream: (stream) => {
+          remoteStreamRef.current = stream;
+          if (remoteVideoRef.current) {
+            remoteVideoRef.current.srcObject = stream;
+            void remoteVideoRef.current.play().catch(() => {});
+          }
+        },
+        onState: setState,
+        onControl: applyControl,
+      });
+      linkRef.current = link;
+      unsubRef.current = onRelayRtc((signal) => void link.handle(signal));
+      link.start();
+      setOn(true);
+    } catch (err) {
+      setNote(
+        err instanceof Error && err.name === 'NotAllowedError'
+          ? 'ক্যামেরা/মাইকের অনুমতি দেওয়া হয়নি · camera and microphone permission was refused'
+          : `মিডিয়া খোলা যায়নি · the camera could not be opened (${err instanceof Error ? err.message : 'unknown'})`,
+      );
+      stop();
+    }
+  };
+
+  const toggleMic = () => {
+    const next = !micOn;
+    setMicOn(next);
+    linkRef.current?.setMuted('audio', !next);
+  };
+
+  const toggleCam = () => {
+    const next = !camOn;
+    setCamOn(next);
+    linkRef.current?.setMuted('video', !next);
   };
 
   if (!hasRelay) return null;
 
   return (
     <div className={`student-video${on ? ' on' : ''}`}>
-      {on && <video ref={videoRef} playsInline autoPlay muted aria-label="Teacher camera" />}
-      <button type="button" onClick={on ? stop : start} aria-pressed={on}>
-        {on ? `🎥 শিক্ষকের ক্যামেরা · ${state || 'connecting'}` : '🎥 শিক্ষকের ক্যামেরা দেখুন · teacher camera'}
-      </button>
+      {on && (
+        <div className="student-media-grid">
+          <video ref={remoteVideoRef} className="teacher-feed" playsInline autoPlay muted aria-label="Teacher camera" />
+          <video ref={localVideoRef} className="self-feed" playsInline autoPlay muted aria-label="Your camera" />
+        </div>
+      )}
+      <div className="student-media-controls">
+        <button type="button" onClick={on ? stop : start} aria-pressed={on}>
+          {on ? `🎥 ক্লাস মিডিয়া · ${state || 'connecting'}` : '🎥 ক্যামেরা ও মাইকে যোগ দিন · join with camera and mic'}
+        </button>
+        {on && (
+          <>
+            <button type="button" className={micOn ? 'on' : ''} onClick={toggleMic} aria-pressed={micOn}>
+              {micOn ? '🎙 মাইক চালু · mic on' : '🔇 মাইক বন্ধ · mic muted'}
+            </button>
+            <button type="button" className={camOn ? 'on' : ''} onClick={toggleCam} aria-pressed={camOn}>
+              {camOn ? '📷 ক্যামেরা চালু · camera on' : '🚫 ক্যামেরা বন্ধ · camera off'}
+            </button>
+          </>
+        )}
+      </div>
       {note && <small>{note}</small>}
     </div>
   );

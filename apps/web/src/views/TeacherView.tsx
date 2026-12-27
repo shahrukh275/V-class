@@ -14,6 +14,7 @@ import { CommandsPanel } from '../components/CommandsPanel';
 import { useClassroom } from '../useClassroom';
 import { Stage } from '../components/Stage';
 import { SharePanel } from '../components/SharePanel';
+import { AssessmentPanel } from '../components/AssessmentPanel';
 import { ReplayPanel } from '../components/ReplayPanel';
 import { SystemCard } from '../components/SystemCard';
 import { ModelsCard } from '../components/ModelsCard';
@@ -477,6 +478,7 @@ export function TeacherView() {
           </div>
 
           <SharePanel />
+          <AssessmentPanel />
 
           <div className="panel">
             <h3>Writing</h3>

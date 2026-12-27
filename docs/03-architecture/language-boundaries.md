@@ -1,8 +1,8 @@
 # Language boundaries — what is TypeScript, Rust, C++, Python and Go
 
 This page is the audit behind ADR-049. `Languages.md` is the owner's allocation: TypeScript for the
-interface, Rust for the local core/backend/security, C++ only for native audio/video/speech work, Python
-only for AI/scientific modules, and Go for future remote infrastructure.
+interface, Rust for the local core/backend/security, Go for the internet gateway and distributed services, C++ only
+for native audio/video/speech work, and Python only for AI/scientific modules.
 
 ## Current allocation
 
@@ -15,14 +15,16 @@ only for AI/scientific modules, and Go for future remote infrastructure.
 | Browser board state and exact maths (`apps/web/src/engine/classroom.ts`, `engine/math/*`) | TypeScript | The board must update synchronously inside a React render and the student view has no local server. `Languages.md` §1.2/§7 assigns the desktop core and Rust calculation to Rust, but that is a native/WASM boundary, not a reason to put an HTTP hop in front of every keystroke. | **No for the browser MVP** — a Rust/WASM kernel needs a measured board/maths bottleneck and a fallback; a network round-trip would be slower. |
 | Browser PCM16 audio (`apps/web/src/engine/audio.ts`) | TypeScript | The samples come from the browser's `AudioWorklet`/`MediaStream`; the hot path is the browser audio callback. | **No for now** — C++ enters only through a native Tauri boundary or a measured WASM kernel, and Tauri is not built (ADR-019). |
 | Opus codec, noise suppression, native VAD | not shipped | `Languages.md` §1.3 assigns native audio/speech processing to C++. | **Not yet** — there is no native audio pipeline to replace; the current PCM16 path is the honest offline baseline. |
-| Remote gateway, cloud API, institution services | not shipped | `Languages.md` §1.5 says Go is for the remote/cloud stage and is **not mandatory** for the local desktop app. | **Not yet** — a Go service with no remote mode would be dead code. |
+| `services/gateway` — public TLS listener, teacher-token mapping, HTTP/SSE proxy, online quiz/exam API | Go | `Languages.md` §1.5 assigns remote/cloud/distributed services to Go. The online classroom now exists, so the gateway is a real remote edge, not dead code. | **Shipped** — stdlib only; Rust stays the local core and security boundary. |
+| Internet media transport (STUN/TURN/SFU) | not shipped | C++/Go would own an SFU at scale; the browser already runs a native C++ WebRTC/Opus stack. | **Not yet** — a self-hosted TURN (coturn) or SFU is the next measured step; a custom C++ media engine is not justified. |
 
 ## What was actually deleted
 
 The old Node/Electron implementation was the only wrong-language code in the working tree. Commit
 `399e8e6` deleted `apps/desktop/*.mjs`, the Electron shell and their 103 Node tests. `apps/desktop` now
 contains only a README that points at `crates/vclass-server`. No `.go` or `.cpp` source existed before this
-audit, so there is no old C++/Go file to delete.
+audit, so there was no old C++/Go file to delete. The Go gateway was added afterwards as new code, not as
+a replacement for a working Rust/TypeScript module.
 
 ## Measured C++ trial — the browser audio path is not a win
 
@@ -46,7 +48,8 @@ audio kernel stays; the source was not committed because it had no caller.
 The two browser-side deviations from the literal `Languages.md` table are deliberate: the board state
 and exact maths run locally in TypeScript because a student browser has no Rust core, and the native
 desktop core (Tauri/WASM) is not built yet. They are the first candidates for a Rust/WASM kernel **after** a
-profile shows the TypeScript loop is the bottleneck; they are not candidates for a blind rewrite.
+profile shows the TypeScript loop is the bottleneck; they are not candidates for a blind rewrite. Go now
+satisfies the remote-stage condition; C++ still needs a native/WASM boundary and a measured bottleneck.
 
 A language change is a performance decision only when there is a measurement and a boundary:
 
@@ -54,7 +57,8 @@ A language change is a performance decision only when there is a measurement and
    the TypeScript or Rust path is the bottleneck. The browser UI and the local HTTP server stay
    TypeScript/Rust.
 2. **Go** — a remote classroom/cloud gateway that runs on more than one machine, with its own tests and
-   deployment. The local single-teacher server stays Rust; Go is not a replacement for it.
+   deployment. **Done:** `services/gateway` is the public edge and quiz API; the local single-teacher
+   server stays Rust and Go is not a replacement for it.
 3. **Python** — only AI/scientific work that genuinely needs SymPy/ONNX/PyTorch; the classroom must keep
    working with the sidecar stopped.
 
@@ -71,6 +75,9 @@ find apps crates services -type f \( -name '*.ts' -o -name '*.tsx' -o -name '*.r
 # the Rust server is the desktop runtime
 cargo test -p vclass-server
 cargo build --release -p vclass-server
+
+# the Go gateway (online edge + quiz API)
+cd services/gateway && go vet ./... && go test ./... && go build ./...
 
 # the UI and board still build and pass
 cd apps/web && npx tsc --noEmit && npm test && npm run build

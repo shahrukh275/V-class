@@ -9,6 +9,32 @@ What was actually run, on what, and what it showed. Anything not in this file is
 Date: 2026-12-27. Environment: Chromium via the Agent Canvas browser, app served by `vite` on
 `localhost:12000` from `/workspace/project/V-class/apps/web`.
 
+## Milestone 39 — online gateway, two-way media, quizzes (2026-12-27)
+
+Built `target/release/vclass-server` and the Go gateway, served `apps/web/dist` from the Rust server, and
+put the gateway in front on `127.0.0.1:8081`. The gateway mapped teacher tokens `teacher-a`/`teacher-b` to
+the Rust token and proxied HTTP + SSE. The checks below were run with `curl` and Go/Node tests; no camera or
+microphone hardware was involved.
+
+| Check | What was run | Result |
+|---|---|---|
+| Gateway health | `GET /api/gateway/health` | `200`, upstream `ok`, auth `on`, secure-cookie `on` |
+| Static shell | `GET /` through the gateway | `200`; the built app was served |
+| Teacher auth | `GET /api/commands` without/with `x-vclass-teacher-token` | `401` / `200`; the upstream saw the Rust token, not the gateway token |
+| Query token | `GET /api/commands?token=teacher-a` | `200`; upstream token header still the Rust token |
+| Share | `POST /api/share` through the gateway | public share, independent room/id |
+| Student ticket | `POST /api/share/<id>/open` | ticket cookie issued; student stream stayed open |
+| SSE | `GET /api/classroom/<room>/stream` | `event: state` delivered through the gateway |
+| Student leave | `POST /api/share/<id>/close` without a teacher token | `200` (must stay public; pinned by a Go test) |
+| Quiz | publish → student read → answer → teacher report | answers omitted from the student read; report showed the named answer |
+| Quiz auth | publish without a teacher token | `401` |
+| Tests | `go vet`, `go test -count=1 ./...`, `cargo test --release`, `npm test`, `tsc --noEmit`, `npm run build` | 10 Go, 37 Rust, 491 web; all green |
+
+Not verified: a real two-device camera/microphone session, public-internet NAT traversal with TURN, browser
+autoplay policy on a student device, and exam integrity. The gateway is a single process; its quiz papers are
+in memory and disappear on restart. The media path uses a free STUN URL on a non-private host and host
+candidates on a LAN; there is no TURN or SFU.
+
 ## Milestone 37 — the Rust server, run as a portable folder (2026-12-27)
 
 Built `target/release/vclass-server` and copied it with `apps/web/dist` to `/tmp/vclass-portable`; ran

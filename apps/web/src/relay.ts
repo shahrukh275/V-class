@@ -130,9 +130,10 @@ export interface RtcSignal {
   seq?: number;
   from?: 'teacher' | 'viewer';
   peer: string;
-  kind: 'offer' | 'answer' | 'ice' | 'bye';
+  kind: 'offer' | 'answer' | 'ice' | 'bye' | 'control';
   sdp?: { type: string; sdp: string };
   candidate?: { candidate: string; sdpMid?: string | null; sdpMLineIndex?: number | null };
+  control?: { audio?: boolean | null; video?: boolean | null };
 }
 
 /** Sends one signalling message. A student passes no token; the relay checks the share ticket. */

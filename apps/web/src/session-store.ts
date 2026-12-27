@@ -46,7 +46,7 @@ let baseUrl = '';
  * server's printed token typed once). The server's own loopback address does not need it; another
  * device on the network does.
  */
-function teacherToken(): string | null {
+export function teacherToken(): string | null {
   try {
     const hash = new URLSearchParams(globalThis.location?.hash?.replace(/^#/, '') ?? '');
     const search = new URLSearchParams(globalThis.location?.search ?? '');
@@ -93,7 +93,7 @@ export function httpSessionStore(): HttpSessionStore {
     },
 
     async load(id) {
-      const response = await fetch(`${base()}/api/sessions/${encodeURIComponent(id)}`, { cache: 'no-store' });
+      const response = await fetch(`${base()}/api/sessions/${encodeURIComponent(id)}`, { cache: 'no-store', headers: writeHeaders() });
       if (response.status === 404) return null;
       await expect(response, 'opening the class');
       const body = (await response.json()) as {
@@ -114,7 +114,7 @@ export function httpSessionStore(): HttpSessionStore {
     },
 
     async list() {
-      const response = await fetch(`${base()}/api/sessions`, { cache: 'no-store' });
+      const response = await fetch(`${base()}/api/sessions`, { cache: 'no-store', headers: writeHeaders() });
       await expect(response, 'listing saved classes');
       const body = (await response.json()) as {
         sessions: { id: string; title: string; updated_at: number; subject?: string; level?: string; chapter?: string }[];

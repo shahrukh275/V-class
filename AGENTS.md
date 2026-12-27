@@ -33,13 +33,22 @@ sees in sync.
 - **Free-only gate** (`scripts/check-free.mjs`, CI job `free`): runtime/dev/Python/Rust dependencies must be on
   a reviewed free list, and shipped code must not mention a paid service host or provider credential. Adding a
   dependency without updating the list fails the build.
-- **Language boundaries** (`docs/03-architecture/language-boundaries.md`, ADR-049): TypeScript owns the browser
-  UI, Rust owns the local server/store/security boundary, Python owns the optional SymPy sidecar, C++ enters
-  only behind a native/WASM boundary with a benchmark, and Go waits for a real remote gateway. The Node/Electron
-  code was deleted in ADR-048; there is no `.go`/`.cpp` source to delete today. Do not "swap" a working layer
-  just to match a language label.
-- **Teacher camera** (`engine/rtc.ts`, `TeacherCamera.tsx`, `StudentVideo.tsx`, relay `rtc` endpoint): one-way
-  WebRTC video from teacher to students; host candidates only, signalling over the existing relay, no STUN/TURN.
+- **Language boundaries** (`docs/03-architecture/language-boundaries.md`, ADR-049/050): TypeScript owns the
+  browser UI, Rust owns the local server/store/security boundary, **Go owns the online gateway and quiz API**
+  (`services/gateway`, stdlib only), and Python owns the optional SymPy sidecar. C++ is the browser's native
+  WebRTC/Opus engine; a custom WASM audio kernel was benchmarked and was slower than TypeScript, so no custom
+  C++ hot path ships. The Node/Electron code was deleted in ADR-048. Do not "swap" a working layer just to
+  match a language label.
+- **Two-way media** (`engine/rtc.ts`, `TeacherCamera.tsx`, `StudentVideo.tsx`, relay `rtc` endpoint): the
+  teacher's camera goes out, each student's camera and microphone come back, and the teacher can mute either
+  student track (`control` messages). The teacher's voice still uses PCM; the student's voice uses WebRTC.
+  LAN peers use host candidates; a non-private gateway adds a free STUN server. There is **no TURN/SFU**, so a
+  strict NAT can still fail (documented in `services/gateway/README.md`).
+- **Online gateway** (`services/gateway`, Go): public TLS listener in front of the loopback Rust server,
+  gateway teacher tokens mapped to the Rust token, HTTP+SSE proxy, `/healthz`, and an in-memory quiz/exam API
+  (`/api/gateway/assessment/*`). Multiple teacher tokens share one publisher id, so the last board snapshot
+  wins; only one teacher should start the student-media link at a time. Assessment is link-scoped, not an
+  identity/proctoring system, and is cleared on restart.
 - **Relay lease** (`crates/vclass-server/src/relay.rs`, `relay.ts`): one publisher per room via `x-vclass-publisher` + a 10-second
   TTL; a second window gets 409, stops publishing, and the teacher sees why in the activity list.
 - **Real-teacher voice, silent avatar** (ADR-041): with the mic on and a relay configured, the teacher's
@@ -54,8 +63,8 @@ sees in sync.
 - **3D avatar** (ADR-043; on by default where WebGL2 exists): `avatar3d/scene3d.ts` builds a low-poly humanoid from Three.js primitives
   (no mesh download; MIT only) driven by the pure `engine/rig3d.ts` rig. Three.js is a lazy chunk behind the
   teacher's `3D avatar` toggle; a missing WebGL2 context or a context loss falls back to the SVG figure.
-- **Verified**: 487 web tests in 34 files, 29 Pytest cases (`services/ai`) and the Rust workspace
-  tests (`cargo test`, core + server); teacher→student
+- **Verified**: 491 web tests in 35 files, 29 Pytest cases (`services/ai`), the Go gateway tests
+  (`go test ./...` in `services/gateway`) and the Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
   narration writing nothing while dictation writes; Bengali → English switch inside one lesson. Evidence,
@@ -64,18 +73,14 @@ sees in sync.
   `pgvector/pgvector:pg17`; event idempotency and the single-writer session lease were tested (see
   `docs/03-architecture/database-design.md` §9).
 - **Not verified**: all accuracy, latency, capacity, and price numbers. They are targets/assumptions.
-- **Honest gaps in `apps/web`**: classes reach a second device only through the LAN relay (same-browser
-  windows also share a `BroadcastChannel`), teacher authority is a UI boundary (no auth), the microphone uses the
-  browser Speech API (not self-hosted), the virtual teacher stays silent and lip-syncs only by energy
-  envelope (no phoneme visemes), the 3D figure is a low-poly beta (watched only in this container's Chromium)
-  that is not photoreal, while
-  students hear the real teacher over the LAN relay and, when the teacher turns the camera on, see the
-  teacher's video over WebRTC with host candidates only (same network; no TURN, no cloud SFU, no student
-  audio/video publish), students on the same
-  machine sync through `BroadcastChannel` (elsewhere only through the LAN relay), the offline maths engine
-  stops at polynomials, linear/quadratic equations and pairs of linear equations (calculus and cubics need
-  `services/ai` running), there are no graphs, and Tauri is not built (ADR-019). Keep this list in
-  `apps/web/README.md` current whenever a gap closes.
+- **Honest gaps in `apps/web`**: classes reach a second device through the LAN relay or the Go gateway;
+  same-browser windows also share a `BroadcastChannel`. Teacher authority is a token/UI boundary (no accounts),
+  the microphone uses the browser Speech API (not self-hosted), the virtual teacher stays silent and lip-syncs
+  only by energy envelope, the 3D figure is a low-poly beta, internet media still needs TURN/SFU on strict NATs,
+  the gateway is single-process with in-memory quizzes, the offline maths engine stops at polynomials,
+  linear/quadratic equations and pairs of linear equations (calculus and cubics need `services/ai` running),
+  there are no graphs, and Tauri is not built (ADR-019). Keep this list in `apps/web/README.md` current whenever
+  a gap closes.
 
 ## Working in `apps/web`
 
@@ -83,7 +88,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 487 tests: engine, intent, maths (incl. two-unknown pairs), board, replay, share, relay, lipsync, rig3d, relay, session store
+npm test         # vitest — 491 tests: engine, intent, maths (incl. two-unknown pairs), board, replay, share, relay, lipsync, rig3d, rtc, assessment, session store
 npm run build    # production build + sw.js/manifest offline shell
 ```
 
@@ -172,6 +177,18 @@ npm run build    # production build + sw.js/manifest offline shell
 
 ## Known traps (learned the hard way, keep them)
 
+- **The Go gateway must enforce teacher auth itself.** It connects to the Rust server over loopback, so the
+  Rust server's own loopback trust cannot protect `/api/commands`, `/api/sessions`, `/api/system`, `/api/ai`
+  or share create/revoke. A new public path needs an explicit decision and a test; see
+  `services/gateway/main.go` `needsTeacher`.
+- **Several teacher tokens share one Rust publisher id.** That is what lets two teachers write in one room,
+  but it also means the last board snapshot wins (no CRDT merge) and two teacher windows must not both answer
+  the same student's media offer. Only one teacher should start the student-media link.
+- **The quiz answer endpoint is link-scoped.** Anyone who knows the room can submit; names are self-declared.
+  Do not present it as proctoring or as a gradebook. Quizzes live in gateway memory and disappear on restart.
+- **Internet WebRTC needs TURN/SFU on strict NATs.** The free STUN URL only discovers addresses. Do not claim
+  a public-internet camera/microphone path works until a TURN or SFU run is measured.
+
 - **Bengali ASR is the real risk, not the software.** Never claim Bengali support without the measured
   WER from the Phase 3 benchmark.
 - **The lease TTL is 15 s and must be renewed every 5 s.** A writer that stops renewing loses the
@@ -223,8 +240,9 @@ npm run build    # production build + sw.js/manifest offline shell
 - **Erased board objects stay in the snapshot as `deleted: true`.** `live()` filters them, so a restore shows
   the same board; do not "clean up" tombstones — ids, undo and redo depend on them.
 - **A language swap is not a performance fix by itself.** Measure the hot path first. The browser UI cannot
-  become C++/Rust; the Rust relay already answers in sub-millisecond loopback time; a Go gateway with no remote
-  classroom is dead code. C++/Go need a caller, a benchmark and a test before they enter.
+  become C++/Rust; the Rust relay already answers in sub-millisecond loopback time; Go now has a real caller
+  (the online gateway) and C++ has the browser-native WebRTC/Opus stack. A new language layer still needs a
+  caller, a benchmark and a test before it enters.
 - **The Rust server is the only desktop runtime.** Do not add a second HTTP server or a Node shim:
   the relay, share tickets, store and AI proxy share one `AppState` and one token. A new transport
   that serves board content must pass `ShareStore::authorize_viewer` too.
@@ -245,9 +263,10 @@ cargo build --release -p vclass-server
 ./target/release/vclass-server --root apps/web/dist --app --data /tmp/vclass-check/class.sqlite
 ```
 
-Toolchains available in this workspace as of 2026-12-27: Node 24, Python 3.13, Docker 29 and Rust
-1.101 (installed with rustup). Go and the PostgreSQL client are **not** installed — install them
-before writing code in those languages (Go lives in `services/api` and `services/rt`).
+Toolchains available in this workspace as of 2026-12-27: Node 24, Python 3.13, Docker 29, Rust 1.101
+and Go 1.24 (installed this session). The PostgreSQL client is **not** installed — install it before
+running the schema check. Go code lives in `services/gateway`; there is no `services/api` or
+`services/rt` in the shipped tree.
 
 ## Trap: there is no installer, and `HOME` decides whether Python finds SymPy
 

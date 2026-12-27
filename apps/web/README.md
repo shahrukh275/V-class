@@ -1,17 +1,18 @@
 # `apps/web` — the working V-Class classroom
 
-One browser application, two views, no server:
+One browser application, two views; the Rust server and Go gateway are optional:
 
 - **Teacher view** (`/`) — speech box, writing controls, board, maths, avatar controls, sessions.
 - **Student view** (`/?view=student`) — the same stage, no controls, no cursor, mirrors the teacher live.
 
-Everything runs locally: bundled Bengali font, no CDN, no API key, no network call. A second window
-on the same machine receives the board through `BroadcastChannel`; sessions persist to IndexedDB.
+Everything runs locally: bundled Bengali font, no CDN, no API key. A second window on the same machine
+receives the board through `BroadcastChannel`; sessions persist to IndexedDB. With the Rust server, a second
+device joins over the LAN; with the Go gateway, a class can run across the internet.
 
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 487 unit tests, 34 files (engine, intent, maths, board, sync, replay, lipsync, rig3d)
+npm test         # 491 unit tests, 35 files (engine, intent, maths, board, sync, replay, lipsync, rig3d, rtc, assessment)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -30,6 +31,9 @@ npm run preview    # serve the build
 | Lesson replay: scrub back through the class, then return to live | works (300-frame tape) | `src/engine/replay.ts` |
 | Share link + QR, public / password / time-limited | server shares are revocable; a portable link cannot be recalled once copied | `src/share.ts` |
 | Students on the same Wi-Fi through a relay | works, verified against a second host | `src/relay.ts`, `crates/vclass-server/src/relay.rs` |
+| Students across the internet through the Go gateway | works on loopback; public NAT/TURN not measured | `services/gateway`, `src/relay.ts` |
+| Two-way media: student camera/mic to teacher, teacher camera to student, teacher mute controls | works in unit tests; no two-device camera run yet | `src/engine/rtc.ts`, `TeacherCamera`, `StudentVideo` |
+| Online quiz/exam: teacher publishes, student answers, teacher sees a live report | works on loopback; in-memory and link-scoped | `src/assessment.ts`, `AssessmentPanel`, `StudentQuiz`, `services/gateway/assessment.go` |
 | Selective erase of one named object | works (`"ABC মুছে দাও"`) | `Board.findByLabel` |
 | Undo / redo over object snapshots | works | `src/engine/board.ts` |
 | Align a selection (6 edges/centres) and distribute even gaps (3+) | works, one undo step | `Board.align`, `Board.distribute`, `ObjectTools` |
@@ -46,9 +50,10 @@ npm run preview    # serve the build
 
 Read this before trusting a demo.
 
-1. **No accounts, no authentication, no authorisation.** Teacher-only control is a UI boundary: the
-   controls exist only in the teacher window. It is not a security boundary. Server-side sessions,
-   teacher identity, and per-classroom permissions are Phase 2 work (`docs/03-architecture/`).
+1. **No accounts.** Teacher authority is a token boundary: the Rust server checks a publish token and the
+   Go gateway maps teacher tokens to it, but there are no user accounts or per-classroom permissions. The
+   quiz answer endpoint is link-scoped and names are self-declared, so it is not proctoring. Server-side
+   identity remains Phase 2 work (`docs/03-architecture/`).
 2. **No speaker verification.** The microphone path uses the browser's own speech recognition, so
    "only the teacher can command the class" is not enforced by audio identity.
 3. **Speech recognition is not self-hosted.** `🎙 Mic` calls the browser Speech API (Chrome's is
@@ -62,13 +67,13 @@ Read this before trusting a demo.
    on-device measurement. The arm now aims at the line just written or the pointed object with a planar
    two-bone solve and puts the marker in that hand (ADR-044); it does not reach a distant line and has no
    wrist or full-body IK.
-5. **Live media is LAN-relay only.** Two windows on one machine share state through `BroadcastChannel`
-   (board only, no voice). The LAN relay carries the teacher's microphone as base64 PCM16 `event: audio`
-   frames over the same SSE stream as the board, and — when the teacher starts the camera — one-way WebRTC
-   video to each student (student offer, teacher answer, host candidates only; no STUN/TURN/cloud SFU).
-   There is no student→teacher audio/video, no SFU, no recording, and no internet path; the realtime gateway
-   `services/rt` and LiveKit remain unbuilt. The camera needs the relay and a secure context (localhost or
-   HTTPS), which plain HTTP on a LAN may not provide.
+5. **Live media is relay + WebRTC, with no TURN/SFU.** Two windows on one machine share state through
+   `BroadcastChannel` (board only, no voice). The relay carries the teacher's microphone as base64 PCM16
+   `event: audio` frames over the same SSE stream as the board. WebRTC carries the teacher's camera to each
+   student and, in the other direction, the student's camera and microphone back to the teacher; the teacher
+   can mute either student track and can mute their own camera/voice. LAN peers use host candidates; a
+   non-private gateway adds a free STUN server. There is no TURN, SFU, recording or cloud media service, so a
+   strict NAT can still fail. Camera/microphone capture needs a secure context (localhost or HTTPS).
 6. **The maths engine is our own exact-rational implementation, not SymPy.** It is deterministic and
    unit-tested, but it covers polynomials, linear and quadratic equations, and pairs of linear
    equations in two unknowns (determinant method, answer substituted back into both equations before
@@ -122,7 +127,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-487 tests in 34 files:
+491 tests in 35 files:
 
 | File | Tests | Covers |
 |---|---|---|
@@ -139,7 +144,8 @@ npm test
 | `share.test.ts` | 7 | link encoding, password, expiry |
 | `lipsync.test.ts` | 5 | RMS → mouth openness, attack vs release, clamping, store subscribe/reset |
 | `rig3d.test.ts` | 10 | 3D pose: yaw/turn, mouth clamp, blink window, opposite legs, write arm, arm aim, hostile input |
-| `rtc.test.ts` | 6 | WebRTC teacher answers, ICE, bye, student offer/answer/track, peer id |
+| `rtc.test.ts` | 9 | WebRTC teacher answers, ICE, bye, student offer/answer/track, peer id, two-way student stream, teacher mute control |
+| `assessment.test.ts` | 3 | quiz client: publish, student read without answers, submit answer |
 
 Unit tests do not cover audio, rendering, or the two-window link; those were verified by hand — see
 `docs/06-delivery/mvp-verification.md`. The Rust server (`cargo test -p vclass-server`) covers the relay,

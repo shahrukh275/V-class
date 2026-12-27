@@ -70,6 +70,31 @@ describe('the teacher camera link (ADR-046)', () => {
     link.stop();
   });
 
+  it('receives the student stream and sends a mute control', async () => {
+    const peer = new FakePeer();
+    const signals: RtcSignal[] = [];
+    const received: MediaStream[] = [];
+    const link = new TeacherCameraLink({
+      config,
+      stream: fakeStream(),
+      createPeer: () => peer as unknown as PeerLike,
+      post: (signal) => {
+        signals.push(signal);
+        return true;
+      },
+      poll: async () => ({ seq: 0, messages: [] }),
+      intervalMs: 1_000_000,
+      onStudentStream: (_peer, stream) => received.push(stream),
+    });
+    await link.handle({ peer: 'p1', kind: 'offer', sdp: { type: 'offer', sdp: 'offer-sdp' } });
+    const studentStream = fakeStream();
+    peer.ontrack?.({ streams: [studentStream] } as unknown as RTCTrackEvent);
+    expect(received).toEqual([studentStream]);
+    link.control('p1', { audio: false, video: true });
+    expect(signals.find((s) => s.kind === 'control')?.control).toEqual({ audio: false, video: true });
+    link.stop();
+  });
+
   it('forwards ICE both ways and closes the peer on bye', async () => {
     const peer = new FakePeer();
     const signals: RtcSignal[] = [];
@@ -155,6 +180,35 @@ describe('the student camera link (ADR-046)', () => {
     link.stop();
     expect(signals.some((s) => s.kind === 'bye')).toBe(true);
     expect(peer.closed).toBe(true);
+  });
+
+  it('sends the student microphone and camera and obeys the teacher mute', async () => {
+    const peer = new FakePeer();
+    const audio = { kind: 'audio', enabled: true } as MediaStreamTrack;
+    const video = { kind: 'video', enabled: true } as MediaStreamTrack;
+    const local = {
+      getTracks: () => [audio, video],
+      getAudioTracks: () => [audio],
+      getVideoTracks: () => [video],
+    } as unknown as MediaStream;
+    const controls: { audio?: boolean | null; video?: boolean | null }[] = [];
+    const link = new StudentCameraLink({
+      config,
+      localStream: local,
+      createPeer: () => peer as unknown as PeerLike,
+      post: () => true,
+      retryMs: 1_000_000,
+      onControl: (control) => controls.push(control),
+    });
+    await link.offer();
+    expect(peer.tracks).toEqual([audio, video]);
+    await link.handle({ peer: link.peer, kind: 'control', control: { audio: false, video: false } });
+    expect(audio.enabled).toBe(false);
+    expect(video.enabled).toBe(false);
+    expect(controls).toEqual([{ audio: false, video: false }]);
+    link.setMuted('audio', false);
+    expect(audio.enabled).toBe(true);
+    link.stop();
   });
 
   it('never presents the teacher token from a student page', async () => {

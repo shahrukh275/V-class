@@ -15,16 +15,16 @@ every student in the room.
 
 | | |
 |---|---|
-| **Phase** | 1 complete (design + cost model) · 2 in progress — a **running, offline-capable classroom** in `apps/web` plus a Rust local server in `crates/vclass-server` |
-| **Code** | TypeScript: teacher view, student view, board engine, intent parser, spoken-mathematics normaliser, exact maths solver (one unknown and linear pairs), **teacher-defined voice commands** (registry, editor, packs), share links + QR, lesson replay tape, LAN relay, offline shell. Rust: the local server (`crates/vclass-server`) and the classroom file (`crates/vclass-core`). Python: an optional SymPy service (`services/ai`) |
-| **Verified on this machine** | 487 web tests and the Rust workspace tests run green here; the Python (29 cases) suite needs SymPy and is run in CI; teacher→student sessions driven in live windows; save → reload → restore; spoken Bengali dictation written and solved; a spoken pair of equations solved and mirrored to a student window; a Bengali cubic and an integral solved through the local SymPy service; a teacher-created command ("erase the last part") matched, confirmed with হ্যাঁ and erased exactly one object, and surviving a reload; password share link gating and mirroring; drawing and pointing by voice; a real number line and an arm that aims at the line it wrote; LAN relay to a second host; lesson replay scrubbed and returned to live; the Rust server serving a build from a folder. Details in [`PROJECT_STATUS.md`](PROJECT_STATUS.md) |
-| **CI** | GitHub Actions `verify` — five jobs on every push to `main`: free-only gate, web (tsc, tests, build), Rust server, Python service, Rust core. The server job runs `cargo test -p vclass-server` and a release build. |
-| **Not verified** | real-device audio and camera (the PCM codec, relay fan-out and WebRTC signalling/glue are unit-tested, but no two-device listening or camera test was run), the 3D renderer beyond this container's Chromium (the rig is unit-tested and the scene was watched here, but not on Windows/macOS, low-end GPUs or student devices), any network path beyond the LAN relay, and every accuracy figure, latency target, price and capacity claim in `docs/` — those are **targets and assumptions** |
+| **Phase** | 1 complete (design + cost model) · 2 in progress — a **running, offline-capable classroom** in `apps/web`, a Rust local server in `crates/vclass-server`, and an optional **Go internet gateway** in `services/gateway` |
+| **Code** | TypeScript: teacher view, student view, board engine, intent parser, spoken-mathematics normaliser, exact maths solver (one unknown and linear pairs), **teacher-defined voice commands** (registry, editor, packs), share links + QR, lesson replay tape, LAN relay, offline shell. Rust: the local server (`crates/vclass-server`) and the classroom file (`crates/vclass-core`). Go: the online gateway, teacher-token mapping and quiz/exam API (`services/gateway`). Python: an optional SymPy service (`services/ai`) |
+| **Verified on this machine** | 491 web tests, the Go gateway tests and the Rust workspace tests run green here; the Python (29 cases) suite needs SymPy and is run in CI; teacher→student sessions driven in live windows; save → reload → restore; spoken Bengali dictation written and solved; a spoken pair of equations solved and mirrored to a student window; a Bengali cubic and an integral solved through the local SymPy service; a teacher-created command ("erase the last part") matched, confirmed with হ্যাঁ and erased exactly one object, and surviving a reload; password share link gating and mirroring; drawing and pointing by voice; a real number line and an arm that aims at the line it wrote; LAN relay to a second host; lesson replay scrubbed and returned to live; the Rust server serving a build from a folder; the Go gateway proxying static files, teacher-token APIs, SSE state and a public student ticket; a quiz published, answered and reported through the gateway; two-way RTC signalling with a control message. Details in [`PROJECT_STATUS.md`](PROJECT_STATUS.md) |
+| **CI** | GitHub Actions `verify` — six jobs on every push to `main`: free-only gate, web (tsc, tests, build), Go gateway, Rust server, Python service, Rust core. The server job runs `cargo test -p vclass-server` and a release build. |
+| **Not verified** | real-device audio and camera (the PCM codec, relay fan-out and WebRTC signalling/glue are unit-tested, but no two-device listening or camera test was run), a public-internet media path with TURN or an SFU (the gateway and STUN path were exercised on loopback only), the 3D renderer beyond this container's Chromium (the rig is unit-tested and the scene was watched here, but not on Windows/macOS, low-end GPUs or student devices), and every accuracy figure, latency target, price and capacity claim in `docs/` — those are **targets and assumptions** |
 
 It is genuinely usable software, with honest edges: no accounts, no self-hosted ASR, no bundled offline TTS, an
 energy-envelope lip-sync (unit-tested, not measured on a real device), a low-poly 3D avatar watched only in
-this container's Chromium, teacher→student video only on the same LAN (no TURN/internet), at most two unknowns and only linear pairs in the maths engine, and a share link
-that cannot be revoked once copied. Launcher share definitions persist across restarts, while active streams
+this container's Chromium, internet media that still needs a TURN server or SFU on strict NATs, at most two unknowns and only linear pairs in the maths engine, and a share link
+that cannot be revoked once copied. The online gateway is single-process and keeps quizzes in memory. Launcher share definitions persist across restarts, while active streams
 and browser tickets do not. Each is listed with its plan in [`PROJECT_STATUS.md`](PROJECT_STATUS.md) and
 `apps/web/README.md`. Do not treat the documents as evidence that a missing feature works.
 
@@ -61,7 +61,7 @@ not an NSIS installer; do not claim otherwise.
 cd apps/web
 npm install
 npm run dev      # http://localhost:12000  — teacher view
-npm test         # 487 tests
+npm test         # 491 tests
 npm run build    # production build + offline shell
 ```
 
@@ -72,8 +72,9 @@ cargo run --release -p vclass-server -- --root apps/web/dist --app
 ```
 
 Students on the same Wi-Fi open the address it prints (`http://192.168.x.x:7777/`) and watch the live
-board on their own phones — the teacher's window publishes to the relay with the printed token, students
-only read. Board traffic stays on the LAN. If the teacher enables browser speech recognition, that browser
+board on their own phones — the teacher's window publishes to the relay with the printed token. Board
+traffic stays on the LAN. For a class across the internet, run the Go gateway on a TLS host; see
+[`services/gateway/README.md`](services/gateway/README.md). If the teacher enables browser speech recognition, that browser
 may send microphone audio to its own speech provider; V-Class does not store microphone audio.
 
 Open the teacher view, press **শুরু / Start**, then type (or speak) into the box:
@@ -172,17 +173,19 @@ docs/                      this document set
 | Local server, SSE relay, RTC signalling, share tickets, store API, AI proxy | Rust (Axum/Tokio) | **shipped** |
 | SQLite classroom file | Rust (`crates/vclass-core`) | **shipped** |
 | SymPy maths and AI second opinion | Python (`services/ai`) | **optional, shipped** |
-| Native audio/video/ONNX hot paths | C++ | **not shipped** — enters only behind a native/WASM boundary with a benchmark |
-| Remote gateway, cloud API, institution services | Go | **not shipped** — `Languages.md` reserves it for the future remote stage |
+| Native audio/video/ONNX hot paths | C++ | **not custom-shipped** — the browser's WebRTC/Opus engine is already C++; a WASM audio kernel was benchmarked and was slower than TypeScript, so it was not shipped |
+| Online gateway, teacher-token mapping, quiz API | Go | **shipped** (`services/gateway`, stdlib only) |
 
-No blind swap: the working Rust server is not rewritten in C++/Go without a measured bottleneck, and the
-browser UI cannot become C++/Rust. The audit, entry criteria and deletion status are in
+The swap followed the measured need: Go now owns the internet edge and quiz API; Rust keeps the
+classroom core and security boundary; Python keeps the maths sidecar. C++ stays at the browser's native
+WebRTC boundary because a custom WASM audio kernel measured slower than TypeScript. The audit, entry
+criteria and deletion status are in
 [`docs/03-architecture/language-boundaries.md`](docs/03-architecture/language-boundaries.md) (ADR-049).
 
 ## Target stack (short version)
 
-TypeScript (UI) · Rust (local server/core/security) · Python (AI, maths) · C++ (future native media) ·
-Go (future remote gateway) · PostgreSQL + pgvector · Valkey · SeaweedFS · NATS · LiveKit (Apache-2.0 SFU) ·
+TypeScript (UI) · Rust (local server/core/security) · Go (online gateway, quiz API) · Python (AI, maths) ·
+C++ (browser-native WebRTC/Opus; no custom hot path yet) · PostgreSQL + pgvector · Valkey · SeaweedFS · NATS · LiveKit (Apache-2.0 SFU) ·
 Three.js · Konva · KaTeX · SymPy · Whisper large-v3 / IndicConformer · ECAPA speaker embeddings ·
 IndicF5 Bengali TTS · Prometheus + Grafana + OpenTelemetry · Docker Compose.
 

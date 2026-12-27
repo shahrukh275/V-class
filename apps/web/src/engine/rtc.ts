@@ -3,17 +3,38 @@ import { pollRtc, postRtc, type RelayConfig, type RtcSignal } from '../relay';
 /**
  * WebRTC glue for the teacher's camera.
  *
- * The classroom is one network, so the peers use host candidates only: no STUN, no TURN, no paid
- * service. The teacher answers a student's offer and polls the relay for offers/ICE; the student
- * posts one offer and receives the answer over the board stream. A student retries a fresh offer
- * until a peer connection is up, so starting the camera after a student joined still works.
+ * A LAN classroom uses host candidates only; a public gateway adds a free STUN server, with no TURN
+ * and no paid service. The teacher answers a student's offer and polls the relay for offers/ICE; the
+ * student posts one offer and receives the answer over the board stream. A student retries a fresh
+ * offer until a peer connection is up, so starting the camera after a student joined still works.
  */
 
 export const LAN_RTC_CONFIG: RTCConfiguration = { iceServers: [] };
 
+/**
+ * Internet peers need a STUN server to discover their public address; a LAN-only classroom must
+ * not depend on one. The gateway is served from a public origin, so a non-private hostname uses
+ * the free public STUN service; a self-hosted deployment can override it with VITE_STUN_URL.
+ */
+const STUN_URL = (import.meta.env?.VITE_STUN_URL as string | undefined) || 'stun:stun.l.google.com:19302';
+
+export function rtcConfiguration(): RTCConfiguration {
+  const host = globalThis.location?.hostname ?? '';
+  const privateHost =
+    !host ||
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '::1' ||
+    host.startsWith('10.') ||
+    host.startsWith('192.168.') ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+    host.endsWith('.local');
+  return privateHost ? LAN_RTC_CONFIG : { iceServers: [{ urls: STUN_URL }] };
+}
+
 export interface PeerLike {
   addTrack(track: MediaStreamTrack, stream: MediaStream): void;
-  addTransceiver?(kind: 'video', init: { direction: 'recvonly' }): void;
+  addTransceiver?(kind: 'audio' | 'video', init: { direction: 'recvonly' | 'sendrecv' }): void;
   setRemoteDescription(description: RTCSessionDescriptionInit): Promise<void>;
   createAnswer(): Promise<RTCSessionDescriptionInit>;
   createOffer(): Promise<RTCSessionDescriptionInit>;
@@ -35,7 +56,7 @@ export function newPeerId(): string {
   return `p${raw.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40)}`;
 }
 
-const defaultPeer: PeerFactory = () => new RTCPeerConnection(LAN_RTC_CONFIG);
+const defaultPeer: PeerFactory = () => new RTCPeerConnection(rtcConfiguration());
 
 export interface TeacherLinkOptions {
   config: RelayConfig;
@@ -45,6 +66,10 @@ export interface TeacherLinkOptions {
   poll?: SignalPoll;
   intervalMs?: number;
   onPeers?: (count: number) => void;
+  /** the student's camera/microphone, once the answer has negotiated it */
+  onStudentStream?: (peer: string, stream: MediaStream) => void;
+  /** the live peer ids, for the teacher's mute controls */
+  onPeerList?: (peers: string[]) => void;
 }
 
 /** Teacher side: one peer connection per student that sent an offer. */
@@ -95,6 +120,10 @@ export class TeacherCameraLink {
       this.closePeer(message.peer);
       const peer = this.createPeer();
       this.peers.set(message.peer, peer);
+      peer.ontrack = (event) => {
+        const stream = event.streams[0];
+        if (stream) this.options.onStudentStream?.(message.peer, stream);
+      };
       peer.onicecandidate = (event) => {
         const candidate = event.candidate?.toJSON();
         if (candidate?.candidate) {
@@ -116,6 +145,7 @@ export class TeacherCameraLink {
         this.closePeer(message.peer);
       }
       this.options.onPeers?.(this.peers.size);
+      this.options.onPeerList?.([...this.peers.keys()]);
       return;
     }
     if (message.kind === 'ice' && message.candidate) {
@@ -124,6 +154,12 @@ export class TeacherCameraLink {
       return;
     }
     if (message.kind === 'bye') this.closePeer(message.peer);
+  }
+
+  /** Mute the student's microphone or camera from the teacher's side. */
+  control(peer: string, control: { audio?: boolean; video?: boolean }): void {
+    if (!this.peers.has(peer)) return;
+    void this.post({ peer, kind: 'control', control });
   }
 
   private closePeer(id: string) {
@@ -136,6 +172,7 @@ export class TeacherCameraLink {
     }
     this.peers.delete(id);
     this.options.onPeers?.(this.peers.size);
+    this.options.onPeerList?.([...this.peers.keys()]);
   }
 
   stop() {
@@ -152,6 +189,10 @@ export interface StudentLinkOptions {
   post?: SignalPost;
   onStream?: (stream: MediaStream) => void;
   onState?: (state: RTCPeerConnectionState) => void;
+  /** what this student sends to the teacher; omit for a listen-only viewer */
+  localStream?: MediaStream;
+  /** teacher-issued mute controls */
+  onControl?: (control: { audio?: boolean | null; video?: boolean | null }) => void;
   retryMs?: number;
 }
 
@@ -200,7 +241,12 @@ export class StudentCameraLink {
       }
     };
     try {
-      pc.addTransceiver?.('video', { direction: 'recvonly' });
+      const local = this.options.localStream;
+      const hasVideo = Boolean(local?.getVideoTracks().length);
+      if (local) for (const track of local.getTracks()) pc.addTrack(track, local);
+      // a sendrecv track creates its own transceiver; only a listen-only student needs an explicit
+      // video m-line, so the teacher's answer can reuse it.
+      if (!hasVideo) pc.addTransceiver?.('video', { direction: 'recvonly' });
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
       this.options.onState?.(pc.connectionState);
@@ -219,6 +265,26 @@ export class StudentCameraLink {
     }
     if (message.kind === 'ice' && message.candidate) {
       await this.pc.addIceCandidate(message.candidate).catch(() => {});
+      return;
+    }
+    if (message.kind === 'control' && message.control) {
+      this.applyControl(message.control);
+      this.options.onControl?.(message.control);
+    }
+  }
+
+  /** Local self-mute; the teacher's control uses the same track switches. */
+  setMuted(kind: 'audio' | 'video', muted: boolean): void {
+    const tracks = kind === 'audio' ? this.options.localStream?.getAudioTracks() : this.options.localStream?.getVideoTracks();
+    for (const track of tracks ?? []) track.enabled = !muted;
+  }
+
+  private applyControl(control: { audio?: boolean | null; video?: boolean | null }): void {
+    if (typeof control.audio === 'boolean') {
+      for (const track of this.options.localStream?.getAudioTracks() ?? []) track.enabled = control.audio;
+    }
+    if (typeof control.video === 'boolean') {
+      for (const track of this.options.localStream?.getVideoTracks() ?? []) track.enabled = control.video;
     }
   }
 
