@@ -12,11 +12,42 @@ sees in sync.
 ## Current state (update this section when it changes)
 
 - **Phase 1 complete**: design documents in `docs/` + PostgreSQL schema.
-- **No application code yet.** Do not assume `apps/` or `services/` exist.
-- **Verified**: `infrastructure/database/schema/0001_init.sql` applies to `pgvector/pgvector:pg17`;
-  event idempotency and the single-writer session lease were tested (see
+- **Phase 2 started**: a **running local MVP** in `apps/web` (TypeScript + React + Vite). Teacher view
+  at `/`, student view at `/?view=student`. No backend, no accounts, no self-hosted ASR, no TTS.
+- **Verified**: 73 unit tests; a full teacher→student session in two live windows; save/restore;
+  service worker shell caching. Evidence and the defects it found: `docs/06-delivery/mvp-verification.md`.
+- **Verified (schema)**: `infrastructure/database/schema/0001_init.sql` applies to
+  `pgvector/pgvector:pg17`; event idempotency and the single-writer session lease were tested (see
   `docs/03-architecture/database-design.md` §9).
 - **Not verified**: all accuracy, latency, capacity, and price numbers. They are targets/assumptions.
+- **Honest gaps in `apps/web`**: teacher authority is a UI boundary (no auth), the microphone uses the
+  browser Speech API (not self-hosted), the avatar neither speaks nor lip-syncs, students sync through
+  `BroadcastChannel` (same machine only), and the maths engine stops at linear/quadratic equations.
+  Keep this list in `apps/web/README.md` current whenever a gap closes.
+
+## Working in `apps/web`
+
+```bash
+cd apps/web
+npm install
+npm run dev      # vite, host 0.0.0.0, strictPort 12000
+npm test         # vitest — engine, intent, maths, board, writing
+npm run build    # production build + sw.js/manifest offline shell
+```
+
+- `src/engine/classroom.ts` is the single source of truth; views call methods, never mutate state.
+  `useSyncExternalStore` subscribes by a monotonic revision counter (a timestamp identity re-renders
+  forever).
+- Any new board write goes through `Board.add/update/eraseIds` so undo, labels, and the sliding
+  surface keep working. Never compute a `y` by hand.
+- Maths: `parseEquation` → polynomial → `solver.ts`. Deterministic only; the solver never guesses.
+  "solve it" resolves against `Classroom.problem` (the teacher's own statement), not the last
+  equation-shaped object — an answer line has two `=` signs.
+- Bengali rendering depends on the bundled woff2 in `src/assets/fonts` and `--bn-font`; a Latin-first
+  font stack produces tofu. Do not add a CDN font: the app must work offline.
+- `sync.ts` channels must be created inside effects (StrictMode closes them during the double mount).
+- Keep UI strings in both `bn` and `en`.
+
 
 ## Non-negotiable invariants (never trade these away)
 

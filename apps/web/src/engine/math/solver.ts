@@ -1,0 +1,274 @@
+import { Frac } from './fraction';
+import { deg, isZeroPoly, polyToLatex, scale, sub, toIntegerCoeffs, type Poly } from './poly';
+import { MathError, parseEquation, parseExpression } from './parser';
+
+export interface MathStep {
+  latex: string;
+  note: string;
+}
+
+export interface MathOutcome {
+  op: string;
+  title: string;
+  steps: MathStep[];
+  resultLatex: string;
+}
+
+/** Solve a single-variable equation of degree ≤ 2. Every step is derived from the engine result. */
+export function solveEquation(src: string): MathOutcome {
+  const out = solveEquationSteps(src);
+  const steps = out.steps.filter((step, i, all) => i === 0 || step.latex !== all[i - 1].latex);
+  return { ...out, steps };
+}
+
+function solveEquationSteps(src: string): MathOutcome {
+  const { lhs, rhs } = parseEquation(src);
+  const p = sub(lhs, rhs); // p(x) = 0
+  const steps: MathStep[] = [{ latex: `${polyToLatex(lhs)} = ${polyToLatex(rhs)}`, note: 'given equation' }];
+  const d = deg(p);
+  if (d === 0) {
+    if (p[0].isZero()) {
+      steps.push({ latex: '0 = 0', note: 'true for every x' });
+      return { op: 'solve', title: 'Equation', steps, resultLatex: 'x \\in \\mathbb{R}' };
+    }
+    steps.push({ latex: `${p[0].toLatex()} = 0`, note: 'no x remains' });
+    throw new MathError('this equation has no solution');
+  }
+  if (d === 1) {
+    const a = p[1];
+    const b = p[0];
+    const root = b.neg().div(a);
+    steps.push({
+      latex: `${a.toLatex()}x ${b.isNegative() ? '-' : '+'} ${(b.isNegative() ? b.neg() : b).toLatex()} = 0`,
+      note: 'move everything to one side',
+    });
+    steps.push({ latex: `${a.toLatex()}x = ${b.neg().toLatex()}`, note: 'move the constant to the right' });
+    steps.push({ latex: `x = \\frac{${b.neg().toLatex()}}{${a.toLatex()}} = ${root.toLatex()}`, note: 'divide by the coefficient of x' });
+    return { op: 'solve', title: 'Linear equation', steps, resultLatex: `x = ${root.toLatex()}` };
+  }
+  if (d === 2) {
+    const a = p[2];
+    const b = p[1];
+    const c = p[0];
+    const disc = b.mul(b).sub(new Frac(4).mul(a).mul(c));
+    steps.push({ latex: `${polyToLatex(p)} = 0`, note: 'standard form' });
+    steps.push({ latex: `\\Delta = b^{2} - 4ac = ${disc.toLatex()}`, note: 'discriminant' });
+    if (disc.isNegative()) {
+      steps.push({ latex: '\\Delta < 0', note: 'no real roots' });
+      return { op: 'solve', title: 'Quadratic equation', steps, resultLatex: '\\text{no real solution}' };
+    }
+    const sqrtDisc = disc.exactSqrt();
+    const twoA = new Frac(2).mul(a);
+    if (sqrtDisc) {
+      const r1 = b.neg().add(sqrtDisc).div(twoA);
+      const r2 = b.neg().sub(sqrtDisc).div(twoA);
+      steps.push({ latex: `x = \\frac{-b \\pm \\sqrt{\\Delta}}{2a}`, note: 'quadratic formula' });
+      steps.push({ latex: `x = \\frac{${b.neg().toLatex()} \\pm ${sqrtDisc.toLatex()}}{${twoA.toLatex()}}`, note: 'substitute' });
+      const result = r1.equals(r2) ? `x = ${r1.toLatex()}` : `x = ${r1.toLatex()} \\;\\text{or}\\; x = ${r2.toLatex()}`;
+      return { op: 'solve', title: 'Quadratic equation', steps: [...steps, { latex: result, note: 'roots' }], resultLatex: result };
+    }
+    const result = `x = \\frac{${b.neg().toLatex()} \\pm \\sqrt{${disc.toLatex()}}}{${twoA.toLatex()}}`;
+    return { op: 'solve', title: 'Quadratic equation', steps: [...steps, { latex: result, note: 'exact roots' }], resultLatex: result };
+  }
+  throw new MathError('equations above degree 2 are outside the current engine scope');
+}
+
+/** All rational roots of a polynomial with integer coefficients, via the rational root theorem. */
+export function rationalRoots(p: Poly): Frac[] {
+  if (isZeroPoly(p)) return [];
+  const conv = toIntegerCoeffs(p);
+  if (!conv) return [];
+  let coeffs = conv.coeffs;
+  // factor out x^k (root 0)
+  const roots: Frac[] = [];
+  let shift = 0;
+  while (coeffs.length > 1 && coeffs[0] === 0n) {
+    coeffs = coeffs.slice(1);
+    shift++;
+  }
+  for (let i = 0; i < shift; i++) roots.push(Frac.ZERO);
+  if (coeffs.length < 2) return roots;
+  const a0 = coeffs[0] < 0n ? -coeffs[0] : coeffs[0];
+  const an = coeffs[coeffs.length - 1] < 0n ? -coeffs[coeffs.length - 1] : coeffs[coeffs.length - 1];
+  for (const pDiv of divisors(a0)) {
+    for (const qDiv of divisors(an)) {
+      for (const sign of [1n, -1n]) {
+        const cand = new Frac(sign * pDiv, qDiv);
+        if (evalAt(coeffs, cand).isZero() && !roots.some((r) => r.equals(cand))) roots.push(cand);
+      }
+    }
+  }
+  return roots;
+}
+
+function divisors(n: bigint): bigint[] {
+  if (n === 0n) return [1n];
+  const out: bigint[] = [];
+  for (let i = 1n; i * i <= n && i <= 10_000n; i++) {
+    if (n % i === 0n) {
+      out.push(i);
+      if (i !== n / i) out.push(n / i);
+    }
+  }
+  return out.length ? out : [1n];
+}
+
+function evalAt(coeffs: bigint[], x: Frac): Frac {
+  let acc = Frac.ZERO;
+  for (let i = coeffs.length - 1; i >= 0; i--) acc = acc.mul(x).add(new Frac(coeffs[i]));
+  return acc;
+}
+
+export function factorPolynomial(src: string): MathOutcome {
+  const p = parseExpression(src);
+  const steps: MathStep[] = [{ latex: polyToLatex(p), note: 'given expression' }];
+  if (deg(p) === 0) return { op: 'factor', title: 'Factorisation', steps, resultLatex: p[0].toLatex() };
+  if (deg(p) === 1) {
+    const a = p[1];
+    const root = p[0].neg().div(a);
+    const sign = root.isNegative() ? '+' : '-';
+    const result = `${a.equals(Frac.ONE) ? '' : a.toLatex()}\\left(x ${sign} ${root.isNegative() ? root.neg().toLatex() : root.toLatex()}\\right)`;
+    steps.push({ latex: result, note: 'linear factor form' });
+    return { op: 'factor', title: 'Factorisation', steps, resultLatex: result };
+  }
+  const roots = rationalRoots(p);
+  if (roots.length === 0) {
+    steps.push({ latex: '\\text{no rational roots}', note: 'irreducible over the rationals in this build' });
+    return { op: 'factor', title: 'Factorisation', steps, resultLatex: polyToLatex(p) };
+  }
+  if (deg(p) === 2 && roots.length === 2) {
+    const [r1, r2] = roots;
+    const a = p[2];
+    const f1 = `${r1.isNegative() ? '+' : '-'} ${r1.isNegative() ? r1.neg().toLatex() : r1.toLatex()}`;
+    const f2 = `${r2.isNegative() ? '+' : '-'} ${r2.isNegative() ? r2.neg().toLatex() : r2.toLatex()}`;
+    const lead = a.equals(Frac.ONE) ? '' : a.toLatex();
+    const result = `${lead}\\left(x ${f1}\\right)\\left(x ${f2}\\right)`;
+    steps.push({ latex: `x = ${r1.toLatex()},\\; x = ${r2.toLatex()}`, note: 'roots' });
+    steps.push({ latex: result, note: 'factored form' });
+    return { op: 'factor', title: 'Factorisation', steps, resultLatex: result };
+  }
+  steps.push({ latex: roots.map((r) => `x = ${r.toLatex()}`).join(',\\; '), note: 'rational roots found; only degree ≤ 2 is rendered as linear factors in this build' });
+  return { op: 'factor', title: 'Factorisation', steps, resultLatex: polyToLatex(p) };
+}
+
+export function simplifyExpression(src: string): MathOutcome {
+  const p = parseExpression(src);
+  return {
+    op: 'simplify',
+    title: 'Simplification',
+    steps: [
+      { latex: src.trim(), note: 'given expression' },
+      { latex: polyToLatex(p), note: 'collected like terms' },
+    ],
+    resultLatex: polyToLatex(p),
+  };
+}
+
+export function expandExpression(src: string): MathOutcome {
+  const p = parseExpression(src);
+  return {
+    op: 'expand',
+    title: 'Expansion',
+    steps: [
+      { latex: src.trim(), note: 'given expression' },
+      { latex: polyToLatex(p), note: 'expanded and collected' },
+    ],
+    resultLatex: polyToLatex(p),
+  };
+}
+
+export function evaluateExpression(src: string, xValue?: Frac): MathOutcome {
+  const p = parseExpression(src);
+  if (deg(p) > 0) {
+    if (!xValue) throw new MathError('the expression contains x; give a value for x');
+    let acc = Frac.ZERO;
+    for (let i = p.length - 1; i >= 0; i--) acc = acc.mul(xValue).add(p[i]);
+    return {
+      op: 'evaluate',
+      title: 'Evaluation',
+      steps: [
+        { latex: `${polyToLatex(p)}\\;\\text{at}\\; x = ${xValue.toLatex()}`, note: 'substitute' },
+        { latex: acc.toLatex(), note: 'result' },
+      ],
+      resultLatex: acc.toLatex(),
+    };
+  }
+  const value = p[0];
+  const decimal = value.isInteger() ? '' : ` \\approx ${value.toNumber().toFixed(4)}`;
+  return {
+    op: 'evaluate',
+    title: 'Evaluation',
+    steps: [{ latex: value.toLatex() + decimal, note: 'exact value' }],
+    resultLatex: value.toLatex() + decimal,
+  };
+}
+
+export function meanOf(values: number[]): MathOutcome {
+  if (values.length === 0) throw new MathError('no numbers given');
+  const sum = values.reduce((a, b) => a + b, 0);
+  const mean = sum / values.length;
+  return {
+    op: 'mean',
+    title: 'Mean',
+    steps: [
+      { latex: `\\frac{${values.join(' + ')}}{${values.length}}`, note: 'sum over count' },
+      { latex: formatNumber(mean), note: 'mean' },
+    ],
+    resultLatex: formatNumber(mean),
+  };
+}
+
+export function medianOf(values: number[]): MathOutcome {
+  if (values.length === 0) throw new MathError('no numbers given');
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  const med = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  return {
+    op: 'median',
+    title: 'Median',
+    steps: [
+      { latex: sorted.join(',\\; '), note: 'sorted' },
+      { latex: formatNumber(med), note: 'median' },
+    ],
+    resultLatex: formatNumber(med),
+  };
+}
+
+export function modeOf(values: number[]): MathOutcome {
+  if (values.length === 0) throw new MathError('no numbers given');
+  const counts = new Map<number, number>();
+  for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
+  let best = -Infinity;
+  for (const [, c] of counts) best = Math.max(best, c);
+  const modes = [...counts.entries()].filter(([, c]) => c === best).map(([v]) => v);
+  const result = best === 1 ? '\\text{no mode (all values distinct)}' : modes.map(formatNumber).join(',\\; ');
+  return {
+    op: 'mode',
+    title: 'Mode',
+    steps: [
+      { latex: [...counts.entries()].map(([v, c]) => `${formatNumber(v)}\\!:\\!${c}`).join(',\\; '), note: 'frequencies' },
+      { latex: result, note: 'most frequent' },
+    ],
+    resultLatex: result,
+  };
+}
+
+function formatNumber(n: number): string {
+  return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(6)));
+}
+
+export function multiplyBothSides(src: string, factor: Frac): MathOutcome {
+  const { lhs, rhs } = parseEquation(src);
+  const newLhs = scale(lhs, factor);
+  const newRhs = scale(rhs, factor);
+  return {
+    op: 'multiply',
+    title: 'Multiply both sides',
+    steps: [
+      { latex: `${polyToLatex(lhs)} = ${polyToLatex(rhs)}`, note: 'given equation' },
+      { latex: `\\times ${factor.toLatex}\\ \\text{on both sides}`, note: 'allowed operation' },
+      { latex: `${polyToLatex(newLhs)} = ${polyToLatex(newRhs)}`, note: 'result' },
+    ],
+    resultLatex: `${polyToLatex(newLhs)} = ${polyToLatex(newRhs)}`,
+  };
+}
