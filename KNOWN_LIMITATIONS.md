@@ -12,7 +12,9 @@ Real limits of the code in this repository today, not roadmap wishes.
    Windows machine yet, and until it is, the honest statement is: typing and the keyboard commands work
    in the app; voice works only in a Chromium browser on the shared link.
 2. **No TTS and no lip-sync.** The avatar moves, points, writes and erases, but says nothing.
-3. **The avatar is a stylised 2D SVG figure**, not a 3D model (ADR-026).
+3. **The avatar is a stylised 2D SVG figure**, not a 3D model (ADR-026). It now stands as tall as the board
+   and is drawn from human proportions (ADR-036), but it is a drawing: no photorealistic likeness, no
+   scanned teacher, no moving face beyond the pose animations.
 4. **No accounts.** "Teacher only" is enforced by the interface, the loopback rule and the publish token,
    not by a signed-in person. A share link is a capability for a class, not for a named student.
 5. **Sharing is board-only, over SSE.** No audio, no video, no WebRTC, no SFU. Restarting the launcher ends

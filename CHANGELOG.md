@@ -15,6 +15,8 @@
   whose resources are incomplete.
 
 ### Added
+- **The virtual teacher is drawn at the board's full height** with human proportions (7.5 heads, shoulders,
+  elbows and knees where a body has them) instead of a 150×300 doll.
 - **Rubber-band selection**: drag on empty board to select every object the rectangle touches.
 - **Select several objects with shift-click** and turn, colour, highlight, resize the text of or copy the
   whole selection at once — one undo step per gesture.

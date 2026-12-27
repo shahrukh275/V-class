@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { teacherFigure } from '../engine/figure';
 import type { AvatarState } from '../engine/types';
 import { BOARD_HEIGHT, BOARD_WIDTH } from '../engine/types';
 
@@ -14,8 +15,13 @@ interface Props {
   onSelect?: () => void;
 }
 
-const AVATAR_W = 150;
-const AVATAR_H = 300;
+/**
+ * The teacher stands as tall as the board (ADR-036): the figure fills the board's height, and its width
+ * and every joint come from human proportions, so a 720-unit board and a projector both get a person
+ * rather than a doll.
+ */
+const AVATAR_H = BOARD_HEIGHT;
+const FIGURE = teacherFigure(AVATAR_H, AVATAR_H);
 
 export function AvatarLayer({ avatar, scale, interactive, selected, onDragStart, onDrag, onDragEnd, onSelect }: Props) {
   const stage = useRef<HTMLDivElement>(null);
@@ -39,7 +45,7 @@ export function AvatarLayer({ avatar, scale, interactive, selected, onDragStart,
         style={{
           left: `${(avatar.x / BOARD_WIDTH) * 100}%`,
           top: `${(avatar.y / BOARD_HEIGHT) * 100}%`,
-          width: `${(AVATAR_W / BOARD_WIDTH) * 100 * scale}%`,
+          width: `${(FIGURE.width / BOARD_WIDTH) * 100 * scale}%`,
           height: `${(AVATAR_H / BOARD_HEIGHT) * 100 * scale}%`,
           transform: `translate(-50%, -100%) rotate(${avatar.rotation}deg)`,
           pointerEvents: interactive ? 'auto' : 'none',
@@ -75,45 +81,149 @@ export function AvatarLayer({ avatar, scale, interactive, selected, onDragStart,
         }
         onPointerCancel={interactive ? () => (dragging.current = false) : undefined}
       >
-        <svg viewBox="0 0 150 300" aria-label="Virtual teacher" role="img">
-          <ellipse cx="75" cy="290" rx="46" ry="9" fill="rgba(0,0,0,0.18)" />
-          {/* legs */}
-          <g className="leg leg-left">
-            <rect x="56" y="196" width="16" height="84" rx="7" fill="#243b53" />
-            <rect x="52" y="272" width="26" height="12" rx="5" fill="#12212f" />
-          </g>
-          <g className="leg leg-right">
-            <rect x="78" y="196" width="16" height="84" rx="7" fill="#243b53" />
-            <rect x="74" y="272" width="26" height="12" rx="5" fill="#12212f" />
-          </g>
-          {/* body */}
-          <path d="M50 106 Q75 92 100 106 L106 200 Q75 210 44 200 Z" fill="#2f6f8f" />
-          <path d="M75 100 L84 130 L75 156 L66 130 Z" fill="#f4f7fa" />
-          <rect x="70" y="150" width="10" height="46" rx="4" fill="#1f4f66" />
-          {/* arms */}
-          <g className="arm arm-left">
-            <rect x="34" y="112" width="14" height="74" rx="7" fill="#2f6f8f" />
-            <circle cx="41" cy="190" r="8" fill="#e8b48c" />
-          </g>
-          <g className="arm arm-right">
-            <rect x="102" y="112" width="14" height="74" rx="7" fill="#2f6f8f" />
-            <circle cx="109" cy="190" r="8" fill="#e8b48c" />
-            <g className="marker">
-              <rect x="105" y="186" width="26" height="6" rx="3" fill="#e5533d" />
-            </g>
-          </g>
-          {/* head */}
-          <g className="head">
-            <circle cx="75" cy="72" r="34" fill="#e8b48c" />
-            <path d="M41 66 Q75 22 109 66 Q100 44 75 42 Q50 44 41 66 Z" fill="#20262e" />
-            <g className="face">
-              <circle cx="63" cy="74" r="3.2" fill="#20262e" />
-              <circle cx="87" cy="74" r="3.2" fill="#20262e" />
-              <path d="M66 88 Q75 95 84 88" stroke="#20262e" strokeWidth="2.4" fill="none" strokeLinecap="round" />
-            </g>
-            <path className="hair-back" d="M41 66 Q40 100 52 112 Q75 96 98 112 Q110 100 109 66 Q75 30 41 66 Z" fill="#20262e" />
-          </g>
-        </svg>
+        {(() => {
+          const f = FIGURE;
+          const cx = f.width / 2;
+          const elbowY = (f.shoulderY + f.hipY) / 2;
+          const handY = f.hipY + f.head * 0.12;
+          return (
+            <svg viewBox={`0 0 ${f.width} ${f.height}`} aria-label="Virtual teacher" role="img">
+              <ellipse cx={cx} cy={f.footY - 2} rx={f.hipHalf * 1.5} ry={f.head * 0.12} fill="rgba(0,0,0,0.16)" />
+
+              {/* legs: thigh to knee to ankle, so the stance reads as a person standing still */}
+              <g className="leg leg-left">
+                <path
+                  d={`M ${cx - f.hipHalf * 0.5} ${f.hipY} L ${cx - f.legWidth * 0.9} ${f.kneeY} L ${cx - f.legWidth * 0.8} ${f.ankleY}`}
+                  stroke="#243b53"
+                  strokeWidth={f.legWidth}
+                  strokeLinecap="round"
+                  fill="none"
+                />
+                <ellipse cx={cx - f.legWidth * 1.1} cy={f.footY - f.head * 0.08} rx={f.legWidth * 0.95} ry={f.head * 0.09} fill="#12212f" />
+              </g>
+              <g className="leg leg-right">
+                <path
+                  d={`M ${cx + f.hipHalf * 0.5} ${f.hipY} L ${cx + f.legWidth * 0.9} ${f.kneeY} L ${cx + f.legWidth * 0.8} ${f.ankleY}`}
+                  stroke="#243b53"
+                  strokeWidth={f.legWidth}
+                  strokeLinecap="round"
+                  fill="none"
+                />
+                <ellipse cx={cx + f.legWidth * 1.1} cy={f.footY - f.head * 0.08} rx={f.legWidth * 0.95} ry={f.head * 0.09} fill="#12212f" />
+              </g>
+
+              {/* torso: shoulders wider than waist, the shape a jacket makes */}
+              <path
+                d={`M ${cx - f.shoulderHalf} ${f.shoulderY}
+                    Q ${cx} ${f.shoulderY - f.head * 0.14} ${cx + f.shoulderHalf} ${f.shoulderY}
+                    L ${cx + f.waistHalf} ${f.waistY}
+                    L ${cx + f.hipHalf} ${f.hipY}
+                    Q ${cx} ${f.hipY + f.head * 0.1} ${cx - f.hipHalf} ${f.hipY}
+                    L ${cx - f.waistHalf} ${f.waistY} Z`}
+                fill="#2f6f8f"
+              />
+              {/* collar and a hint of a shirt, so the torso is not a flat block */}
+              <path
+                d={`M ${cx - f.neckHalf * 1.6} ${f.shoulderY} L ${cx} ${f.chestY} L ${cx + f.neckHalf * 1.6} ${f.shoulderY}`}
+                fill="#f4f7fa"
+              />
+              <rect x={cx - f.head * 0.09} y={f.chestY} width={f.head * 0.18} height={f.hipY - f.chestY} rx={f.head * 0.08} fill="#1f4f66" />
+
+              {/* neck, drawn after the torso so it sits in front of the collar */}
+              <rect
+                x={cx - f.neckHalf}
+                y={f.neckY}
+                width={f.neckHalf * 2}
+                height={f.shoulderY - f.neckY + f.head * 0.06}
+                fill="#dda277"
+              />
+
+              {/* arms: upper arm, forearm, hand with a thumb */}
+              <g className="arm arm-left">
+                <path
+                  d={`M ${cx - f.shoulderHalf + f.armWidth * 0.4} ${f.shoulderY + f.head * 0.05}
+                      L ${cx - f.shoulderHalf - f.armWidth * 0.35} ${elbowY}
+                      L ${cx - f.shoulderHalf - f.armWidth * 0.1} ${handY}`}
+                  stroke="#2f6f8f"
+                  strokeWidth={f.armWidth}
+                  strokeLinecap="round"
+                  fill="none"
+                />
+                <circle cx={cx - f.shoulderHalf - f.armWidth * 0.1} cy={handY} r={f.handRadius} fill="#e8b48c" />
+                <circle cx={cx - f.shoulderHalf - f.armWidth * 0.1 - f.handRadius * 0.6} cy={handY - f.handRadius * 0.4} r={f.handRadius * 0.4} fill="#e8b48c" />
+              </g>
+              <g className="arm arm-right">
+                <path
+                  d={`M ${cx + f.shoulderHalf - f.armWidth * 0.4} ${f.shoulderY + f.head * 0.05}
+                      L ${cx + f.shoulderHalf + f.armWidth * 0.35} ${elbowY}
+                      L ${cx + f.shoulderHalf + f.armWidth * 0.1} ${handY}`}
+                  stroke="#2f6f8f"
+                  strokeWidth={f.armWidth}
+                  strokeLinecap="round"
+                  fill="none"
+                />
+                <circle cx={cx + f.shoulderHalf + f.armWidth * 0.1} cy={handY} r={f.handRadius} fill="#e8b48c" />
+                <g className="marker">
+                  <rect
+                    x={cx + f.shoulderHalf + f.armWidth * 0.1}
+                    y={handY - f.head * 0.05}
+                    width={f.head * 0.55}
+                    height={f.head * 0.08}
+                    rx={f.head * 0.04}
+                    fill="#e5533d"
+                  />
+                </g>
+              </g>
+
+              {/* head: a face with brows, nose and a mouth, not three dots */}
+              <g className="head">
+                <ellipse cx={cx} cy={f.headCy} rx={f.headRadius} ry={f.headRadius * 1.12} fill="#e8b48c" />
+                <ellipse cx={cx - f.headRadius} cy={f.headCy + f.headRadius * 0.1} rx={f.headRadius * 0.16} ry={f.headRadius * 0.26} fill="#e8b48c" />
+                <ellipse cx={cx + f.headRadius} cy={f.headCy + f.headRadius * 0.1} rx={f.headRadius * 0.16} ry={f.headRadius * 0.26} fill="#e8b48c" />
+                <g className="face">
+                  <ellipse cx={cx - f.headRadius * 0.36} cy={f.headCy + f.headRadius * 0.02} rx={f.headRadius * 0.1} ry={f.headRadius * 0.12} fill="#20262e" />
+                  <ellipse cx={cx + f.headRadius * 0.36} cy={f.headCy + f.headRadius * 0.02} rx={f.headRadius * 0.1} ry={f.headRadius * 0.12} fill="#20262e" />
+                  <path
+                    d={`M ${cx - f.headRadius * 0.56} ${f.headCy - f.headRadius * 0.26} Q ${cx - f.headRadius * 0.36} ${f.headCy - f.headRadius * 0.4} ${cx - f.headRadius * 0.18} ${f.headCy - f.headRadius * 0.26}`}
+                    stroke="#20262e"
+                    strokeWidth={f.headRadius * 0.09}
+                    fill="none"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d={`M ${cx + f.headRadius * 0.18} ${f.headCy - f.headRadius * 0.26} Q ${cx + f.headRadius * 0.36} ${f.headCy - f.headRadius * 0.4} ${cx + f.headRadius * 0.56} ${f.headCy - f.headRadius * 0.26}`}
+                    stroke="#20262e"
+                    strokeWidth={f.headRadius * 0.09}
+                    fill="none"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d={`M ${cx} ${f.headCy + f.headRadius * 0.06} L ${cx} ${f.headCy + f.headRadius * 0.3}`}
+                    stroke="#c9885e"
+                    strokeWidth={f.headRadius * 0.07}
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d={`M ${cx - f.headRadius * 0.24} ${f.headCy + f.headRadius * 0.52} Q ${cx} ${f.headCy + f.headRadius * 0.68} ${cx + f.headRadius * 0.24} ${f.headCy + f.headRadius * 0.52}`}
+                    stroke="#8d4a3a"
+                    strokeWidth={f.headRadius * 0.09}
+                    fill="none"
+                    strokeLinecap="round"
+                  />
+                </g>
+                <path
+                  className="hair-back"
+                  d={`M ${cx - f.headRadius * 1.05} ${f.headCy - f.headRadius * 0.1}
+                      Q ${cx - f.headRadius * 1.05} ${f.headCy + f.headRadius * 0.95} ${cx - f.headRadius * 0.6} ${f.headCy + f.headRadius * 1.15}
+                      Q ${cx} ${f.headCy + f.headRadius * 0.6} ${cx + f.headRadius * 0.6} ${f.headCy + f.headRadius * 1.15}
+                      Q ${cx + f.headRadius * 1.05} ${f.headCy + f.headRadius * 0.95} ${cx + f.headRadius * 1.05} ${f.headCy - f.headRadius * 0.1}
+                      Q ${cx} ${f.headCy - f.headRadius * 1.45} ${cx - f.headRadius * 1.05} ${f.headCy - f.headRadius * 0.1} Z`}
+                  fill="#20262e"
+                />
+              </g>
+            </svg>
+          );
+        })()}
 
         {interactive && (
           <div className="avatar-badge">drag me</div>

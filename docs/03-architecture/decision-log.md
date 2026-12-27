@@ -588,3 +588,23 @@ directions is treated as a click, not a selection.
 student device; a rectangle stored in pixels would mean something different on each.
 
 **Not done.** No rotate handle, no group/ungroup, no add-to-selection band (shift + band), no alignment.
+
+## ADR-036 — The teacher stands as tall as the board, built from human proportions
+
+**Context.** The avatar was a 150×300 doll anchored by pixel numbers: on a 720-unit board it was less than
+half the height of the board and its limbs did not follow human proportion, which is why it read as a
+cartoon rather than a person standing at the board.
+
+**Decision.** `engine/figure.ts` computes every joint from one number — the height — using the artistic
+canon: seven and a half heads tall, shoulders about two head-widths, elbow between shoulder and hip, wrist
+at the hip, knee at 5.4 heads. The avatar's height is now **the board's height** (`BOARD_HEIGHT`), and its
+width follows from the same canon, so the figure fills the board and keeps its proportions on any screen.
+The drawing gained a neck, ears, brows, a nose, a mouth, sloping shoulders, a collar, elbow-bent arms,
+hands with a thumb, and a knee bend instead of rectangles.
+
+**What this is not.** It is a stylised 2D SVG figure, not a photograph and not a 3D model. "Human
+proportions" is arithmetic from an art canon, not a measurement of a real teacher, and no photorealistic
+likeness is claimed or possible without a 3D pipeline (ADR-026 stands).
+
+**Tests.** Five cases pin the canon: 7.5 heads, joint order head→foot, feet on the floor, shoulders wider
+than waist, and identical proportions at double the height.

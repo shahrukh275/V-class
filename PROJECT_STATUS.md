@@ -540,6 +540,18 @@ packaged at all (wrong target path for a cargo workspace). Added: the run log an
 - Tests: web **427/26 files** (4 new: rect normalising, pixel→board mapping, band selecting only what it
   touches and clearing when empty, edge-touch included).
 
+## Milestone 28: the teacher stands as tall as the board (2026-12-27)
+
+- **`engine/figure.ts`** (ADR-036) derives every joint from the height with the 7.5-head canon, and the
+  avatar's height is now `BOARD_HEIGHT`, so the figure fills the board and keeps its proportions on any
+  screen. The drawing gained a neck, ears, brows, nose, mouth, sloping shoulders, collar, elbow-bent arms,
+  hands and a knee bend.
+- **Still 2D SVG.** This is a stylised figure with human proportions; it is not a photograph, not a 3D
+  model and not a likeness of a real teacher.
+- **Voice is unchanged and still not offline**: no ASR model ships, and Electron has no Web Speech API.
+  That remains the largest unbuilt promise.
+- Tests: web **432/27 files** (5 new figure tests), tsc and build clean.
+
 ## Next task
 
 Milestone 18 — the virtual teacher speaks. Every classroom behaviour exists except the voice: the figure
