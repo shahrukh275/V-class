@@ -63,6 +63,9 @@ two plus three equals five       → 2+3=5
 বোর্ডে লেখো: একুশ                 → 21 (Bengali number words, 0-99 and beyond)
 একটা বৃত্ত আঁকো                   → the avatar draws a circle the class can refer to
 এইটা দেখাও                        → the avatar steps beside it and points
+এক্স যোগ ওয়াই সমান পাঁচ, এক্স বিয়োগ ওয়াই সমান এক
+    — দুই সমীকরণ সমাধান করি।      → x + y = 5, x − y = 1 solved: D, Dx, Dy, x = 3, y = 2, checked
+পুনরায় দেখুন                       → scrub the lesson back frame by frame, then return to live
 ```
 
 **Share with students** builds a link and a QR code on the device: public, password, or time-limited.
@@ -112,6 +115,8 @@ Start at [`docs/README.md`](docs/README.md). Bengali summary: [`docs/00-executiv
 | Offline classroom | `docs/05-infrastructure/offline-deployment.md` |
 | Roadmap | `docs/06-delivery/roadmap.md` |
 | Test & AI evaluation | `docs/06-delivery/test-and-eval-plan.md` |
+| What is built, milestone by milestone (verified SHAs) | `PROJECT_STATUS.md` |
+| What was actually run in a browser, and which defects it found | `docs/06-delivery/mvp-verification.md` |
 
 ## Proposed repository layout (built incrementally, no empty placeholders)
 

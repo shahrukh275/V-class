@@ -11,7 +11,7 @@ on the same machine receives the board through `BroadcastChannel`; sessions pers
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test           # 73 unit tests (engine, intent, maths, board)
+npm test           # 241 unit tests, 13 files (engine, intent, maths, board, sync, replay)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -25,6 +25,11 @@ npm run preview    # serve the build
 | Dictation of equations, Bengali digits (`x^2 + ৫x + ৬ = 0`) | works | `src/engine/math/parser.ts` |
 | Command mode (start / pause / resume / finish, erase line, erase by label, undo / redo, move, language switch) | works | `src/engine/intent.ts` |
 | Demonstration mode (solve / simplify / expand / factor / evaluate / mean, step by step) | works for linear + quadratic equations and polynomial expressions | `src/engine/math/solver.ts` |
+| Simultaneous equations in two unknowns, answered and checked | works, exact, verified in a live window | `src/engine/math/system.ts` |
+| Drawing a shape by voice, then pointing at it | works (`"একটা বৃত্ত আঁকো"`, `"এইটা দেখাও"`) | `Classroom.draw`, `AvatarLayer` |
+| Lesson replay: scrub back through the class, then return to live | works (300-frame tape) | `src/engine/replay.ts` |
+| Share link + QR, public / password / time-limited | works on one machine; no revocation once copied | `src/share.ts` |
+| Students on the same Wi-Fi through a relay | works, verified against a second host | `src/relay.ts`, `apps/desktop/relay.mjs` |
 | Selective erase of one named object | works (`"ABC মুছে দাও"`) | `Board.findByLabel` |
 | Undo / redo over object snapshots | works | `src/engine/board.ts` |
 | Sliding writing surface (a full board scrolls, never overwrites) | works | `Board.reveal` |
@@ -53,8 +58,10 @@ Read this before trusting a demo.
 5. **No video/audio transport.** Two windows on one machine share state through `BroadcastChannel`.
    A remote student needs the realtime gateway (`services/rt`) and LiveKit — not built.
 6. **The maths engine is our own exact-rational implementation, not SymPy.** It is deterministic and
-   unit-tested, but it covers polynomials, linear and quadratic equations only. SymPy parity arrives
-   with the Python bridge; today's UI says so in the maths panel.
+   unit-tested, but it covers polynomials, linear and quadratic equations, and pairs of linear
+   equations in two unknowns (determinant method, answer substituted back into both equations before
+   it is written). No graphs, inequalities, or three-unknown systems. SymPy parity arrives with the
+   Python bridge; today's UI says so in the maths panel.
 7. **Only the stylised avatar tier (B) exists.** Photo-derived likeness and MetaHuman tiers are
    licensing-gated (`docs/03-architecture/avatar-engine.md`).
 
@@ -62,12 +69,15 @@ Read this before trusting a demo.
 
 ```
 TeacherView ──┐                                     ┌── sync.ts  BroadcastChannel 'vclass-classroom'
+              │                                     ├── relay.ts  WebSocket to apps/desktop/relay.mjs
               ├─► Classroom (src/engine/classroom.ts) ┤
 StudentView ──┘        │                              └── persist.ts  IndexedDB 'vclass' / sessions
                        ├─ Board      object model, undo/redo, sliding surface, layout
-                       ├─ Writing    cursor + state machine (WRITING / PAUSED / IDLE)
+                       ├─ Writing    cursor + state machine (IDLE/WRITING/PAUSED/RESUMING/COMPLETED)
                        ├─ intent     utterance → actions (bn / en / mixed)
-                       └─ math       parser → polynomial → solver (steps, KaTeX)
+                       ├─ math       parser → polynomial → solver, pairs → system (steps, KaTeX)
+                       ├─ replay     tape of board frames (300, thinned) for lesson replay
+                       └─ share      link token + QR; relay client for the LAN classroom
                                     │
                             Stage ──┴─► BoardLayer (KaTeX) + AvatarLayer (SVG poses)
 ```
@@ -92,12 +102,23 @@ cannot diverge silently.
 npm test
 ```
 
-`tests/intent.test.ts` (29) — Bengali/English/mixed utterances, ambiguity guards, mode separation.
-`tests/math.test.ts` (15) — parser and solver, including signs, fractions, no duplicated steps.
-`tests/classroom.test.ts` (17) — dictation, commands, erase, undo, persistence, sliding board,
-"solve it" resolving to the teacher's own problem, duplicate-solution guard.
-`tests/board.test.ts` (6) — object model, history, label lookup.
-`tests/writing.test.ts` (6) — writing state machine and cursor.
+241 tests in 13 files:
+
+| File | Tests | Covers |
+|---|---|---|
+| `intent.test.ts` | 29 | Bengali/English/mixed utterances, ambiguity guards, mode separation |
+| `speech-control.test.ts` | 53 | the speech-control matrix: start/pause/resume/finish, teacher-vs-explanation |
+| `writing-machine.test.ts` | 34 | the five writing states and every transition |
+| `classroom.test.ts` | 44 | dictation, commands, erase, undo, persistence, sliding board, "solve it" against the teacher's own problem, simultaneous equations |
+| `math.test.ts` | 20 | parser and solver: signs, fractions, no duplicated steps |
+| `spoken.test.ts` | 13 | spoken Bengali maths ("দুই এক্স যোগ পাঁচ সমান সাত"), prose around a maths run |
+| `system.test.ts` | 5 | two-unknown pairs: coefficients, fractions, parallel and coincident lines |
+| `board.test.ts` | 6 | object model, history, label lookup |
+| `writing.test.ts` | 6 | cursor across pause and resume |
+| `replay.test.ts` | 5 | tape capture, thinning, first and last frame kept exactly |
+| `share.test.ts` | 7 | link encoding, password, expiry |
+| `relay.test.ts` | 12 | relay publish/subscribe against a real socket |
+| `desktop-launcher.test.ts` | 7 | the launcher: MIME types, path escape, method guard, headers |
 
 Unit tests do not cover audio, rendering, or the two-window link; those were verified by hand — see
 `docs/06-delivery/mvp-verification.md`.

@@ -2,12 +2,13 @@
 
 | Field | Value |
 |---|---|
-| Date | 2026-12-26 |
-| Phase | 1 complete (design baseline) |
+| Date | 2026-12-27 |
+| Phase | 1 complete (design baseline) · 2 in progress (a running classroom in `apps/web`) |
 | Reading order | For decisions: 01 → 02 → 03. For building: 03 → 06 → back here for constraints. |
+| What actually runs today | [`../PROJECT_STATUS.md`](../PROJECT_STATUS.md), [`06-delivery/mvp-verification.md`](06-delivery/mvp-verification.md), [`../apps/web/README.md`](../apps/web/README.md) |
 
 Every document states what is **verified** and what is a **target/assumption**. Nothing in this folder
-is evidence that a feature works.
+is evidence that a feature works — the two files above are.
 
 ---
 
@@ -74,6 +75,9 @@ is evidence that a feature works.
 
 | Path | What it is |
 |---|---|
+| `../PROJECT_STATUS.md` | the running record: what each milestone delivered, its verified commit SHA, and the gaps |
+| `06-delivery/mvp-verification.md` | what was actually run in a browser, and which defects each run found |
+| `../apps/web/README.md` | the code's own honest capability table and gap list |
 | `infrastructure/database/schema/0001_init.sql` | the executable data model — applied and smoke-tested |
 | `AGENTS.md` | repository memory: invariants, conventions, traps |
 | `README.md` | project front page and current status |
@@ -84,7 +88,8 @@ is evidence that a feature works.
 
 **"Why can't the avatar be photoreal?"** → `03-architecture/avatar-engine.md` §2 → `01-discovery/licensing-matrix.md` §2.
 
-**"How do we start coding?"** → `06-delivery/roadmap.md` Phase 1 → `03-architecture/system-architecture.md` §3, §8.
+**"How do we start coding?"** → already started: read `../PROJECT_STATUS.md` for the next milestone, then
+`06-delivery/roadmap.md` → `03-architecture/system-architecture.md` §3, §8.
 
 **"Will it work in Bengali?"** → `03-architecture/ai-pipeline.md` §4 (the gates) — and note that no
 benchmark has been run.

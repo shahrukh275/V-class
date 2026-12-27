@@ -6,11 +6,16 @@ Date: 2026-12-27. Environment: Chromium via the Agent Canvas browser, app served
 
 ## Automated
 
+Latest run (milestone 10):
+
 ```
 npx tsc --noEmit     # clean
-npx vitest run       # 73 passed (5 files)
-npx vite build       # 456.73 kB js / 37.20 kB css, built in ~1.2 s
+npx vitest run       # 241 passed (13 files)
+npx vite build       # 517.12 kB js (162.55 kB gzip) / 39.06 kB css, built in ~1.4 s
 ```
+
+The first run of this log (milestone 2) had 73 tests in 5 files; the table at the end of this file lists
+what was added and verified since.
 
 Covered: Bengali/English/mixed intent parsing, ambiguity guards, mode separation, equation parsing
 with Bengali digits, linear and quadratic solving with signs and fractions, dictation, selective
@@ -52,6 +57,31 @@ teacher's own problem, duplicate-solution guard.
 5. **Rendered Bengali was tofu** (earlier session): the font stack listed Latin fonts first. Fixed with
    a bundled OFL Noto Sans Bengali `@font-face` scoped by `unicode-range`.
 
+## Later runs (milestones 6–10)
+
+Each row was driven in a live browser window on this machine; the commit for each is recorded in
+`../PROJECT_STATUS.md`.
+
+| Milestone | What was driven | What it showed |
+|---|---|---|
+| 6 — offline launcher | `npm start` in `apps/desktop` | served a build from a folder on `127.0.0.1`, correct MIME types, path escape refused, 7 integration tests spawn the real server |
+| 7 — LAN classroom | teacher on `work-1` with `?relay=…&room=lan1&token=demo-lan-token`, student on the other host | the student host showed the live board; students can read, only the printed teacher token may publish |
+| 8 — draw and point | `"একটা বৃত্ত আঁকো"` then `"এইটা দেখাও"` | a real circle object appeared and the avatar stepped beside it, arm raised; a maths sentence never became a drawing |
+| 9 — lesson replay | two lines dictated, then `পুনরায় দেখুন` | 5 frames recorded; replay at frame 1 showed an empty board, frame 3 showed both lines, `ফিরে যাও` restored the live board untouched |
+| 10 — two unknowns | `"এক্স যোগ ওয়াই সমান পাঁচ, এক্স বিয়োগ ওয়াই সমান এক — দুই সমীকরণ সমাধান করি।"` | the cases block, `remove y: (a₁b₂−a₂b₁)x = c₁b₂−c₂b₁`, `−2x = −6`, `D/Dx/Dy`, `x = 3`, `y = 2`, the check line and the green answer; a second window as a student showed the same board with no controls |
+
+Defects these runs found and fixed, beyond the five at the top of this file:
+
+6. **Bengali two-unknown speech stayed plain text.** `spoken.ts` refused a pair, so "এক্স যোগ ওয়াই সমান
+   পাঁচ" was written as words. The guard now accepts a pair and finds the maths run inside a sentence
+   that ends in prose, while a lone number (`একুশ`) is still prose.
+7. **"Open student view" replaced the teacher's own window.** `window.open` fell back to navigating the
+   current tab when the popup was blocked, and the class was gone from that window. It is now a plain
+   `<a target>` link, which a browser opens beside the teacher page.
+8. **An unreadable elimination step reached the board.** The first version of the pair solution wrote
+   `(1)y·(−1) − (1)y·(1)` — correct algebra, useless to a class. Replaced with the cross-multiplication
+   rule, the residual `−2x = −6`, and the determinants.
+
 ## Not verified — do not assume
 
 - Real microphone input. The `🎙 Mic` path uses the browser Speech API; a typed sentence exercises the
@@ -65,3 +95,8 @@ teacher's own problem, duplicate-solution guard.
   only.
 - Load, latency, memory, and long sessions (more than ~15 board lines / one hour of dictation).
 - Anything in `docs/` about servers, GPUs, costs, or global deployment: those remain design targets.
+- Native Windows/macOS/Linux installers. The offline launcher serves a built folder from Node; there is
+  no `Tauri`/`Electron` shell in this repository, and no installer has been built or run.
+- Bengali speech recognition accuracy. Every spoken result in this log came from typed text through the
+  same intent pipeline, plus the browser Speech API on a few utterances; no word error rate has been
+  measured and no self-hosted model has been run.

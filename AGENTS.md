@@ -12,18 +12,25 @@ sees in sync.
 ## Current state (update this section when it changes)
 
 - **Phase 1 complete**: design documents in `docs/` + PostgreSQL schema.
-- **Phase 2 started**: a **running local MVP** in `apps/web` (TypeScript + React + Vite). Teacher view
-  at `/`, student view at `/?view=student`. No backend, no accounts, no self-hosted ASR, no TTS.
-- **Verified**: 73 unit tests; a full teacher→student session in two live windows; save/restore;
-  service worker shell caching. Evidence and the defects it found: `docs/06-delivery/mvp-verification.md`.
+- **Phase 2 in progress**: a **running local classroom** in `apps/web` (TypeScript + React + Vite),
+  teacher view at `/`, student view at `/?view=student`, plus a zero-dependency launcher/relay in
+  `apps/desktop`. No backend, no accounts, no self-hosted ASR, no TTS.
+- **Milestones delivered** (details and evidence in `PROJECT_STATUS.md`): classroom + speech control,
+  sharing (link, QR, password, expiry), spoken mathematics, any single unknown, offline launcher, LAN
+  relay, drawing and pointing, lesson replay, simultaneous equations in two unknowns.
+- **Verified**: 241 unit tests in 13 files; teacher→student sessions in two live windows; save → reload
+  → restore; spoken Bengali dictation; a spoken equation pair solved and mirrored; password share
+  gating; LAN relay against a second host; replay scrubbed and returned to live. Evidence, and the
+  defects each run found: `docs/06-delivery/mvp-verification.md`.
 - **Verified (schema)**: `infrastructure/database/schema/0001_init.sql` applies to
   `pgvector/pgvector:pg17`; event idempotency and the single-writer session lease were tested (see
   `docs/03-architecture/database-design.md` §9).
 - **Not verified**: all accuracy, latency, capacity, and price numbers. They are targets/assumptions.
 - **Honest gaps in `apps/web`**: teacher authority is a UI boundary (no auth), the microphone uses the
-  browser Speech API (not self-hosted), the avatar neither speaks nor lip-syncs, students sync through
-  `BroadcastChannel` (same machine only), and the maths engine stops at linear/quadratic equations.
-  Keep this list in `apps/web/README.md` current whenever a gap closes.
+  browser Speech API (not self-hosted), the avatar neither speaks nor lip-syncs, students on the same
+  machine sync through `BroadcastChannel` (elsewhere only through the LAN relay), the maths engine stops
+  at polynomials, linear/quadratic equations and pairs of linear equations in two unknowns, and there
+  are no graphs. Keep this list in `apps/web/README.md` current whenever a gap closes.
 
 ## Working in `apps/web`
 
@@ -31,7 +38,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — engine, intent, maths, board, writing
+npm test         # vitest — 241 tests: engine, intent, maths (incl. two-unknown pairs), board, replay, share, relay, launcher
 npm run build    # production build + sw.js/manifest offline shell
 ```
 
@@ -43,8 +50,16 @@ npm run build    # production build + sw.js/manifest offline shell
 - Maths: `parseEquation` → polynomial → `solver.ts`. Deterministic only; the solver never guesses.
   "solve it" resolves against `Classroom.problem` (the teacher's own statement), not the last
   equation-shaped object — an answer line has two `=` signs.
+- Two-unknown pairs live in `src/engine/math/system.ts` (exact `Frac`, determinant method). The answer
+  is substituted back into both original equations and a failing pair throws **before** the green line
+  is written — never drop that check to make an ugly case pass.
+- `src/engine/spoken.ts` converts spoken Bengali maths ("দুই এক্স যোগ পাঁচ সমান সাত"). Its guard must
+  keep a lone number as prose: "একুশ" alone is a word to write, not an equation.
 - Bengali rendering depends on the bundled woff2 in `src/assets/fonts` and `--bn-font`; a Latin-first
   font stack produces tofu. Do not add a CDN font: the app must work offline.
+- Opening the student view must never navigate the teacher's own window. It is a plain `<a target>` —
+  `window.open` fell back to replacing the teacher tab when the popup was blocked, and the classroom
+  was lost from that window.
 - `sync.ts` channels must be created inside effects (StrictMode closes them during the double mount).
 - Keep UI strings in both `bn` and `en`.
 
