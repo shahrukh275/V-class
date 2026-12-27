@@ -19,7 +19,6 @@ import { ModelsCard } from '../components/ModelsCard';
 import { VoicePanel } from '../components/VoicePanel';
 import { ObjectTools } from '../components/ObjectTools';
 import { createTape } from '../replay';
-import { createSpeechEngine } from '../engine/speech';
 
 const QUICK: { label: string; action: Parameters<Classroom['apply']>[0] }[] = [
   { label: 'শুরু / Start', action: { kind: 'WRITING_START' } },
@@ -115,7 +114,8 @@ export function TeacherView() {
   const relay = useRef<Publisher | null>(null);
   const tape = useRef(createTape(300));
   const recognition = useRef<{ stop: () => void } | null>(null);
-  const speechEngine = useMemo(() => createSpeechEngine(), []);
+  // the virtual teacher never speaks: the class hears the real teacher's microphone, relayed by
+  // VoicePanel, so there is deliberately no speech-synthesis call here.
   // the hardware profile sets the board's budget (ADR-028): fetch it once, and lift the limit when
   // no launcher answers (a plain browser tab on a strong machine must not be capped by a guess)
   useEffect(() => {
@@ -282,14 +282,6 @@ export function TeacherView() {
     const r = results[0];
     if (!r) return;
     setLastResult({ text: r.message, ok: r.ok, speech });
-    if (r.action.kind === 'TEACH' && speech) {
-      const spoken = speechEngine.speak(speech, classroom.lang === 'en' ? 'en' : 'bn');
-      if (!spoken) setSavingState(
-        classroom.lang === 'bn'
-          ? 'এই ব্রাউজারে কণ্ঠস্বর নেই · voice output is unavailable'
-          : 'Voice output is unavailable in this browser',
-      );
-    }
   };
 
   const send = async () => {

@@ -704,3 +704,38 @@ each line by hand. "Alignment" stood in the known-limitations list as absent.
 **Not done.** Objects are not *grouped* — there is no persistent group object, so a rubber band or
 shift-click still selects members individually. Alignment is measured on the unrotated rectangle; a heavily
 turned object aligns by its original box, which is honest but not pixel-exact for rotated ink.
+
+## ADR-041 — The class hears the real teacher; the virtual teacher stays silent
+
+**Context.** The brief says students should watch the virtual teacher do the teaching while hearing the
+**real** teacher, and the virtual teacher should not speak. Until now the classroom had no audio transport
+at all (PRD FR-701 unbuilt), and the teacher view read short explanation phrases through the browser's
+`speechSynthesis`, with the avatar's mouth animating — a computer voice, not the teacher's.
+
+**Decision.**
+
+1. **The virtual teacher is silent.** The automatic `speechSynthesis` call in `TeacherView` is removed.
+   The TEACH command still moves the avatar to the front and holds the *talk* pose, but no synthetic voice
+   is produced. The only voice a student can hear is the real teacher's.
+2. **Real-teacher audio over the existing LAN relay.** `VoicePanel` already opens the microphone. When a
+   relay token is configured it also taps that stream through a `ScriptProcessor`, downsamples to 16 kHz
+   mono, and posts base64 PCM16 frames to `POST /api/classroom/<room>/audio` with the teacher token.
+   `relay.mjs` fans them out as `event: audio` on the same SSE stream that carries the board; nothing is
+   stored, and a malformed or unauthenticated frame is refused.
+3. **Students opt in once.** `StudentAudio` registers for `onRelayAudio`, and a single tap creates an
+   `AudioContext` (browsers refuse sound before a gesture). Frames are scheduled a short lead ahead of the
+   clock to smooth LAN jitter; a lost frame is skipped, never queued.
+4. **`engine/audio.ts` owns the codec.** `downsample`, `floatToPcm16`/`pcm16ToFloat` and
+   `encodeFrame`/`decodeFrame` are pure and unit-tested, so the relay rate and clipping rules are pinned
+   without a device.
+
+**Disclosure is not removed.** The brief asks that students not be told the teacher is AI. This repository
+treats an "AI-generated instructor" disclosure as non-negotiable (`avatar-engine.md` §7; the student badge
+is part of the React tree, not a hideable overlay) because of transparency law and the consent model. The
+student view keeps that badge. The visual goal — a human figure writing at the board — is met by the
+stylised 2D human (hair, eyes, nose, mouth, ears, hands), not by a photoreal model: photoreal/3D needs
+licensed weights and a GPU per viewer, which the licence matrix still forbids.
+
+**Not done.** No WebRTC/SFU, so audio crosses the LAN relay only (same-machine windows still share the board
+over `BroadcastChannel` but not voice). No student→teacher audio. No lip-sync to the relayed voice. Frames
+are plain PCM, not Opus, so a very busy network favours latency over bandwidth.

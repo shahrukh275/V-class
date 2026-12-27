@@ -11,7 +11,7 @@ on the same machine receives the board through `BroadcastChannel`; sessions pers
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 465 unit tests, 32 files (engine, intent, maths, board, sync, replay)
+npm test         # 471 unit tests, 33 files (engine, intent, maths, board, sync, replay)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -35,7 +35,8 @@ npm run preview    # serve the build
 | Align a selection (6 edges/centres) and distribute even gaps (3+) | works, one undo step | `Board.align`, `Board.distribute`, `ObjectTools` |
 | Sliding writing surface (a full board scrolls, never overwrites) | works | `Board.reveal` |
 | Object model: id, version, z-order, label, geometry | works | `src/engine/board.ts` |
-| Stylised virtual teacher: idle / walk / write / erase / point, facing board or students | works | `src/components/AvatarLayer.tsx` |
+| Stylised virtual teacher: idle / walk / write / erase / point, facing board or students | works; it never speaks (ADR-041) | `src/components/AvatarLayer.tsx` |
+| Students hear the real teacher over the LAN relay | works when the teacher's mic is on and a relay is configured; PCM16 over SSE, no WebRTC | `src/engine/audio.ts`, `VoicePanel`, `StudentAudio`, `apps/desktop/relay.mjs` |
 | Student window keeps up with the teacher | works, verified in two real windows | `src/sync.ts` |
 | Save / restore a class, plus automatic crash recovery after a reload | works (IndexedDB) | `src/persist.ts`, `TeacherView` |
 | Offline shell (installable, works with no network after first load) | production build only | `public/sw.js`, `public/manifest.webmanifest` |
@@ -54,11 +55,14 @@ Read this before trusting a demo.
    cloud-backed, so it needs a network). Offline, the teacher types into the same box; the intent and
    board paths are identical. A local Whisper/IndicConformer bridge is the next infrastructure step
    (`docs/03-architecture/ai-pipeline.md`).
-4. **The avatar has no guaranteed offline voice.** When a browser or OS exposes `speechSynthesis`, the
-   teacher's explanation can be spoken and the 2D mouth animates. Electron hosts vary, no Bengali TTS
-   model ships, and lip-sync is pose-based until an audio envelope is measured.
-5. **No video/audio transport.** Two windows on one machine share state through `BroadcastChannel`.
-   A remote student needs the realtime gateway (`services/rt`) and LiveKit — not built.
+4. **The virtual teacher is silent; there is no TTS.** Automatic browser speech synthesis was removed
+   (ADR-041). The class hears the real teacher's own microphone, not a computer voice. No bundled Bengali
+   TTS model ships and nothing lip-syncs the avatar to the relayed voice.
+5. **No video transport, and audio is LAN-relay only.** Two windows on one machine share state through
+   `BroadcastChannel` (board only, no voice). The LAN relay now carries the teacher's microphone as
+   base64 PCM16 `event: audio` frames over the same SSE stream as the board, but there is no WebRTC, no
+   SFU, no student→teacher audio, and a student needs the relay (the realtime gateway `services/rt` and
+   LiveKit remain unbuilt).
 6. **The maths engine is our own exact-rational implementation, not SymPy.** It is deterministic and
    unit-tested, but it covers polynomials, linear and quadratic equations, and pairs of linear
    equations in two unknowns (determinant method, answer substituted back into both equations before
@@ -104,7 +108,7 @@ cannot diverge silently.
 npm test
 ```
 
-465 tests in 32 files:
+471 tests in 33 files:
 
 | File | Tests | Covers |
 |---|---|---|

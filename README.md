@@ -17,9 +17,9 @@ every student in the room.
 |---|---|
 | **Phase** | 1 complete (design + cost model) · 2 in progress — a **running, offline-capable classroom** in `apps/web` plus a desktop launcher in `apps/desktop` |
 | **Code** | TypeScript: teacher view, student view, board engine, intent parser, spoken-mathematics normaliser, exact maths solver (one unknown and linear pairs), **teacher-defined voice commands** (registry, editor, packs), share links + QR, lesson replay tape, LAN relay, offline shell, zero-dependency desktop launcher. Rust: the classroom file (`crates/vclass-core`). Python: an optional SymPy service (`services/ai`) |
-| **Verified on this machine** | 330 web tests, 17 launcher tests, 29 Python tests, 17 Rust tests; teacher→student sessions driven in live windows; save → reload → restore; spoken Bengali dictation written and solved; a spoken pair of equations solved and mirrored to a student window; a Bengali cubic and an integral solved through the local SymPy service; a teacher-created command ("erase the last part") matched, confirmed with হ্যাঁ and erased exactly one object, and surviving a reload; password share link gating and mirroring; drawing and pointing by voice; LAN relay to a second host; lesson replay scrubbed and returned to live; launcher serving a build from a folder. Details in [`PROJECT_STATUS.md`](PROJECT_STATUS.md) |
+| **Verified on this machine** | 471 web tests and 92 launcher tests run green here; the Python (29 cases) and Rust (31 cases) suites are documented but not runnable in this workspace; teacher→student sessions driven in live windows; save → reload → restore; spoken Bengali dictation written and solved; a spoken pair of equations solved and mirrored to a student window; a Bengali cubic and an integral solved through the local SymPy service; a teacher-created command ("erase the last part") matched, confirmed with হ্যাঁ and erased exactly one object, and surviving a reload; password share link gating and mirroring; drawing and pointing by voice; LAN relay to a second host; lesson replay scrubbed and returned to live; launcher serving a build from a folder. Details in [`PROJECT_STATUS.md`](PROJECT_STATUS.md) |
 | **CI** | GitHub Actions `verify` — four jobs on every push to `main`: web (tsc, tests, build), launcher, Python service, Rust core. Green on run [`52071897653`](https://github.com/shahrukh275/V-class/actions/runs/52071897653) |
-| **Not verified** | anything audio-related (speech recognition ran through the browser API, not a self-hosted model), any network path (there is no backend yet), and every accuracy figure, latency target, price and capacity claim in `docs/` — those are **targets and assumptions** |
+| **Not verified** | real-device audio (the PCM codec and relay fan-out are unit-tested, but no two-device listening/latency test was run), any network path beyond the LAN relay, and every accuracy figure, latency target, price and capacity claim in `docs/` — those are **targets and assumptions** |
 
 It is genuinely usable software, with honest edges: no accounts, no self-hosted ASR, no bundled offline TTS, no
 measured audio-envelope lip-sync, no video transport, at most two unknowns and only linear pairs in the maths engine, and a share link
@@ -81,7 +81,7 @@ voice layer that does not exist yet. The same report appears in the teacher side
 cd apps/web
 npm install
 npm run dev      # http://localhost:12000  — teacher view
-npm test         # 465 tests
+npm test         # 471 tests
 npm run build    # production build + offline shell
 ```
 

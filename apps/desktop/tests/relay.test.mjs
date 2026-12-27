@@ -131,3 +131,52 @@ test('closing a room ends its viewers', async () => {
   assert.match(frames.join(''), /event: closed/);
   assert.equal(relay.closeRoom('class8'), 0);
 });
+
+test('classroom audio needs the teacher token', async () => {
+  const relay = attachRelay({ token: 'teacher' });
+  const res = response();
+  await relay.handle(
+    request({ path: '/api/classroom/class8/audio', token: 'guessed', body: '{"frame":"AAAAAA=="}' }),
+    res,
+  );
+  assert.equal(res.status, 401);
+});
+
+test('a teacher voice frame is fanned out to the students watching', async () => {
+  const relay = attachRelay({ token: 'teacher', requireViewerAuth: false });
+  const frames = [];
+  const viewer = response();
+  viewer.write = (chunk) => frames.push(String(chunk ?? ''));
+  viewer.end = (chunk) => frames.push(String(chunk ?? ''));
+  const req = request({ method: 'GET', path: '/api/classroom/class8/stream' });
+  const onClose = [];
+  req.on = (event, handler) => {
+    if (event === 'close') onClose.push(handler);
+  };
+  await relay.handle(req, viewer);
+  assert.equal(relay.roomStats('class8').viewers, 1);
+
+  const sent = response();
+  await relay.handle(
+    request({ path: '/api/classroom/class8/audio', token: 'teacher', body: '{"frame":"AAAAAA=="}' }),
+    sent,
+  );
+  assert.equal(sent.status, 200);
+  assert.match(frames.join(''), /event: audio/);
+  assert.match(frames.join(''), /AAAAAA==/);
+  assert.equal(relay.rooms.get('class8').audioSeq, 1);
+
+  relay.closeRoom('class8');
+  onClose.forEach((handler) => handler());
+});
+
+test('a malformed voice frame is refused, not broadcast', async () => {
+  const relay = attachRelay({ token: 'teacher' });
+  const res = response();
+  await relay.handle(
+    request({ path: '/api/classroom/class8/audio', token: 'teacher', body: '{"frame":"not base64!"}' }),
+    res,
+  );
+  assert.equal(res.status, 400);
+  assert.match(res.body, /base64 PCM/);
+});

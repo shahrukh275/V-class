@@ -18,6 +18,11 @@
 - Teachers can switch between whiteboard and blackboard themes; the chosen theme follows the student view and saved lessons.
 
 ### Added
+- **Real-teacher audio to students**: when the teacher's microphone is on and a LAN relay is configured,
+  the teacher's voice is downsampled to 16 kHz PCM16 and fanned out over the same SSE stream as the board;
+  the student view has a one-tap "hear the teacher" control (ADR-041).
+- **The virtual teacher is silent**: automatic browser speech synthesis was removed, so the only voice in
+  the class is the real teacher's. No bundled TTS and no lip-sync to the relayed voice.
 - **Align and distribute a selection**: with two or more board objects selected, line them up on the left,
   centre, right, top, middle or bottom of their own bounding box; with three or more, spread even gaps across
   or down. One undo takes a whole alignment back (ADR-040).

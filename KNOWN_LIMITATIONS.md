@@ -9,15 +9,20 @@ Real limits of the code in this repository today, not roadmap wishes.
    browser-vendor network service; Bengali accuracy and availability in packaged Electron are unmeasured.
    The installed app's own microphone/VAD meter detects speech but is not an ASR engine. Typing remains
    the reliable offline path.
-2. **No bundled offline TTS or measured lip-sync.** Browser speech synthesis is now used when it is available
-   (and the avatar mouth animates during the talk pose), but Electron/browser voice packs differ by host and
-   no self-hosted Bengali TTS model or audio-envelope lip-sync ships.
-3. **The avatar is a stylised 2D SVG figure**, not a 3D model (ADR-026). It now stands as tall as the board
-   and is drawn from human proportions (ADR-036), but it is a drawing: no photorealistic likeness, no
-   scanned teacher, no moving face beyond the pose animations.
+2. **The virtual teacher does not speak, and no TTS ships.** The automatic browser speech synthesis was
+   removed from the teacher view (ADR-041): the class hears the **real** teacher's microphone, relayed over
+   the LAN (see item 5). No self-hosted or bundled Bengali TTS model and no measured audio-envelope lip-sync
+   ship, so the avatar never lip-syncs to the relayed voice.
+3. **The avatar is a stylised 2D SVG human**, not a photorealistic model (ADR-026). It has a face with eyes,
+   brows, nose and mouth, ears, hair and hands, stands as tall as the board and is drawn from human
+   proportions (ADR-036). It is still a drawing: no photoreal likeness, no scanned teacher, no 3D.
 4. **No accounts.** "Teacher only" is enforced by the interface, the loopback rule and the publish token,
    not by a signed-in person. A share link is a capability for a class, not for a named student.
-5. **Sharing is board-only, over SSE.** No audio, no video, no WebRTC, no SFU. Share definitions now persist
+5. **Sharing is SSE: board + real-teacher audio only.** The same LAN relay that carries the board now also
+   carries base64 PCM16 frames of the teacher's microphone (`event: audio`, ADR-041) when the teacher turns
+   the mic on; nothing is stored. Still absent: video, WebRTC, an SFU, student→teacher audio, and any audio
+   path other than the LAN relay (same-machine windows share the board over `BroadcastChannel` but not
+   voice). Share definitions now persist
    beside the classroom database; a restart ends live streams and invalidates tickets, but the teacher can
    reopen an unexpired share from its existing link (password is still required where configured).
 6. **Mathematics** covers one unknown, linear/quadratic (cubic through the optional service), factoring,

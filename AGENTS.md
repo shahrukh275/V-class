@@ -30,7 +30,11 @@ sees in sync.
   version rules. The book lives in this browser for now.
 - **Relay lease** (`relay.mjs`, `relay.ts`): one publisher per room via `x-vclass-publisher` + a 10-second
   TTL; a second window gets 409, stops publishing, and the teacher sees why in the activity list.
-- **Verified**: 465 web tests in 32 files, 89 launcher tests (`node --test tests/*.test.mjs`), 29 Pytest
+- **Real-teacher voice, silent avatar** (ADR-041): with the mic on and a relay configured, the teacher's
+  voice is downsampled to 16 kHz PCM16 and fanned out as `event: audio` on the board's SSE stream; the
+  student view has a one-tap "hear the teacher" control. Automatic browser TTS was removed, so the
+  virtual teacher never speaks — the only voice is the real teacher's.
+- **Verified**: 471 web tests in 33 files, 92 launcher tests (`node --test tests/*.test.mjs`), 29 Pytest
   cases (`services/ai`) and 31 Rust tests (`cargo test`); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
@@ -42,7 +46,9 @@ sees in sync.
 - **Not verified**: all accuracy, latency, capacity, and price numbers. They are targets/assumptions.
 - **Honest gaps in `apps/web`**: classes reach a second device only through the LAN relay (same-browser
   windows also share a `BroadcastChannel`), teacher authority is a UI boundary (no auth), the microphone uses the
-  browser Speech API (not self-hosted), the avatar neither speaks nor lip-syncs, students on the same
+  browser Speech API (not self-hosted), the virtual teacher stays silent and lip-syncs nothing while
+  students hear the real teacher only over the LAN relay (no WebRTC, no video, no student audio),
+  students on the same
   machine sync through `BroadcastChannel` (elsewhere only through the LAN relay), the offline maths engine
   stops at polynomials, linear/quadratic equations and pairs of linear equations (calculus and cubics need
   `services/ai` running), there are no graphs, and Tauri is not built (ADR-019). Keep this list in

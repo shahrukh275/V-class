@@ -112,7 +112,7 @@ export function attachRelay({
       return true;
     }
 
-    const match = /^\/api\/classroom\/([A-Za-z0-9_-]{1,64})\/(state|stream|meta)$/.exec(url.pathname);
+    const match = /^\/api\/classroom\/([A-Za-z0-9_-]{1,64})\/(state|stream|meta|audio)$/.exec(url.pathname);
     if (!match) {
       json(res, 404, { error: 'unknown relay endpoint' }, CORS);
       return true;
@@ -169,6 +169,44 @@ export function attachRelay({
     if (action === 'meta') {
       const entry = rooms.get(id);
       json(res, 200, { seq: entry?.seq ?? 0, viewers: entry?.viewers.size ?? 0, updatedAt: entry?.at ?? null }, CORS);
+      return true;
+    }
+
+    // audio: the real teacher's microphone, fanned out to the students watching this class
+    if (action === 'audio') {
+      if (req.method !== 'POST') {
+        json(res, 405, { error: 'sending classroom audio needs POST' }, { ...CORS, Allow: 'POST, OPTIONS' });
+        return true;
+      }
+      if (req.headers['x-vclass-token'] !== token) {
+        json(res, 401, { error: 'the teacher token is wrong or missing' }, CORS);
+        return true;
+      }
+      let frame = '';
+      try {
+        const parsed = JSON.parse(await readBody(req, maxBody));
+        frame = typeof parsed?.frame === 'string' ? parsed.frame.trim() : '';
+      } catch (err) {
+        const status = err?.status ?? 400;
+        json(res, status, { error: status === 413 ? 'audio frame is too large' : 'the audio frame is not valid JSON' }, CORS);
+        return true;
+      }
+      // base64 PCM16 only: a bad frame must be refused, not decoded into noise on every student device
+      if (!frame || !/^[A-Za-z0-9+/]+={0,2}$/.test(frame)) {
+        json(res, 400, { error: 'the audio frame must be base64 PCM' }, CORS);
+        return true;
+      }
+      const entry = room(id);
+      entry.audioSeq = (entry.audioSeq ?? 0) + 1;
+      const frameText = `event: audio\ndata: ${JSON.stringify({ seq: entry.audioSeq, frame })}\n\n`;
+      for (const viewer of entry.viewers) {
+        try {
+          viewer.write(frameText);
+        } catch {
+          entry.viewers.delete(viewer);
+        }
+      }
+      json(res, 200, { ok: true, seq: entry.audioSeq, viewers: entry.viewers.size }, CORS);
       return true;
     }
 

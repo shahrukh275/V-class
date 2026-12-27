@@ -3,6 +3,7 @@ import { createSyncChannel } from '../sync';
 import { readRelayConfig, subscribeRelay } from '../relay';
 import { useClassroom } from '../useClassroom';
 import { Stage } from '../components/Stage';
+import { StudentAudio } from '../components/StudentAudio';
 import {
   ShareRequestError,
   checkShare,
@@ -35,6 +36,7 @@ export function StudentView() {
     return legacyShare ? null : fromHash;
   }, [legacyShare]);
   const room = useMemo(() => new URLSearchParams(window.location.search).get('room') ?? '', []);
+  const hasRelay = useMemo(() => Boolean(readRelayConfig()), []);
 
   const [gate, setGate] = useState<ShareSettings | null>(null);
   const [needsJoin, setNeedsJoin] = useState(false);
@@ -231,6 +233,7 @@ export function StudentView() {
   return (
     <div className="student-view">
       <Stage classroom={classroom} interactive={false} />
+      <StudentAudio hasRelay={hasRelay} />
       <div className="student-badge" role="note" aria-label="Virtual teacher disclosure">
         <span className="dot" aria-hidden="true" />
         <span className="student-badge-copy">

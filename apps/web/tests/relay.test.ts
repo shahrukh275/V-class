@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { metaEndpoint, parseRelayBase, sanitiseRoom, stateEndpoint, streamEndpoint } from '../src/relay';
+import { audioEndpoint, metaEndpoint, parseRelayBase, sanitiseRoom, stateEndpoint, streamEndpoint } from '../src/relay';
 
 describe('relay addresses', () => {
   it('accepts a bare host and port, as a teacher would read it out', () => {
@@ -26,11 +26,12 @@ describe('relay addresses', () => {
     expect(sanitiseRoom('a'.repeat(100))).toHaveLength(64);
   });
 
-  it('builds the three endpoints from one config', () => {
+  it('builds the four endpoints from one config', () => {
     const config = { base: 'http://127.0.0.1:7777', room: 'class-1' };
     expect(stateEndpoint(config)).toBe('http://127.0.0.1:7777/api/classroom/class-1/state');
     expect(streamEndpoint(config)).toBe('http://127.0.0.1:7777/api/classroom/class-1/stream');
     expect(metaEndpoint(config)).toBe('http://127.0.0.1:7777/api/classroom/class-1/meta');
+    expect(audioEndpoint(config)).toBe('http://127.0.0.1:7777/api/classroom/class-1/audio');
   });
 });
 

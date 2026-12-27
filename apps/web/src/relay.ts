@@ -117,6 +117,45 @@ export function metaEndpoint(config: RelayConfig): string {
   return `${config.base}/api/classroom/${sanitiseRoom(config.room)}/meta`;
 }
 
+export function audioEndpoint(config: RelayConfig): string {
+  return `${config.base}/api/classroom/${sanitiseRoom(config.room)}/audio`;
+}
+
+type AudioHandler = (frame: string, seq: number) => void;
+const audioListeners = new Set<AudioHandler>();
+
+/** Students subscribe here to hear the real teacher; the board stream carries the frames. */
+export function onRelayAudio(handler: AudioHandler): () => void {
+  audioListeners.add(handler);
+  return () => audioListeners.delete(handler);
+}
+
+/**
+ * Sends one microphone frame to the classroom. A frame that cannot leave (busy, offline) is dropped:
+ * live speech is worth less than the next frame, and queueing it would delay the teacher's voice.
+ */
+let audioBusy = false;
+export function publishAudio(config: RelayConfig, frame: string): void {
+  if (!config.token || !frame || audioBusy) return;
+  audioBusy = true;
+  fetch(audioEndpoint(config), {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-vclass-token': config.token,
+      'x-vclass-publisher': publisherId(),
+    },
+    body: JSON.stringify({ frame }),
+    keepalive: true,
+  })
+    .catch(() => {
+      /* the board keeps working even when a voice frame is lost */
+    })
+    .finally(() => {
+      audioBusy = false;
+    });
+}
+
 export interface Publisher {
   send(snapshot: ClassroomSnapshot): void;
   stop(): void;
@@ -247,6 +286,14 @@ export function subscribeRelay(
       source?.close();
       source = null;
       onClosed(reason);
+    });
+    source.addEventListener('audio', (event) => {
+      try {
+        const payload = JSON.parse((event as MessageEvent<string>).data) as { seq?: number; frame?: string };
+        if (payload.frame) for (const handler of audioListeners) handler(payload.frame, payload.seq ?? 0);
+      } catch {
+        /* a torn voice frame is skipped; the next one is independent */
+      }
     });
     source.onerror = () => {
       onPhase('reconnecting');

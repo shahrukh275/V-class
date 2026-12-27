@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { EMPTY_LISTEN, Listener, type FrameSource, type ListenState } from '../engine/listen';
 import { DEFAULT_VAD, SpeechDetector } from '../engine/vad';
 import { createRecognitionController } from '../engine/recognition';
+import { downsample, encodeFrame } from '../engine/audio';
+import { publishAudio, readRelayConfig } from '../relay';
 
 /**
  * The microphone, honestly.
@@ -26,6 +28,7 @@ export function VoicePanel({
   const onUtteranceRef = useRef(onUtterance);
   onUtteranceRef.current = onUtterance;
   const recognitionRef = useRef<ReturnType<typeof createRecognitionController> | null>(null);
+  const voiceRef = useRef<{ processor: ScriptProcessorNode; sink: GainNode } | null>(null);
   if (!recognitionRef.current) {
     recognitionRef.current = createRecognitionController(
       (result) => {
@@ -47,6 +50,12 @@ export function VoicePanel({
     timerRef.current = null;
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
+    if (voiceRef.current) {
+      voiceRef.current.processor.onaudioprocess = null;
+      voiceRef.current.processor.disconnect();
+      voiceRef.current.sink.disconnect();
+      voiceRef.current = null;
+    }
     void contextRef.current?.close().catch(() => {});
     contextRef.current = null;
     listenerRef.current?.stop();
@@ -65,6 +74,24 @@ export function VoicePanel({
       const context = new AudioContext();
       contextRef.current = context;
       const source = context.createMediaStreamSource(stream);
+
+      // The real teacher's voice, mirrored to the class. The virtual teacher never speaks; a
+      // student hears the person who is actually teaching, over the same LAN relay as the board.
+      const relay = readRelayConfig();
+      if (relay?.token) {
+        const processor = context.createScriptProcessor(4096, 1, 1);
+        processor.onaudioprocess = (event) => {
+          const input = event.inputBuffer.getChannelData(0);
+          publishAudio(relay, encodeFrame(downsample(input, context.sampleRate)));
+        };
+        const sink = context.createGain();
+        sink.gain.value = 0;
+        source.connect(processor);
+        processor.connect(sink);
+        sink.connect(context.destination);
+        voiceRef.current = { processor, sink };
+      }
+
       const analyser = context.createAnalyser();
       analyser.fftSize = 1024;
       source.connect(analyser);
@@ -98,6 +125,8 @@ export function VoicePanel({
     }
   };
 
+  const relaying = Boolean(readRelayConfig()?.token);
+
   return (
     <section className="card voice-card">
       <h3>মাইক শোনা · listening</h3>
@@ -115,6 +144,9 @@ export function VoicePanel({
         <span>
           {state.running ? (state.speaking ? 'কথা শোনা যাচ্ছে · speech' : 'নীরব · quiet') : 'বন্ধ · off'}
         </span>
+        {state.running && relaying && (
+          <span className="voice-count">🔊 ক্লাসে কণ্ঠ · voice → class</span>
+        )}
         <span className="voice-count">
           {state.utterances} utterance(s) · last {state.lastSpeechMs} ms
         </span>
