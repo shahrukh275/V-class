@@ -1,0 +1,115 @@
+# Gap report — what is missing, against the documents that define "done"
+
+Date 2026-12-27, commit `6f99b9f`. Evidence column = a file, a grep or a test, not an opinion.
+Rule followed: a row says "done" only when code **and** a test exist; everything else is a gap.
+
+Sources read for this report: `Instructions.md` (1915 lines), `Languages.md` (1218), `vclass.md` (985),
+`VClass_Complete_Bangla_Requirements.md` (771), `PROJECT_STATUS.md`, `KNOWN_LIMITATIONS.md`,
+`ARCHITECTURE.md`, `docs/00`–`docs/07` (PRD, roles, operating modes, acceptance criteria, system
+architecture, AI pipeline, avatar engine, whiteboard engine, database design, security, privacy, cost,
+deployment, offline, roadmap, test plan, audit).
+
+---
+
+## 1. The MVP acceptance scenario (E2E-01, 18 steps)
+
+`docs/02-product/mvp-acceptance-criteria.md` says all 18 steps must pass in **one session on real
+hardware with real speech**. Status today:
+
+| # | Step | Status | What exists / what is missing |
+|---|---|---|---|
+| 1 | Teacher signs in with MFA | **missing** | No accounts at all; `mfa` appears only in `infrastructure/database/schema/0001_init.sql`, which nothing runs |
+| 2 | Create a classroom | partial | A lesson file is created; no classroom row, no join code table |
+| 3 | Upload 20 photos + 3 videos, consent first | **missing** | No upload path, no media storage, no consent record |
+| 4 | Build an avatar from them | **missing** | The avatar is a fixed 2D drawing (ADR-036); no photo→avatar pipeline |
+| 5 | Enrol the voice | **missing** | No embeddings, no enrolment |
+| 6 | Start the live classroom | partial | LAN share with a ticket works; no media room, no control token |
+| 7 | Student joins, cannot publish | done | Share ticket + read-only student view (ADR-016/017, 22 tests) |
+| 8 | "আমি লিখতেছি" → walk to board | **missing** | Typed commands can walk/pick up the marker; speech cannot drive them |
+| 9 | Board enters DICTATION | done | Modes exist in `engine/commands.ts`, `types.ts`, `classroom.ts` |
+| 10 | Dictate an equation verbatim | **missing** | No ASR; typing works |
+| 11 | "উভয় পাশে ২ দিয়ে গুণ করো" | partial | The command and the maths exist; the speech front end does not |
+| 12 | "ABC মুছে দাও" selective erase | done | Selective erase with tests (ADR-011) |
+| 13 | Language lock flips to `en` | partial | `SET_LANG` intent exists (`intent.ts`); locked only for typed input |
+| 14 | "Stop writing" halts | partial | Writing state machine exists (`writing.ts`); no voice |
+| 15 | Student sees identical board | partial | Board hashes match over SSE snapshots; never measured under load |
+| 16 | End session, persist snapshot | done | Snapshot + schema-3 store (31 Rust tests) |
+| 17 | Reload and reconstruct | done | Restore + replay |
+| 18 | 20 s Wi-Fi drop, converge, no duplicates | **not tested** | `relay.ts` reconnects and keeps `seq`; no fault-injection test exists |
+
+**Result: 5 of 18 steps pass today.** The blockers are concentrated in steps 1, 3–5 and 8–11 — all of them
+need accounts, media/AI infrastructure or speech.
+
+---
+
+## 2. Per-area gates (AC sections 2.1–2.8)
+
+| Area | Gates met | Missing |
+|---|---|---|
+| 2.1 Authority | AC-AUTH-1 (student cannot write: transport + API refusals tested) | AC-AUTH-2 (student speech ⇒ zero commands) impossible without ASR; AC-AUTH-3/5 voiceprint; AC-AUTH-4 300 ms cancel not implemented |
+| 2.2 Speech | none | Everything: AC-SPEECH-1…6 need an ASR model, a 300-utterance set and 3 speakers. No model ships and no Bengali WER has ever been measured |
+| 2.3 Board | AC-BOARD-1 (stable ids), AC-BOARD-3 (undo/redo, snapshot-based) | AC-BOARD-2 (20 erase trials), AC-BOARD-4 (4-browser Bengali/KaTeX rendering), AC-BOARD-5 (hand within 2 px) |
+| 2.4 Maths | AC-MATH-1 partly (unit tests, no 200-item golden set), AC-MATH-4 partly (parser rejects junk) | Golden set, step-equivalence checker, 20-ambiguity set, 500-input fuzz, 3 s timeout proof |
+| 2.5 Avatar | AC-AV-1 poses, AC-AV-5 badge present in both views | AC-AV-2 fps unmeasured, AC-AV-3 lip-sync (no voice at all), AC-AV-4 consent gate, AC-AV-6 kill switch |
+| 2.6 Realtime | AC-RT-2 partly (hashes, no 30 checkpoint run) | AC-RT-1 latency, AC-RT-3 reconnect fault test, AC-RT-4 100 concurrent students, AC-RT-5 48 kbps audio |
+| 2.7 Security | AC-SEC-4 partly (ticket, origin, role checks) | trufflehog/secret scan, dependency scan, IDOR probes, upload safety (no uploads exist), biometric access, deletion proof |
+| 2.8 Operations | none | `docker compose up` (no compose file exists), restore drill, one trace across ASR→board (no OpenTelemetry), runbook drill |
+
+`docs/06-delivery/test-reports/` is named by the Definition of Done and **does not exist**.
+
+---
+
+## 3. Feature gaps by area (with the reason each is hard)
+
+1. **Speech in and out** — no ASR runtime (`whisper|sherpa|onnx` appear only as text in `models.ts`), no
+   VAD, no TTS (`speechSynthesis` = 0), no lip-sync, no model download/manager. Electron has no Web Speech
+   API, which is why the installed app has no voice at all today.
+2. **Media classroom** — no WebRTC/`RTCPeerConnection`, no LiveKit, no STUN/TURN, no recording, no
+   presence, no reconnection buffer for frames.
+3. **Identity** — no teacher accounts, no student identity, no roles beyond one token, no audit of joins,
+   no session expiry/refresh rotation.
+4. **Curriculum and assessment** — no course→chapter tree (three free-text labels), no question bank, no
+   quiz/assignment/attendance/report (`quiz|attendance|assignment` = 0 files), no PDF/image import, no
+   slides.
+5. **Maths and science breadth** — no trigonometry, vectors, matrices, probability, geometry construction,
+   numerical methods; SymPy is not bundled so cubics/calculus need a system Python; no subject modules
+   (physics/chemistry/biology/engineering/CS-visualisation).
+6. **Board** — no group/ungroup, alignment, tables, matrices, number lines as objects, image/PDF objects,
+   multi-object drag, marquee adding to a selection. (Turning, colour, copy, resize, rubber band are done.)
+7. **Avatar** — 2D only; no 3D, no visemes, no gesture library, no walking path planning, no teacher
+   likeness pipeline, no consent record.
+8. **Hardware adaptivity** — a profile probe exists (`system-info.mjs`, budgets in `system.ts`) but no
+   resource manager (load/unload on memory pressure), no measured frame times or startup times on real
+   i3/8 GB/16 GB/32 GB hardware, no model-size ladder actually applied.
+9. **Packaging** — unsigned NSIS installer, never launched on Windows by this project, no code signing, no
+   auto-update, no crash reporting, no repair/uninstall drill, no macOS/Linux installer, Python not bundled.
+10. **Delivery and security gates** — no CodeQL, no Dependabot, no SBOM, no secret scan, no Trivy, no
+    Playwright E2E, no `docker-compose.yml`, no OpenTelemetry trace, no load test.
+
+---
+
+## 4. What is genuinely built (so the gaps above have context)
+
+13.6k lines: board engine with 37 tests, exact maths (rationals, linear/quadratic/simultaneous,
+factoring, statistics, polynomial plots), command registry with Bengali+English aliases and history,
+intent parser for typed Bengali/English/mixed, writing state machine, LAN share with tickets and
+revocation, Rust SQLite store with schema 3 + migrations + chain checksums, hardware probe with profiles,
+model requirements table, lesson filing and search, replay, backup. Suites: web 436, launcher 82, Rust 31,
+Python 29.
+
+---
+
+## 5. Order of work worth doing next
+
+| # | Item | Why now | Verify by |
+|---|---|---|---|
+| 1 | New `GITHUB_TOKEN`, then release 0.1.4 | The teacher can finally see the new board and avatar | CI run + installer |
+| 2 | Install on the real Windows laptop, record 4 numbers | Every performance decision waits on this | the numbers themselves |
+| 3 | Energy VAD + whisper.cpp harness (no model) | Voice is the largest promise; a harness is testable without a model | VAD state tests, a 16 kHz fixture |
+| 4 | Bundle Whisper tiny (quantised) + model manager with consent | First real offline voice | Bengali WER on 50 sentences |
+| 5 | SymPy bundled via PyInstaller | Cubics/calculus without a system Python | CI build + offline run |
+| 6 | Course→chapter tree + PDF/image import | Daily use of the board | migration + UI tests |
+| 7 | TTS + viseme timeline | The teacher speaks | 80 ms offset test |
+| 8 | Accounts + per-student identity + audit | Unblocks E2E steps 1, 7, and AC-SEC-3 | negative tests |
+| 9 | WebRTC audio, then video, then TURN | Remote classes | two-network test |
+| 10 | Code signing, auto-update, CodeQL/SBOM | Release readiness | CI gates |
