@@ -197,3 +197,79 @@ running SQLite from the web app through OPFS (no file next to the app for a teac
 
 **Follow-up.** Wrap the same binary in Tauri when a machine with WebKitGTK is available; nothing in the
 web app changes.
+
+## ADR-018 — The Python AI service is an optional local sidecar, reached through the launcher
+
+**Context.** The brief requires Python for AI/speech/mathematics and SymPy for mathematical truth
+(ADR-005), while also requiring that the classroom work with no internet and no GPU. A mandatory Python
+process would break the one-file, single-binary install; a *remote* AI service would break offline-first
+and the "no cloud AI is mandatory" rule. Two further constraints showed up in this workspace: Tauri
+cannot be built here (no `pkg-config`, no WebKitGTK), and a browser tab cannot always reach a second
+loopback port.
+
+**Decision.** `services/ai` is a small Python package (`sympy` as its only dependency) with a stdlib HTTP
+server on `127.0.0.1`. The launcher starts it when Python and SymPy are present, refuses to start it
+otherwise, and forwards `/api/ai/{health,math,intent}` to it **only for a peer on this machine**. The page
+learns the address from `<meta name="vclass-ai" content="/api/ai">`; a service that is absent, slow, or
+refusing simply leaves the TypeScript engine in charge.
+
+**Consequences.**
+- Offline teaching is untouched: the classroom, the board, autosave, and the everyday mathematics never
+  call Python. Losing the service degrades the *range* of mathematics (calculus, cubics, pairs), not the
+  class.
+- Mathematics is now deterministic in two tiers: an exact rational engine in TypeScript for the shapes a
+  lesson meets constantly, and SymPy for everything else. Both are validated — the local engine by its
+  own tests, SymPy by substituting roots back and differentiating antiderivatives before answering.
+- The escalation path is one-way and narrow: only an `UNKNOWN` sentence is offered, only a `MATH` action
+  is accepted back, and the input must pass the same character and length rules the panel uses. The service
+  proposes; the classroom still owns the board (ADR consequent of "no LLM mutates state").
+- Security: no new port is exposed beyond loopback, students are refused at the proxy, and there is no
+  CORS surface for other websites to use.
+
+**Rejected.** Bundling Python into the installer now (adds ~80 MB and a platform matrix to a product that
+has not shipped once); calling a hosted maths API (paid, online, data leaves the machine); running SymPy
+through Pyodide in the browser (a 20–40 MB WASM download on first use and no reuse from the Rust/desktop
+side); duplicating intent classification in Python as the primary path (two sources of truth for speech —
+the service only offers a second opinion).
+
+**Follow-up.** Wrap the same service in the Tauri sidecar when a build machine has the WebKit toolchain;
+Windows packaging then ships CPython + SymPy as a sidecar, and nothing in the web app changes.
+
+## ADR-019 — Tauri 2 is the packaging target; this container cannot build or verify it
+
+**Context.** The brief lists Tauri 2 + React + TypeScript + Tailwind + shadcn/ui + Zustand + Rust + SQLite
+as the desktop stack. This workspace has Node 24, Rust 1.101, Python 3.13 — and no `pkg-config`,
+`webkit2gtk`, or GTK development headers, which Tauri needs to link on Linux. Adding a Tauri crate that
+cannot compile would put a red `cargo test` in `main` and would be a claim I cannot verify.
+
+**Decision.** The shipped offline shell stays the local-server launcher (ADR-015/ADR-017), which is
+already a real installer-shaped product: `node apps/desktop/server.mjs` serves the built app, starts the
+Rust core, and now the AI sidecar. The Tauri migration is specified, not faked: the same `dist/` becomes
+`frontendDist`, `crates/vclass-core` and `services/ai` become sidecars, and `/api/*` routes move into
+Tauri commands. No Tauri crate is committed until a machine can build it.
+
+**Consequences.** Every claim in this repository is one that was built and run here. A reader of `main`
+sees no half-configured desktop crate. The Windows-first release item in the brief stays open and is
+tracked as such in the status document.
+
+**Rejected.** Committing an unbuildable `tauri.conf.json` + crate (unverifiable, breaks `cargo test`);
+switching to Electron (contradicts the brief's stack and gives up the Rust core's small footprint).
+
+## ADR-020 — Mathematics escalation is paid for by one round trip, and only on a refusal
+
+**Context.** Sending every dictation to SymPy would add latency to writing and make a missing service
+visible during dictation. Sending nothing leaves calculus, cubics, and equation pairs unsupported.
+
+**Decision.** The local engine is tried first, synchronously, for every operation it owns
+(`solve`, `simplify`, `expand`, `factor`, `evaluate`, `mean`, `median`, `mode`). Only a refusal — or an
+operation the local engine does not have at all — goes to `/api/ai/math`. The teacher's sentence follows
+the same rule: the fast parser classifies it, and only an `UNKNOWN` result is offered to `/api/ai/intent`.
+
+**Consequences.** Dictation and the common lesson maths keep zero added latency and work with the service
+stopped. The teacher sees which engine answered (`AI service: SymPy on this machine` and
+`last answer: SymPy`), and the activity log withdraws its first-pass "not understood" when the escalation
+succeeds, so the log never claims a failure for an action that happened.
+
+**Rejected.** Always-SymPy (latency and a hard dependency); never-SymPy (the brief's calculus and systems
+would remain unimplemented); background prefetching of likely operations (speculative work for a machine
+that may be a 4 GB classroom laptop).
