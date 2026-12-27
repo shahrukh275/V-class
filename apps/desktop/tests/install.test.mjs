@@ -33,7 +33,8 @@ test('linux writes a launcher script and a desktop entry', () => {
   assert.match(desktop.content, /^\[Desktop Entry\]/);
   assert.match(desktop.content, /Name=V-Class Classroom/);
   assert.match(desktop.content, /Terminal=true/, 'the token is printed in a terminal, so the entry must keep one');
-  assert.match(desktop.content, new RegExp(`Exec=${posix.join(h, '.local', 'bin', 'vclass')}`));
+  // a Windows temp path contains backslashes, which would be regex escapes, so compare literally
+  assert.ok(desktop.content.includes(`Exec=${posix.join(h, '.local', 'bin', 'vclass')}`), 'the menu entry runs the launcher');
   rmSync(h, { recursive: true, force: true });
 });
 
