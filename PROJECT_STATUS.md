@@ -536,3 +536,40 @@ Also open from milestone 15: a spoken x-range (“মাইনাস পাঁ�
 existing plot, and tangents/asymptotes — all of which the stored window already makes possible. And from
 milestone 16: a join log per share (who joined, when) so an institution can audit attendance; that needs
 accounts.
+
+## Audit against `VClass_Complete_Bangla_Requirements.md` (2026-12-27)
+
+The requirements document was uploaded to `main` on 2026-12-27. Its section ২৭ asks for an audit rather
+than trust in earlier status reports. This is that audit, section by section, at commit `107e5a8`.
+
+| § | Section | Reality today |
+|---|---|---|
+| ১ | What V-Class is | Built as a desktop classroom app; the AI teacher exists as a 2D avatar that writes, not as a speaking teacher. |
+| ২ | Users and market | Single teacher on one machine; no sign-up, no billing. |
+| ৩ | All subjects and levels | Subject-agnostic engine; three free-text labels (subject/level/chapter). No subject-specific modules. |
+| ৪ | Choosing a subject, making a class | Subject/level/chapter fields and a lesson library; no country/board/department picker. |
+| ৫ | Teacher-controlled AI teacher | Typed commands work; voice does not run inside Electron. Writing state machine (idle/writing/paused/completed) exists in `writing.ts`. |
+| ৬ | Custom command registry | Exists: add/edit/enable/delete with Bengali+English aliases, versioned, stored in SQLite with history. |
+| ৭ | Avatar and teacher view | 2D SVG avatar, drag and move commands, writing gesture, gaze. No 3D, no lip-sync. |
+| ৮ | Teacher view / student view | Two views; student view is read-only over a token-guarded LAN link. |
+| ৯ | Whiteboard | Text, Bengali, equations (KaTeX), shapes, plots; move, resize, rotate, ink, highlight, copy/paste, undo/redo, save, replay. No PDF import, no image upload. |
+| ১০ | Subject tools | None beyond maths and plots; no chemistry/biology/engineering modules. |
+| ১১ | Deterministic maths | Rust + TS engines: arithmetic, algebra, linear/quadratic/simultaneous, factorisation, statistics, plots. Cubic/calculus need Python and are not bundled. |
+| ১২ | Speech system | No ASR/TTS in this build. A model table states what each candidate needs and that nothing ships. |
+| ১৩ | Lessons and curriculum | Lesson save/list/search/filing with schema migrations; no slides, documents, question bank. |
+| ১৪ | Student classroom and sharing | LAN only (SSE + token); no internet, no audio/video, no QR image (link can be shared). |
+| ১৫ | Assessment | None. No quiz, assignment, attendance or marks. |
+| ১৬ | Bilingual UI and typography | Bengali and English throughout; Bengali labels tested through the store round trip; no font QA on Windows yet. |
+| ১৭ | Desktop app and installer | One Electron app with bundled runtime, Rust SQLite store and built web app; unsigned NSIS installer; **never launched on real Windows by this project**. |
+| ১৮ | Hardware-aware performance | Hardware probe picks a profile that caps board objects and background tasks; model table applies the memory rule. **No measurement on 8/16/32 GB hardware.** |
+| ১৯ | Technology architecture | TypeScript/React + Electron + Rust core + Python sidecar for symbolic maths. Tauri not used (documented in the decision log). |
+| ২০ | Database and storage | SQLite (schema 3) with WAL, migrations, chain checksums, audit table, backups; single-writer by design, no file locking. |
+| ২১ | Security and privacy | Loopback-only system/AI routes, teacher-only write guard, parametrised SQL, bounded inputs, colour strings restricted to `#rrggbb`. No accounts, no signing, no SBOM. |
+| ২২ | Accessibility | Keyboard shortcuts, labels on inputs, Bengali/English text; no screen-reader audit, no captions (nothing speaks yet). |
+| ২৩ | Copyright and licensing | Third-party notices for bundled code; every AI model candidate carries a licence status; the non-commercial TTS is never recommended. |
+| ২৪ | Repository discipline | `main` only by request; no branches or PRs; every change documented (ADR 029–033) with tests and CI evidence. |
+| ২৫ | Phased implementation | Phases 1–3 largely built, 5 and 6 partly, 4 and 8–11 not. See the milestones above for evidence. |
+| ২৬ | Acceptance criteria | Web 418, desktop 82, Rust 31, AI 29 tests pass; installer acceptance and real-machine performance **not** verified. |
+| ২৭ | Known limitations | `KNOWN_LIMITATIONS.md`, kept current with every milestone. |
+| ২৮ | First test computer | Not done: no CPU model, RAM usage, storage, microphone or benchmark has been observed on the teacher's machine. This is the single largest gap in evidence. |
+| ২৯ | Final goal | Not reached; the classroom, board and lessons are real, the speaking teacher and remote class are not. |
