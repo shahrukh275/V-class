@@ -14,6 +14,14 @@ on:
 permissions:
   contents: write
 
+# This repository uses SHA-256 objects (extensions.objectFormat=sha256), so every git command in the
+# job — including the one actions/checkout runs — must use the same format, and refs must be fetched
+# by branch/tag rather than by bare commit sha.
+env:
+  GIT_CONFIG_COUNT: '1'
+  GIT_CONFIG_KEY_0: init.defaultObjectFormat
+  GIT_CONFIG_VALUE_0: sha256
+
 jobs:
   installer:
     runs-on: windows-latest
@@ -22,6 +30,10 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+        with:
+          # fetch branch refs instead of a bare commit sha: a sha fetch needs server-side support
+          # this repository does not have (observed: "couldn't find remote ref <sha>")
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
