@@ -95,7 +95,8 @@ Evidence: `docs/06-delivery/mvp-verification.md`, `apps/web/README.md`.
 a spoken Bengali pair solved and mirrored to a student window in two live browser windows.
 
 Milestone 9 sits at `91a5658` and its status commit at `2c19cd4`; milestone 10's engine commit before the
-UI fix is `26ed392`.
+UI fix is `26ed392`. `5a0e014` refreshed every other document (READMEs, docs index, verification log,
+Bengali summary, AGENTS.md) to match; it changed no code.
 
 ## Desktop launcher (milestone 6)
 
