@@ -75,7 +75,8 @@ jobs:
         run: |
           ASAR=dist/win-unpacked/resources/app.asar
           test -f "$ASAR" || { echo "no app.asar at $ASAR"; ls -la dist; exit 1; }
-          npx --yes @electron/asar list "$ASAR" > asar-contents.txt
+          # asar list prints Windows separators on Windows; the check wants one shape
+          npx --yes @electron/asar list "$ASAR" | tr '\\' '/' > asar-contents.txt
           cat asar-contents.txt
           for m in main.mjs classroom-lines.mjs readiness.mjs run-log.mjs; do
             grep -qx "/$m" asar-contents.txt || { echo "MISSING FROM INSTALLER: $m"; exit 1; }
