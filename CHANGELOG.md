@@ -15,6 +15,7 @@
   whose resources are incomplete.
 
 ### Added
+- **Rubber-band selection**: drag on empty board to select every object the rectangle touches.
 - **Select several objects with shift-click** and turn, colour, highlight, resize the text of or copy the
   whole selection at once — one undo step per gesture.
 - **Turn, copy and colour a board object**: ±15° and 90° rotation, copy with Ctrl+D, copy/paste with

@@ -1,6 +1,6 @@
 import { describe, expect, it, test } from 'vitest';
-import { Board, boardDelta, visibleObjects } from '../src/engine/board';
-import { BOARD_HEIGHT } from '../src/engine/types';
+import { Board, boardDelta, boardPoint, normaliseRect, rectsTouch, visibleObjects } from '../src/engine/board';
+import { BOARD_HEIGHT, BOARD_WIDTH } from '../src/engine/types';
 import { Classroom } from '../src/engine/classroom';
 
 describe('object board', () => {
@@ -360,5 +360,46 @@ describe('a selection of several objects (ADR-034)', () => {
     expect(c.rotateSelection(15)).toBe(0);
     expect(c.sizeSelection(4)).toBe(0);
     expect(c.board.undo()).toBe(true); // that undoes the add, not a no-op
+  });
+});
+
+describe('rubber-band selection (ADR-035)', () => {
+  test('a rectangle is built from whichever corners the drag ends went through', () => {
+    expect(normaliseRect({ x: 10, y: 20 }, { x: 60, y: 5 })).toEqual({ x: 10, y: 5, w: 50, h: 15 });
+    expect(normaliseRect({ x: 60, y: 5 }, { x: 10, y: 20 })).toEqual({ x: 10, y: 5, w: 50, h: 15 });
+    expect(normaliseRect({ x: 7, y: 7 }, { x: 7, y: 7 })).toEqual({ x: 7, y: 7, w: 0, h: 0 });
+  });
+
+  test('screen pixels map to board units so a band means the same on any window size', () => {
+    // the board is drawn at half size here: 400 px of window is 800 board units
+    const at = boardPoint({ width: BOARD_WIDTH / 2, height: BOARD_HEIGHT / 2 }, 500, 300, 300, 100, 40);
+    expect(at).toEqual({ x: 400, y: 400 + 40 });
+  });
+
+  test('a band selects what it touches, and only that', () => {
+    const c = new Classroom();
+    const top = c.board.add({ type: 'text', text: 'line one' });
+    const bottom = c.board.add({ type: 'text', text: 'line two' });
+    const geometry = (id: string) => c.board.live().find((o) => o.id === id)!.geometry;
+
+    const t = geometry(top.id);
+    const b = geometry(bottom.id);
+    const rect = { x: t.x - 5, y: t.y - 5, w: t.w + 10, h: t.h + 10 };
+    expect(c.selectInRect(rect)).toBe(1);
+    expect(c.selected).toEqual([top.id]);
+
+    // a band across both, and the objects below are still not selected
+    const both = { x: 0, y: Math.min(t.y, b.y), w: BOARD_WIDTH, h: Math.abs(b.y - t.y) + Math.max(t.h, b.h) };
+    expect(c.selectInRect(both)).toBe(2);
+
+    // a band over empty board clears the selection rather than keeping the old one
+    expect(c.selectInRect({ x: 0, y: BOARD_HEIGHT - 5, w: 10, h: 4 })).toBe(0);
+    expect(c.selected).toEqual([]);
+  });
+
+  test('touching an edge counts: a teacher dragging around a block expects its first line', () => {
+    expect(rectsTouch({ x: 0, y: 0, w: 10, h: 10 }, { x: 10, y: 10, w: 5, h: 5 })).toBe(true);
+    expect(rectsTouch({ x: 0, y: 0, w: 10, h: 10 }, { x: 11, y: 11, w: 5, h: 5 })).toBe(false);
+    expect(rectsTouch({ x: 0, y: 0, w: 10, h: 10 }, { x: 5, y: 5, w: 1, h: 1 })).toBe(true);
   });
 });

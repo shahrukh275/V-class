@@ -22,9 +22,10 @@ Real limits of the code in this repository today, not roadmap wishes.
    construction or numerical methods.
 7. **Board editing** covers write, erase, label, undo/redo, plot, draw, drag-move, corner-resize, turning
    (±15° / 90°), copy, copy/paste, ink colour, highlight and text size, over one object or a shift-clicked
-   selection. What is still absent: a **rotate handle** (turning is done with buttons or `[` / `]`), a
-   **marquee selection**, group/ungroup, alignment, tables, matrices, number lines, and PDF or image
-   import. Dragging moves one object at a time.
+   selection. What is still absent: a **rotate handle** (turning is done with buttons or `[` / `]`),
+   group/ungroup, alignment, tables, matrices, number lines, and PDF or image import. Rubber-band
+   selection exists (ADR-035), but dragging still moves one object at a time and a band cannot add to a
+   selection.
 8. **Deletions of custom commands do not replicate** between devices (no tombstones).
 
 ## Packaging and hardware

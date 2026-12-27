@@ -1,7 +1,7 @@
 import katex from 'katex';
-import { useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import 'katex/dist/katex.min.css';
-import { boardDelta, visibleObjects } from '../engine/board';
+import { boardDelta, boardPoint, normaliseRect, visibleObjects } from '../engine/board';
 import { formatTick, ticks, type PlotSpec } from '../engine/math/plot';
 import type { BoardObject, Lang } from '../engine/types';
 import { BOARD_HEIGHT, BOARD_WIDTH } from '../engine/types';
@@ -21,6 +21,8 @@ interface Props {
   onMoveObject?: (id: string, dx: number, dy: number) => void;
   /** a corner drag on the selection: the new width and height, in board units */
   onResizeObject?: (id: string, w: number, h: number) => void;
+  /** A rubber band was released: the caller decides what the rectangle means. */
+  onSelectRect?: (rect: { x: number; y: number; w: number; h: number }) => void;
 }
 
 function renderLatex(latex: string, fontSize: number): string {
@@ -35,9 +37,13 @@ function renderLatex(latex: string, fontSize: number): string {
 }
 
 /** Board content only. The avatar is a separate layer (see AvatarLayer) so it can never touch content. */
-export function BoardLayer({ objects, scroll = 0, selected, interactive, theme = 'white', lang = 'bn', onSelect, onMoveObject, onResizeObject }: Props) {
+export function BoardLayer({ objects, scroll = 0, selected, interactive, theme = 'white', lang = 'bn', onSelect, onMoveObject, onResizeObject, onSelectRect }: Props) {
   /** Where the pointer started, in screen pixels, and what is being dragged. */
   const drag = useRef<{ id: string; x: number; y: number; w: number; h: number; mode: 'move' | 'resize' } | null>(null);
+
+  // A rubber band only exists while the pointer is down on empty board, never on an object. It is state,
+  // not a ref, because the dashed rectangle has to follow the pointer on screen.
+  const [band, setBand] = useState<{ from: { x: number; y: number }; to: { x: number; y: number } } | null>(null);
 
   const startDrag = (e: ReactPointerEvent, obj: BoardObject, mode: 'move' | 'resize') => {
     if (!interactive) return;
@@ -46,6 +52,12 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
   };
 
   const onPointerMove = (e: ReactPointerEvent<SVGSVGElement>) => {
+    if (band) {
+      const box = e.currentTarget.getBoundingClientRect();
+      const to = boardPoint(box, e.clientX, e.clientY, box.left, box.top, scroll);
+      setBand({ from: band.from, to });
+      return;
+    }
     const session = drag.current;
     if (!session) return;
     const box = e.currentTarget.getBoundingClientRect();
@@ -64,6 +76,13 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
 
   const endDrag = () => {
     drag.current = null;
+    const finished = band;
+    setBand(null);
+    if (!finished) return;
+    const rect = normaliseRect(finished.from, finished.to);
+    // a click, not a drag: nothing was being chosen
+    if (rect.w < 6 && rect.h < 6) return;
+    onSelectRect?.(rect);
   };
 
   const ink = theme === 'white' ? '#12263a' : '#f3f6f9';
@@ -77,7 +96,11 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
       role="img"
       aria-label="Whiteboard"
       onPointerDown={(e) => {
-        if (interactive && e.target === e.currentTarget) onSelect?.(null);
+        if (!interactive || e.target !== e.currentTarget) return;
+        onSelect?.(null);
+        const box = e.currentTarget.getBoundingClientRect();
+        const at = boardPoint(box, e.clientX, e.clientY, box.left, box.top, scroll);
+        setBand({ from: at, to: at });
       }}
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}
@@ -91,6 +114,24 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
       </defs>
       <rect width={BOARD_WIDTH} height={BOARD_HEIGHT} fill={surface} />
       <rect width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="url(#board-grid)" />
+
+      {band && (() => {
+        const rect = normaliseRect(band.from, band.to);
+        return (
+          <rect
+            className="board-band"
+            x={rect.x}
+            y={rect.y}
+            width={rect.w}
+            height={rect.h}
+            fill="rgba(29,125,250,0.10)"
+            stroke="#1d7dfa"
+            strokeWidth={2}
+            strokeDasharray="6 4"
+            pointerEvents="none"
+          />
+        );
+      })()}
 
       {/* only what the window can see: on a long board this is a few dozen objects, not hundreds */}
       <g transform={scroll ? `translate(0 ${-scroll})` : undefined} data-drawn={visibleObjects(objects, scroll).length}>

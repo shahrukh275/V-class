@@ -222,6 +222,13 @@ export class Classroom {
     this.emit();
   }
 
+  /** Rubber band: select everything the rectangle touched. Returns how many are selected. */
+  selectInRect(rect: { x: number; y: number; w: number; h: number }): number {
+    this.selection = this.board.objectsInRect(rect).map((obj) => obj.id);
+    this.emit();
+    return this.selection.length;
+  }
+
   /** Shift-click: add an object to the selection, or take it out again. */
   toggleSelection(id: string) {
     this.selection = this.selection.includes(id)

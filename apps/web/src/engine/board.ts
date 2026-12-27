@@ -38,6 +38,44 @@ export function boardDelta(rectWidth: number, rectHeight: number, clientDx: numb
   return { dx: Math.round(clientDx * scaleX), dy: Math.round(clientDy * scaleY) };
 }
 
+/** Client pixels to board units, so a rubber band drawn on screen means the same on the board. */
+export function boardPoint(
+  box: { width: number; height: number },
+  clientX: number,
+  clientY: number,
+  originX: number,
+  originY: number,
+  scroll = 0,
+): { x: number; y: number } {
+  const scaleX = box.width > 0 ? BOARD_WIDTH / box.width : 1;
+  const scaleY = box.height > 0 ? BOARD_HEIGHT / box.height : 1;
+  return {
+    x: Math.round((clientX - originX) * scaleX),
+    y: Math.round((clientY - originY) * scaleY + scroll),
+  };
+}
+
+/** A drag can start at any corner, so the rectangle is built from whichever ends it actually got. */
+export function normaliseRect(
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+): { x: number; y: number; w: number; h: number } {
+  return {
+    x: Math.min(from.x, to.x),
+    y: Math.min(from.y, to.y),
+    w: Math.abs(to.x - from.x),
+    h: Math.abs(to.y - from.y),
+  };
+}
+
+/** Touch counts as chosen: a teacher rubber-banding a block expects the edge lines to come with it. */
+export function rectsTouch(
+  a: { x: number; y: number; w: number; h: number },
+  b: { x: number; y: number; w: number; h: number },
+): boolean {
+  return a.x <= b.x + b.w && b.x <= a.x + a.w && a.y <= b.y + b.h && b.y <= a.y + a.h;
+}
+
 /**
  * The objects a window can actually see. A full board scrolls, so painting the lines far above the
  * visible window costs frames on a weak machine and shows nothing (ADR-029). `margin` keeps objects
@@ -194,6 +232,13 @@ export class Board {
       }
     }
     return changed;
+  }
+
+  /** Everything a rubber band touched, in paint order. */
+  objectsInRect(rect: { x: number; y: number; w: number; h: number }): BoardObject[] {
+    return this.live().filter((obj) =>
+      rectsTouch(rect, { x: obj.geometry.x, y: obj.geometry.y, w: obj.geometry.w, h: obj.geometry.h }),
+    );
   }
 
   /** Text size, kept in a range a board can actually show. */

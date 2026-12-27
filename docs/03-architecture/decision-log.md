@@ -571,3 +571,20 @@ a no-op undo step silently eats a teacher's real undo.
 reference, and that belongs with grouping, which does not exist yet.
 
 **Not done.** No marquee (rubber-band) selection, no rotate handle, no alignment or distribution.
+
+## ADR-035 — A rubber band selects what it touches
+
+**Context.** Shift-click (ADR-034) made multi-select possible one object at a time. A teacher wrapping a
+four-line solution had to click four times while the class watched.
+
+**Decision.** Dragging on empty board draws a dashed rectangle (`BoardLayer`, state not a ref, because the
+rectangle must follow the pointer). On release the rectangle becomes board units (`boardPoint`) and
+`Classroom.selectInRect` selects every object that **touches** it (`rectsTouch`). Touching counts, not
+containment: a band drawn around a block should bring its edge lines with it. A band released over empty
+board clears the selection rather than keeping the old one, and a drag shorter than 6 board units in both
+directions is treated as a click, not a selection.
+
+**Why board units, not pixels.** The board is drawn at different sizes in a window, a projector and a
+student device; a rectangle stored in pixels would mean something different on each.
+
+**Not done.** No rotate handle, no group/ungroup, no add-to-selection band (shift + band), no alignment.

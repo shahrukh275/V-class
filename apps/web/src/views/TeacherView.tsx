@@ -413,6 +413,7 @@ export function TeacherView() {
               if (additive && id) classroom.toggleSelection(id);
               else classroom.select(id ? [id] : []);
             }}
+            onSelectRect={(rect) => classroom.selectInRect(rect)}
             onSelectAvatar={() => setAvatarSelected(true)}
           />
             <ObjectTools classroom={classroom} />

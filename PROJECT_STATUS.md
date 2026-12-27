@@ -532,6 +532,14 @@ packaged at all (wrong target path for a cargo workspace). Added: the run log an
   rotation/copy/colour or a board that paints every object; `ARCHITECTURE.md` names ADR-034.
 - Tests: web **423/26 files** (5 new), tsc and build clean.
 
+## Milestone 27: rubber-band selection (2026-12-27)
+
+- Dragging on empty board draws a dashed rectangle and selects everything it touches (ADR-035).
+  `boardPoint` converts screen pixels to board units, `normaliseRect` handles a drag started at any
+  corner, and a band shorter than 6 units is treated as a click.
+- Tests: web **427/26 files** (4 new: rect normalising, pixel→board mapping, band selecting only what it
+  touches and clearing when empty, edge-touch included).
+
 ## Next task
 
 Milestone 18 — the virtual teacher speaks. Every classroom behaviour exists except the voice: the figure
