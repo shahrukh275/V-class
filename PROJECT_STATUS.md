@@ -419,6 +419,21 @@ is why the Tier-B avatar exists. Camera-based classes over the internet are the 
   date instead of a session id.
 - Tests: web **398/25 files** (up from 390), desktop **73**. `tsc` and `build` clean.
 
+## Release v0.1.0 (2026-12-27)
+
+<https://github.com/shahrukh275/V-class/releases/tag/v0.1.0> — public, not a draft.
+
+| | |
+|---|---|
+| Commit | `3ee1475` on `main` |
+| Built by | CI run `52097311344` (green, 2m34s) |
+| Asset | `V-Class-Setup-0.1.0-x64.exe`, **83,323,392 bytes** (79.5 MiB) |
+| SHA-256 | `3313c1e7c0eb2a8d6ef956529db55a3a67622bff23718bb771d46bd4b11bc419` |
+| Verified here | downloaded from the run and hashed; **not launched on Windows** |
+
+The release notes state the same limits as `KNOWN_LIMITATIONS.md`, in the place a teacher will read
+them before installing.
+
 ## Next task
 
 Milestone 18 — the virtual teacher speaks. Every classroom behaviour exists except the voice: the figure
