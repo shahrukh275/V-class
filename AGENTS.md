@@ -24,7 +24,11 @@ sees in sync.
   engine does not own (calculus, cubics, equation pairs) and a second opinion on speech the fast parser
   rejected. The launcher starts it when Python and SymPy exist, proxies `/api/ai/*` for a loopback peer
   only, and teaching is unchanged when it is stopped (`--no-ai`).
-- **Verified**: 281 unit tests in 15 files, 5 launcher tests (`npm test` in `apps/desktop`), 29 Pytest
+- **Teacher commands** (`engine/commands.ts`, `command-store.ts`, `components/CommandsPanel.tsx`,
+  ADR-021): aliases in bn/en/mixed bound to one allow-listed action, validated before storage, matched
+  before the built-in phrases, ambiguous ties ask, destructive commands confirm, packs import/export with
+  version rules. The book lives in this browser for now.
+- **Verified**: 329 unit tests in 18 files, 11 launcher tests (`npm test` in `apps/desktop`), 29 Pytest
   cases (`services/ai`), plus 17 Rust tests (`cargo test --release`); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);

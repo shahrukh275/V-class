@@ -273,3 +273,27 @@ succeeds, so the log never claims a failure for an action that happened.
 **Rejected.** Always-SymPy (latency and a hard dependency); never-SymPy (the brief's calculus and systems
 would remain unimplemented); background prefetching of likely operations (speculative work for a machine
 that may be a 4 GB classroom laptop).
+
+## ADR-021 — Teacher commands are data, never code, and they live in a versioned book
+
+**Context.** Part 10 of the brief makes teacher-defined voice commands mandatory, and Part 19 forbids the
+AI from executing anything it invents. A teacher must be able to add “ব্র্যাকেট খুলে দাও” without a
+programmer; a downloaded command pack must not be able to do anything a teacher could not do by hand.
+
+**Decision.** A command is a record: bilingual names, aliases in three lanes (bn/en/mixed), and one
+`action` from a **closed** set that maps to actions the classroom already implements
+(`engine/commands.ts`). `validateCommand` is the single gate — it checks identity, aliases, modes, role,
+parameters, and even that a `MATH` input parses. Destructive commands are forced to `needs_confirmation`.
+The book (`command-store.ts`) is versioned per command, keeps an append-only history, copies the defaults
+per book, and moves between teachers as a validated JSON pack where a newer local version always wins.
+
+**Consequences.** No field exists in which code could be written, so prompt injection, pack tampering, or a
+confused teacher cannot escalate beyond the classroom's own action list. A teacher's command wins over the
+built-in phrases (it is an explicit instruction) and an equal-score tie asks instead of guessing. The book
+lives in browser storage today: it works offline and survives reloads, but not a cleared profile — moving it
+into `crates/vclass-core` is the named follow-up, which is why every read/write goes through one class.
+
+**Rejected.** Executing generated code or a tiny DSL with loops/conditions (unbounded risk, no audit);
+storing commands inside the board snapshot (they belong to the teacher, not the lesson); a server-side
+registry now (no accounts yet, and offline is the product's core promise); fuzzy/prefix matching (fires on
+ordinary teaching speech — needs a Bengali ASR benchmark first).

@@ -1,9 +1,16 @@
 # V-Class — Project Status
 
-Updated: 2026-12-27 (milestone 12)
+Updated: 2026-12-27 (milestone 13)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 ## Current milestone
+
+**Milestone 13 — teacher-defined voice commands.**
+A teacher writes their own aliases (Bengali, English, mixed), binds each to one action from a closed
+allow-list, tests recognition, exports a pack, and the classroom matches those words *before* the built-in
+phrases. Nothing in a command is executable; destructive commands always ask first, and two equally good
+matches produce a question instead of a guess. Book, editor and classroom integration are implemented and
+tested (48 new web tests), and teacher authority over saved classes now has launcher tests.
 
 **Milestone 12 — the optional SymPy service.**
 Milestones 1-11 are merged: classroom, speech control, sharing, spoken mathematics, any single unknown,
@@ -56,6 +63,7 @@ Shell: installable PWA, offline app shell, bundled OFL Bengali font.
 | AI service | `services/ai` (Python + SymPy) — calculus, cubics, pairs, and an intent second opinion; started by the launcher, proxied same-origin, loopback only (ADR-018/020) | not bundled into an installer yet; no ASR/TTS/LLM in it |
 | Avatar | stylised 2D/SVG figure | no 3D model, no lip-sync, no TTS |
 | Accounts / roles | none | teacher-only control is a UI boundary, not a security boundary |
+| Custom commands | registry, editor, packs, offline book, 48 tests | the book is browser-local (not yet in `vclass-core`); no multi-step macros; no partial-prefix matching |
 
 ## Known bugs and limits
 

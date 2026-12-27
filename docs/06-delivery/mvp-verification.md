@@ -159,3 +159,26 @@ Python service started by the launcher itself (`AI service: SymPy at http://127.
 | 6 | Student window opened after those actions | shows the same factorisation, roots, integral and check lines; no teacher controls; keeps the `AI-generated instructor` notice |
 | 7 | Launcher started with `--no-ai` | prints `AI service: not started — … (the offline engine still answers)`; the panel badge reads `offline engine only`; the local quadratic path is unaffected |
 | 8 | Student's browser calls `/api/ai/math` | refused with 403 by the launcher's proxy (covered by `apps/desktop/tests/ai-proxy.test.mjs`) |
+
+## Milestone 13 — teacher-defined commands, verified
+
+Run against the built app (`apps/web/dist`) served by the launcher on port 12001, driven through the
+DevTools protocol in a real Chromium page. Every line below is an observed result, not an intention.
+
+| # | Action | Result |
+|---|---|---|
+| 1 | Teacher view opened | the *Custom commands* panel lists the four shipped commands with the action each one performs (`number line আঁকবে (line)`, `expand চালাবে`, `"সূত্র" মুছে ফেলবে (আগে জিজ্ঞেস করবে)`, `শিক্ষক back যাবে`) |
+| 2 | Said `সংখ্যারেখা আঁকো` | `drew a line (WB-000001)`; the board gained one object labelled `number line` |
+| 3 | New command through the panel: name *শেষ অংশ মুছো / Erase the last part*, English alias `erase the last part`, action *erase by name* (`part`), destructive | saved as `TEACHER.CUSTOM.ERASE_THE_LAST_PART` version 1, listed with `"part" মুছে ফেলবে (আগে জিজ্ঞেস করবে)`, present in browser storage |
+| 4 | Tester with `erase the last part` | `মিলেছে: TEACHER.CUSTOM.ERASE_THE_LAST_PART (100%) · "part" মুছে ফেলবে (আগে জিজ্ঞেস করবে)` |
+| 5 | Wrote `part x^2 + 5x + 6 = 0`, then said `erase the last part` | asked `শেষ অংশ মুছো — করব? হ্যাঁ / না`; the board was unchanged |
+| 6 | Said `হ্যাঁ` | `erased WB-000001`; object count 1 → 0, and only the named object went |
+| 7 | Page reloaded | the teacher's command was still listed (5 rows) — the book survives a reload |
+| 8 | New command with mixed aliases (`আজকের লক্ষ্যটা বলো`, `goal টা বলো`) and action *tell the class* | both aliases ran: `explanation to the class — nothing written`; the id derived from the name (`TEACHER.CUSTOM.STATE_THE_GOAL`) |
+| 9 | Typing an English name in the editor | the id updated automatically to `TEACHER.CUSTOM.ERASE_THE_LAST_PART` before saving |
+| 10 | Student window opened on the same room | no command panel, no teacher speech box, no *Send* button, no storage-mutating path; the `AI-generated instructor` notice remains |
+| 11 | `npm test` in `apps/desktop` | 11 tests: the 5 AI-proxy cases and 6 teacher-authority cases (LAN student refused, cross-origin refused, wrong token refused, teacher token accepted, loopback accepted, reads open) |
+
+Not verified in this milestone, and not claimed: partial-prefix matching (a truncated alias does not fire),
+multi-step macros, institutional packs over a network, and any latency figure for command resolution beyond
+the unit-test scale.
