@@ -66,8 +66,9 @@ export function createStoreApi({ core, token }) {
 
   async function handle(req, res) {
     const url = new URL(req.url ?? '/', 'http://launcher');
-    // Only the saved-class routes belong to this module; the relay owns the rest of /api.
-    if (!url.pathname.startsWith('/api/sessions')) return false;
+    // Only the saved-class and command-book routes belong to this module; the relay owns the rest of /api.
+    const owned = url.pathname.startsWith('/api/sessions') || url.pathname.startsWith('/api/commands');
+    if (!owned) return false;
     if (process.env.VCLASS_DEBUG) console.log(`store: ${req.method} ${url.pathname}`);
 
     if (!core) {
@@ -143,6 +144,56 @@ export function createStoreApi({ core, token }) {
       } catch (e) {
         json(res, 400, { error: e.message });
       }
+      return true;
+    }
+
+    // The teacher's command book. Reads are teacher-only too: the book is lesson material, and the
+    // student page never asks for it, so the narrower rule costs nothing.
+    if (parts[1] === 'commands') {
+      if (!mayWrite(req)) {
+        json(res, 403, { error: 'only the teacher may read or change the command book' });
+        return true;
+      }
+      try {
+        if (parts.length === 2 && req.method === 'GET') {
+          const reply = await core.listCommands();
+          json(res, 200, { commands: reply.commands });
+          return true;
+        }
+        if (parts.length === 3 && parts[2] === 'history' && req.method === 'GET') {
+          const reply = await core.commandHistory(50);
+          json(res, 200, { changes: reply.changes });
+          return true;
+        }
+        if (parts.length === 2 && req.method === 'POST') {
+          const body = JSON.parse(await readBody(req));
+          if (!Array.isArray(body?.commands)) {
+            json(res, 400, { error: 'expected {"commands": [...]}' });
+            return true;
+          }
+          const reply = await core.putCommands(
+            body.commands.map((c) => ({
+              command_id: c.command_id,
+              version: c.version,
+              body: typeof c.body === 'string' ? c.body : JSON.stringify(c.body ?? {}),
+              expected_version: c.expected_version,
+            })),
+          );
+          json(res, 200, { outcomes: reply.outcomes });
+          return true;
+        }
+        if (parts.length === 3 && req.method === 'DELETE') {
+          const reply = await core.deleteCommand(decodeURIComponent(parts[2]));
+          json(res, 200, { removed: reply.removed });
+          return true;
+        }
+      } catch (e) {
+        json(res, e instanceof SyntaxError ? 400 : e.status ?? 500, {
+          error: e instanceof SyntaxError ? 'expected JSON' : e.message,
+        });
+        return true;
+      }
+      json(res, 405, { error: 'method not allowed', allow: 'GET, POST, DELETE' });
       return true;
     }
 

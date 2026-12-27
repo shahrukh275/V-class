@@ -95,5 +95,15 @@ fn run(store: &mut Store, request: Request) -> Result<Body, Failure> {
         Request::Delete { session: id } => Ok(Body::Deleted { removed: store.delete(&id).map_err(fail)? }),
         Request::Verify { session: id } => Ok(Body::Verified { report: store.verify(&id).map_err(fail)? }),
         Request::Audit { limit } => Ok(Body::Audit { entries: store.audit_tail(limit.unwrap_or(20)).map_err(fail)? }),
+        Request::CommandsList => Ok(Body::Commands { commands: store.list_commands().map_err(fail)? }),
+        Request::CommandsPut { commands } => {
+            Ok(Body::CommandsStored { outcomes: store.put_commands(&commands).map_err(fail)? })
+        }
+        Request::CommandsDelete { command } => {
+            Ok(Body::CommandDeleted { removed: store.delete_command(&command).map_err(fail)? })
+        }
+        Request::CommandsHistory { limit } => {
+            Ok(Body::CommandHistory { changes: store.command_history(limit.unwrap_or(50)).map_err(fail)? })
+        }
     }
 }

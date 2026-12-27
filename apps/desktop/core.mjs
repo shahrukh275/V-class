@@ -57,9 +57,13 @@ export function createCoreClient({ binary, database, timeoutMs = 5000 }) {
       } catch {
         continue;
       }
-      const entry = pending.get(reply.id);
+      // A reply with id 0 means the core could not parse the envelope — which, in practice, means the
+      // binary on disk is older than this client. Fail the waiting call now with the core's own words
+      // instead of letting it sit until the timeout.
+      const entry = pending.get(reply.id) ?? (reply.id === 0 && pending.size === 1 ? [...pending.values()][0] : undefined);
+      const key = reply.id === 0 ? [...pending.keys()][0] : reply.id;
       if (!entry) continue;
-      pending.delete(reply.id);
+      pending.delete(key);
       clearTimeout(entry.timer);
       if (reply.error) entry.reject(new Error(reply.error));
       else entry.resolve(reply);
@@ -96,6 +100,10 @@ export function createCoreClient({ binary, database, timeoutMs = 5000 }) {
     list: () => call({ op: 'list' }),
     remove: (session) => call({ op: 'delete', session }),
     verify: (session) => call({ op: 'verify', session }),
+    listCommands: () => call({ op: 'commands_list' }),
+    putCommands: (commands) => call({ op: 'commands_put', commands }),
+    deleteCommand: (command) => call({ op: 'commands_delete', command }),
+    commandHistory: (limit) => call({ op: 'commands_history', limit }),
     close() {
       closed = true;
       try {

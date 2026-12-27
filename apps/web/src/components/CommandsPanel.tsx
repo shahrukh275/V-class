@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { CommandBook } from '../command-store';
 import {
   DIRECTIONS,
@@ -30,6 +30,9 @@ import type { Lang, ShapeKind } from '../engine/types';
 interface Props {
   book: CommandBook;
   onChange: (commands: CustomCommand[]) => void;
+  /** Ask the classroom file to reconcile now (the launcher answers; a plain browser page does not). */
+  onSync?: () => void;
+  syncNote?: { ok: boolean; text: string } | null;
   lang: Lang;
 }
 
@@ -82,13 +85,16 @@ const linesToAliases = (value: string): string[] =>
 
 const aliasesToLines = (value: string[]): string => value.join('\n');
 
-export function CommandsPanel({ book, onChange, lang }: Props) {
+export function CommandsPanel({ book, onChange, onSync, syncNote, lang }: Props) {
   const bn = lang !== 'en';
   const [commands, setCommands] = useState<CustomCommand[]>(() => book.list());
   const [draft, setDraft] = useState<CustomCommand | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [probe, setProbe] = useState('');
   const [pack, setPack] = useState('');
+
+  // A sync can change the book (a newer command from the classroom file), and the list must show it.
+  useEffect(() => book.subscribe(() => setCommands(book.list())), [book]);
 
   const refresh = (next: CustomCommand[]) => {
     setCommands(next);
@@ -214,7 +220,10 @@ export function CommandsPanel({ book, onChange, lang }: Props) {
         <button className="primary" onClick={startNew}>{bn ? 'নতুন কমান্ড' : 'New command'}</button>
         <button onClick={exportPack}>{bn ? 'এক্সপোর্ট' : 'Export'}</button>
         <button onClick={resetDefaults}>{bn ? 'ডিফল্ট ফেরাও' : 'Restore defaults'}</button>
+        {onSync && <button onClick={onSync}>{bn ? 'ফাইলের সাথে মিলাও' : 'Sync with classroom file'}</button>}
       </div>
+
+      {syncNote && <small className={syncNote.ok ? 'hint ok-line' : 'hint warn-line'}>{syncNote.text}</small>}
 
       {message && <div className={message.ok ? 'result ok' : 'result bad'}>{message.text}</div>}
 

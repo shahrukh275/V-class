@@ -72,6 +72,7 @@ function fingerprint(command: CustomCommand): string {
 export class CommandBook {
   private storage: StorageLike | null;
   private state: CommandBookState;
+  private listeners = new Set<() => void>();
 
   constructor(storage: StorageLike | null = browserStorage()) {
     this.storage = storage;
@@ -99,6 +100,30 @@ export class CommandBook {
 
   private write(): void {
     this.storage?.setItem(KEY, JSON.stringify(this.state));
+    for (const listener of this.listeners) listener();
+  }
+
+  /** Called after every change, including a change adopted from the classroom file. */
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  /**
+   * Takes a command that came from the classroom file at the exact version the file holds. The version is
+   * not bumped, because it is the shared clock two devices compare — bumping it here would make the file
+   * lose the teacher's own latest edit.
+   */
+  adopt(value: unknown, version: number): CustomCommand | null {
+    const result = validateCommand({ ...(value as object), version });
+    if (!result.ok || !result.command) return null;
+    const incoming = clone({ ...result.command, version });
+    const index = this.state.commands.findIndex((c) => c.command_id === incoming.command_id);
+    if (index === -1) this.state.commands.push(incoming);
+    else this.state.commands[index] = incoming;
+    this.note({ action: 'update', command_id: incoming.command_id, version, note: 'from classroom file' });
+    this.write();
+    return incoming;
   }
 
   private note(change: Omit<CommandChange, 'at'>): void {

@@ -5,7 +5,10 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::store::{AuditEntry, SaveRequest, SavedSession, SessionSummary, VerifyReport};
+use crate::store::{
+    AuditEntry, CommandChange, PutCommand, PutOutcome, SaveRequest, SavedSession, SessionSummary,
+    StoredCommand, VerifyReport,
+};
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
@@ -17,6 +20,11 @@ pub enum Request {
     Delete { session: String },
     Verify { session: String },
     Audit { limit: Option<i64> },
+    /// The teacher's saved book, as records the app wrote (see `commands_put` for the merge rules).
+    CommandsList,
+    CommandsPut { commands: Vec<PutCommand> },
+    CommandsDelete { command: String },
+    CommandsHistory { limit: Option<i64> },
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -29,6 +37,10 @@ pub enum Body {
     Deleted { removed: bool },
     Verified { report: VerifyReport },
     Audit { entries: Vec<AuditEntry> },
+    Commands { commands: Vec<StoredCommand> },
+    CommandsStored { outcomes: Vec<PutOutcome> },
+    CommandDeleted { removed: bool },
+    CommandHistory { changes: Vec<CommandChange> },
 }
 
 /// `{"ok": "...", ...}` on success, `{"error": "..."}` on refusal — both always carry the request id.

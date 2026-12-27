@@ -190,6 +190,8 @@ input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194, 2
   color: var(--muted); font-size: 12px; padding: 10px 4px 0;
 }
 .hint { color: #8fd0ff; }
+.hint.ok-line { color: #8fd0ff; }
+.hint.warn-line { color: #ffc76b; }
 
 /* ---------- sidebar ---------- */
 .sidebar { display: flex; flex-direction: column; gap: 12px; max-height: calc(100vh - 120px); overflow: auto; padding-right: 4px; }

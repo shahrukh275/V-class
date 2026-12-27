@@ -6,6 +6,7 @@ import { listSessions, loadResume, loadSession, saveResume, saveSession, storeKi
 import { createSyncChannel, type SyncChannel } from '../sync';
 import { createPublisher, onRelayStatus, readRelayConfig, relayStatus, type Publisher } from '../relay';
 import { CommandBook } from '../command-store';
+import { launcherPort, syncBook, type SyncReport } from '../command-sync';
 import { CommandsPanel } from '../components/CommandsPanel';
 import { useClassroom } from '../useClassroom';
 import { Stage } from '../components/Stage';
@@ -34,6 +35,19 @@ const MOVES: { label: string; dir: 'left' | 'right' | 'up' | 'down' | 'front' | 
   { label: 'Reset', dir: 'reset' },
 ];
 
+/** One line the teacher can act on, in the language of the classroom. */
+function describeSync(report: SyncReport): string {
+  if (!report.ok) {
+    return `কম্যান্ড এই ব্রাউজারেই থাকবে (${report.error ?? 'no classroom file'}) · commands stay in this browser`;
+  }
+  const parts = [`ফাইলে মিলিয়েছি · matched with the classroom file`];
+  if (report.pulled.length) parts.push(`${report.pulled.length} টানা হলো / pulled`);
+  if (report.pushed.length) parts.push(`${report.pushed.length} পাঠানো হলো / sent`);
+  if (report.kept.length) parts.push(`${report.kept.length} মিলে গেছে / in step`);
+  if (report.conflicts.length) parts.push(`⚠ ${report.conflicts.length} সংঘাত / conflict: ${report.conflicts[0]}`);
+  return parts.join(' · ');
+}
+
 export function TeacherView() {
   const { classroom, ai } = useClassroom();
   const book = useMemo(() => new CommandBook(), []);
@@ -42,6 +56,33 @@ export function TeacherView() {
   useEffect(() => {
     classroom.setCommands(book.list());
   }, [classroom, book]);
+
+  // The classroom file (when the launcher is running) is the durable copy of the book. A pull can change
+  // the book, so the classroom is re-armed after every sync; a push keeps the file current while teaching.
+  const port = useMemo(() => launcherPort(), []);
+  const [syncNote, setSyncNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const runSync = useCallback(async (): Promise<SyncReport | null> => {
+    const report = await syncBook(book, port);
+    classroom.setCommands(book.list());
+    setSyncNote({ ok: report.ok && report.conflicts.length === 0, text: describeSync(report) });
+    return report;
+  }, [book, port, classroom]);
+
+  useEffect(() => {
+    void runSync();
+  }, [runSync]);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const off = book.subscribe(() => {
+      clearTimeout(timer);
+      timer = setTimeout(() => void runSync(), 800);
+    });
+    return () => {
+      clearTimeout(timer);
+      off();
+    };
+  }, [book, runSync]);
   const [utterance, setUtterance] = useState('');
   const [lastResult, setLastResult] = useState<{ text: string; ok: boolean; speech?: string } | null>(null);
   const [mathInput, setMathInput] = useState('');
@@ -404,7 +445,13 @@ export function TeacherView() {
             </div>
           </div>
 
-          <CommandsPanel book={book} onChange={(commands) => classroom.setCommands(commands)} lang={classroom.lang} />
+          <CommandsPanel
+            book={book}
+            onChange={(commands) => classroom.setCommands(commands)}
+            onSync={() => void runSync()}
+            syncNote={syncNote}
+            lang={classroom.lang}
+          />
 
           <ReplayPanel classroom={classroom} tape={tape.current} />
 

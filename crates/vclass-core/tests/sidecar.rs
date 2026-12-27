@@ -49,7 +49,7 @@ fn save_then_load_then_verify_over_the_wire() {
 
     let health = sidecar.call(serde_json::json!({ "id": 1, "op": "health" }));
     assert_eq!(health["ok"], "health");
-    assert_eq!(health["schema_version"], 1);
+    assert_eq!(health["schema_version"], 2);
 
     let save = sidecar.call(serde_json::json!({
         "id": 2,
@@ -89,4 +89,52 @@ fn a_bad_request_is_answered_and_the_process_keeps_serving() {
     let health = sidecar.call(serde_json::json!({ "id": 9, "op": "health" }));
     assert_eq!(health["id"], 9);
     assert_eq!(health["ok"], "health");
+}
+
+/// The book travels the same line protocol as the classes: the app never opens SQLite itself.
+#[test]
+fn commands_travel_the_wire_and_survive_a_process_restart() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("classroom.sqlite");
+    {
+        let mut sidecar = Sidecar::start(&path);
+        let stored = sidecar.call(serde_json::json!({
+            "id": 20,
+            "op": "commands_put",
+            "commands": [{
+                "command_id": "BOARD.ERASE_LAST_WORD",
+                "version": 1,
+                "body": "{\"command_id\":\"BOARD.ERASE_LAST_WORD\",\"version\":1,\"enabled\":true,\"scope\":\"teacher\",\"name_en\":\"erase the last word\"}"
+            }]
+        }));
+        assert_eq!(stored["ok"], "commands_stored");
+        assert_eq!(stored["outcomes"][0]["status"], "stored");
+
+        let stale = sidecar.call(serde_json::json!({
+            "id": 21,
+            "op": "commands_put",
+            "commands": [{
+                "command_id": "BOARD.ERASE_LAST_WORD",
+                "version": 1,
+                "body": "{\"command_id\":\"BOARD.ERASE_LAST_WORD\",\"version\":1,\"enabled\":true,\"scope\":\"teacher\",\"name_en\":\"something else\"}"
+            }]
+        }));
+        assert!(stale["error"].as_str().unwrap().contains("different content"), "{stale}");
+    }
+
+    let mut sidecar = Sidecar::start(&path);
+    let listed = sidecar.call(serde_json::json!({ "id": 22, "op": "commands_list" }));
+    assert_eq!(listed["ok"], "commands");
+    assert_eq!(listed["commands"].as_array().unwrap().len(), 1);
+    assert!(listed["commands"][0]["body"].as_str().unwrap().contains("erase the last word"));
+
+    let history = sidecar.call(serde_json::json!({ "id": 23, "op": "commands_history" }));
+    assert_eq!(history["changes"][0]["action"], "put");
+
+    let deleted = sidecar.call(
+        serde_json::json!({ "id": 24, "op": "commands_delete", "command": "BOARD.ERASE_LAST_WORD" }),
+    );
+    assert_eq!(deleted["removed"], true);
+    let empty = sidecar.call(serde_json::json!({ "id": 25, "op": "commands_list" }));
+    assert!(empty["commands"].as_array().unwrap().is_empty());
 }

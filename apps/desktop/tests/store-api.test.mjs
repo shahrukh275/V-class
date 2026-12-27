@@ -90,3 +90,100 @@ test('reading a saved class stays open, like the live board', async () => {
   assert.equal(res.status, 200);
   assert.match(res.body, /sessions/);
 });
+
+// --- the teacher's command book -------------------------------------------------------------------
+
+const bookCore = (overrides = {}) => ({
+  async listCommands() {
+    return { commands: [{ command_id: 'A.B', version: 2, enabled: true, scope: 'teacher', body: '{"command_id":"A.B"}', updated_at: 1 }] };
+  },
+  async putCommands(commands) {
+    this.written = commands;
+    return { outcomes: commands.map((c) => ({ command_id: c.command_id, status: 'stored', version: c.version })) };
+  },
+  async deleteCommand(id) {
+    this.deleted = id;
+    return { removed: true };
+  },
+  async commandHistory() {
+    return { changes: [{ id: 1, at: 1, action: 'put', command_id: 'A.B', version: 2, detail: null }] };
+  },
+  ...overrides,
+});
+
+test('a student cannot read the teacher’s command book', async () => {
+  const store = createStoreApi({ core: bookCore(), token: 'secret-token' });
+  const res = fakeResponse();
+  await store.handle(fakeRequest({ method: 'GET', path: '/api/commands', peer: '192.168.1.44', origin: 'http://192.168.1.10:12001', host: '192.168.1.10:12001' }), res);
+  assert.equal(res.status, 403);
+  assert.match(res.body, /command book/);
+});
+
+test('the teacher reads the book with the token, even from another device', async () => {
+  const store = createStoreApi({ core: bookCore(), token: 'secret-token' });
+  const res = fakeResponse();
+  await store.handle(fakeRequest({ method: 'GET', path: '/api/commands', peer: '192.168.1.44', token: 'secret-token' }), res);
+  assert.equal(res.status, 200);
+  assert.equal(JSON.parse(res.body).commands[0].command_id, 'A.B');
+});
+
+test('the loopback teacher page reads the book without a token', async () => {
+  const store = createStoreApi({ core: bookCore(), token: 'secret-token' });
+  const res = fakeResponse();
+  await store.handle(fakeRequest({ method: 'GET', path: '/api/commands' }), res);
+  assert.equal(res.status, 200);
+});
+
+test('a write passes the records straight through, object bodies included', async () => {
+  const coreStub = bookCore();
+  const store = createStoreApi({ core: coreStub, token: 'secret-token' });
+  const res = fakeResponse();
+  const body = JSON.stringify({
+    commands: [{ command_id: 'C.D', version: 3, body: { command_id: 'C.D', version: 3 } }],
+  });
+  await store.handle(fakeRequest({ method: 'POST', path: '/api/commands', token: 'secret-token', body }), res);
+  assert.equal(res.status, 200);
+  assert.equal(coreStub.written[0].command_id, 'C.D');
+  assert.equal(coreStub.written[0].body, '{"command_id":"C.D","version":3}');
+});
+
+test('a write from a student is refused before it reaches the store', async () => {
+  const coreStub = bookCore();
+  const store = createStoreApi({ core: coreStub, token: 'secret-token' });
+  const res = fakeResponse();
+  await store.handle(fakeRequest({ method: 'POST', path: '/api/commands', peer: '192.168.1.44', origin: 'http://192.168.1.10:12001', host: '192.168.1.10:12001', body: '{"commands":[]}' }), res);
+  assert.equal(res.status, 403);
+  assert.equal(coreStub.written, undefined, 'the store must not see a student write at all');
+});
+
+test('a malformed book is rejected with 400, not a crash', async () => {
+  const store = createStoreApi({ core: bookCore(), token: 'secret-token' });
+  const res = fakeResponse();
+  await store.handle(fakeRequest({ method: 'POST', path: '/api/commands', token: 'secret-token', body: '{"commands":"nope"}' }), res);
+  assert.equal(res.status, 400);
+
+  const broken = fakeResponse();
+  await store.handle(fakeRequest({ method: 'POST', path: '/api/commands', token: 'secret-token', body: 'not json' }), broken);
+  assert.equal(broken.status, 400);
+});
+
+test('deleting a command reaches the store, and history is readable', async () => {
+  const coreStub = bookCore();
+  const store = createStoreApi({ core: coreStub, token: 'secret-token' });
+  const del = fakeResponse();
+  await store.handle(fakeRequest({ method: 'DELETE', path: '/api/commands/A.B', token: 'secret-token', body: '' }), del);
+  assert.equal(del.status, 200);
+  assert.equal(coreStub.deleted, 'A.B');
+
+  const history = fakeResponse();
+  await store.handle(fakeRequest({ method: 'GET', path: '/api/commands/history', token: 'secret-token' }), history);
+  assert.equal(history.status, 200);
+  assert.equal(JSON.parse(history.body).changes[0].action, 'put');
+});
+
+test('with no classroom store the book endpoint says so instead of pretending', async () => {
+  const store = createStoreApi({ core: null, token: 'secret-token' });
+  const res = fakeResponse();
+  await store.handle(fakeRequest({ method: 'GET', path: '/api/commands', token: 'secret-token' }), res);
+  assert.equal(res.status, 503);
+});
