@@ -94,9 +94,14 @@ Tier B-তে হাঁটা, দেখানো, লেখা, মোছা, �
 - ১৮টি ডিজাইন ডকুমেন্ট (`docs/`) — সম্ভাব্যতা, PRD, স্থাপত্য, নিরাপত্তা, খরচ, রোডম্যাপ, টেস্ট প্ল্যান।
 - **একটি চলমান ক্লাসরুম** (`apps/web`) — ব্রাউজারে শিক্ষক View ও ছাত্র View, বাংলা-ইংরেজি-মিশ্র
   স্পিচ-নিয়ন্ত্রণ, অবজেক্ট-ভিত্তিক বোর্ড (undo/redo, নির্দিষ্ট লেখা মোছা), ধাপে ধাপে গণিত (এক অজ্ঞাত,
-  দুই অজ্ঞাতের সমীকরণজোড়, দ্বিঘাত), শেয়ার লিংক + QR, লেসন রিপ্লে, অফলাইন শেল।
-- **ডেস্কটপ লঞ্চার ও LAN রিলে** (`apps/desktop`) — ইন্টারনেট ছাড়াই একটি ফোল্ডার থেকে ক্লাস চালায়,
-  একই ওয়াই-ফাইয়ের ছাত্ররা নিজেদের ফোনে বোর্ড দেখে।
+  দুই অজ্ঞাতের সমীকরণজোড়, দ্বিঘাত), শেয়ার লিংক + QR, লেসন রিপ্লে, অফলাইন শেল, দুইমুখী WebRTC
+  ক্যামেরা/মাইক, quiz/exam, class message/link/PDF, private student submission, local recording।
+- **Rust লোকাল সার্ভার** (`crates/vclass-server`) — স্ট্যাটিক অ্যাপ, SSE রিলে, WebRTC signalling,
+  share ticket, store API, AI proxy; Node/Electron আর নেই।
+- **Go ইন্টারনেট গেটওয়ে** (`services/gateway`) — teacher-token shard, room routing, quiz/exam API,
+  class feed ও bounded PDF/image upload; একই ওয়াই-ফাইয়ের বাইরে ক্লাস চালানোর edge।
+- **ঐচ্ছিক Python SymPy সাইডকার** (`services/ai`) — calculus/cubic/equation pair; না থাকলেও offline
+  engine চলে।
 - **একটি চলমান ডেটাবেস স্কিমা** (`infrastructure/database/schema/0001_init.sql`) — যা সত্যিই
   PostgreSQL 17-এ প্রয়োগ করে দেখা হয়েছে, এবং যেখানে দেখা গেছে:
   - একই `event_id` দুইবার এলে বোর্ডে দুইবার লেখা হয় না (idempotent),
@@ -104,14 +109,22 @@ Tier B-তে হাঁটা, দেখানো, লেখা, মোছা, �
 
 ## ৮. যা এখনো করা হয়নি (সৎ তালিকা)
 
-- কোনো সার্ভার-ব্যাকএন্ড নেই (Go `services/api`, `services/rt` খালি) — অ্যাকাউন্ট, প্রতিষ্ঠান,
-  অনুমতি, বিলিং কিছুই নেই। শিক্ষক-নিয়ন্ত্রণ এখন **UI সীমা**, নিরাপত্তা-সীমা নয়।
-- স্পিচ: ব্রাউজারের Speech API ব্যবহার হয়; নিজস্ব Whisper/IndicConformer বসানো হয়নি, বাংলা WER মাপা হয়নি।
-- TTS নেই, lip-sync নেই, ভিডিও ট্রান্সপোর্ট নেই — অ্যাভাটার Tier B (স্টাইলাইজড), কথা বলে না।
-- Windows/macOS/Linux ইনস্টলার তৈরি বা পরীক্ষা করা হয়নি; লঞ্চার Node-এ ফোল্ডার সার্ভ করে।
-- কোনো লোড টেস্ট, পেনিট্রেশন টেস্ট, ব্যাকআপ রিস্টোর ড্রিল হয়নি।
+- **অ্যাকাউন্ট/identity নেই** — শিক্ষক-নিয়ন্ত্রণ token ও UI সীমা, signed-in teacher নয়; ছাত্রের নাম
+  self-declared। প্রতিষ্ঠান, অনুমতি, বিলিং কিছুই নেই।
+- **স্পিচ:** ব্রাউজারের Speech API ব্যবহার হয়; নিজস্ব Whisper/IndicConformer বসানো হয়নি, বাংলা WER
+  মাপা হয়নি। TTS নেই; অ্যাভাটার কথা বলে না, শুধু energy-envelope lip-sync করে।
+- **মিডিয়া:** WebRTC দুইমুখী ক্যামেরা/মাইক আছে, কিন্তু TURN/SFU নেই — strict NAT-এ ১০০+ ক্যামেরার
+  ক্লাস চলবে না। স্ক্রিন/শিক্ষকের camera রেকর্ডিং আছে, পুরো ক্লাসের student-video recording নেই।
+- **স্কেল:** ১০০,০০০ শিক্ষক / ১০,০০,০০০ ছাত্রের load test হয়নি; এটা অনেক Go gateway replica, অনেক
+  Rust shard, persistent store ও SFU/TURN-এর fleet target, এক binary নয়।
+- **রুম:** এক teacher tab এক room-এ publish করে; আলাদা board/teacher/students চাইলে আলাদা teacher
+  window/profile দরকার। Resume slot per classroom file।
+- **প্যাকেজিং:** Windows unsigned portable zip; macOS/Linux installer নেই; real i3/8 GB ল্যাপটপে
+  measured performance নেই।
+- কোনো লোড টেস্ট, পেনিট্রেশন টেস্ট, ব্যাকআপ রিস্টোর ড্রিল, virus scan বা accessibility audit হয়নি।
 - দাম ও ক্ষমতার সব সংখ্যা অনুমান।
-- **ফলে আজকের অবস্থায় ইন্টারনেটে প্রকাশ করা নিরাপদ নয়** — তবে অফলাইন ক্লাসরুম হিসেবে এটি সত্যিই চলে।
+- **ফলে আজকের অবস্থায় ১M-user ইন্টারনেট সার্ভিস হিসেবে প্রকাশ করা নিরাপদ নয়** — ছোট online/LAN
+  ক্লাসরুম হিসেবে এটি সত্যিই চলে।
 
 ## ৯. পরবর্তী ধাপ
 

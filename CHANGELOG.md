@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.6 — 2026-12-27
+
+### Changed
+- **Language/scale review**: no blind language swap. TypeScript stays the browser UI/client, Rust the
+  local server/store/security boundary, Go the internet gateway/shard router, Python the optional SymPy
+  sidecar. C++ is browser-native WebRTC/Opus/MediaRecorder; a custom C++→WASM audio path remains rejected
+  because it measured slower than TypeScript. The 100+/100,000/1,000,000 target needs an SFU/TURN tier,
+  persistent stores, more gateway replicas and load tests, not a rewrite.
+- **Stale docs corrected**: `README.md`, `ARCHITECTURE.md`, the language/stack matrix, system architecture,
+  whiteboard design status, roadmap scaffold and the Bengali executive summary no longer claim
+  `services/api`/`services/rt`, Next.js/Konva, a Node launcher or a classroom without video.
+
 ## 0.1.5 — 2026-12-27
 
 ### Added

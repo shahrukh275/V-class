@@ -247,16 +247,15 @@ Autoscaling is added at S3, not at S1. Kubernetes is added at S3/S4, not earlier
 ## 8. Repository layout (target)
 
 ```
-apps/web/                     Next.js application (teacher, student, admin, marketing)
-services/api/                 Go modular monolith
-services/rt/                  Go realtime gateway
-services/ai/                  Python FastAPI + workers
-packages/shared-types/        generated TS + Go + Python types from protobuf/JSON schema
-packages/ui/                  design system (tokens, components, Bengali typography)
-packages/api-client/          typed client for web + mobile
-packages/command-registry/    packs/*.json + schema + validator
-packages/localization/        bn/en message catalogues
-ai-models/                    manifests, lockfile, download scripts (no weights in git)
+apps/web/                     Vite + React + TypeScript classroom (teacher, student)
+crates/vclass-server/         Rust local server (Axum/Tokio): static app, SSE relay,
+                              WebRTC signalling, share tickets, store API, AI proxy
+crates/vclass-core/           Rust classroom file: SQLite snapshots, checksums, command book
+services/gateway/             Go internet edge: TLS, teacher-token shards, room routing,
+                              SSE proxy, quiz/exam API, class feed, bounded uploads
+services/ai/                  Python + SymPy sidecar (optional, loopback only)
+packages/                     shared types, UI, api-client, command registry, i18n (target)
+ai-models/                    manifests, lockfile, download scripts (no weights in git) (target)
 infrastructure/
   docker/                     compose files (dev, pilot, offline)
   database/schema/            SQL migrations
@@ -265,4 +264,6 @@ infrastructure/
 docs/                         this document set
 ```
 
-Directories are created when their content exists. No empty placeholder services.
+Directories are created when their content exists. No empty placeholder services. The old
+`services/api`/`services/rt` names were design targets; the shipped internet edge is `services/gateway`,
+and the local server is Rust, not Go.

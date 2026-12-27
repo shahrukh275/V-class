@@ -152,15 +152,18 @@ Start at [`docs/README.md`](docs/README.md). Bengali summary: [`docs/00-executiv
 | What is built, milestone by milestone (verified SHAs) | `PROJECT_STATUS.md` |
 | What was actually run in a browser, and which defects it found | `docs/06-delivery/mvp-verification.md` |
 
-## Proposed repository layout (built incrementally, no empty placeholders)
+## Repository layout (built incrementally, no empty placeholders)
 
 ```
 apps/web/                  React + Vite browser app — teacher view + student view (working MVP)
-services/api/              Go modular monolith — auth, classroom, board authority, registry
-services/rt/               Go realtime gateway — ordered board fan-out
-services/ai/               Python — ASR, speaker ID, intent, SymPy, TTS
-packages/                  shared types, UI, api-client, command registry, i18n
-ai-models/                 model manifests + lockfile (no weights in git)
+crates/vclass-server/      Rust local server — static app, SSE relay, WebRTC signalling,
+                           share tickets, store API, AI proxy, hardware report
+crates/vclass-core/        Rust classroom file — SQLite snapshots, checksums, command book
+services/gateway/          Go internet edge — TLS, teacher-token shards, room routing,
+                           SSE proxy, quiz/exam API, class feed and bounded uploads
+services/ai/               Python — SymPy maths and optional AI second opinion
+packages/                  shared types, UI, api-client, command registry, i18n (target)
+ai-models/                 model manifests + lockfile (no weights in git) (target)
 infrastructure/            docker, database schema, monitoring, deployment
 docs/                      this document set
 ```
@@ -173,23 +176,30 @@ docs/                      this document set
 | Local server, SSE relay, RTC signalling, share tickets, store API, AI proxy | Rust (Axum/Tokio) | **shipped** |
 | SQLite classroom file | Rust (`crates/vclass-core`) | **shipped** |
 | SymPy maths and AI second opinion | Python (`services/ai`) | **optional, shipped** |
-| Native audio/video/ONNX hot paths | C++ | **not custom-shipped** — the browser's WebRTC/Opus engine is already C++; a WASM audio kernel was benchmarked and was slower than TypeScript, so it was not shipped |
-| Online gateway, shard routing, teacher-token mapping, quiz API | Go | **shipped** (`services/gateway`, stdlib only) |
+| Native audio/video/ONNX hot paths | C++ | **browser-native only** — WebRTC/Opus/MediaRecorder are already native C++ inside Chromium; a custom WASM audio kernel measured slower than TypeScript, so it was not shipped. A self-hosted SFU/TURN/ONNX kernel is still missing |
+| Online gateway, shard routing, teacher-token mapping, quiz/exam API, class feed | Go | **shipped** (`services/gateway`, stdlib only) |
 
-The swap followed the measured need: Go now owns the internet edge and quiz API; Rust keeps the
-classroom core and security boundary; Python keeps the maths sidecar. C++ stays at the browser's native
-WebRTC boundary because a custom WASM audio kernel measured slower than TypeScript. The audit, entry
-criteria and deletion status are in
-[`docs/03-architecture/language-boundaries.md`](docs/03-architecture/language-boundaries.md) (ADR-049).
+The swap followed the measured need: Go owns the internet edge and quiz API; Rust keeps the classroom
+core and security boundary; Python keeps the maths sidecar. C++ stays at the browser's native WebRTC
+boundary because a custom WASM audio kernel measured slower than TypeScript. The audit, entry criteria,
+deletion status and the 100+/100,000/1,000,000 scale review are in
+[`docs/03-architecture/language-boundaries.md`](docs/03-architecture/language-boundaries.md) (ADR-049)
+and [`docs/03-architecture/language-and-stack-matrix.md`](docs/03-architecture/language-and-stack-matrix.md).
 
 ## Target stack (short version)
 
 TypeScript (UI) · Rust (local server/core/security) · Go (online gateway, quiz API) · Python (AI, maths) ·
 C++ (browser-native WebRTC/Opus; no custom hot path yet) · PostgreSQL + pgvector · Valkey · SeaweedFS · NATS · LiveKit (Apache-2.0 SFU) ·
-Three.js · Konva · KaTeX · SymPy · Whisper large-v3 / IndicConformer · ECAPA speaker embeddings ·
+Three.js · SVG/DOM board · KaTeX · SymPy · Whisper large-v3 / IndicConformer · ECAPA speaker embeddings ·
 IndicF5 Bengali TTS · Prometheus + Grafana + OpenTelemetry · Docker Compose.
 
 No mandatory paid AI API. No non-commercial model. No per-viewer GPU for the default experience.
+
+**Scale, honestly:** the shipped app is a small-class MVP. 100+ camera streams in one room need an SFU
+(LiveKit/mediasoup) and TURN; 100,000 teachers / 1,000,000 students need many Go gateway replicas, many
+Rust shards, persistent quiz/feed/session stores and a real load test. A language rewrite does not remove
+those limits; see `docs/03-architecture/language-boundaries.md` §Scale review. One teacher tab currently
+publishes one room; separate rooms with different boards need separate teacher windows/profiles.
 
 ## Verify what this repo claims
 

@@ -1126,3 +1126,47 @@ local); allowing SVG/HTML/zip uploads (XSS/zip-bomb risk); making student submis
 server-side recording without an SFU and retention policy (false capability); blocking exam submit only in
 the UI without a camera check (no evidence at all); rewriting the feed in C++/Rust for a label (no measured
 bottleneck).
+
+## ADR-053 — Scale review: keep the languages, add the missing media/distributed tier
+
+**Context.** The owner asked for the fastest possible stack and for 100+ students per class, 100,000
+teachers and 1,000,000 students, with separate rooms and boards. The shipped tree already matches
+`Languages.md`: TypeScript for the browser UI/client, Rust for the local server/store/security boundary,
+Go for the internet gateway and shard routing, Python for the optional SymPy sidecar. C++ is already
+present as the browser's native WebRTC/Opus/MediaRecorder stack. The previous audit (ADR-049) rejected a
+blind rewrite; this review checks whether the new scale target changes that verdict.
+
+**Decision.**
+
+1. **No language swap.** A rewrite of TypeScript into C++/Rust cannot replace React, the DOM, Web Audio or
+   WebRTC. A Rust→C++ rewrite of the local server would trade memory safety for no measured win; a
+   Go→Rust/C++ rewrite would replace the distributed edge with a second local server. SymPy stays Python
+   because exact symbolic coverage is the reason it exists. No old-language file is deleted because no
+   working module is replaced.
+2. **C++ remains the native-media tier.** The browser's WebRTC/Opus/MediaRecorder path is native C++; a
+   custom C++→WASM audio kernel measured slower than TypeScript and stays rejected. The missing C++ piece
+   is a self-hosted SFU/ONNX kernel, which is new work with a benchmark and tests, not a rewrite of the UI
+   or Rust server.
+3. **The 100+ / 100,000 / 1,000,000 target is an architecture problem.** It needs an SFU/TURN tier
+   (LiveKit/mediasoup), many Go gateway replicas, many Rust shards, persistent quiz/feed/session stores
+   (Postgres/Valkey), object storage and load tests. The current gateway's quiz/feed are in memory and the
+   browser media is a mesh; neither is a 1M-user design.
+4. **Rooms stay one-per-teacher-window for now.** The gateway routes `s_<shard>_` rooms and the feed/quiz
+   are room-keyed, but one teacher tab publishes one room and the resume slot is per classroom file.
+   Separate rooms with different boards need separate teacher windows/profiles until room-scoped classroom
+   state is built.
+5. **Document the honest limits.** `docs/03-architecture/language-and-stack-matrix.md` records the shipped
+   stack and swap verdicts; `docs/03-architecture/language-boundaries.md` §Scale review records the gap.
+   The README and Bengali executive summary no longer claim a Node launcher, `services/api`/`services/rt`,
+   Next.js/Konva or a classroom without video.
+
+**Consequences.** The working system keeps its tests and memory-safe boundaries. The product cannot claim
+100+ camera streams or 1M users until the SFU/TURN and distributed-store tier exists; those are now named
+as the next measured work. The cost is that C++/Go scale work remains unbuilt, not hidden behind a language
+label.
+
+**Rejected.** Rewriting the UI in C++/Rust (the browser cannot run it); rewriting the Rust security
+boundary in C++ (loses memory safety); rewriting the Go edge in Rust/C++ (no measured win, duplicates
+routing); moving SymPy to Rust/C++ (loses exact symbolic coverage); deleting the working TypeScript/Rust/
+Python files to satisfy a language count (two sources of truth, broken tests); claiming the current mesh
+supports 100+ cameras or 1M students (unverified).

@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Date | 2026-12-26 |
-| Status | Design. Not built. |
+| Status | Design target. The shipped board is SVG/DOM + KaTeX (`apps/web/src/engine/board.ts`, `components/Board.tsx`), not Konva. |
 | Rule | The board is the product. If the board is wrong, nothing else matters. |
 
 ---
@@ -95,7 +95,7 @@ the acceptance tests (20 trials, 0 collateral deletions).
 ├───────────────────────────────────────────────┤
 │ interactive overlay (HTML/SVG)   z: 20        │  selection handles, label boxes, KaTeX spans
 ├───────────────────────────────────────────────┤
-│ ink layer (Konva: strokes, shapes) z: 10      │  fast, hit-testable
+│ object layer (SVG/DOM: strokes, shapes) z: 10 │  fast, hit-testable
 ├───────────────────────────────────────────────┤
 │ board surface (canvas/SVG, theme) z: 0        │  grid/ruled/plain, colour themes
 └───────────────────────────────────────────────┘
@@ -104,11 +104,11 @@ the acceptance tests (20 trials, 0 collateral deletions).
 | Layer | Why separate |
 |---|---|
 | surface | cheap to re-theme (whiteboard/blackboard/grid) without touching content |
-| ink | Konva gives object hit-testing, transforms, and caching for thousands of objects |
+| object | SVG/DOM gives exact text, hit-testing and transforms; React memoisation keeps a single object change local. A canvas/Konva renderer remains a design alternative, not the shipped one |
 | overlay | real text editing, KaTeX layout, accessible DOM for screen readers — you cannot make canvas text accessible |
 | avatar | the hand must paint *over* the board but under the UI chrome |
 
-Performance techniques: per-object Konva caching, viewport culling via an R-tree, stroke simplification
+Performance techniques: memoised per-object rendering, viewport culling, stroke simplification
 (Douglas–Peucker at 0.5 px), and never re-rendering the whole layer on a single object change.
 
 ### 3.1 Bengali + maths typography (a real risk, not a detail)

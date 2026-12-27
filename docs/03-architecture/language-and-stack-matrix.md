@@ -2,81 +2,97 @@
 
 | Field | Value |
 |---|---|
-| Date | 2026-12-26 |
-| Rule | Every row names the recommended option, at least one real alternative, the licence status, and the reason the alternative lost. |
+| Date | 2026-12-27 |
+| Rule | Every row names the shipped option, at least one real alternative, the licence status where relevant, and why the alternative lost. A language swap also needs a measured bottleneck and a boundary. |
+
+This page was originally a design-target matrix (Next.js, Konva, Go `services/api`/`services/rt`). It now
+records what is actually shipped and what is still a target. The detailed language audit is
+`docs/03-architecture/language-boundaries.md`; decisions are in `docs/03-architecture/decision-log.md`.
 
 ---
 
 ## 1. Programming language responsibility matrix
 
-| Language | Owns | Does **not** own | Why it is here |
+| Language | Owns in this repository | Does **not** own | Why it is here |
 |---|---|---|---|
-| **TypeScript** | all UI, board renderer, avatar runtime (WebGL), API client, i18n | business rules, persistence | the only language that runs in the browser; one language for teacher/student/admin |
-| **Go** | `api`, `rt` — auth, sessions, board authority, sync fan-out, audit | ML inference, maths | static binary, tiny image, predictable latency under thousands of sockets, easy ops |
-| **Python** | `ai` — ASR, speaker ID, intent, TTS, SymPy, avatar intent planner, model tooling | API surface, persistence | the model + scientific ecosystem lives here; nothing else is close |
-| **SQL** | schema, migrations, RLS policies, analytics queries | business logic in triggers (avoided) | data integrity belongs to the database |
-| **Rust** | *reserved* — only if a benchmark shows Go/Python cannot meet a latency/CPU target (candidates: audio resampling/denoise, high-fan-out WS encoding) | nothing yet | adding a 4th language now would cost more than it saves |
-| **C++** | *not used in MVP* | — | graphics work is done by Three.js/WebGL; native CV would be wrapped via ONNX Runtime, not hand-written C++ |
-| **Kotlin / Swift** | *not in MVP* — responsive web + PWA first | — | two native apps multiply cost with no MVP benefit |
+| **TypeScript** | `apps/web`: teacher/student UI, board engine, exact maths, plots, replay, share panel, relay client, Web Audio/WebRTC client, local recording UI | persistence, the local security boundary, the internet edge | the browser only runs JavaScript/WASM; React, DOM, Web Audio and WebRTC are browser APIs (`Languages.md` §1.1) |
+| **Rust** | `crates/vclass-server` (Axum/Tokio: static app, SSE relay, audio fan-out, WebRTC signalling mailbox, share tickets, store API, AI proxy, hardware report) and `crates/vclass-core` (SQLite classroom file, snapshots, integrity, command book) | the internet edge, AI models | `Languages.md` §1.2: local backend, database, authentication/authorization, security and offline sync; one memory-safe binary |
+| **Go** | `services/gateway`: public TLS edge, teacher-token → shard mapping, `s_<shard>_` room routing, HTTP/SSE proxy, quiz/exam API, room feed and bounded PDF/image uploads | local classroom file, board authority, media codec | `Languages.md` §1.5: remote/cloud/distributed services; one static binary per edge replica |
+| **Python** | `services/ai`: SymPy symbolic maths and a second opinion on speech the fast parser rejected; loopback-only, optional | UI, board writes, command execution | `Languages.md` §1.4: symbolic mathematics and AI/scientific work; SymPy has no equal Rust/C++ replacement for the current cases |
+| **C++** | Browser-native WebCodecs/WebRTC/Opus/MediaRecorder and the native codec stack inside Chromium; future SFU/ONNX/native media work | UI, local HTTP server, persistence, security boundary | `Languages.md` §1.3: selected native audio/video/speech components. **No custom C++ source ships today**; the browser already runs native C++ for WebRTC/Opus |
+| **SQL** | `infrastructure/database/schema/*.sql`: PostgreSQL schema, idempotent events, session lease | business logic in triggers (avoided) | data integrity belongs to the database; SQLite is the local file format |
+| **Kotlin / Swift** | *not in the MVP* | — | responsive web + PWA first; two native apps multiply cost without an MVP benefit |
 
-**Rule adopted:** a language is introduced only with a measured reason recorded in
-`docs/03-architecture/decision-log.md`. Rust and C++ are explicitly *not* part of the MVP build.
+**Rule adopted:** a language is introduced or replaced only with a measured reason and a boundary recorded
+in `docs/03-architecture/decision-log.md`. The only deletion precedent is the Node/Electron launcher,
+removed after the Rust server passed its tests (ADR-048).
 
-## 2. Component comparison
+## 2. Component comparison — shipped vs target
 
-| Component | Recommended | Alternative(s) | Licence (recommended) | Self-hostable | Why the alternative lost |
+| Component | Shipped | Alternative(s) | Licence (shipped) | Self-hostable | Why the alternative lost / is deferred |
 |---|---|---|---|---|---|
-| Web framework | Next.js 15 (App Router) | Vite+React SPA, SvelteKit, Remix | MIT | yes | Next gives routing/SSR/static marketing + app in one deploy; Vite SPA adds a second hosting concern |
-| UI styling | Tailwind + CSS variables design tokens | MUI, Chakra | MIT | yes | design system must be ours; component libs fight Bengali typography |
-| Board renderer | Konva (2D canvas) + KaTeX + SVG overlay | Fabric.js, raw Canvas2D, PixiJS | MIT | yes | Konva gives object model + hit testing; Fabric's object model is weaker for sync; Pixi is overkill for 2D text/strokes |
-| 3D / avatar runtime | Three.js + glTF/VRM | Babylon.js, PlayCanvas, Unity WebGL | MIT | yes | Three is the smallest path from Blender export to browser; Unity WebGL is 10–20 MB and licence-bound |
-| Canvas/KaTeX maths | KaTeX | MathJax | MIT | yes | KaTeX renders faster, synchronous — matters during animation |
-| API framework (Go) | Gin | Fiber, Echo, chi, stdlib | MIT | yes | chi/stdlib also fine; Gin chosen for middleware ecosystem — **one only**, no mixing |
-| Realtime (Go) | `nhooyr/websocket` (now `coder/websocket`) + custom room hub | Centrifugo, Socket.IO, raw net/http | ISC / Apache-2.0 | yes | Centrifugo is good but adds a service + its own protocol; our ordering/lease logic must be ours anyway |
-| AI service | FastAPI | gRPC-only Python, Ray Serve, Triton | MIT | yes | FastAPI for control plane, gRPC for the hot path; Triton only if batching becomes the bottleneck |
-| ASR | faster-whisper (CTranslate2) + Whisper large-v3 | whisper.cpp, Vosk, IndicConformer, cloud STT | Apache-2.0 (model) | yes | cloud STT violates the no-paid-API rule; whisper.cpp is the CPU fallback; IndicConformer is the bn challenger |
-| Speaker verification | SpeechBrain ECAPA-TDNN | WeSpeaker, Resemblyzer, pyannote embedding | Apache-2.0 | yes | ECAPA is accurate at short utterances and tiny on CPU; pyannote embedding is heavier |
-| Diarization | pyannote 3.1 (offline only) | none needed in MVP | MIT | yes | only needed for recording analysis, not live |
-| TTS bn | IndicF5 | MMS-TTS-bn (**rejected: NC**), XTTS-v2 (**rejected**), Coqui VITS fine-tune | MIT | yes | only MIT-licensed bn option verified; the rest are non-commercial |
-| TTS en | Kokoro or Piper | IndicF5 (en is weaker), cloud TTS | Apache-2.0 / MIT | yes | both run on CPU, small and fast |
-| LLM (explanations) | open-weight, self-hosted (Qwen3-class) | cloud API (rejected), larger local model | Apache-2.0 (verify per model) | yes | no mandatory paid API; model size chosen by GPU budget |
-| Maths | SymPy (+ NumPy/SciPy) | Mathematica/MATLAB (paid), LLM-only (rejected) | BSD-3 | yes | deterministic, inspectable, testable |
-| Maths animation | Manim (pre-rendered clips) | Remotion, custom canvas | MIT | yes | for pre-baked demos; live board uses Konva, not Manim |
-| Diagram | Graphviz + custom geometry | Mermaid (runtime), PlantUML | EPL-1.0 / MIT | yes | geometry must be parametric for teaching, not just pretty graphs |
-| DB | PostgreSQL 17 | MySQL, CockroachDB, SQLite (offline) | permissive | yes | RLS + JSONB + pgvector + FTS in one engine |
-| Cache/lease | Valkey | Redis 8, KeyDB, Dragonfly | BSD-3 | yes | same protocol, cleaner licence lineage |
-| Object storage | SeaweedFS | MinIO (AGPL), Garage (AGPL), R2 (hosted) | Apache-2.0 | yes | Apache-2.0 avoids AGPL questions for an embedded appliance (offline node) |
-| Event bus | NATS JetStream | Kafka, RabbitMQ, Redis Streams | Apache-2.0 | yes | single binary, low memory, good enough ordering guarantees per subject |
-| Media SFU | LiveKit | Janus, mediasoup, Jitsi, custom | Apache-2.0 | yes | batteries included: Egress/recording, simulcast, SDKs, TURN |
-| TURN | LiveKit embedded / coturn | managed TURN | Apache-2.0 / BSD | yes | needed for restrictive networks; self-host to avoid per-GB managed TURN cost |
-| Reverse proxy | Caddy | Nginx, Traefik | Apache-2.0 | yes | automatic TLS, simple config, no certbot cron |
-| Containers | Docker Engine + Compose | Podman, K8s | Apache-2.0 | yes | compose is the right tool until multi-region |
-| Orchestration | *none in MVP* → K8s at S3 | Nomad, ECS | Apache-2.0 | yes | premature otherwise |
-| CI/CD | GitHub Actions | GitLab CI, Drone, Woodpecker | hosted free tier | n/a | cheapest zero-maintenance start |
-| Monitoring | Prometheus + Grafana + OTel + Loki | Datadog (paid), VictoriaMetrics | Apache-2.0 / AGPL-3.0 | yes | no per-host billing for a cost-sensitive product |
-| Error tracking | GlitchTip (self-hosted) | Sentry SaaS | MIT/AGPL | yes | self-host keeps error payloads (which may contain educational content) in-house |
-| Password hashing | Argon2id (`argon2` lib) | bcrypt, scrypt | Apache-2.0 | yes | Argon2id is the current default recommendation |
-| Secrets | Docker secrets / SOPS+age → later Vault | env vars in git (**rejected**), cloud KMS | Apache-2.0 (SOPS) | yes | start simple, never in git |
+| Web app | Vite + React + TypeScript SPA | Next.js, SvelteKit, Remix | MIT | yes | the classroom is a client-side realtime app; a Vite SPA keeps the offline build and the Rust static server simple. Next.js adds a second server/runtime with no classroom benefit |
+| Board renderer | SVG/DOM objects + KaTeX | Konva, Fabric.js, raw Canvas2D, PixiJS | MIT | yes | the object model, hit testing, undo/redo and Bengali text are already exact and testable; a canvas rewrite is a product risk, not a measured speed-up |
+| 3D avatar | Three.js lazy chunk (ADR-043) | Babylon.js, PlayCanvas, Unity WebGL | MIT | yes | Three.js is the smallest path from the existing rig; it is a beta, not a photoreal pipeline |
+| Local server | Rust + Axum/Tokio | C++, Go, Node | MIT/Apache-2.0 | yes | C++ would remove memory safety from the security boundary; Go adds a second runtime to a single-teacher local server; Node was deleted |
+| Online gateway | Go stdlib `net/http` + `httputil.ReverseProxy` | Gin, Fiber, chi, Rust, C++ | BSD-3-Clause (Go) | yes | stdlib already does routing, SSE proxy, token mapping and bounded uploads; a framework adds dependency surface, not measured latency |
+| Realtime board | SSE + HTTP POST, one publisher per room | WebSocket hub, Centrifugo, Socket.IO | MIT (our code) | yes | SSE reconnects through proxies, works with the Rust relay, and the newest snapshot is the only thing that matters; WebSocket would add a second framing/ordering model |
+| Two-way media | Browser WebRTC mesh + SSE signalling mailbox | LiveKit, mediasoup, Janus, Jitsi, custom SFU | browser-native | yes (target) | mesh is honest for a small class; 100+ cameras need an SFU. LiveKit (Apache-2.0) is the target, not shipped |
+| TURN | not shipped | coturn, LiveKit embedded TURN, managed TURN | BSD/Apache-2.0 | yes (target) | strict NAT/firewall needs a relay; no TURN is deployed yet |
+| AI service | Python + SymPy (optional sidecar) | Rust/C++ symbolic engine, ONNX-only | BSD-3 (SymPy) | yes | SymPy is exact for cubics/calculus/pairs; the offline TypeScript engine keeps working with the sidecar stopped |
+| ASR | Browser Speech API (host-dependent) | faster-whisper, whisper.cpp, IndicConformer, Vosk, cloud STT | browser/vendor | partial | no bundled Bengali model; Bengali WER is unmeasured. Cloud STT would violate the no-paid-API rule |
+| TTS | none | IndicF5, Kokoro/Piper, cloud TTS | — | target | no bundled Bengali voice; non-commercial models are prohibited (`docs/01-discovery/licensing-matrix.md`) |
+| Local database | SQLite via `rusqlite` in Rust | PostgreSQL, DuckDB | MIT | yes | one file per classroom, crash recovery and offline restore already work |
+| Remote database | PostgreSQL 17 schema | MySQL, CockroachDB | permissive | target | the schema is verified; no remote runtime store is wired into the gateway yet |
+| Cache/lease | in-process Rust/Go maps | Valkey/Redis | BSD-3 | target | one gateway replica needs no external cache; multiple replicas will need it |
+| Object storage | gateway memory (bounded) | SeaweedFS, MinIO, S3 | Apache-2.0 | target | uploads are capped and in-memory for the MVP; persistence and scanning are gaps |
+| Media SFU | not shipped | LiveKit, mediasoup, Janus, Jitsi | Apache-2.0 / MIT | target | a custom SFU is years of work; use a maintained one before 100+ cameras |
+| Containers | Docker Compose (schema/tests) | Podman, K8s | Apache-2.0 | yes | Compose is the right tool until multi-region |
+| CI/CD | GitHub Actions | GitLab CI, Drone | hosted free tier | n/a | zero-maintenance start |
+| Password hashing | `scrypt` in Rust share tickets | Argon2id, bcrypt | MIT/Apache-2.0 | yes | share passwords are short-lived capabilities, not user accounts; Argon2id is the target when accounts exist |
 
-## 3. Cost-relevant stack decisions
+## 3. Swap verdicts for the owner's request
 
-| Decision | Effect |
-|---|---|
-| Stylized 3D avatar in-browser (Tier B) | removes GPU cost for every classroom; the single biggest cost saving in the design |
-| Self-hosted SFU with bandwidth-inclusive hosting | turns video egress from per-GB billing into a fixed monthly cost at S1/S2 |
-| CPU-only path for speech (§fallbacks) | a school can run a working class on 8 vCPU with no GPU |
-| Pre-rendered Manim clips for demonstrations | GPU work done once, reused across classes |
-| Sentence-level TTS caching for repeated phrases | cuts GPU minutes materially in real lessons |
-| Retention defaults (30 days, configurable) | storage cost bounded by policy, not by growth |
-| One Postgres + one Valkey + one NATS | fewest moving parts that still survive a node failure |
+The owner asked for C++ on the hottest path, Rust for safety, Go for distributed work and Python for AI/ML.
+The shipped tree already matches that allocation except for a custom C++ media component. The verdicts:
 
-## 4. What would change our minds
+| Candidate swap | Verdict | Reason |
+|---|---|---|
+| TypeScript UI → C++/Rust UI | **No** | a browser cannot run React/DOM/Web Audio/WebRTC from a native view layer without replacing the product; `Languages.md` §1.1 makes TypeScript mandatory |
+| Rust local server/store → C++ | **No** | the share/token checks and classroom file are the security boundary; C++ would trade memory safety for no measured win. The Rust relay is already sub-millisecond on loopback |
+| Rust local server → Go | **No** | adds a second runtime and duplicates the single-writer/share model on a teacher's laptop; Go's role is the remote edge |
+| Go gateway → Rust/C++ | **No** | Go is the distributed edge language in `Languages.md` §1.5; the gateway is stateless for routing and already shards rooms |
+| Python SymPy → Rust/C++ | **No** | loses exact symbolic coverage for cubics/calculus/pairs; the sidecar is optional and fails closed |
+| Browser audio DSP → C++ WASM | **No** | a measured trial showed C++→WASM slower than TypeScript at 1024 samples (`downsample` 2.26 µs vs 1.80 µs; `floatToPcm16` 3.99 µs vs 3.87 µs); the WASM copy dominates |
+| Add C++ native media (Opus/SFU/ONNX) | **Yes, as new work — not a rewrite** | the browser already runs native C++ WebRTC/Opus; a self-hosted SFU/TURN or native ONNX kernel is the missing performance tier for 100+ cameras. It must bring a benchmark, tests and a deployment |
+| Board engine/maths → Rust/WASM | **Not yet** | the board updates synchronously inside a React render; a Rust/WASM kernel needs a profile proving the TypeScript loop is the bottleneck, plus a fallback |
+| One teacher tab → multiple rooms with separate boards | **Not yet** | the board/quiz/feed/publisher lease is one room per tab; separate rooms need separate teacher windows/profiles until a room-scoped classroom state is built |
+
+**No old-language file was deleted in this review because no working module was swapped.** Deleting a
+tested Rust/TypeScript/Python module for a label would create two sources of truth and break the suite.
+
+## 4. Scale: 100+ students, 100,000 teachers, 1,000,000 students
+
+The current code is a small-class MVP, not a 1M-user service. The limits are architectural, not a missing
+language label:
+
+| Target | What is needed | Current state |
+|---|---|---|
+| 100+ students in one class | SFU (LiveKit/mediasoup) + TURN, simulcast/adaptive layers, audio mixing/forwarding; SSE board is fine | browser WebRTC mesh + SSE; no TURN/SFU; PCM16 audio is bandwidth-heavy |
+| 100,000 teachers | many Go gateway replicas + many Rust shards, sticky/room routing, external session/quiz/feed store | gateway route file and sharded rooms; quizzes/feed are in-memory; no multi-replica store |
+| 1,000,000 students | SFU/TURN fleet, CDN/edge for static, sharded board fan-out, Postgres/Valkey, object storage, load tests | not tested; docs treat this as a fleet target |
+| Separate rooms with different boards | room-scoped classroom state and publisher leases; one teacher window per room today | gateway shards rooms and feed/quiz are room-keyed; board/resume is per classroom file |
+
+A language rewrite cannot fix these; the missing pieces are a media server (SFU/TURN), persistent
+distributed stores, and load tests. `Languages.md` itself says Go is for the remote stage and C++ only for
+selected native media, which is exactly the plan below.
+
+## 5. What would change our minds
 
 | If this happens | We would revisit |
 |---|---|
-| Bengali WER from IndicConformer < 10 % on in-domain audio | make it the default ASR, Whisper only for en |
-| One GPU demonstrably serves 16+ photoreal streams at acceptable quality | Tier C becomes standard rather than premium |
-| WS fan-out becomes the p99 bottleneck above 5k sockets/pod | move board transport to Rust (measured, not guessed) |
-| NATS becomes an operational burden | move to Postgres LISTEN/NOTIFY + outbox only |
-| An enterprise buyer requires Kafka/K8s/SAML | add per-tenant, price it |
-| IndicF5 latency makes live TTS unusable | restrict TTS to pre-rendered phrase banks + a paid vendor option per tenant |
+| A profile shows the TypeScript board/maths loop above the frame budget on a low-end laptop | a Rust/WASM kernel behind a fallback, with the same tests |
+| A native C++ Opus/ONNX kernel beats the browser path on the same samples | ship the C++ library behind Rust FFI or WASM, delete the replaced TypeScript/Rust path |
+| LiveKit/mediasoup meets the 100+ camera target with a measured p95 latency | adopt it; keep the Go gateway for signalling/routing |
+| Gateway fan-out becomes the p99 bottleneck above 5k sockets/replica | move board transport to Rust (measured, not guessed) |
+| Bengali WER from IndicConformer is < 10 % on in-domain audio | make it the default ASR; Whisper only for English |

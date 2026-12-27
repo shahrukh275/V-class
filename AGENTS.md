@@ -21,7 +21,9 @@ sees in sync.
   sharing (link, QR, password, expiry), spoken mathematics, any single unknown, offline server, LAN
   relay, drawing and pointing, lesson replay, simultaneous equations in two unknowns, a saved class on
   disk (`crates/vclass-core` + `crates/vclass-server/src/store_api.rs`, ADR-017), crash-recovery autosave, the optional SymPy service (ADR-018), and the online
-  gateway with sharded rooms, quizzes, class messages/materials and private student submissions (ADR-050/051/052).
+  gateway with sharded rooms, quizzes, class messages/materials and private student submissions
+  (ADR-050/051/052), and the language/scale review that keeps the working stack and names SFU/TURN plus
+  persistent distributed stores as the missing scale tier (milestone 42).
 - **Optional AI sidecar** (`services/ai`, ADR-018/020): Python + SymPy for the mathematics the offline
   engine does not own (calculus, cubics, equation pairs) and a second opinion on speech the fast parser
   rejected. The Rust server starts it when Python and SymPy exist, proxies `/api/ai/*` for a loopback peer
@@ -38,7 +40,9 @@ sees in sync.
   and quiz API** (`services/gateway`, stdlib only), and Python owns the optional SymPy sidecar. C++ is the
   browser's native WebRTC/Opus engine; a custom WASM audio kernel was benchmarked and was slower than
   TypeScript, so no custom C++ hot path ships. The Node/Electron code was deleted in ADR-048. Do not "swap" a
-  working layer just to match a language label.
+  working layer just to match a language label. The 100+/100,000/1,000,000 target needs an SFU/TURN tier,
+  persistent stores and more gateway/Rust shards, not a rewrite; see
+  `docs/03-architecture/language-and-stack-matrix.md` §3–§4.
 - **Two-way media** (`engine/rtc.ts`, `TeacherCamera.tsx`, `StudentVideo.tsx`, relay `rtc` endpoint): the
   teacher's camera goes out, each student's camera and microphone come back, and the teacher can mute either
   student track (`control` messages). The teacher's voice still uses PCM; the student's voice uses WebRTC.

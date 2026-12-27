@@ -24,7 +24,7 @@ jurisdictions; B2B vs B2C first). Cost model accepted as a *model*, not a quote.
 
 | Work | Evidence |
 |---|---|
-| Monorepo scaffold (`apps/web`, `services/api`, `services/rt`, `services/ai`), CI, licence/SBOM gate | green CI on a trivial PR |
+| Monorepo scaffold (`apps/web`, `crates/vclass-server`, `crates/vclass-core`, `services/gateway`, `services/ai`), CI, licence/SBOM gate | green CI on a trivial PR |
 | `docker compose up` full local stack | works on a clean machine in ≤ 15 min |
 | Auth: register/login/MFA/refresh rotation/devices, Argon2id | auth test suite |
 | Org + classroom CRUD + membership + RBAC | API tests, permission matrix tests |
