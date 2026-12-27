@@ -23,6 +23,8 @@ export function Stage({ classroom, interactive, avatarSelected, onSelectObject, 
         interactive={interactive}
         lang={classroom.lang}
         onSelect={onSelectObject}
+        onMoveObject={(id, dx, dy) => classroom.moveObject(id, dx, dy)}
+        onResizeObject={(id, w, h) => classroom.resizeObject(id, w, h)}
       />
       <AvatarLayer
         avatar={avatar}

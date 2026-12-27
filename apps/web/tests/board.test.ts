@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from 'vitest';
-import { Board, visibleObjects } from '../src/engine/board';
+import { Board, boardDelta, visibleObjects } from '../src/engine/board';
 import { BOARD_HEIGHT } from '../src/engine/types';
 import { Classroom } from '../src/engine/classroom';
 
@@ -139,5 +139,69 @@ describe('painting only what the window can see (ADR-029)', () => {
     const before = longBoard(12).map((o) => o.id);
     expect(visibleObjects(longBoard(12), 5000).length).toBeLessThanOrEqual(before.length);
     expect(longBoard(12).map((o) => o.id)).toEqual(before);
+  });
+});
+
+describe('moving and resizing an object by hand (ADR-030)', () => {
+  test('a drag moves the object by the board-units delta and keeps it on the board', () => {
+    const c = new Classroom();
+    const obj = c.board.add({ type: 'text', text: 'x = 5' });
+    const before = { x: obj.geometry.x, y: obj.geometry.y };
+
+    expect(c.moveObject(obj.id, 100, 50)).toBe(true);
+    const moved = c.board.live()[0];
+    expect(moved.geometry.x).toBe(before.x + 100);
+    expect(moved.geometry.y).toBe(before.y + 50);
+
+    expect(c.moveObject(obj.id, -99999, -99999)).toBe(true);
+    const clamped = c.board.live()[0];
+    expect(clamped.geometry.x).toBe(0);
+    expect(clamped.geometry.y).toBe(0);
+  });
+
+  test('a zero drag is not a change, so it costs no undo step', () => {
+    const c = new Classroom();
+    const obj = c.board.add({ type: 'text', text: 'x = 5' });
+    const undoBefore = c.board.canUndo();
+    expect(c.moveObject(obj.id, 0, 0)).toBe(false);
+    expect(c.board.canUndo()).toBe(undoBefore);
+  });
+
+  test('a move can be undone, like every other board change', () => {
+    const c = new Classroom();
+    const obj = c.board.add({ type: 'text', text: 'x = 5' });
+    const startX = obj.geometry.x;
+    c.moveObject(obj.id, 80, 0);
+    expect(c.board.live()[0].geometry.x).toBe(startX + 80);
+    expect(c.board.undo()).toBe(true);
+    expect(c.board.live()[0].geometry.x).toBe(startX);
+  });
+
+  test('a resize grows from the top-left and refuses to shrink below a readable size', () => {
+    const c = new Classroom();
+    const obj = c.board.add({ type: 'text', text: 'x = 5' });
+    const corner = { x: obj.geometry.x, y: obj.geometry.y };
+    expect(c.resizeObject(obj.id, 420, 140)).toBe(true);
+    const bigger = c.board.live()[0];
+    expect(bigger.geometry).toMatchObject({ x: corner.x, y: corner.y, w: 420, h: 140 });
+
+    c.resizeObject(obj.id, 1, 1);
+    const tiny = c.board.live()[0];
+    expect(tiny.geometry.w).toBe(40);
+    expect(tiny.geometry.h).toBe(24);
+  });
+
+  test('screen pixels become board units, and a zero-size stage never divides by zero', () => {
+    expect(boardDelta(1280, 720, 100, 36)).toEqual({ dx: 100, dy: 36 });
+    expect(boardDelta(640, 360, 100, 36)).toEqual({ dx: 200, dy: 72 });
+    expect(boardDelta(0, 0, 100, 36)).toEqual({ dx: 100, dy: 36 });
+  });
+
+  test('a drag tells the class immediately: the revision moves', () => {
+    const c = new Classroom();
+    const obj = c.board.add({ type: 'text', text: 'x = 5' });
+    const before = c.getRevision();
+    c.moveObject(obj.id, 10, 0);
+    expect(c.getRevision()).toBeGreaterThan(before);
   });
 });

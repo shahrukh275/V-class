@@ -1,6 +1,7 @@
 import katex from 'katex';
+import { useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import 'katex/dist/katex.min.css';
-import { visibleObjects } from '../engine/board';
+import { boardDelta, visibleObjects } from '../engine/board';
 import { formatTick, ticks, type PlotSpec } from '../engine/math/plot';
 import type { BoardObject, Lang } from '../engine/types';
 import { BOARD_HEIGHT, BOARD_WIDTH } from '../engine/types';
@@ -16,6 +17,10 @@ interface Props {
   /** axis labels follow the language the teacher writes in */
   lang?: Lang;
   onSelect?: (id: string | null) => void;
+  /** a pointer drag on an object: dx/dy are already in board units */
+  onMoveObject?: (id: string, dx: number, dy: number) => void;
+  /** a corner drag on the selection: the new width and height, in board units */
+  onResizeObject?: (id: string, w: number, h: number) => void;
 }
 
 function renderLatex(latex: string, fontSize: number): string {
@@ -30,7 +35,37 @@ function renderLatex(latex: string, fontSize: number): string {
 }
 
 /** Board content only. The avatar is a separate layer (see AvatarLayer) so it can never touch content. */
-export function BoardLayer({ objects, scroll = 0, selected, interactive, theme = 'white', lang = 'bn', onSelect }: Props) {
+export function BoardLayer({ objects, scroll = 0, selected, interactive, theme = 'white', lang = 'bn', onSelect, onMoveObject, onResizeObject }: Props) {
+  /** Where the pointer started, in screen pixels, and what is being dragged. */
+  const drag = useRef<{ id: string; x: number; y: number; w: number; h: number; mode: 'move' | 'resize' } | null>(null);
+
+  const startDrag = (e: ReactPointerEvent, obj: BoardObject, mode: 'move' | 'resize') => {
+    if (!interactive) return;
+    e.stopPropagation();
+    drag.current = { id: obj.id, x: e.clientX, y: e.clientY, w: obj.geometry.w, h: obj.geometry.h, mode };
+  };
+
+  const onPointerMove = (e: ReactPointerEvent<SVGSVGElement>) => {
+    const session = drag.current;
+    if (!session) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    const { dx, dy } = boardDelta(box.width, box.height, e.clientX - session.x, e.clientY - session.y);
+    if (dx === 0 && dy === 0) return;
+    session.x = e.clientX;
+    session.y = e.clientY;
+    if (session.mode === 'move') {
+      onMoveObject?.(session.id, dx, dy);
+      return;
+    }
+    session.w += dx;
+    session.h += dy;
+    onResizeObject?.(session.id, session.w, session.h);
+  };
+
+  const endDrag = () => {
+    drag.current = null;
+  };
+
   const ink = theme === 'white' ? '#12263a' : '#f3f6f9';
   const grid = theme === 'white' ? 'rgba(18,38,58,0.07)' : 'rgba(243,246,249,0.10)';
   const surface = theme === 'white' ? '#fbfaf6' : '#12313a';
@@ -44,6 +79,10 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
       onPointerDown={(e) => {
         if (interactive && e.target === e.currentTarget) onSelect?.(null);
       }}
+      onPointerMove={onPointerMove}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+      onPointerLeave={endDrag}
     >
       <defs>
         <pattern id="board-grid" width="40" height="40" patternUnits="userSpaceOnUse">
@@ -64,8 +103,16 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
           <g
             key={obj.id}
             transform={rotation || scale !== 1 ? transform : undefined}
-            onPointerDown={interactive ? (e) => { e.stopPropagation(); onSelect?.(obj.id); } : undefined}
-            style={interactive ? { cursor: 'pointer' } : undefined}
+            onPointerDown={
+              interactive
+                ? (e) => {
+                    e.stopPropagation();
+                    onSelect?.(obj.id);
+                    startDrag(e, obj, 'move');
+                  }
+                : undefined
+            }
+            style={interactive ? { cursor: 'grab' } : undefined}
             className="board-object"
           >
             {obj.type === 'shape' && obj.shape && (
@@ -109,6 +156,16 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
 
             {isSelected && (
               <g className="selection">
+                <rect
+                  x={x + Math.max(w, 60) + 2}
+                  y={y + Math.max(h, 40) + 2}
+                  width={14}
+                  height={14}
+                  rx={3}
+                  fill="#1d7dfa"
+                  style={{ cursor: 'nwse-resize' }}
+                  onPointerDown={(e) => startDrag(e, obj, 'resize')}
+                />
                 <rect
                   x={x - 8}
                   y={y - 8}

@@ -25,6 +25,16 @@ const DEFAULT_STYLE: BoardStyle = {
 };
 
 /**
+ * Pointer movement in screen pixels, turned into board units. The board is drawn in a scaled viewBox,
+ * so a 100 px drag on a 640 px-wide stage is a 200-unit move on a 1280-unit board.
+ */
+export function boardDelta(rectWidth: number, rectHeight: number, clientDx: number, clientDy: number): { dx: number; dy: number } {
+  const scaleX = rectWidth > 0 ? BOARD_WIDTH / rectWidth : 1;
+  const scaleY = rectHeight > 0 ? BOARD_HEIGHT / rectHeight : 1;
+  return { dx: Math.round(clientDx * scaleX), dy: Math.round(clientDy * scaleY) };
+}
+
+/**
  * The objects a window can actually see. A full board scrolls, so painting the lines far above the
  * visible window costs frames on a weak machine and shows nothing (ADR-029). `margin` keeps objects
  * that are only just off-screen, so a line never pops in at its edge.
@@ -119,6 +129,15 @@ export class Board {
     return this.update(id, {
       geometry: { ...obj.geometry, x: clamp(obj.geometry.x + dx, 0, BOARD_WIDTH - obj.geometry.w), y: clamp(obj.geometry.y + dy, 0, BOARD_HEIGHT - obj.geometry.h) } as Geometry,
     });
+  }
+
+  /** Drag a corner or an edge: the object keeps its top-left and grows from there. */
+  resize(id: string, w: number, h: number): BoardObject | null {
+    const obj = this.live().find((o) => o.id === id);
+    if (!obj) return null;
+    const nextW = clamp(Math.round(w), 40, BOARD_WIDTH - obj.geometry.x);
+    const nextH = clamp(Math.round(h), 24, BOARD_HEIGHT - obj.geometry.y);
+    return this.update(id, { geometry: { ...obj.geometry, w: nextW, h: nextH } as Geometry });
   }
 
   eraseIds(ids: string[]): BoardObject[] {

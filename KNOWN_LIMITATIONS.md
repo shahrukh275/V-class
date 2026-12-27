@@ -20,8 +20,9 @@ Real limits of the code in this repository today, not roadmap wishes.
 6. **Mathematics** covers one unknown, linear/quadratic (cubic through the optional service), factoring,
    statistics and exact polynomial plots. No trigonometry, vectors, matrices, probability, geometric
    construction or numerical methods.
-7. **Board editing** has write, erase, label, undo/redo, plot and draw, but no select/move/resize/rotate,
-   no copy/paste, no colour or highlight tools.
+7. **Board editing** has write, erase, label, undo/redo, plot, draw, and now move/resize by dragging, but
+   still no rotation, multi-select, copy/paste, or colour and highlight tools. The resize handle is the
+   only visible affordance: there is no rotate handle and no menu for the same operations.
 8. **Deletions of custom commands do not replicate** between devices (no tombstones).
 
 ## Packaging and hardware

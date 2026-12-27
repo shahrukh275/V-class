@@ -481,6 +481,16 @@ now say plainly that it crashes on launch.
 Fixed in this release: the missing `readiness.mjs` in the asar, and a SQLite store that had never been
 packaged at all (wrong target path for a cargo workspace). Added: the run log and crash handlers.
 
+## Milestone 22: move and resize a board object by hand (2026-12-27)
+
+- **Drag to move, corner to resize** (ADR-030). Selection was decoration until now; a teacher who placed
+  something slightly wrong had to erase and dictate it again. The drag session lives in a ref, screen
+  pixels are converted to board units by `boardDelta()`, and every drag is exactly one undo step.
+- A zero drag is not a change; a move cannot leave the board; a resize cannot go below 40×24.
+- The teacher view now follows `classroom.subscribe()`, so a drag repaints immediately instead of waiting
+  for the next command.
+- Tests: web **404/25 files** (board editing 6 new), tsc and build clean; desktop 82.
+
 ## Next task
 
 Milestone 18 — the virtual teacher speaks. Every classroom behaviour exists except the voice: the figure

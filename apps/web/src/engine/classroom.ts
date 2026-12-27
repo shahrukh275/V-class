@@ -107,6 +107,21 @@ export class Classroom {
     return `বোর্ড পূর্ণ (${this.board.limit} objects) · board full: ${this.board.limit} objects on this machine`;
   }
 
+  /** Move one object by a pointer drag. Returns false when nothing moved. */
+  moveObject(id: string, dx: number, dy: number): boolean {
+    if (dx === 0 && dy === 0) return false;
+    const moved = this.board.moveBy(id, dx, dy);
+    if (moved) this.emit();
+    return Boolean(moved);
+  }
+
+  /** Resize one object from a corner drag. Returns false when nothing changed. */
+  resizeObject(id: string, w: number, h: number): boolean {
+    const resized = this.board.resize(id, w, h);
+    if (resized) this.emit();
+    return Boolean(resized);
+  }
+
   subscribe(fn: () => void): () => void {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);

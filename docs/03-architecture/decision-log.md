@@ -481,3 +481,22 @@ cull is the change that cannot be wrong: same content, fewer nodes.
 
 **Still open.** `Board.live()` and the activity log still walk every object per call, and no frame time
 has been measured. Both are in `KNOWN_LIMITATIONS.md`.
+
+## ADR-030 — Move and resize an object with the pointer
+
+**Context.** A teacher who placed a diagram slightly wrong could only erase it and say it again.
+Selection existed (the dashed outline and its handles) but was decoration: nothing was draggable.
+
+**Decision.** `BoardLayer` keeps a drag session in a ref — id, the pointer's last screen position, the
+object's size at grab time, and whether it is a move or a resize. Each pointer move converts the screen
+delta into board units with `boardDelta()` (the SVG is a scaled viewBox, so 100 px on a 640 px stage is
+200 board units) and calls `classroom.moveObject` / `classroom.resizeObject`, which delegate to
+`Board.moveBy` / `Board.resize`. Both go through `Board.update`, so every drag is one undo step and the
+existing history rules apply unchanged.
+
+**Rules encoded.** A zero-length drag is not a change and costs no undo step. A move is clamped so the
+object can never leave the board. A resize grows from the top-left and refuses to go below 40×24, the
+size at which text stops being readable.
+
+**Not done.** Rotation, multi-select, copy/paste and colour still need a UI, and nothing here has been
+measured on a weak machine with a large board.

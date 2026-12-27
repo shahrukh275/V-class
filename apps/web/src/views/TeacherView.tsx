@@ -116,7 +116,9 @@ export function TeacherView() {
     };
   }, [classroom]);
 
-  const revision = classroom.getRevision();
+  // a drag changes the board without a command, so the view follows the classroom's own revision
+  const [revision, setRevision] = useState(() => classroom.getRevision());
+  useEffect(() => classroom.subscribe(() => setRevision(classroom.getRevision())), [classroom]);
 
   // publish the authoritative snapshot to any open student window (debounced)
   useEffect(() => {

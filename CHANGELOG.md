@@ -15,6 +15,9 @@
   whose resources are incomplete.
 
 ### Added
+- **Move and resize a board object with the pointer.** Drag an object to move it, drag the blue corner
+  handle to resize it; each drag is one undo step, a move cannot leave the board and a resize cannot go
+  below 40×24.
 - **Lesson library.** Save a class under the teacher's own name (Bengali or English), see every saved
   lesson with its time, search the list, open it, or delete it.
 - **The board paints only the visible window** (ADR-029): a long board no longer renders the lines
