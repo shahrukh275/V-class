@@ -91,8 +91,11 @@ Evidence: `docs/06-delivery/mvp-verification.md`, `apps/web/README.md`.
 
 ## Last verified commit
 
-`02c203f` — milestone 4 merged to `main`.
-Milestone 5 is the commit carrying this file; its SHA is recorded in the following status update.
+`91a5658` — milestone 9 (lesson replay) merged to `main`, 232 tests passing, typecheck and production
+build clean, replay scrubbed and returned to live in a browser window.
+
+Milestones 5-8 sit at `9eacd5a`, `09547f4`, and (after the relay) `84668cf` / `929a1c3`; the tape commit
+was rebased onto the upstream docs (`Vclass.md`, `Languages.md`, `Instructions.md`) before this push.
 
 ## Desktop launcher (milestone 6)
 
