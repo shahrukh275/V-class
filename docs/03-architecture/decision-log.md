@@ -1,0 +1,136 @@
+# Decision Log (ADRs)
+
+| Field | Value |
+|---|---|
+| Date | 2026-12-26 |
+| Format | Context → Decision → Consequences → Rejected alternatives |
+| Rule | A decision that is not here can be re-litigated by anyone at any time. That is expensive. Write it down. |
+
+---
+
+## ADR-001 — Modular monolith, not microservices
+
+**Context.** The brief suggests ~14 services. The team is small; there are no measured bottlenecks.
+**Decision.** Ship `api` (Go, modular monolith) + `rt` + `ai` + `media` + `web`.
+**Consequences.** One deploy for business logic; failures are traceable; the split later is mechanical
+because module boundaries are interface-based and tables are owned per module.
+**Rejected.** 14 microservices (deploy/trace cost, distributed transactions for board writes);
+single binary including Python (blocks GPU scheduling and adds 2 GB to every API container).
+
+## ADR-002 — Stylized 3D avatar now, photoreal later (Tier B first)
+
+**Context.** Photoreal personalized avatars need per-stream GPU and licence-clear weights; most popular
+open pipelines depend on non-commercial face models (see licensing matrix).
+**Decision.** MVP ships a stylized 3D avatar (Blender → glTF/VRM → Three.js) with full behaviour:
+walk, point, write, erase, gaze, lip-sync. Tier C (neural head) and Tier D (MetaHuman Pixel Streaming)
+are gated SKUs.
+**Consequences.** Zero server GPU for avatar rendering; legally clean; every teaching behaviour is
+demonstrable. Photoreal realism is a paid upgrade, not a launch blocker.
+**Rejected.** Photoreal-first (cost + licence risk kills the schedule); 2D sprite avatar (cannot walk,
+point, or write convincingly, and looks unserious for a paid product).
+
+## ADR-003 — Two transports: LiveKit for media, WebSocket for board
+
+**Context.** Board updates need ordered, reliable, persistable, replayable delivery. Media needs an SFU
+with congestion control and simulcast.
+**Decision.** LiveKit carries audio/video. `rt` (Go WebSocket) carries board/avatar/presence events with
+`seq`, idempotency, and replay.
+**Consequences.** Each transport does what it is good at. Cost: two connection paths to monitor — worth it.
+**Rejected.** WebRTC data channels for the board (unordered/unreliable semantics, no server-side replay);
+one giant WS for media (defeats SFU; every student stream from one process).
+
+## ADR-004 — Board is an object model with a single writer
+
+**Context.** "Erase ABC only", "move this diagram", undo/redo, and student sync all require identity and
+order, not a shared pixel canvas.
+**Decision.** Objects with stable IDs (`WB-######`), an append-only event log with DB-assigned `seq`,
+periodic snapshots, and exactly one writer per session enforced by a lease.
+**Consequences.** Selective operations and audit become possible; reconnect is trivial; no split-brain.
+**Rejected.** CRDT/OT shared canvas (unnecessary complexity for one authoritative writer; harder to audit);
+pixel-diff sync (no selective erase, no history, huge bandwidth).
+
+## ADR-005 — Maths truth from SymPy, never from the LLM
+
+**Context.** Bengali maths teaching requires correctness; LLMs produce plausible wrong algebra.
+**Decision.** All symbolic work goes through SymPy behind an allow-listed adapter with per-request timeout.
+Demonstration steps are validated for equivalence; invalid steps abort the demo. The LLM may narrate,
+never compute or mutate.
+**Consequences.** Correctness is testable; failures are explicit rather than silent.
+**Rejected.** LLM-with-calculator-prompt (unverifiable, unbounded); a hosted CAS (paid API dependency,
+data residency problem).
+
+## ADR-006 — Commands are registry data; the LLM never executes
+
+**Context.** Voice commands must be safe, auditable, and extendable per subject.
+**Decision.** Versioned registry entries (aliases, slots, validation, engine, permission, confirmation).
+Deterministic matching first; embedding/LLM only for intent *classification* with confidence gates.
+`ai` only *proposes*; `api` commits.
+**Consequences.** New subject = new pack. No path exists from model output to a board write without
+validation.
+**Rejected.** Free-form LLM → function-calling to arbitrary code (unbounded blast radius);
+hard-coded `if/else` per phrase (unmaintainable in two languages).
+
+## ADR-007 — Teacher authority = four independent gates
+
+**Context.** Voice identification alone is spoofable; students share devices and rooms.
+**Decision.** (1) authenticated session, (2) authorised device, (3) per-session control token,
+(4) speaker verification. Plus a transport-level rule: student tracks are never subscribed by the AI service.
+**Consequences.** "Student speech writes on the board" is impossible by construction, not by classification.
+**Rejected.** Voiceprint as the primary gate (spoofable, fails for a hoarse teacher); diarization-only
+approach (probabilistic).
+
+## ADR-008 — Valkey instead of Redis
+
+**Decision.** Valkey (BSD-3) for cache, rate limits, and leases.
+**Consequences.** Same protocol, no licence-lineage questions, drop-in for tooling.
+**Rejected.** Redis 8 (AGPL — acceptable, but no reason to take the question); Dragonfly (licence changed
+mid-flight historically; avoid churn on a foundational store).
+
+## ADR-009 — One writing region per session; no active-active board
+
+**Context.** Multi-region is required eventually; distributed write conflict resolution for a live board
+is a research problem.
+**Decision.** A session is pinned to a home region; writes happen there. Other regions are read-only for
+that session. Media can be regional per participant (SFU-to-SFU forwarding) later.
+**Consequences.** Correctness guaranteed; failover is a session restart, not a merge.
+**Rejected.** Active-active writes with CRDT merge (visual artifacts during a lesson are unacceptable and
+explaining them to a teacher mid-class is worse).
+
+## ADR-010 — Docker Compose until S3; no Kubernetes at launch
+
+**Decision.** Compose for dev, pilot, and the first production node. Kubernetes only when multi-region +
+per-tenant isolation justify it.
+**Consequences.** One engineer can operate it. Cost stays near zero at low volume.
+**Rejected.** K8s from day one (operational tax, control-plane cost, no benefit at 100 users).
+
+## ADR-011 — Bengali TTS: IndicF5; explicit rejection of NC-licensed voices
+
+**Decision.** `ai4bharat/IndicF5` (MIT) for Bengali; English via Kokoro/Piper.
+**Consequences.** Commercial use is safe. GPU needed for live synthesis → sentence-level streaming and cache.
+**Rejected.** `facebook/mms-tts-ben` (CC-BY-NC-4.0 — commercial use prohibited); `coqui/XTTS-v2`
+(CPML non-commercial terms). Both rejected on licence, not quality.
+
+## ADR-012 — PostgreSQL is the only system of record
+
+**Decision.** Users, classrooms, board, events, consents, audit, billing all in PostgreSQL. JSONB for
+flexible payloads; pgvector for embeddings; full-text search for MVP search.
+**Consequences.** One backup/restore path, one consistency model, RLS for tenancy.
+**Rejected.** MongoDB (second consistency model, no benefit); OpenSearch now (extra cluster for a feature
+nobody has asked for); ClickHouse now (no analytics volume yet).
+
+## ADR-013 — Recordings private by default, retention bounded
+
+**Decision.** No public links; signed short-lived URLs; default retention 30 days (org-configurable up to
+policy maximum); deletion is a first-class API with a proof report.
+**Consequences.** Storage cost is bounded; minors' data exposure is minimised; a compliance question has a
+pre-existing answer.
+**Rejected.** Public share links (leak risk); unlimited retention (cost + legal exposure).
+
+## ADR-014 — Bengali-first internationalisation from the first commit
+
+**Decision.** No user-facing string literals. Message catalogues `bn` + `en` with typed keys; layout tested
+for Bengali shaping (conjuncts, `।`, line height), not just translated at the end.
+**Consequences.** Retrofitting i18n later is a month of work we will not do twice. Design must accommodate
+longer Bengali strings from day one.
+**Rejected.** English-first with a later translation pass (typography bugs and text overflow shipped as
+"design").

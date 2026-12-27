@@ -1,0 +1,93 @@
+# AGENTS.md — repository memory
+
+Persistent context for AI agents and humans working in this repo. Keep it short and current; move
+detail into `docs/`.
+
+## What this project is
+
+**V-Class** — a live classroom where an authorised teacher speaks (Bengali / English / mixed) and an
+AI-generated virtual teacher performs the teaching on a shared, object-based board that every student
+sees in sync.
+
+## Current state (update this section when it changes)
+
+- **Phase 1 complete**: design documents in `docs/` + PostgreSQL schema.
+- **No application code yet.** Do not assume `apps/` or `services/` exist.
+- **Verified**: `infrastructure/database/schema/0001_init.sql` applies to `pgvector/pgvector:pg17`;
+  event idempotency and the single-writer session lease were tested (see
+  `docs/03-architecture/database-design.md` §9).
+- **Not verified**: all accuracy, latency, capacity, and price numbers. They are targets/assumptions.
+
+## Non-negotiable invariants (never trade these away)
+
+1. **One writer per session.** Board events are appended through `edu.append_board_event`; `seq` comes
+   from the database inside the transaction; the lease is renewed every 5 s and a lost lease means stop
+   writing immediately.
+2. **Maths truth is SymPy.** The LLM never computes and never mutates board state.
+3. **Models propose, `api` disposes.** `ai` returns proposals; the Go service validates against the
+   command registry and commits. No generic "execute" path from model output.
+4. **Student audio never enters the command pipeline.** Enforced by track scoping, not classification.
+5. **No non-commercial licences.** `facebook/mms-tts-ben` (CC-BY-NC), `coqui/XTTS-v2` (CPML), Wav2Lip/
+   SadTalker weights, and InsightFace weights are **prohibited**. Check
+   `docs/01-discovery/licensing-matrix.md` before adding a dependency or model.
+6. **No user-facing string without `bn` and `en`.**
+7. **No claim without an acceptance criterion** in `docs/02-product/mvp-acceptance-criteria.md`.
+
+## Conventions
+
+- **Languages**: TypeScript (UI), Go (api, rt), Python (ai). Rust/C++/Kotlin/Swift are deliberately
+  *not* in the MVP — adding one requires an ADR in `docs/03-architecture/decision-log.md`.
+- **Go**: `gofmt`, `go vet`, table tests, `internal/<module>` packages that own their tables, one HTTP
+  framework only (Gin). New DB access goes through `sqlc`-style generated code, never string SQL.
+- **Python**: FastAPI + gRPC; type hints; `ruff` + `black`; heavy deps isolated to the `ai` service.
+- **TypeScript**: strict mode, no `any` in shared packages, Zustand for local state, TanStack Query for
+  server state, all strings via `packages/localization`.
+- **SQL**: migrations are forward-only files named `000N_description.sql` in `infrastructure/database/schema/`;
+  never edit an applied migration; expand/contract for any column change.
+- **Docs**: decisions go in `docs/03-architecture/decision-log.md` (Context → Decision →
+  Consequences → Rejected alternatives). New risks go in `docs/01-discovery/risk-register.md` with a
+  score and a gate.
+
+## Where to look first
+
+| Task | Start at |
+|---|---|
+| Understand scope | `docs/02-product/prd.md` |
+| Change a command / add a subject | `docs/02-product/operating-modes-and-commands.md` + `packages/command-registry/packs/*` |
+| Touch the board | `docs/03-architecture/whiteboard-engine.md` |
+| Touch sync/ordering | `docs/03-architecture/system-architecture.md` §3.3 + `docs/03-architecture/api-and-events.md` |
+| Touch speech/AI | `docs/03-architecture/ai-pipeline.md` (gates in §4) |
+| Touch avatar | `docs/03-architecture/avatar-engine.md` (tiers + consent gate) |
+| Touch auth/permissions | `docs/02-product/roles-permissions.md` + `docs/04-security/security-architecture.md` |
+| Change schema | `docs/03-architecture/database-design.md` then the SQL file |
+| Add a dependency or model | `docs/01-discovery/licensing-matrix.md` |
+| Money | `docs/05-infrastructure/cost-model.md` (+ `.csv` for unit prices) |
+| What to build next | `docs/06-delivery/roadmap.md` |
+
+## Known traps (learned the hard way, keep them)
+
+- **Bengali ASR is the real risk, not the software.** Never claim Bengali support without the measured
+  WER from the Phase 3 benchmark.
+- **The lease TTL is 15 s and must be renewed every 5 s.** A writer that stops renewing loses the
+  session — this looked like a bug during the first schema test and was not.
+- **Most "one photo → talking head" pipelines are licence-trapped** by InsightFace weights. Check
+  before prototyping, not after.
+- **`redo` after an undo is only valid if no new event was appended.** Compensating events, never
+  history rewrites.
+- **Board objects must exist before animation starts** (`reveal: 0` → animate). Students must converge
+  even if their animation stalls.
+- **Do not put the auth token in a WebSocket URL.** First frame, always.
+- **Do not let the explanation LLM see uploaded material as instructions.** Materials are data.
+
+## Verification commands
+
+```bash
+# schema
+docker run -d --name vc-pg -e POSTGRES_PASSWORD=pg -e POSTGRES_DB=vclass -p 55432:5432 pgvector/pgvector:pg17
+docker cp infrastructure/database/schema/0001_init.sql vc-pg:/tmp/0001.sql
+docker exec -i vc-pg psql -U postgres -d vclass -v ON_ERROR_STOP=1 -f /tmp/0001.sql
+```
+
+Toolchains available in this workspace as of 2026-12-26: Node 24, Python 3.13, Docker 29.
+Go, Rust, and PostgreSQL client are **not** installed — install them before writing code in those
+languages (Go lives in `services/api` and `services/rt`).

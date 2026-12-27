@@ -1,0 +1,28 @@
+component,option,unit,unit_price,currency,basis,source,verified_on,confidence,notes
+web+api host,DigitalOcean Basic 4GiB/2vCPU,month,24,USD,list price,digitalocean.com/pricing/droplets,2026-12-26,verified,"$0.03571/h; 4000 GiB transfer included"
+web+api host,DigitalOcean Basic 8GiB/4vCPU,month,48,USD,list price,digitalocean.com/pricing/droplets,2026-12-26,verified,1600 GiB transfer included
+web+api host,DigitalOcean Basic 16GiB/8vCPU,month,96,USD,list price,digitalocean.com/pricing/droplets,2026-12-26,verified,
+web+api host,Hetzner Cloud (small SKU),month,6,EUR,page snapshot,v-class page scrape,2026-12-26,verify,"exact SKU mapping to confirm in console"
+web+api host,Hetzner Cloud (mid SKU),month,37,EUR,page snapshot,v-class page scrape,2026-12-26,verify,
+web+api host,Hetzner Cloud (large SKU),month,85,EUR,page snapshot,v-class page scrape,2026-12-26,verify,
+media SFU,LiveKit self-hosted on commodity VPS,month,48,USD,derived,DO 8GiB droplet,2026-12-26,derived,"SFU cost is CPU+egress, not licence"
+media SFU,LiveKit Cloud Ship plan (entry),month,50,USD,list price,livekit.io/pricing,2026-12-26,verified,"managed alternative; usage-based above allotment"
+media SFU,LiveKit Cloud Scale plan (entry),month,500,USD,list price,livekit.io/pricing,2026-12-26,verified,
+GPU server,dedicated RTX-class 16-24GB (self-hosted),month,200,EUR,market range,provider quotes,2026-12-26,verify,"150-250 typical; benchmark before commit"
+GPU server,on-demand cloud GPU (L4/A4000 class),hour,0.45,USD,market range,provider quotes,2026-12-26,verify,"0.30-0.60; spot can be lower"
+egress,Hetzner overage,TB,1.19,EUR,published rate,hetzner.com,2026-12-26,verify,"included allowance 20TB/server typical"
+egress,AWS S3/CloudFront style,TB,92,USD,derived from $0.09/GB,"aws pricing (0.09/GB x 1024)",2026-12-26,verify,"varies by service and region"
+egress,Cloudflare R2,TB,0,USD,vendor claim,cloudflare.com/r2/pricing,2026-12-26,unverified,"zero egress claim; confirm contract terms"
+object storage,SeaweedFS on local disk,GB-month,0.03,EUR,derived from VPS disk,hetzner volume pricing,2026-12-26,derived,
+object storage,Cloudflare R2,GB-month,0.015,USD,list price,cloudflare.com/r2/pricing,2026-12-26,verify,
+managed database,DigitalOcean Managed PostgreSQL (2GB/1vCPU),month,30,USD,list price,digitalocean.com/pricing/managed-databases,2026-12-26,verify,use self-hosted at S1
+managed database,DigitalOcean Managed PostgreSQL (8GB/2vCPU),month,120,USD,list price,digitalocean.com/pricing/managed-databases,2026-12-26,verify,
+domain,.app or .com,month,2,USD,market,registrars,2026-12-26,verify,~$12-30/year
+TLS,certificate,month,0,USD,Let's Encrypt,Caddy ACME,2026-12-26,verified,
+email,transactional relay,1000 emails,0.4,USD,market,provider pricing,2026-12-26,verify,varies widely
+monitoring,"Prometheus+Grafana+Loki self-hosted",month,12,USD,derived,one small VPS,2026-12-26,derived,
+error tracking,GlitchTip self-hosted,month,6,USD,derived,one small VPS,2026-12-26,derived,
+CI,GitHub Actions (public repo minutes),month,0,USD,hosted free tier,github.com/pricing,2026-12-26,verify,"private repo minutes are billed"
+model hosting,ASR/TTS model weights,month,0,USD,open licence,MIT/Apache models,2026-12-26,verified,"licence cost is zero; compute is the cost"
+people,support+ops engineer (part time),month,900,USD,assumption,market rate,2026-12-26,assumption,"not infrastructure; listed so total cost is honest"
+people,moderation+BK/constitution,turn,0,USD,n/a,n/a,2026-12-26,n/a,not quantified in this model
