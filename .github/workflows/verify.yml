@@ -8,6 +8,13 @@ on:
 permissions:
   contents: read
 
+# This repository uses SHA-256 objects (extensions.objectFormat=sha256), so every git command in the
+# job — including the one actions/checkout runs to initialise the workspace — must use the same format.
+env:
+  GIT_CONFIG_COUNT: '1'
+  GIT_CONFIG_KEY_0: init.defaultObjectFormat
+  GIT_CONFIG_VALUE_0: sha256
+
 jobs:
   web:
     name: web (types, tests, build)
