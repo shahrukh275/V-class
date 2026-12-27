@@ -6,13 +6,16 @@ Date: 2026-12-27. Environment: Chromium via the Agent Canvas browser, app served
 
 ## Automated
 
-Latest run (milestone 10):
+Latest run (milestone 11 — autosave, live student window, name-based erase):
 
 ```
 npx tsc --noEmit     # clean
-npx vitest run       # 241 passed (13 files)
-npx vite build       # 517.12 kB js (162.55 kB gzip) / 39.06 kB css, built in ~1.4 s
+npx vitest run       # 262 passed (14 files)
+npx vite build       # ~1.4 s
+cargo test --release # 15 passed (crates/vclass-core, the SQLite classroom store)
 ```
+
+Previous run (milestone 10): 241 passed (13 files).
 
 The first run of this log (milestone 2) had 73 tests in 5 files; the table at the end of this file lists
 what was added and verified since.
@@ -81,6 +84,45 @@ Defects these runs found and fixed, beyond the five at the top of this file:
 8. **An unreadable elimination step reached the board.** The first version of the pair solution wrote
    `(1)y·(−1) − (1)y·(1)` — correct algebra, useless to a class. Replaced with the cross-multiplication
    rule, the residual `−2x = −6`, and the determinants.
+
+## Milestone 11 — a class that survives a reload and reaches a student window
+
+Environment: `apps/desktop/server.mjs --root apps/web/dist --data /tmp/vc-D/classroom.sqlite`
+on `127.0.0.1:12001`, fresh Chromium profile, one teacher page and one student page
+(`?view=student`) in the same browser, both pointed at the launcher's SSE relay
+(`&relay=http://127.0.0.1:12001&room=live2`).
+
+| # | Step | Result |
+|---|---|---|
+| 1 | `solve` on `x^2 + 5x + 6 = 0` in the maths panel | 5 objects written; **within 3 s the autosave row held all 5 lines** (`revision 1`, snapshot 5 objects) |
+| 2 | Full page reload of the teacher page | Footer `5 objects … Previous class restored`; the board came back exactly |
+| 3 | `একটা ত্রিভুজ আঁকো ABC` then `ABC মুছে দাও` | 6 objects → 5; only the named figure disappeared |
+| 4 | `লিখছি।`, `3x + 4y = 12`, `5x - y = 3`, then `3x + 4y = 12 মুছে দাও` | 7 objects → 6, no confirmation round-trip; the other line stayed |
+| 5 | The student page after steps 3–4 | Same board: `5x − y = 3` present, the erased equation and the triangle gone, badge `AI-generated instructor`, hint `ক্লাস চলছে — Live` |
+| 6 | `এখন বাংলায় লেখো।`, `সমীকরণটি সমাধান করি` (narration), `x^2 - 9 = 0`, `উভয় পাশে ২ দিয়ে গুণ করো`, `Now write in English`, `y = 3x + 1` | Narration wrote nothing; the equation, the multiply command and the English line each landed; language ended as `en` |
+| 7 | Store read after step 6 | `revision 18`, snapshot 19 objects, `lang: "en"` — the autosave kept up with dictation, commands and language switches |
+
+Defects found and fixed by this run:
+
+9. **Maths-panel results never reached autosave or the students.** `writeOutcome` painted the board but
+   nothing notified subscribers, so a solved equation stayed invisible to the crash-recovery timer and to
+   the relay. It now emits through the same path as speech. Regression tests: the maths panel reaches
+   autosave and the class.
+10. **An empty board could replace a real saved class.** The autosave wrote whatever the board held, so a
+    reload that had not restored yet could overwrite the good snapshot with `objects: 0`. An empty board
+    is now never autosaved, and a failed restore is reported to the teacher instead of a silent blank
+    board.
+11. **A spaced equation never matched the board.** Dictated lines are stored compact (`3x+4y=12`) while
+    speech arrives spaced (`3x + 4y = 12`), so "…মুছে দাও" could not find its target. `findByLabel` now
+    compares a whitespace-free form as well, the erase intent takes the phrase spoken before the verb,
+    and the draw intent keeps the figure's own name (`ত্রিভুজ ABC`) so `ABC মুছে দাও` works. Vague
+    targets ("সব", "অংশটা", "the selected one") still ask instead of guessing.
+12. **A two-unknown equation was written with one letter renamed.** `y = 3x + 1` reached the board as
+    `y = 3y + 1`: each side of the equation picked its own unknown. The letter count is now decided from
+    the whole equation, so a two-letter equation is rendered as text instead of being silently folded
+    into a single-variable polynomial.
+13. **Store responses could come from the browser cache.** Session reads and writes now pass
+    `cache: 'no-store'`, so a stale `404` (or a stale board) can never be handed to a restarted class.
 
 ## Not verified — do not assume
 

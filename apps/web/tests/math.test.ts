@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { runMath } from '../src/engine/math';
-import { parseExpression } from '../src/engine/math/parser';
+import { parseEquationWithVar, parseExpression } from '../src/engine/math/parser';
 import { polyToLatex } from '../src/engine/math/poly';
 
 describe('math engine (exact rationals, no floating point)', () => {
@@ -138,5 +138,16 @@ describe('the engine carries the teacher\'s own variable', () => {
     const r = runMath('solve', '2x + 3y = 6');
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error).toContain('one variable at a time');
+  });
+});
+
+describe('an equation is read as one unknown, not two', () => {
+  it('refuses to fold y = 3x + 1 into a single-letter polynomial', () => {
+    expect(() => parseEquationWithVar('y = 3x + 1')).toThrow(/one variable/);
+  });
+
+  it('still reads an equation that uses the same letter on both sides', () => {
+    expect(parseEquationWithVar('2y + 4 = 8').v).toBe('y');
+    expect(parseEquationWithVar('x^2 + 5x + 6 = 0').v).toBe('x');
   });
 });

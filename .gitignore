@@ -7,3 +7,9 @@ coverage/
 .env
 .env.*
 !.env.example
+
+# rust core build output
+target/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm

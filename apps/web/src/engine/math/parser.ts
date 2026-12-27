@@ -193,11 +193,14 @@ export function parseEquationWithVar(src: string): { lhs: Poly; rhs: Poly; v: st
   if (parts.length !== 2) throw new MathError('an equation needs exactly one "="');
   const [l, r] = parts;
   if (!l.trim() || !r.trim()) throw new MathError('both sides of the equation are required');
+  // both sides must be read as the same unknown; "y = 3x + 1" silently became "y = 3y + 1" when each
+  // side picked its own letter, so the letter count is decided from the whole equation first
+  const letters = new Set((normalizeMathInput(src).match(/[a-zA-Z]/g) ?? []).map((c) => c.toLowerCase()));
+  if (letters.size > 1) throw new MathError(`one variable at a time (found ${[...letters].join(', ')})`);
+  const v = [...letters][0] ?? 'x';
   const left = parseExpressionWithVar(l);
   const right = parseExpressionWithVar(r);
-  const letters = new Set([...(left.v === 'x' ? [] : [left.v]), ...(right.v === 'x' ? [] : [right.v])]);
-  if (letters.size > 1) throw new MathError(`one variable at a time (found ${[...letters].join(', ')})`);
-  return { lhs: left.poly, rhs: right.poly, v: [...letters][0] ?? 'x' };
+  return { lhs: left.poly, rhs: right.poly, v };
 }
 
 export function parseEquation(src: string): { lhs: Poly; rhs: Poly } {

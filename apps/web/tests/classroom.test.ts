@@ -513,3 +513,137 @@ describe('simultaneous equations said out loud', () => {
     expect(c.board.live().at(-1)?.latex).toContain('y = 6');
   });
 });
+
+describe('maths panel reaches autosave and the class', () => {
+  it('notifies subscribers when the panel solves an equation', () => {
+    const c = new Classroom();
+    let notifications = 0;
+    c.subscribe(() => {
+      notifications += 1;
+    });
+    const before = c.getRevision();
+
+    const result = c.runMathAction('solve', 'x^2 + 5x + 6 = 0');
+
+    expect(result.ok).toBe(true);
+    expect(c.getRevision()).toBeGreaterThan(before);
+    expect(notifications).toBeGreaterThan(0);
+  });
+
+  it('puts the solved lines into the snapshot that gets saved', () => {
+    const c = new Classroom();
+    c.runMathAction('solve', '2x + 3 = 7');
+
+    const saved = c.snapshot();
+    expect(saved.objects.length).toBeGreaterThan(1);
+    expect(saved.objects.at(-1)?.latex).toContain('x = 2');
+  });
+
+  it('stays quiet when the board already shows the answer', () => {
+    const c = new Classroom();
+    c.runMathAction('solve', '2x + 3 = 7');
+    const settled = c.getRevision();
+    let notifications = 0;
+    c.subscribe(() => {
+      notifications += 1;
+    });
+
+    const again = c.runMathAction('solve', '2x + 3 = 7');
+
+    expect(again.ok).toBe(true);
+    expect(notifications).toBe(0);
+    expect(c.getRevision()).toBe(settled);
+  });
+});
+
+describe('a saved class reopens with its content', () => {
+  it('round-trips a solved board through the snapshot', () => {
+    const teacher = new Classroom();
+    teacher.runMathAction('solve', 'x^2 + 5x + 6 = 0');
+    teacher.moveAvatar('board');
+    const saved = JSON.parse(JSON.stringify(teacher.snapshot()));
+
+    const reopened = new Classroom();
+    let notified = 0;
+    reopened.subscribe(() => {
+      notified += 1;
+    });
+    reopened.load(saved);
+
+    expect(reopened.board.live()).toHaveLength(teacher.board.live().length);
+    expect(reopened.board.live().at(-1)?.latex).toBe(teacher.board.live().at(-1)?.latex);
+    expect(reopened.avatarView().facing).toBe('board');
+    expect(notified).toBeGreaterThan(0);
+  });
+});
+
+describe('erasing by the name the teacher spoke', () => {
+  it('erases the line they named and keeps the rest', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    c.say('x + y = 7');
+    c.say('3x + 4y = 12');
+    expect(c.board.live()).toHaveLength(2);
+
+    const { results } = c.say('3x + 4y = 12 মুছে দাও');
+
+    expect(results[0].ok).toBe(true);
+    expect(c.board.live()).toHaveLength(1);
+    expect(c.board.live()[0].text).toContain('x + y = 7');
+  });
+
+  it('erases a named diagram label', () => {
+    const c = new Classroom();
+    c.say('একটা ত্রিভুজ আঁকো ABC');
+    const before = c.board.live().length;
+    expect(before).toBeGreaterThan(0);
+
+    const { results } = c.say('ABC মুছে দাও');
+
+    expect(results[0].ok).toBe(true);
+    expect(c.board.live()).toHaveLength(before - 1);
+  });
+
+  it('asks instead of guessing when the target is vague', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    c.say('x + y = 7');
+
+    const { results } = c.say('সব মুছে দাও');
+
+    expect(results[0].needsConfirmation).toBe(true);
+    expect(c.board.live()).toHaveLength(1);
+  });
+
+  it('reports a target that is not on the board without removing anything', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    c.say('x + y = 7');
+
+    const { results } = c.say('zzz + 1 = 0 মুছে দাও');
+
+    expect(results[0].ok).toBe(false);
+    expect(c.board.live()).toHaveLength(1);
+  });
+});
+
+describe('dictating a line with two unknowns', () => {
+  it('writes both letters instead of renaming one of them', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    c.say('y = 3x + 1');
+
+    const line = c.board.live().at(-1);
+    expect(line?.text).toBe('y = 3x + 1');
+    expect(line?.latex).toContain('x');
+    expect(line?.latex).toContain('y');
+  });
+
+  it('keeps a single-unknown equation in that unknown', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    c.say('2y + 4 = 8');
+
+    expect(c.board.live().at(-1)?.latex).toBe('2y + 4 = 8');
+  });
+});

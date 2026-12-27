@@ -17,16 +17,19 @@ sees in sync.
   `apps/desktop`. No backend, no accounts, no self-hosted ASR, no TTS.
 - **Milestones delivered** (details and evidence in `PROJECT_STATUS.md`): classroom + speech control,
   sharing (link, QR, password, expiry), spoken mathematics, any single unknown, offline launcher, LAN
-  relay, drawing and pointing, lesson replay, simultaneous equations in two unknowns.
-- **Verified**: 241 unit tests in 13 files; teacher→student sessions in two live windows; save → reload
-  → restore; spoken Bengali dictation; a spoken equation pair solved and mirrored; password share
-  gating; LAN relay against a second host; replay scrubbed and returned to live. Evidence, and the
-  defects each run found: `docs/06-delivery/mvp-verification.md`.
+  relay, drawing and pointing, lesson replay, simultaneous equations in two unknowns, a saved class on
+  disk (`crates/vclass-core` + `apps/desktop/store-api.mjs`, ADR-017), and crash-recovery autosave.
+- **Verified**: 262 unit tests in 14 files, plus 15 Rust tests (`cargo test --release`); teacher→student
+  sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
+  board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
+  narration writing nothing while dictation writes; Bengali → English switch inside one lesson. Evidence,
+  and the defects each run found: `docs/06-delivery/mvp-verification.md`.
 - **Verified (schema)**: `infrastructure/database/schema/0001_init.sql` applies to
   `pgvector/pgvector:pg17`; event idempotency and the single-writer session lease were tested (see
   `docs/03-architecture/database-design.md` §9).
 - **Not verified**: all accuracy, latency, capacity, and price numbers. They are targets/assumptions.
-- **Honest gaps in `apps/web`**: teacher authority is a UI boundary (no auth), the microphone uses the
+- **Honest gaps in `apps/web`**: classes reach a second device only through the LAN relay (same-browser
+  windows also share a `BroadcastChannel`), teacher authority is a UI boundary (no auth), the microphone uses the
   browser Speech API (not self-hosted), the avatar neither speaks nor lip-syncs, students on the same
   machine sync through `BroadcastChannel` (elsewhere only through the LAN relay), the maths engine stops
   at polynomials, linear/quadratic equations and pairs of linear equations in two unknowns, and there
@@ -38,7 +41,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 241 tests: engine, intent, maths (incl. two-unknown pairs), board, replay, share, relay, launcher
+npm test         # vitest — 262 tests: engine, intent, maths (incl. two-unknown pairs), board, replay, share, relay, launcher, session store
 npm run build    # production build + sw.js/manifest offline shell
 ```
 
@@ -81,8 +84,9 @@ npm run build    # production build + sw.js/manifest offline shell
 
 ## Conventions
 
-- **Languages**: TypeScript (UI), Go (api, rt), Python (ai). Rust/C++/Kotlin/Swift are deliberately
-  *not* in the MVP — adding one requires an ADR in `docs/03-architecture/decision-log.md`.
+- **Languages**: TypeScript (UI), Go (api, rt), Python (ai), Rust (the classroom store,
+  `crates/vclass-core`, ADR-017). C++/Kotlin/Swift are deliberately *not* in the MVP — adding one
+  requires an ADR in `docs/03-architecture/decision-log.md`.
 - **Go**: `gofmt`, `go vet`, table tests, `internal/<module>` packages that own their tables, one HTTP
   framework only (Gin). New DB access goes through `sqlc`-style generated code, never string SQL.
 - **Python**: FastAPI + gRPC; type hints; `ruff` + `black`; heavy deps isolated to the `ai` service.

@@ -36,7 +36,7 @@ function readBody(req, limit) {
   });
 }
 
-export function attachRelay({ token, maxBody = 2_000_000, maxRooms = 64, maxViewers = 40 } = {}) {
+export function attachRelay({ token, maxBody = 2_000_000, maxRooms = 64, maxViewers = 40, healthExtra } = {}) {
   if (!token) throw new Error('the relay needs a publish token');
   const rooms = new Map();
 
@@ -80,7 +80,17 @@ export function attachRelay({ token, maxBody = 2_000_000, maxRooms = 64, maxView
     }
 
     if (url.pathname === '/api/health') {
-      json(res, 200, { ok: true, rooms: rooms.size, viewers: [...rooms.values()].reduce((n, r) => n + r.viewers.size, 0) }, CORS);
+      json(
+        res,
+        200,
+        {
+          ok: true,
+          rooms: rooms.size,
+          viewers: [...rooms.values()].reduce((n, r) => n + r.viewers.size, 0),
+          ...(healthExtra ? healthExtra() : {}),
+        },
+        CORS,
+      );
       return true;
     }
 

@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Classroom } from '../engine/classroom';
 import { runMath } from '../engine/math';
 import type { ActionResult } from '../engine/types';
-import { listSessions, loadResume, loadSession, saveResume, saveSession } from '../persist';
+import { listSessions, loadResume, loadSession, saveResume, saveSession, storeKind, type StoreKind } from '../persist';
 import { createSyncChannel, type SyncChannel } from '../sync';
 import { createPublisher, readRelayConfig, type Publisher } from '../relay';
 import { useClassroom } from '../useClassroom';
@@ -38,6 +38,7 @@ export function TeacherView() {
   const [lastResult, setLastResult] = useState<{ text: string; ok: boolean; speech?: string } | null>(null);
   const [mathInput, setMathInput] = useState('');
   const [sessions, setSessions] = useState<{ id: string; title: string; updatedAt: number }[]>([]);
+  const [store, setStore] = useState<StoreKind | null>(null);
   const [listening, setListening] = useState(false);
   const [avatarSelected, setAvatarSelected] = useState(false);
   const [savingState, setSavingState] = useState<string>('');
@@ -84,27 +85,63 @@ export function TeacherView() {
     };
   }, [classroom]);
 
-  useEffect(() => {
+  const refreshSessions = useCallback(() => {
     void listSessions().then(setSessions);
-  }, [revision]);
+    void storeKind().then(setStore);
+  }, []);
+
+  useEffect(() => {
+    refreshSessions();
+  }, [refreshSessions]);
 
   // restore the class that was on the board before this reload
   const restored = useRef(false);
   useEffect(() => {
-    void loadResume().then((snapshot) => {
-      if (snapshot && !restored.current) classroom.load(snapshot);
-      restored.current = true;
-    });
+    let cancelled = false;
+    void loadResume()
+      .then((snapshot) => {
+        if (!snapshot || cancelled) return;
+        try {
+          classroom.load(snapshot);
+          setSavingState((state) => state || 'Previous class restored');
+        } catch {
+          // an unreadable draft must not block the lesson; start from a clean board
+          setSavingState('Saved class could not be restored');
+        }
+      })
+      .catch((e: Error) => {
+        if (cancelled) return;
+        // the board still works; the teacher just has to know autosave is not on
+        setSavingState(`Saved classes unavailable: ${e.message}`);
+      })
+      .finally(() => {
+        if (cancelled) return;
+        restored.current = true;
+        setSavingState((state) => state || 'Autosave on');
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [classroom]);
 
-  // crash recovery: write the board to IndexedDB shortly after every change
+  // crash recovery: the board is painted by many entry points (speech, maths panel, avatar drag),
+  // so flush a dirty flag on a steady timer instead of debouncing individual changes
+  const dirty = useRef(false);
   useEffect(() => {
-    if (!restored.current) return;
-    const timer = window.setTimeout(() => {
-      void saveResume(classroom.snapshot()).catch(() => {});
-    }, 900);
-    return () => window.clearTimeout(timer);
-  }, [revision, classroom]);
+    if (restored.current) dirty.current = true;
+  }, [revision]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (!restored.current || !dirty.current) return;
+      dirty.current = false;
+      const snapshot = classroom.snapshot();
+      // an empty board is never worth a recovery write, and it must never replace a real class
+      if (snapshot.objects.length === 0) return;
+      void saveResume(snapshot).catch((e: Error) => setSavingState(`Autosave failed: ${e.message}`));
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [classroom]);
 
   const report = (results: ActionResult[], speech?: string) => {
     const r = results[0];
@@ -166,15 +203,19 @@ export function TeacherView() {
 
   const save = async () => {
     const id = `session-${new Date().toISOString().slice(0, 19)}`;
-    await saveSession({
-      id,
-      title: `Class ${new Date().toLocaleString()}`,
-      updatedAt: Date.now(),
-      snapshot: classroom.snapshot(),
-      tape: tape.current.frames(),
-    });
-    setSavingState('Saved locally');
-    setSessions(await listSessions());
+    try {
+      await saveSession({
+        id,
+        title: `Class ${new Date().toLocaleString()}`,
+        updatedAt: Date.now(),
+        snapshot: classroom.snapshot(),
+        tape: tape.current.frames(),
+      });
+      setSavingState(store === 'sqlite' ? 'Saved to this computer' : 'Saved in this browser');
+      setSessions(await listSessions());
+    } catch (e) {
+      setSavingState(`Save failed: ${(e as Error).message}`);
+    }
   };
 
   const load = async (id: string) => {
@@ -336,6 +377,13 @@ export function TeacherView() {
 
           <div className="panel">
             <h3>Session</h3>
+            <small className="store-note">
+              {store === 'sqlite'
+                ? 'Classes are saved to this computer (SQLite) — they survive clearing the browser.'
+                : store === 'browser'
+                  ? 'Classes are saved in this browser. Start the launcher to keep them in SQLite on disk.'
+                  : 'Checking where classes are saved…'}
+            </small>
             <div className="sessions">
               {sessions.length === 0 && <small>No saved sessions yet.</small>}
               {sessions.slice(0, 5).map((s) => (

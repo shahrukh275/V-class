@@ -107,8 +107,16 @@ export class Board {
   findByLabel(query: string): { matches: BoardObject[]; ambiguous: boolean } {
     const q = normaliseLabel(query);
     if (!q) return { matches: [], ambiguous: false };
+    // a teacher says "3x + 4y = 12" while the board holds "3x+4y=12": spacing is not a difference
+    const compact = q.replace(/\s+/g, '');
     const live = this.live();
-    const exact = live.filter((o) => normaliseLabel(o.label) === q || normaliseLabel(o.text) === q);
+    const exact = live.filter(
+      (o) =>
+        normaliseLabel(o.label) === q ||
+        normaliseLabel(o.text) === q ||
+        compactValue(o.label) === compact ||
+        compactValue(o.text) === compact,
+    );
     if (exact.length > 0) return { matches: exact, ambiguous: exact.length > 1 };
     const contains = live.filter((o) => normaliseLabel(o.label).includes(q) || normaliseLabel(o.text).includes(q));
     return { matches: contains, ambiguous: contains.length > 1 };
@@ -198,6 +206,10 @@ export class Board {
 
 function clone(o: BoardObject): BoardObject {
   return { ...o, geometry: { ...o.geometry }, style: { ...o.style } };
+}
+
+function compactValue(s: string): string {
+  return normaliseLabel(s).replace(/\s+/g, '');
 }
 
 export function normaliseLabel(s: string): string {

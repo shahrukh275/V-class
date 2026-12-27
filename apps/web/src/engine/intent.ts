@@ -61,7 +61,7 @@ const START =
   /(লিখছি|লিখে নিই|লিখি|লেখা শুরু|লিখতে থাকি|let me write|i(?:'m| am) writing|let s write|let us write|lets write|start writing|write this)/u;
 const CONTINUE = /(পরের ধাপ|পরের লাইন|পরের অংশ|এখান থেকে চালিয়ে|next step|next line|carry on)/u;
 const ERASE_VERB = /(মুছ|বাদ দিলাম|বাদ দি|কেটে দিলাম|কাটি|erase|remove|delete|wipe)/u;
-const LAST_MARK = /(শেষের|শেষ লাইন|আগের লাইন|last line|latest line|previous line)/u;
+const LAST_MARK = /(শেষের|শেষ লাইন|আগের লাইন|আগের লেখা|শেষ লেখা|last line|latest line|previous line|last content|last thing)/u;
 const UNDO = /(আনডু|undo|ফিরিয়ে আন|ফিরিয়ে নিই|আগের অবস্থায়|revert)/u;
 const REDO = /(redo|রিডু)/u;
 const CORRECT = /(ভুল|ঠিক করে|সংশোধন|আবার লিখি|rewrite|correct (?:that|it|this)|mistake)/u;
@@ -165,6 +165,32 @@ function extractQuotedLabel(text: string): string | null {
 }
 
 /**
+ * The object a teacher named before saying "মুছে দাও" — "3x + 4y = 12 মুছে দাও". Returns null for
+ * anything vague ("সব", "the selected one"), so a destructive word never turns into a guess.
+ */
+function spokenTarget(raw: string): string | null {
+  const text = normaliseUtterance(raw);
+  const at = text.search(ERASE_VERB);
+  if (at <= 0) return null;
+  let target = text.slice(0, at);
+  target = target.replace(/(?:লাইনটা|লাইনটি|লাইন|line|lines)\s*$/u, '');
+  target = target.replace(/^(?:এই|ঐ|ওই|এখন|দয়া করে|অনুগ্রহ করে|the|this|that|please|just)\s+/u, '');
+  target = target.replace(/[।,.!?\s]+$/u, '').trim();
+  if (target.length < 2) return null;
+  if (/^(সব|সবকিছু|সমস্ত|everything|all|board|বোর্ড)$/u.test(target)) return null;
+  if (/^(?:ওটা|ওইটা|এটা|সেটা|এটাই|ওইটাই|it|this|that|this one|that one)$/u.test(target)) return null;
+  if (
+    /^(?:(?:এই|ঐ|ওই|সেই|প্রথম|শেষ|আগের|the|first|last|that|previous)\s*)?(?:অংশ|পার্ট|জিনিস|বিষয়|লেখা|লাইন|line|lines|part|thing|stuff|content)(?:টা|টি)?$/u.test(
+      target,
+    )
+  ) {
+    return null;
+  }
+  if (/(selected|selection|নির্বাচিত|সিলেক্ট|highlight)$/u.test(target)) return null;
+  return target;
+}
+
+/**
  * Turns one teacher utterance into structured actions. Context decides ambiguity:
  * the same phrase can mean "continue", "resume" or "start" depending on writing state.
  */
@@ -227,7 +253,11 @@ export function parseUtterance(raw: string, ctx: ParseContext): ParseResult {
   // 7b. drawing a figure: "একটা বৃত্ত আঁকো" builds a board object the class can point at later
   if (DRAW_VERB.test(text)) {
     const shape = DRAW_SHAPES.find((entry) => entry.re.test(text));
-    if (shape) return done([{ kind: 'DRAW', shape: shape.shape, label: shape.label }], 0.92, `draw:${shape.shape}`, 'action');
+    if (shape) {
+      // "ত্রিভুজ ABC আঁকো" names the figure, so the teacher can point at or erase "ABC" afterwards
+      const label = extractQuotedLabel(raw) ?? shape.label;
+      return done([{ kind: 'DRAW', shape: shape.shape, label }], 0.92, `draw:${shape.shape}`, 'action');
+    }
   }
 
   // 7c. pointing is non-destructive, so it may fall back to the newest object
@@ -244,8 +274,10 @@ export function parseUtterance(raw: string, ctx: ParseContext): ParseResult {
     if (has(text, LAST_MARK)) return done([{ kind: 'ERASE_LAST_LINE' }], 0.95, 'erase last line', 'action');
     const label = extractQuotedLabel(raw);
     if (label) return done([{ kind: 'ERASE_REFERENCED', query: label }], 0.9, `erase "${label}"`, 'action');
-    if (ctx.hasSelection) return done([{ kind: 'ERASE_REFERENCED', query: '' }], 0.85, 'erase selection', 'action');
     if (!ctx.hasBoardContent) return ask([{ kind: 'ERASE_LAST_LINE' }], 'the board is empty — nothing to erase', 'erase intent but the board is empty');
+    const spoken = spokenTarget(raw);
+    if (spoken) return done([{ kind: 'ERASE_REFERENCED', query: spoken }], 0.85, `erase "${spoken}"`, 'action');
+    if (ctx.hasSelection) return done([{ kind: 'ERASE_REFERENCED', query: '' }], 0.85, 'erase selection', 'action');
     return ask(
       [{ kind: 'ERASE_LAST_LINE' }],
       'কোন লাইনটা মুছব — শেষের লাইনটা? / which line should I erase: the last one?',
