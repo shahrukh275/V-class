@@ -16,8 +16,33 @@ import { join, resolve } from 'node:path';
 import { app, BrowserWindow, clipboard, dialog, Menu, net, shell } from 'electron';
 import { parseServerOutput, studentLinks } from './classroom-lines.mjs';
 import { assessReadiness, blockerText, firstRunText } from './readiness.mjs';
+import { createLogger } from './run-log.mjs';
 
 const isDev = !app.isPackaged;
+
+let logger = null;
+function log(kind, text) {
+  if (!logger) return;
+  logger.write(kind, text);
+}
+
+/** Crash handlers installed before anything else: a failure at startup is exactly what needs a file. */
+function installCrashHandlers() {
+  const report = (error) => {
+    const text = error?.stack ?? String(error);
+    log('FATAL', text);
+    try {
+      dialog.showErrorBox(
+        'V-Class stopped unexpectedly',
+        `${text.split('\n').slice(0, 6).join('\n')}\n\nA log was written to:\n${logger?.path() ?? app.getPath('userData')}`,
+      );
+    } catch {
+      /* no window to complain to */
+    }
+  };
+  process.on('uncaughtException', report);
+  process.on('unhandledRejection', report);
+}
 
 /** Where the classroom's own files live, packaged or straight from the repository. */
 function classroomPaths() {
@@ -59,6 +84,7 @@ function startClassroomServer() {
 
   const onData = (chunk) => {
     printed += chunk.toString();
+    log('INFO', chunk.toString());
     if (process.env.VCLASS_DEBUG) process.stdout.write(chunk);
     startup = parseServerOutput(printed);
     // the first line the server prints is its address: that is when the window can load
@@ -69,6 +95,7 @@ function startClassroomServer() {
   };
   serverProcess.stdout.on('data', onData);
   serverProcess.stderr.on('data', (chunk) => {
+    log('ERR', chunk.toString());
     if (process.env.VCLASS_DEBUG) process.stderr.write(chunk.toString());
   });
   serverProcess.on('exit', (code) => {
@@ -76,7 +103,7 @@ function startClassroomServer() {
     if (quitting) return;
     dialog.showErrorBox(
       'V-Class stopped',
-      `The classroom server exited with code ${code}. Your saved classes are safe in:\n${app.getPath('userData')}`,
+      `The classroom server exited with code ${code}. Your saved classes are safe in:\n${app.getPath('userData')}\n\nA log was written to:\n${logger?.path() ?? ''}`,
     );
     app.quit();
   });
@@ -144,6 +171,7 @@ function buildMenu() {
           click: () => clipboard.writeText(startup.token ?? ''),
         },
         { label: 'Open the classes folder', click: () => shell.openPath(app.getPath('userData')) },
+        { label: 'Show today\u2019s log file', click: () => shell.showItemInFolder(logger?.path() ?? app.getPath('userData')) },
         { label: 'This computer…', click: () => void showHardware() },
         { type: 'separator' },
         { label: 'Reload', accelerator: 'CmdOrCtrl+R', click: () => windowRef?.reload() },
@@ -241,6 +269,9 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   app.whenReady().then(() => {
     const dataDir = app.getPath('userData');
+    logger = createLogger(join(dataDir, 'logs'));
+    installCrashHandlers();
+    log('BOOT', `V-Class ${app.getVersion()} on ${process.platform} ${process.arch}, electron ${process.versions.electron}`);
     const readiness = probeReadiness(dataDir);
     if (!readiness.ok) {
       // nothing has been started yet, so quitting here leaves the machine exactly as it was

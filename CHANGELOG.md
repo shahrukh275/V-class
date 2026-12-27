@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Fixed
+- **v0.1.0 crashed on launch on a real Windows machine**: `readiness.mjs` was imported by the shell but
+  not copied into the installer. It is packaged now, and a test reads the entry points' imports and
+  insists the package lists name them — the guard fails on the exact shipped file list.
+- **A crash now leaves evidence**: `logs/vclass-<date>.log` holds the server's output and every stack,
+  the dialogs name the file, and the Class menu opens it.
+
 ### Added
 - **Lesson library.** Save a class under the teacher's own name (Bengali or English), see every saved
   lesson with its time, search the list, open it, or delete it.

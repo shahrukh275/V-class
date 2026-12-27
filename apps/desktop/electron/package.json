@@ -1,7 +1,7 @@
 {
   "name": "v-class",
   "productName": "V-Class",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Offline AI virtual classroom: a real teacher speaks, a virtual teacher teaches the board",
   "author": "shahrukh275",
   "license": "MIT",
@@ -25,7 +25,13 @@
       "output": "dist",
       "buildResources": "build"
     },
-    "files": ["main.mjs", "classroom-lines.mjs", "package.json"],
+    "files": [
+      "main.mjs",
+      "classroom-lines.mjs",
+      "readiness.mjs",
+      "run-log.mjs",
+      "package.json"
+    ],
     "extraResources": [
       {
         "from": "..",
@@ -44,11 +50,24 @@
           "package.json"
         ]
       },
-      { "from": "../../web/dist", "to": "classroom/web" },
-      { "from": "../../../crates/vclass-core/target/release/vclass-core.exe", "to": "classroom/bin/vclass-core.exe" }
+      {
+        "from": "../../web/dist",
+        "to": "classroom/web"
+      },
+      {
+        "from": "../../../crates/vclass-core/target/release/vclass-core.exe",
+        "to": "classroom/bin/vclass-core.exe"
+      }
     ],
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "icon": "../../../assets/icon.ico",
       "artifactName": "V-Class-Setup-${version}-x64.${ext}"
     },

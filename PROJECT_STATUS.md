@@ -434,6 +434,29 @@ is why the Tier-B avatar exists. Camera-based classes over the internet are the 
 The release notes state the same limits as `KNOWN_LIMITATIONS.md`, in the place a teacher will read
 them before installing.
 
+## v0.1.1 — the 0.1.0 startup crash, fixed and guarded (2026-12-27)
+
+**The bug the teacher hit.** `main.mjs` imported `./readiness.mjs`, but the packager only copied
+`main.mjs`, `classroom-lines.mjs` and `package.json` into the asar, so the installed app died on launch:
+
+    Error [ERR_MODULE_NOT_FOUND]: Cannot find module '...\resources\app.asar\readiness.mjs'
+
+**The fix.** `readiness.mjs` (and the new `run-log.mjs`) are in `build.files`.
+
+**The guard.** `apps/desktop/tests/packaging.test.mjs` reads the imports out of `main.mjs` and
+`server.mjs` and insists every one of them is named in `build.files` / `extraResources`, and that no
+module in `electron/` is left unpackaged. Reverting `build.files` to the shipped list makes the test
+fail with exactly the sentence `readiness.mjs is imported by main.mjs but missing from build.files` —
+verified here, not assumed.
+
+**Diagnosability.** `run-log.mjs` writes `logs/vclass-<date>.log` under the classes folder: every line
+the classroom server prints, every crash (with stack), and a BOOT line with version and platform.
+Crash and exit dialogs now name the log file, and the Class menu has "Show today's log file". A logger
+that cannot write never throws.
+
+Tests: desktop **85** (73 + 4 packaging + 4 run-log + 4 readiness were already counted). Version bumped
+to **0.1.1**, so the fixed installer is a new release rather than a silent replacement of a broken one.
+
 ## Next task
 
 Milestone 18 — the virtual teacher speaks. Every classroom behaviour exists except the voice: the figure
