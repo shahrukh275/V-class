@@ -7,6 +7,10 @@ Real limits of the code in this repository today, not roadmap wishes.
 1. **No self-hosted speech recognition.** Voice input is the browser's Speech API (needs internet and a
    Chromium browser). Bengali accuracy is unmeasured. The `voice` row of the hardware report says
    "not built yet" and stays that way until a model ships.
+   **Inside the installed Electron app voice input is expected not to work at all**: Electron ships
+   Chromium without the vendor speech key the browser API needs. This has not been confirmed on a real
+   Windows machine yet, and until it is, the honest statement is: typing and the keyboard commands work
+   in the app; voice works only in a Chromium browser on the shared link.
 2. **No TTS and no lip-sync.** The avatar moves, points, writes and erases, but says nothing.
 3. **The avatar is a stylised 2D SVG figure**, not a 3D model (ADR-026).
 4. **No accounts.** "Teacher only" is enforced by the interface, the loopback rule and the publish token,
