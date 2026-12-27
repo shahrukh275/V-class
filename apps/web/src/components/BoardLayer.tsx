@@ -1,6 +1,7 @@
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
-import type { BoardObject } from '../engine/types';
+import { formatTick, ticks, type PlotSpec } from '../engine/math/plot';
+import type { BoardObject, Lang } from '../engine/types';
 import { BOARD_HEIGHT, BOARD_WIDTH } from '../engine/types';
 
 interface Props {
@@ -11,6 +12,8 @@ interface Props {
   interactive: boolean;
   /** board theme: whiteboard or blackboard */
   theme?: 'white' | 'black';
+  /** axis labels follow the language the teacher writes in */
+  lang?: Lang;
   onSelect?: (id: string | null) => void;
 }
 
@@ -26,7 +29,7 @@ function renderLatex(latex: string, fontSize: number): string {
 }
 
 /** Board content only. The avatar is a separate layer (see AvatarLayer) so it can never touch content. */
-export function BoardLayer({ objects, scroll = 0, selected, interactive, theme = 'white', onSelect }: Props) {
+export function BoardLayer({ objects, scroll = 0, selected, interactive, theme = 'white', lang = 'bn', onSelect }: Props) {
   const ink = theme === 'white' ? '#12263a' : '#f3f6f9';
   const grid = theme === 'white' ? 'rgba(18,38,58,0.07)' : 'rgba(243,246,249,0.10)';
   const surface = theme === 'white' ? '#fbfaf6' : '#12313a';
@@ -65,6 +68,10 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
           >
             {obj.type === 'shape' && obj.shape && (
               <ShapeBody shape={obj.shape} x={x} y={y} w={w} h={h} ink={obj.style.ink || ink} width={obj.style.width} />
+            )}
+
+            {obj.type === 'plot' && obj.plot && (
+              <PlotBody plot={obj.plot} id={obj.id} x={x} y={y} w={w} h={h} ink={obj.style.ink || ink} lang={lang} />
             )}
 
             {obj.type === 'text' && (
@@ -150,4 +157,90 @@ function ShapeBody({ shape, x, y, w, h, ink, width }: { shape: string; x: number
     default:
       return null;
   }
+}
+
+/**
+ * A graph drawn from the numbers the engine sampled. Nothing is evaluated here: the curve arrives as
+ * points, so a restored lesson and a student window draw exactly what the teacher saw.
+ */
+function PlotBody({
+  plot,
+  id,
+  x,
+  y,
+  w,
+  h,
+  ink,
+  lang,
+}: {
+  plot: PlotSpec;
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  ink: string;
+  lang: Lang;
+}) {
+  const { xMin, xMax, yMin, yMax, points, pretty } = plot;
+  const sx = (mx: number) => x + ((mx - xMin) / (xMax - xMin)) * w;
+  const sy = (my: number) => y + ((yMax - my) / (yMax - yMin)) * h;
+  const clipId = `plot-clip-${id}`;
+  const faint = 'rgba(18,38,58,0.16)';
+  const fontSize = Math.max(11, Math.min(16, w / 34));
+
+  const xTicks = ticks(xMin, xMax, 6);
+  const yTicks = ticks(yMin, yMax, 5);
+  const axisY = yMin <= 0 && yMax >= 0 ? sy(0) : yMax < 0 ? y : y + h;
+  const axisX = xMin <= 0 && xMax >= 0 ? sx(0) : xMax < 0 ? x + w : x;
+
+  const curve = points.map(([px, py], i) => `${i === 0 ? 'M' : 'L'} ${sx(px).toFixed(2)} ${sy(py).toFixed(2)}`).join(' ');
+  const allFinite = points.every(([px, py]) => Number.isFinite(px) && Number.isFinite(py));
+
+  return (
+    <g className="board-plot" data-plot={plot.expression}>
+      <defs>
+        <clipPath id={clipId}>
+          <rect x={x} y={y} width={w} height={h} />
+        </clipPath>
+      </defs>
+      <rect x={x} y={y} width={w} height={h} fill="#ffffff" fillOpacity={0.55} stroke={faint} strokeWidth={1} rx={4} />
+
+      {xTicks.map((t) => (
+        <line key={`gx${t}`} x1={sx(t)} y1={y} x2={sx(t)} y2={y + h} stroke={faint} strokeWidth={1} strokeDasharray="3 5" />
+      ))}
+      {yTicks.map((t) => (
+        <line key={`gy${t}`} x1={x} y1={sy(t)} x2={x + w} y2={sy(t)} stroke={faint} strokeWidth={1} strokeDasharray="3 5" />
+      ))}
+
+      <line x1={x} y1={axisY} x2={x + w} y2={axisY} stroke={ink} strokeWidth={1.6} />
+      <line x1={axisX} y1={y} x2={axisX} y2={y + h} stroke={ink} strokeWidth={1.6} />
+
+      {xTicks
+        .filter((t) => t !== 0)
+        .map((t) => (
+          <text key={`tx${t}`} x={sx(t)} y={axisY + fontSize + 3} fontSize={fontSize} fill={ink} textAnchor="middle" fontFamily="Inter, system-ui, sans-serif">
+            {formatTick(t, lang)}
+          </text>
+        ))}
+      {yTicks
+        .filter((t) => t !== 0)
+        .map((t) => (
+          <text key={`ty${t}`} x={axisX - 6} y={sy(t) + fontSize / 3} fontSize={fontSize} fill={ink} textAnchor="end" fontFamily="Inter, system-ui, sans-serif">
+            {formatTick(t, lang)}
+          </text>
+        ))}
+      <text x={axisX - 6} y={axisY + fontSize + 3} fontSize={fontSize} fill={ink} textAnchor="end" fontFamily="Inter, system-ui, sans-serif">
+        {formatTick(0, lang)}
+      </text>
+
+      <g clipPath={`url(#${clipId})`}>
+        {allFinite && <path d={curve} fill="none" stroke="#1d6fb8" strokeWidth={2.4} strokeLinejoin="round" strokeLinecap="round" />}
+      </g>
+
+      <text x={x + 8} y={y + fontSize + 4} fontSize={fontSize} fill={ink} fontFamily='"VClass Bengali", "Noto Sans Bengali", Inter, system-ui, sans-serif'>
+        {pretty}
+      </text>
+    </g>
+  );
 }

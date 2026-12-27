@@ -345,3 +345,24 @@ on one device stays on another until it is deleted there — a documented limit,
 timestamps as the clock (device clocks disagree, and the version already moves on every content edit);
 storing whole packs as one row (a single edit would rewrite the teacher's entire book and lose per-command
 history); replicating deletes with tombstones now (needs a compaction story before it is safe).
+
+## ADR-024 — A graph is sampled by the engine and stored as points, never re-evaluated on the board
+
+**Context.** "এক্স স্কোয়ার বিয়োগ চার এর গ্রাফ আঁকো" has to become a real plot: axes, labelled ticks, and a
+curve the teacher can then point at and erase. Three ways existed: let the renderer evaluate the function per
+pixel, call the SymPy sidecar, or compute the curve in the exact engine and store the result with the object.
+
+**Decision.** `engine/math/plot.ts` samples the curve at 241 points spaced 1/20 apart from −6 to 6 — rational
+sample positions, so every value comes from `Frac` arithmetic and integer points are exact with no floating
+point error at all — and the board object keeps the numbers (`plot: { expression, latex, pretty, xMin, xMax,
+yMin, yMax, points }`). The renderer maps points to pixels and never evaluates mathematics. Only polynomials
+up to degree 6 are accepted, because that is what `parseExpression` can verify; anything else is refused in
+words ("cannot plot "1/x": …") instead of approximated. An equation (`x^2 = 4`) and an expression with no
+variable are refused too. The window is framed for teaching: a quadratic is centred on its vertex (so
+`x² − 4` shows both roots and the vertex in a ±6.4 band), a line always includes the origin.
+
+**Consequences.** A restored lesson draws exactly the curve the teacher drew, a student window needs no maths
+at all, and the payload is the curve (4.3 KB per graph, 241 points). Refusals are visible and specific. The
+cost is that a plot does not re-render at another scale: zooming, a spoken x-range, and non-polynomial
+functions are separate milestones, not silent approximations. `extractQuotedLabel` and `Board.findByLabel`
+grew id support (`WB-000003`) so the ambiguity message ("say the object ID") is true.

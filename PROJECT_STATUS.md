@@ -1,9 +1,22 @@
 # V-Class — Project Status
 
-Updated: 2026-12-27 (milestone 14)
+Updated: 2026-12-27 (milestone 15)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 ## Current milestone
+
+**Milestone 15 — a spoken sentence becomes a graph.**
+“এক্স স্কোয়ার বিয়োগ চার এর গ্রাফ আঁকো” now places a real plot on the board: axes, ticks labelled in the
+classroom's language (বাংলা or English digits), and a curve sampled from the exact engine — 241 points at
+rational positions, so integer points carry no floating-point error. The curve is stored *with the object*
+(`plot: {expression, latex, pretty, window, points}`), so a restored lesson and a student window draw exactly
+what the teacher saw and the renderer never evaluates mathematics. A quadratic is framed around its vertex,
+so `x² − 4` shows both roots; a line always includes the origin. Only polynomials up to degree 6 are accepted —
+`1/x` or `x^2 = 4` is refused in words rather than approximated. The teacher can point at the graph
+(`গ্রাফটা দেখাও`) and erase it (`গ্রাফটা মুছে দাও`), and when two graphs match, the classroom asks and erases
+the one named by id (`WB-000002 মুছে দাও`) — the advice the log had been giving without the lookup to back it.
+Measured in a real browser: 5–21 ms from sentence to DOM for the teacher, 69 ms to a student window on the
+LAN relay, 4.3 KB per graph in the saved file (docs/06-delivery/mvp-verification.md, ADR-024).
 
 **Milestone 14 — the teacher's command book lives in the classroom file.**
 Milestone 13 kept the book in browser storage; clearing the profile lost it. It now lives in
@@ -58,6 +71,10 @@ Engine (`apps/web/src/engine`, no React, portable to a desktop shell):
   sliding surface so a full board scrolls instead of overwriting the first lines.
 - **Avatar** — idle/walk/write/erase/point/talk poses, facing board or students, drag + buttons.
 - **Student view** — live mirror over `BroadcastChannel`, read-only, no cursor or controls.
+- **Graphs (milestone 15)** — `engine/math/plot.ts` samples a polynomial exactly and frames it for teaching;
+  `PLOT` is an intent, a classroom action and an entry in the teacher's command allow-list; `BoardLayer`
+  draws axes, ticks, grid and the clipped curve for teacher and student alike; `engine/nouns.ts` resolves
+  “গ্রাফটা/বৃত্তটা/সমীকরণটা” to a kind when the label does not match.
 - **Persistence** — IndexedDB sessions plus 900 ms autosave and resume after a reload.
 
 Shell: installable PWA, offline app shell, bundled OFL Bengali font.
@@ -69,7 +86,7 @@ Shell: installable PWA, offline app shell, bundled OFL Bengali font.
 | Speech input | browser Speech API only | no self-hosted ASR (Whisper/Sherpa), so Bengali accuracy is unmeasured |
 | Student sync | `BroadcastChannel`, same machine | no LAN or internet transport |
 | Sharing | link + QR + password + expiry, all built locally | the token is unrevocable once copied, and viewing across devices still needs the relay |
-| Maths | offline engine: single unknown of any letter, linear/quadratic solving, factoring, statistics; with the optional AI service: cubics, calculus, equation pairs, substitution | geometry drawing from spoken shapes, trigonometry, numerical methods |
+| Maths | offline engine: single unknown of any letter, linear/quadratic solving, factoring, statistics, exact polynomial plots to degree 6; with the optional AI service: cubics, calculus, equation pairs, substitution | non-polynomial functions, spoken x-ranges/zoom, trigonometry, numerical methods |
 | AI service | `services/ai` (Python + SymPy) — calculus, cubics, pairs, and an intent second opinion; started by the launcher, proxied same-origin, loopback only (ADR-018/020) | not bundled into an installer yet; no ASR/TTS/LLM in it |
 | Avatar | stylised 2D/SVG figure | no 3D model, no lip-sync, no TTS |
 | Accounts / roles | none | teacher-only control is a UI boundary, not a security boundary |
@@ -102,12 +119,12 @@ Shell: installable PWA, offline app shell, bundled OFL Bengali font.
 React 18, Vite 5, TypeScript 5, KaTeX, Vitest, `@fontsource/noto-sans-bengali`.
 No server, no external API, no CDN, no paid service.
 
-## Test and build results (milestone 14)
+## Test and build results (milestone 15)
 
 | Check | Result |
 |---|---|
 | `npx tsc --noEmit` | clean |
-| `npx vitest run` | **339 passing** in 20 test files |
+| `npx vitest run` | **366 passing** in 22 test files |
 | `npx vite build` | success |
 | `npm test` in `apps/desktop` | **25 passing** (`node --test`) |
 | `cargo test` in `crates/vclass-core` | **28 passing** (10 commands, 3 sidecar, 15 store) |
@@ -116,6 +133,23 @@ No server, no external API, no CDN, no paid service.
 | Browser verification | pause keeps the board; an explanation is not written and poses the avatar as talking; a password share link gates the student page, rejects a wrong password, then mirrors live updates; a spoken Bengali quadratic is written as a rendered equation; a spoken equation in *y* is written and solved step by step to `y = 4` |
 
 Evidence: `docs/06-delivery/mvp-verification.md`, `apps/web/README.md`.
+
+## Plot by voice (milestone 15, verified 2026-12-27)
+
+- `engine/math/plot.ts`: exact sampling (241 rational points over [−6, 6]), `prettyPoly` captions (`y = x² − 4`,
+  `f(y) = y² − 1`), 1/2/5 tick steps, Bengali digits for axis labels, quadratic framed around its vertex.
+  Refuses equations, non-polynomials, degree > 6, and empty input with a specific reason (13 engine tests).
+- `Action` gained `PLOT`; `extractPlotExpression` reads spoken Bengali (`spokenMath`), typed notation, and
+  English, and asks when the sentence names no expression; a narration about a graph never opens a question
+  (14 classroom/command tests). `BoardObject.plot` is copied deeply into snapshots, so undo/restore never
+  share a curve with the live board.
+- `BoardLayer` draws a `plot` object as a clipped 241-segment path with grid, axes, ticks and caption, in both
+  the teacher and student views; the curve's stroke is fixed, its ink follows the board theme.
+- Command allow-list: `{kind: 'PLOT', input}` is validated by probing `plotFunction` at save time, so a command
+  that cannot be graphed is refused by the editor, not by the classroom.
+- Defects found while verifying: an object id was unspeakable although the log told the teacher to say it
+  (`extractQuotedLabel` + `findByLabel` now understand `WB-000003`); Bengali nouns with the definite suffix
+  (`গ্রাফটা`) matched nothing (`engine/nouns.ts`, kind-based fallback, used only after label matching fails).
 
 ## Last verified commit
 
@@ -251,6 +285,13 @@ is why the Tier-B avatar exists. Camera-based classes over the internet are the 
 
 ## Next task
 
-Milestone 15 — plot by voice: "এক্স স্কোয়ার বিয়োগ চার এর গ্রাফ আঁকো" should place a real plot on the
-board (axes, labelled ticks, the curve sampled from the exact engine) and let the teacher point at it.
-The board still draws shapes and writes equations, but has no coordinate plane of its own.
+Milestone 16 — the virtual teacher speaks. Every classroom behaviour exists except the voice: the figure
+moves, points, writes and lip-syncs from a pose state machine, but there is no audio, so a student watching
+alone reads the board instead of hearing the lesson. The target is a self-hosted voice path: a local TTS
+(likely Piper/ONNX Bengali + English weights, benchmarked for intelligibility before it is adopted), the
+teacher's own authorized voice sample driving prosody where licensing allows, and lip-sync animation driven by
+the actual audio envelope rather than a guess — with the honest constraint that offline voice weights add tens
+of megabytes to the installer and must be measured, not assumed, on the target classroom hardware.
+
+Also open from milestone 15: a spoken x-range (“মাইনাস পাঁচ থেকে পাঁচ পর্যন্ত গ্রাফ আঁকো”), zooming an
+existing plot, and tangents/asymptotes — all of which the stored window already makes possible.

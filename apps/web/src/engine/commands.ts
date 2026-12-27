@@ -9,6 +9,7 @@
 
 import { normaliseUtterance } from './intent';
 import { runMath } from './math';
+import { plotFunction } from './math/plot';
 import type { Action, Lang, ShapeKind } from './types';
 
 export const COMMAND_SCHEMA_VERSION = 1;
@@ -28,6 +29,7 @@ export type CommandActionSpec =
   | { kind: 'ERASE_REFERENCED'; query: string }
   | { kind: 'POINT'; query: string }
   | { kind: 'DRAW'; shape: ShapeKind; label: string }
+  | { kind: 'PLOT'; input: string }
   | { kind: 'MOVE'; direction: MoveDirection }
   | { kind: 'SET_LANG'; lang: Lang }
   | { kind: 'SET_DICTATION'; on: boolean }
@@ -135,6 +137,19 @@ function validateAction(value: unknown, errors: string[], warnings: string[]): C
         return null;
       }
       return { kind: 'DRAW', shape: raw.shape as ShapeKind, label };
+    }
+    case 'PLOT': {
+      const input = asText(raw.input, MAX_INPUT);
+      if (!input) {
+        errors.push('PLOT needs the expression to graph, e.g. x^2 - 4');
+        return null;
+      }
+      const probe = plotFunction(input);
+      if (!probe.ok) {
+        errors.push(`PLOT input "${input}" cannot be graphed: ${probe.error}`);
+        return null;
+      }
+      return { kind: 'PLOT', input };
     }
     case 'MOVE': {
       if (typeof raw.direction !== 'string' || !DIRECTIONS.includes(raw.direction as MoveDirection)) {
@@ -316,6 +331,8 @@ export function commandToAction(spec: CommandActionSpec): Action {
       return { kind: 'POINT', query: spec.query };
     case 'DRAW':
       return { kind: 'DRAW', shape: spec.shape, label: spec.label };
+    case 'PLOT':
+      return { kind: 'PLOT', input: spec.input };
     case 'MOVE':
       return { kind: 'MOVE', direction: spec.direction };
     case 'SET_LANG':
@@ -337,6 +354,8 @@ export function describeAction(spec: CommandActionSpec, lang: Lang = 'bn'): stri
   switch (spec.kind) {
     case 'DRAW':
       return bn ? `${spec.label} আঁকবে (${spec.shape})` : `draws ${spec.label} (${spec.shape})`;
+    case 'PLOT':
+      return bn ? `${spec.input} এর গ্রাফ আঁকবে` : `graphs ${spec.input}`;
     case 'POINT':
       return bn ? `"${spec.query || 'সর্বশেষ'}" দেখাবে` : `points at "${spec.query || 'the newest object'}"`;
     case 'ERASE_REFERENCED':

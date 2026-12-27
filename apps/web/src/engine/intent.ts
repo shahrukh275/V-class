@@ -1,3 +1,4 @@
+import { nounOf } from './nouns';
 import { spokenMath } from './spoken';
 import type { Action, Lang, ShapeKind, WritingState } from './types';
 
@@ -94,6 +95,11 @@ const DRAW_SHAPES: Array<{ shape: ShapeKind; label: string; re: RegExp }> = [
   { shape: 'line', label: 'রেখা', re: /(রেখা|line)/u },
 ];
 const DRAW_VERB = /(আঁক|এঁক|draw|sketch)/u;
+/** "গ্রাফটা আঁকো", "plot y = x^2 - 4": a graph is drawn from an expression, not from a shape name. */
+const PLOT_NOUN = /(গ্রাফ|লেখচিত্র|graphs?|plot)/u;
+const PLOT_FILLER_BN = /(গ্রাফ|লেখচিত্র|আঁকো|এঁকো|আঁকি|এর|টা|টি|এবার|এই|করো|করি|দাও|নিই|একটা|একটি)/gu;
+/** Latin filler is matched on word boundaries, so "tan" never loses its "a". */
+const PLOT_FILLER_EN = /\b(?:graphs?|plots?|draw|sketch|the|of|a|an|please|for|me|this|that)\b/giu;
 const POINT_VERB = /(দেখাও|দেখাই|দেখাচ্ছি|দেখিয়ে|point|show (?:it|that|this))/u;
 
 const SYSTEM =
@@ -148,6 +154,28 @@ export function stripBoardMarker(raw: string): string | null {
   return spokenMath(trimmed || raw.trim()).text;
 }
 
+/**
+ * The expression behind "… এর গ্রাফ আঁকো". Spoken Bengali is normalised first ("এক্স স্কোয়ার বিয়োগ
+ * চার" → x^2-4); if nothing converts, the words the sentence needs are removed and the rest is used
+ * when it looks like notation. Returns null when the teacher named no expression at all, so the
+ * classroom asks instead of drawing an empty axes pair.
+ */
+export function extractPlotExpression(raw: string): string | null {
+  const spoken = spokenMath(raw);
+  if (spoken.converted && !/[\u0980-\u09FF]/u.test(spoken.text) && /[0-9a-z]/i.test(spoken.text)) return spoken.text;
+  const cleaned = normaliseUtterance(raw)
+    .replace(PLOT_FILLER_BN, ' ')
+    .replace(PLOT_FILLER_EN, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/\s*([=+\-*/^])\s*/g, '$1')
+    .trim();
+  if (!cleaned || !/[0-9a-z]/i.test(cleaned)) return null;
+  if (!/[0-9]|x|y|z/i.test(cleaned)) return null;
+  // "গ্রাফটা আঁকো" leaves nothing but a stray suffix: not an expression
+  if (!/[0-9]|[a-z]\s*[\^+\-*/]|[\^+\-*/]\s*[a-z0-9]/i.test(cleaned)) return null;
+  return cleaned;
+}
+
 export function isConfirm(raw: string): boolean {
   return CONFIRM.test(normaliseUtterance(raw));
 }
@@ -159,7 +187,8 @@ export function isCancel(raw: string): boolean {
 function extractQuotedLabel(text: string): string | null {
   const quoted = /["“'‘]([^"”'’]{1,40})["”'’]/u.exec(text);
   if (quoted) return quoted[1].trim();
-  const latin = /\b([A-Z]{1,6}\d{0,3})\b/.exec(text);
+  // "WB-000003" is a board id the teacher may read off the activity log; "ABC" is a figure name
+  const latin = /\b([A-Z]{1,6}(?:-?\d{1,6})?)\b/.exec(text);
   if (latin) return latin[1];
   return null;
 }
@@ -250,6 +279,18 @@ export function parseUtterance(raw: string, ctx: ParseContext): ParseResult {
     }
   }
 
+  // 7a. a graph: the expression decides it, so this must beat the shape list ("রেখা" is not a plot)
+  // a draw verb is required, so explaining "this graph shows…" never opens a question
+  if (PLOT_NOUN.test(text) && (DRAW_VERB.test(text) || /\bplot\b/u.test(text)) && !POINT_VERB.test(text)) {
+    const input = extractPlotExpression(raw);
+    if (input) return done([{ kind: 'PLOT', input }], 0.92, `plot: ${input}`, 'action');
+    return ask(
+      [{ kind: 'PLOT', input: '' }],
+      'কোন রাশির গ্রাফ আঁকব? যেমন: "এক্স স্কোয়ার বিয়োগ চার এর গ্রাফ আঁকো" / which expression should I plot?',
+      'plot intent without an expression',
+    );
+  }
+
   // 7b. drawing a figure: "একটা বৃত্ত আঁকো" builds a board object the class can point at later
   if (DRAW_VERB.test(text)) {
     const shape = DRAW_SHAPES.find((entry) => entry.re.test(text));
@@ -265,7 +306,7 @@ export function parseUtterance(raw: string, ctx: ParseContext): ParseResult {
     if (!ctx.hasBoardContent) {
       return ask([{ kind: 'POINT', query: '' }], 'বোর্ডে এখনো কিছু নেই — কী দেখাব? / nothing on the board yet — what should I point at?', 'pointing intent but the board is empty');
     }
-    const label = extractQuotedLabel(raw);
+    const label = extractQuotedLabel(raw) ?? nounOf(text)?.word ?? null;
     return done([{ kind: 'POINT', query: label ?? '' }], 0.9, label ? `point at "${label}"` : 'point at the newest object', 'action');
   }
 

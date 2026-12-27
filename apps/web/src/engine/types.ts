@@ -1,8 +1,9 @@
 /** Shared classroom domain types. No React, no DOM: the engine is portable to the Tauri shell. */
+import type { PlotSpec } from './math/plot';
 
 export type Lang = 'bn' | 'en' | 'mixed';
 
-export type BoardObjectType = 'text' | 'equation' | 'shape';
+export type BoardObjectType = 'text' | 'equation' | 'shape' | 'plot';
 
 export type ShapeKind = 'line' | 'arrow' | 'rect' | 'circle' | 'triangle';
 
@@ -26,6 +27,8 @@ export interface BoardStyle {
 export interface BoardObject {
   id: string;
   type: BoardObjectType;
+  /** sampled curve and window, for plot objects (see engine/math/plot.ts) */
+  plot?: PlotSpec | null;
   /** plain text (text objects) or the original expression (equation objects) */
   text: string;
   /** KaTeX source for equation objects */
@@ -104,6 +107,8 @@ export type Action =
   | { kind: 'DRAW'; shape: ShapeKind; label: string }
   /** point at a board object: a quoted label, or the newest object */
   | { kind: 'POINT'; query: string }
+  /** graph a function from a spoken expression */
+  | { kind: 'PLOT'; input: string }
   | {
       kind: 'MATH';
       op: 'solve' | 'simplify' | 'expand' | 'factor' | 'evaluate' | 'mean' | 'median' | 'mode';

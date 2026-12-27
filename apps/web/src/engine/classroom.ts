@@ -5,6 +5,7 @@ import { looksMathematical, runMath, type MathOp, type MathOutcome } from './mat
 import { parseTwoVar, solvePair, twoVarLatex } from './math/system';
 import { parseEquationWithVar, parseExpressionWithVar } from './math/parser';
 import { polyToLatex } from './math/poly';
+import { plotFunction } from './math/plot';
 import type { Action, ActionResult, AvatarPose, AvatarState, BoardObject, ClassroomSnapshot, Lang } from './types';
 import { BOARD_WIDTH, BOARD_HEIGHT } from './types';
 import { WritingMachine } from './writing';
@@ -369,6 +370,25 @@ export class Classroom {
         this.avatar = { ...this.avatar, facing: 'board' };
         this.setPose('write', 900);
         return { ok: true, action, message: `drew a ${action.shape} (${obj.id})` };
+      }
+      case 'PLOT': {
+        const result = plotFunction(action.input);
+        if (!result.ok) return { ok: false, action, message: `cannot plot "${action.input}": ${result.error}` };
+        const drawn = this.board.live().filter((o) => o.type === 'plot').length;
+        const obj = this.board.add({
+          type: 'plot',
+          plot: result.plot,
+          text: result.plot.expression,
+          latex: result.plot.latex,
+          label: `${this.lang === 'en' ? 'graph' : 'গ্রাফ'} ${result.plot.expression}`,
+          x: 120 + (drawn % 2) * 40,
+          y: 90 + drawn * 30,
+          w: 460,
+          h: 340,
+        });
+        this.avatar = { ...this.avatar, facing: 'board' };
+        this.setPose('write', 900);
+        return { ok: true, action, message: `plotted ${result.plot.pretty}`, createdObjectId: obj.id };
       }
       case 'POINT': {
         const targets = action.query ? this.board.findByLabel(action.query).matches : this.board.live().slice(-1);

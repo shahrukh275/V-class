@@ -156,6 +156,18 @@ npm run build    # production build + sw.js/manifest offline shell
 - **The service worker must never cache `/api/`.** Its cache-first rule for build assets applies to every
   same-origin GET, so a cached `/api/commands` or `/api/sessions` can never change again. `Cache-Control:
   no-store` on the server does not help: `caches.match()` ignores HTTP headers.
+- **A plot stores its points; the renderer never evaluates mathematics.** `engine/math/plot.ts` samples at
+  rational positions (241 points, step 1/20) so `Frac` values are exact, and `BoardObject.plot` carries the
+  window and the curve. Anything that needs a different window (zoom, spoken range) must resample in the
+  engine, not rescale in SVG — otherwise the board and the saved file disagree.
+- **A browser measurement from a hidden tab is a lie.** Chrome clamps timers in background tabs to ~1 s, so a
+  poll-based latency figure read 658–995 ms for work that takes 5–21 ms. Activate the tab
+  (`Target.activateTarget`) and poll with microtasks, or record the moment from a `MutationObserver`.
+- **The resume slot is per classroom file, not per room.** `__resume` is one row in the SQLite file, so every
+  window — and every new room — opens the same restored class. A "clean" measurement needs a fresh `--data`
+  file, not just a new room name.
+- **Erased board objects stay in the snapshot as `deleted: true`.** `live()` filters them, so a restore shows
+  the same board; do not "clean up" tombstones — ids, undo and redo depend on them.
 - **`node --test` does not expand globs on node 20.** The launcher script passes `tests/*.test.mjs`
   (shell-expanded), not `"tests/**/*.test.mjs"`, which silently found no files there.
 

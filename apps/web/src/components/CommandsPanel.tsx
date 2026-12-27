@@ -47,6 +47,7 @@ const ACTION_KINDS: { kind: CommandActionSpec['kind']; bn: string; en: string }[
   { kind: 'ERASE_REFERENCED', bn: 'নাম ধরে মুছো', en: 'erase by name' },
   { kind: 'POINT', bn: 'দেখাও', en: 'point at something' },
   { kind: 'DRAW', bn: 'আঁকো', en: 'draw a figure' },
+  { kind: 'PLOT', bn: 'গ্রাফ আঁকো', en: 'plot a graph' },
   { kind: 'MOVE', bn: 'নড়াচড়া', en: 'move the teacher' },
   { kind: 'SET_LANG', bn: 'ভাষা বদলাও', en: 'change writing language' },
   { kind: 'SET_DICTATION', bn: 'ডিকটেশন', en: 'dictation mode' },
@@ -62,6 +63,8 @@ function defaultAction(kind: CommandActionSpec['kind']): CommandActionSpec {
       return { kind, query: '' };
     case 'DRAW':
       return { kind, shape: 'circle', label: '' };
+    case 'PLOT':
+      return { kind, input: 'x^2-4' };
     case 'MOVE':
       return { kind, direction: 'left' };
     case 'SET_LANG':
@@ -312,6 +315,14 @@ export function CommandsPanel({ book, onChange, onSync, syncNote, lang }: Props)
             )}
             {(action?.kind === 'ERASE_REFERENCED' || action?.kind === 'POINT') && (
               <input value={action.query} onChange={(e) => patchAction({ query: e.target.value })} placeholder="নাম / name" aria-label="Query" />
+            )}
+            {action?.kind === 'PLOT' && (
+              <input
+                value={action.input}
+                onChange={(e) => patchAction({ input: e.target.value.trim() })}
+                placeholder="x^2 - 4 (যে রাশির গ্রাফ আঁকবেন)"
+                aria-label="Graph expression"
+              />
             )}
             {action?.kind === 'MOVE' && (
               <select value={action.direction} onChange={(e) => patchAction({ direction: e.target.value as MoveDirection })} aria-label="Direction">

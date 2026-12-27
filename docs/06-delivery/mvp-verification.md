@@ -213,3 +213,43 @@ Defects this found and fixed:
   the waiting call immediately with the core's own error.
 - **CORS would have blocked a cross-origin teacher page.** `x-vclass-publisher` was missing from
   `Access-Control-Allow-Headers` and `DELETE` from the allowed methods.
+
+## Milestone 15 — a spoken sentence becomes a graph (verified 2026-12-27)
+
+Run against the built app (`npx vite build`) served by the launcher on a **fresh** SQLite file, one Chromium
+controlled over the DevTools protocol: a teacher tab and a student tab (`?view=student`) on the same room.
+
+| Step | What was done | What was observed |
+|---|---|---|
+| 1 | Fresh classroom, nothing drawn | teacher board 0 plots, student 0 plots |
+| 2 | Typed `এক্স স্কোয়ার বিয়োগ চার এর গ্রাফ আঁকো` in the teacher box | reply `plotted y = x² − 4`; the board gained a `.board-plot` group with 241 curve segments, 16 axis/grid lines, Bengali tick labels `−৬ −৪ −২ ২ ৪ ৬` on both axes and `০` at the origin, caption `y = x² − 4` |
+| 3 | Same moment, student window | the graph appeared **69 ms** after the teacher's dispatch, across the LAN relay, with no teacher controls and the `AI-generated instructor` badge |
+| 4 | Typed `দুই এক্স যোগ এক এর গ্রাফ আঁকো`, then `তিন এক্স কিউব বিয়োগ এক্স এর গ্রাফ আঁকো` | `y = 2x + 1` and `y = 3x³ − x` drawn; teacher-to-DOM 5.5 ms and 6.0 ms (first graph 21.4 ms) |
+| 5 | `গ্রাফটা দেখাও` | `pointing at WB-000002`; the avatar moved from x≈38 px to x≈8 px, facing the board, pose `point` |
+| 6 | `গ্রাফটা মুছে দাও` with two graphs | refused with a question — `"গ্রাফটা" matches 2 objects; they are highlighted — say the object ID or erase again…`; both stayed |
+| 7 | `WB-000002 মুছে দাও` | `erased WB-000002` — exactly one graph removed |
+| 8 | `বাকি গ্রাফটা মুছে দাও` (one graph left) | erased; board empty |
+| 9 | Reload after drawing (earlier run, 5 graphs) | `Previous class restored`, all 5 graphs back with their captions; the file held 241 points and the window per graph |
+| 10 | `GET /api/sessions/__resume` | `revision 7`, `objects: 5`, each `plot` with `points: 241`, window `[-6, 6, -6.4, 6.4]` for `x^2-4` and `[-6, 6, -13.4, 15.4]` for `2x+1`; erased graphs stay as `deleted: true` tombstones |
+| 11 | Full test suite | `tsc --noEmit` clean, **366 web tests in 22 files** green (24 new: 13 engine, 14 classroom/command) |
+
+Engine cost measured in the test runner: `plotFunction` 0.64 ms per graph, `classroom.say('…গ્રাফ আঁকো')`
+4.3 ms, snapshot 0.06 ms / 4 KB, restore 0.15 ms.
+
+Measurement note: the first numbers taken from a **background** tab read 658–995 ms. That was Chrome clamping
+timers in hidden tabs, not app latency — measured again with the teacher tab activated and microtask polling it
+is 5–21 ms. Any future latency figure must state which tab was in front.
+
+Defects this found and fixed:
+
+- **The log told the teacher to "say the object ID", and no lookup understood an id.** `extractQuotedLabel`
+  matched `WB` out of `WB-000003` (the id was `[A-Z]{1,6}` then digits) and `Board.findByLabel` compared only
+  labels and text. Both now understand `WB-000003`, so the advice in the ambiguity message works.
+- **A natural Bengali noun broke every lookup.** "গ্রাফটা", "বৃত্তটা" carry a definite suffix the label does not,
+  so pointing and erasing failed on the most natural sentence. `engine/nouns.ts` maps a named kind
+  (graph, circle, triangle, rectangle, arrow, line, equation) to a filter, used only when the exact and
+  substring passes found nothing — and several objects of that kind still produce a question.
+
+Not verified in this milestone, and not claimed: non-polynomial functions (the parser owns polynomials only),
+a spoken x-range or zoom, tangents/asymptotes/shading, and any recognition accuracy for the microphone path —
+this run used the typed path, which is the same intent engine.

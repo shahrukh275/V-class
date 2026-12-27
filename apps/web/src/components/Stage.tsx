@@ -21,6 +21,7 @@ export function Stage({ classroom, interactive, avatarSelected, onSelectObject, 
         scroll={classroom.board.scroll}
         selected={classroom.selected}
         interactive={interactive}
+        lang={classroom.lang}
         onSelect={onSelectObject}
       />
       <AvatarLayer

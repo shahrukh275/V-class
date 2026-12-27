@@ -1,7 +1,10 @@
+import type { PlotSpec } from './math/plot';
+import { nounOf } from './nouns';
 import { BOARD_HEIGHT, BOARD_WIDTH, type BoardObject, type BoardStyle, type BoardObjectType, type Geometry, type ShapeKind } from './types';
 
 export interface NewObjectInput {
   type: BoardObjectType;
+  plot?: PlotSpec | null;
   text?: string;
   latex?: string | null;
   shape?: ShapeKind | null;
@@ -48,6 +51,7 @@ export class Board {
       text: input.text ?? '',
       latex: input.latex ?? null,
       shape: input.shape ?? null,
+      plot: input.plot ?? null,
       label: input.label ?? (input.text ? deriveLabel(input.text) : ''),
       geometry: {
         x: input.x ?? 80,
@@ -112,6 +116,8 @@ export class Board {
     const live = this.live();
     const exact = live.filter(
       (o) =>
+        // the activity log tells the teacher to say the object id, so the id must resolve
+        o.id.toLowerCase() === q ||
         normaliseLabel(o.label) === q ||
         normaliseLabel(o.text) === q ||
         compactValue(o.label) === compact ||
@@ -119,7 +125,14 @@ export class Board {
     );
     if (exact.length > 0) return { matches: exact, ambiguous: exact.length > 1 };
     const contains = live.filter((o) => normaliseLabel(o.label).includes(q) || normaliseLabel(o.text).includes(q));
-    return { matches: contains, ambiguous: contains.length > 1 };
+    if (contains.length > 0) return { matches: contains, ambiguous: contains.length > 1 };
+    // last resort: the teacher named a kind of object ("গ্রাফটা"), with a suffix the label lacks
+    const noun = nounOf(q);
+    if (noun) {
+      const ofKind = live.filter(noun.matches);
+      if (ofKind.length > 0) return { matches: ofKind, ambiguous: ofKind.length > 1 };
+    }
+    return { matches: [], ambiguous: false };
   }
 
   lastLine(): BoardObject | null {
@@ -205,7 +218,13 @@ export class Board {
 }
 
 function clone(o: BoardObject): BoardObject {
-  return { ...o, geometry: { ...o.geometry }, style: { ...o.style } };
+  return {
+    ...o,
+    geometry: { ...o.geometry },
+    style: { ...o.style },
+    // snapshots share nothing with the live board: undo must not mutate a restored curve
+    plot: o.plot ? { ...o.plot, points: o.plot.points.map(([x, y]) => [x, y] as [number, number]) } : null,
+  };
 }
 
 function compactValue(s: string): string {
