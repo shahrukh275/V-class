@@ -55,7 +55,7 @@
         "to": "classroom/web"
       },
       {
-        "from": "../../../crates/vclass-core/target/release/vclass-core.exe",
+        "from": "../../../target/release/vclass-core.exe",
         "to": "classroom/bin/vclass-core.exe"
       }
     ],

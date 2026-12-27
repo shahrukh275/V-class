@@ -50,6 +50,19 @@ test('every module the classroom server imports is copied into resources', () =>
   }
 });
 
+test('the store is taken from the workspace target, where cargo actually writes it', () => {
+  const core = build.extraResources.find((entry) => entry.to === 'classroom/bin/vclass-core.exe');
+  assert.ok(core, 'the SQLite store must be packaged');
+  assert.ok(
+    core.from.endsWith('target/release/vclass-core.exe'),
+    `expected the workspace target, got ${core.from}`,
+  );
+  assert.ok(
+    !core.from.includes('crates/vclass-core/target'),
+    'this repository is a cargo workspace, so the binary is never under the crate directory',
+  );
+});
+
 test('the packaged app keeps what the classroom needs to open a window', () => {
   const extra = build.extraResources.map((entry) => entry.to);
   assert.ok(extra.includes('classroom'), 'the classroom server and its modules');

@@ -449,6 +449,13 @@ module in `electron/` is left unpackaged. Reverting `build.files` to the shipped
 fail with exactly the sentence `readiness.mjs is imported by main.mjs but missing from build.files` —
 verified here, not assumed.
 
+**A second bug the new gate found.** The SQLite store was never packaged: `extraResources` pointed at
+`crates/vclass-core/target/release/vclass-core.exe`, but the workspace puts cargo's output in
+`target/release/`. Every installer up to 0.1.0 shipped without the store, so a real install could only
+use the browser's IndexedDB. The path is corrected and a test pins it; the Windows job now lists the
+asar and checks `resources/classroom/web` and `resources/classroom/bin/vclass-core.exe` before it writes
+an installer, so this cannot ship again.
+
 **Diagnosability.** `run-log.mjs` writes `logs/vclass-<date>.log` under the classes folder: every line
 the classroom server prints, every crash (with stack), and a BOOT line with version and platform.
 Crash and exit dialogs now name the log file, and the Class menu has "Show today's log file". A logger

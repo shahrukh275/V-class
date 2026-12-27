@@ -8,6 +8,11 @@
   insists the package lists name them — the guard fails on the exact shipped file list.
 - **A crash now leaves evidence**: `logs/vclass-<date>.log` holds the server's output and every stack,
   the dialogs name the file, and the Class menu opens it.
+- **The SQLite store was never in the installer either.** The packager looked in
+  `crates/vclass-core/target/`, but this repository is a cargo workspace, so the binary lands in
+  `target/release/`. Every build until v0.1.1 shipped without it, which is why classes fell back to
+  IndexedDB. The path is fixed and pinned by a test; the Windows job now refuses to write an installer
+  whose resources are incomplete.
 
 ### Added
 - **Lesson library.** Save a class under the teacher's own name (Bengali or English), see every saved
