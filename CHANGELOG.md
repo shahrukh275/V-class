@@ -11,6 +11,10 @@
 
 ## Unreleased
 
+### Fixed
+- Browser speech recognition now restarts after the browser ends a continuous session, and an explicit
+  stop cancels any pending restart.
+
 ### Added
 - **Browser speech bridge**: when a host exposes Web Speech Recognition, final Bengali/English transcripts
   now enter the classroom command path. It may use the browser provider/network; no offline ASR model ships.

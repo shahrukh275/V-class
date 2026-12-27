@@ -65,32 +65,66 @@ export function createRecognitionController(
 ): RecognitionController {
   const Ctor = win.SpeechRecognition ?? win.webkitSpeechRecognition;
   let active: SpeechRecognitionInstance | null = null;
+  let listening = false;
+  let generation = 0;
+  let restartTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const clearRestart = () => {
+    if (restartTimer !== null) clearTimeout(restartTimer);
+    restartTimer = null;
+  };
+
+  const startInstance = (lang: 'bn-BD' | 'en-US', session: number) => {
+    if (!Ctor || !listening || generation !== session) return;
+    const recognition = new Ctor();
+    active = recognition;
+    recognition.lang = lang;
+    recognition.continuous = true;
+    recognition.interimResults = false;
+    recognition.onresult = (event) => {
+      for (const result of readEvents(event)) onResult(result);
+    };
+    recognition.onend = () => {
+      if (active !== recognition || !listening || generation !== session) return;
+      active = null;
+      restartTimer = setTimeout(() => {
+        restartTimer = null;
+        startInstance(lang, session);
+      }, 250);
+    };
+    recognition.onerror = (event) => {
+      if (active !== recognition || generation !== session) return;
+      const code = (event as { error?: string })?.error ?? 'unknown';
+      listening = false;
+      active = null;
+      clearRestart();
+      onError({ code });
+    };
+    recognition.start();
+  };
 
   return {
     available: () => Boolean(Ctor),
     start: (lang) => {
       if (!Ctor) return false;
-      if (active) active.stop();
-      const recognition = new Ctor();
-      recognition.lang = lang;
-      recognition.continuous = true;
-      recognition.interimResults = false;
-      recognition.onresult = (event) => {
-        for (const result of readEvents(event)) onResult(result);
-      };
-      recognition.onend = () => {};
-      recognition.onerror = (event) => {
-        const code = (event as { error?: string })?.error ?? 'unknown';
-        onError({ code });
-        active = null;
-      };
-      active = recognition;
-      recognition.start();
+      const previous = active;
+      listening = false;
+      generation += 1;
+      clearRestart();
+      active = null;
+      previous?.stop();
+      listening = true;
+      const session = ++generation;
+      startInstance(lang, session);
       return true;
     },
     stop: () => {
-      active?.stop();
+      listening = false;
+      generation += 1;
+      clearRestart();
+      const previous = active;
       active = null;
+      previous?.stop();
     },
   };
 }
