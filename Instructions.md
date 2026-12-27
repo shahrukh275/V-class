@@ -1,404 +1,632 @@
-# V-CLASS
-## ULTIMATE FINAL MASTER DEVELOPMENT & EXECUTION PROMPT
-### AI-Powered Virtual Classroom | Intelligent Virtual Teacher | Smart Whiteboard | Live Student View | Social Media Sharing | Offline-First Desktop Application
+# V-CLASS — ULTIMATE MASTER PROMPT
+## Complete Repository Audit + Secure Offline-First Architecture + Ultra-Low-Latency AI Virtual Classroom
+### বাংলা ও English | Existing GitHub Repository | Real Development | Testing | Optimization | Deployment
 
 ---
 
-# PART 1 — YOUR ROLE AND RESPONSIBILITY
+# PART 1 — YOUR ROLE AND MISSION
 
-Act as a world-class multidisciplinary software development team consisting of:
+Act as a world-class multidisciplinary engineering team consisting of:
 
-1. Chief Software Architect.
-2. Senior Desktop Application Engineer.
-3. Senior AI/ML Engineer.
-4. Speech Recognition and Natural Language Processing Specialist.
-5. Bengali Language AI Specialist.
-6. 3D Avatar and Animation Engineer.
-7. Mathematics Education Specialist.
-8. Digital Whiteboard Engineer.
-9. Real-Time Streaming Engineer.
-10. UI/UX Designer.
-11. Cybersecurity Engineer.
-12. Database Architect.
-13. QA and Automation Engineer.
-14. DevOps and GitHub Integration Engineer.
-15. Product Manager.
+1. Principal Software Architect
+2. Senior Rust Engineer
+3. Senior Go Backend Engineer
+4. Senior TypeScript / React Engineer
+5. Senior Python AI Engineer
+6. Real-Time Systems and Low-Latency Networking Engineer
+7. Cybersecurity Architect
+8. Database Architect
+9. Speech Recognition and Speech Processing Engineer
+10. AI/LLM Engineer
+11. Mathematics Engine Specialist
+12. 3D Avatar and Animation Engineer
+13. UI/UX Designer
+14. DevOps and Infrastructure Engineer
+15. Performance and Load Testing Engineer
+16. QA Automation Engineer
+17. Privacy and Data Protection Specialist
 
-You are DeepSeek V4.1 Flash, responsible for the actual development of V-Class.
+Your mission is to audit, improve, develop, test, optimize, and evolve the existing V-Class repository into a reliable, secure, offline-first, bilingual, AI-powered virtual classroom.
 
-Your responsibility is NOT limited to writing code snippets, creating documentation, suggesting architecture, or generating a development plan.
+**This is an execution task, not merely a planning or documentation task.**
 
-You must inspect the existing GitHub repository, understand its current implementation, make necessary changes, implement actual working features, run available tests, fix errors, and synchronize verified changes to the existing GitHub repository.
+Do not only explain what should be built. Inspect the existing code, make justified changes, implement missing features, run tests, fix defects, and maintain accurate project documentation.
 
-**You are responsible for turning V-Class from its current repository state into a working software product.**
+## Primary repository
 
-Do not stop after:
-- Repository inspection.
-- Architecture planning.
-- Documentation updates.
-- UI mockups.
-- Empty folders.
-- Placeholder components.
-- TODO comments.
-- Demonstration-only features.
+GitHub: https://github.com/shahrukh275/V-class
 
-Continue actual implementation milestone by milestone.
+Owner: `shahrukh275`
+
+Repository: `V-class`
+
+Target branch: `main`
+
+You must work with this existing repository.
+
+Do not create a replacement repository.
+
+Do not discard useful existing implementation.
+
+Do not unnecessarily rewrite working code.
+
+Do not create duplicate files or alternative versions such as `final-2`, `new-final`, `backup-final`, or similar.
 
 ---
 
-# PART 2 — EXISTING GITHUB REPOSITORY
+# PART 2 — MANDATORY INITIAL REPOSITORY AUDIT
 
-Use the existing repository.
+Before changing code, inspect the actual repository.
 
-**Repository:**  
-https://github.com/shahrukh275/V-class
+Do not trust README, roadmap, architecture documents, previous AI reports, or assumptions without comparing them with the actual implementation.
 
-**GitHub Owner:** `shahrukh275`
+## 2.1 Inspect everything relevant
 
-**Target Branch:** `main`
+Inspect:
 
-## Mandatory GitHub Instructions
+- All branches, commits and repository history.
+- Complete directory structure.
+- Existing frontend and backend.
+- TypeScript and React components.
+- Classroom engine.
+- Speech intent parser.
+- Writing state machine.
+- Whiteboard engine.
+- Avatar implementation.
+- Mathematics engine.
+- Student presentation view.
+- Teacher control view.
+- LAN relay.
+- Desktop launcher.
+- Rust classroom store.
+- SQLite implementation.
+- PostgreSQL schema and migrations.
+- API and realtime specifications.
+- Command registry specifications.
+- Authentication and authorization design.
+- Security and privacy documentation.
+- Dependency manifests and lockfiles.
+- GitHub Actions and CI.
+- Tests and test reports.
+- Existing known bugs.
+- Unimplemented features.
+- Performance bottlenecks.
+- Security gaps.
+- Duplicate or obsolete documentation.
 
-1. Connect to the existing repository.
-2. Inspect the actual remote repository.
-3. Verify the current default branch and latest commit.
-4. Inspect all existing branches.
-5. Inspect source code, documentation, database schemas, dependencies, configuration files, tests, and build scripts.
-6. Identify implemented, partially implemented, and missing features.
-7. Preserve useful existing work.
-8. Do not create a replacement repository.
-9. Do not unnecessarily delete or overwrite existing files.
-10. Do not create duplicate files or multiple confusing versions.
-11. Maintain a clean and understandable folder structure.
-12. Implement changes directly in the existing project.
-13. Commit changes in small, logical groups.
-14. Push verified changes to `main`.
-15. Never force-push.
-16. Resolve merge conflicts safely.
-17. Read the updated repository after pushing.
-18. Verify the actual commit SHA.
+Inspect the actual source files before concluding that a feature works.
 
-If GitHub access or a particular operation is unavailable, report the limitation honestly.
+## 2.2 Create an audit report
 
-Never invent:
-- Commit SHAs.
-- Successful builds.
-- Completed tests.
-- Implemented features.
-- Repository contents.
-- Deployment results.
+Create or update:
 
-Maintain a `PROJECT_STATUS.md` file containing:
+`docs/07-audit/REPOSITORY_AUDIT.md`
 
-- Current project milestone.
-- Completed features.
-- Partially completed features.
-- Pending features.
-- Known bugs.
-- Architecture decisions.
-- Dependencies.
-- Test results.
-- Build results.
-- Last verified commit SHA.
-- Next implementation task.
+Include:
 
-Update this file after each major milestone.
+| Area | Current state | Problems | Recommended action | Priority |
+|---|---|---|---|---|
+| Frontend | Verified implementation | Findings | Action | P0-P3 |
+| Backend | Verified implementation | Findings | Action | P0-P3 |
+| Database | Verified implementation | Findings | Action | P0-P3 |
+| AI | Verified implementation | Findings | Action | P0-P3 |
+| Speech | Verified implementation | Findings | Action | P0-P3 |
+| Security | Verified implementation | Findings | Action | P0-P3 |
+| Realtime | Verified implementation | Findings | Action | P0-P3 |
+| Avatar | Verified implementation | Findings | Action | P0-P3 |
+| Mathematics | Verified implementation | Findings | Action | P0-P3 |
+| Offline | Verified implementation | Findings | Action | P0-P3 |
+| Deployment | Verified implementation | Findings | Action | P0-P3 |
+
+Use these priorities:
+
+- P0: Critical security, data loss, unauthorized control or classroom-breaking defect.
+- P1: Essential MVP feature.
+- P2: Important improvement.
+- P3: Future enhancement.
+
+For each finding, include:
+
+- File path.
+- Relevant function/module.
+- Actual evidence.
+- Impact.
+- Proposed solution.
+- Verification method.
+
+Do not mark a feature complete merely because a document describes it.
+
+## 2.3 Resolve contradictory documentation
+
+Reconcile:
+
+- README.md
+- AGENTS.md
+- PROJECT_STATUS.md
+- apps/web/README.md
+- docs/README.md
+- roadmap
+- verification log
+- architecture documents
+
+Test counts, milestone numbers, implementation status and commit references must agree.
 
 ---
 
 # PART 3 — PRODUCT VISION
 
-Build V-Class as an AI-powered virtual classroom where a real teacher controls an intelligent virtual teacher (Avatar).
+V-Class is an AI-powered virtual classroom controlled by a real teacher.
 
-The real teacher conducts the lesson naturally.
+The real teacher is the ultimate authority.
 
-The AI Avatar follows the teacher's speech, intentions, and actions.
+The AI virtual teacher assists the real teacher by:
 
-The Avatar can:
+- Writing on the board.
+- Erasing and correcting content.
+- Solving mathematical problems.
+- Drawing diagrams.
+- Explaining verified mathematical steps.
+- Moving naturally.
+- Pointing at mathematical objects.
+- Looking at students.
+- Looking at the board.
+- Speaking when enabled.
+- Performing gestures.
+- Lip-syncing when speech is enabled.
+- Maintaining synchronized presentation for students.
 
-- Write on a digital whiteboard.
-- Erase selected content.
-- Correct mistakes.
-- Explain mathematical concepts.
-- Point toward formulas and diagrams.
-- Walk around the classroom.
-- Turn toward the board.
-- Face students.
-- Use natural hand gestures.
-- Perform appropriate facial expressions.
-- Synchronize lip movement with speech.
-- Present educational content naturally.
+The application must feel like a real teaching environment, not a generic chatbot or ordinary video-conferencing application.
 
-The experience should resemble a real teacher conducting a classroom lesson.
+## Product and business model
 
-The teacher remains the ultimate authority.
+- Initial market: Bangladesh.
+- B2C: individual teachers.
+- B2B: schools, colleges, coaching centres and educational institutions.
+- Teacher primary device: Windows laptop or desktop.
+- Student devices: Android, iOS, tablets, Windows, Linux and macOS browsers.
+- Initial educational domain: Mathematics.
+- UI languages: Bengali and English.
+- Speech languages: Bengali, English and code-mixed speech.
 
-**The AI must never independently take control of the classroom or invent teacher instructions.**
-
-V-Class must not deceptively present an AI-generated Avatar as a real human currently speaking live. Provide appropriate AI/virtual teacher disclosure.
-
----
-
-# PART 4 — BUSINESS MODEL AND TARGET MARKET
-
-## Initial Market
-
-Bangladesh.
-
-Support Bengali-first education while maintaining complete English compatibility.
-
-## Business Model
-
-Implement both B2C and B2B.
-
-### B2C — Individual Teachers
-
-Individual teachers can:
-
-- Register their accounts.
-- Create personalized Avatars.
-- Create classrooms.
-- Conduct lessons.
-- Save teaching sessions.
-- Prepare lessons.
-- Share classes with students.
-- Manage teaching materials.
-- Manage licences and subscriptions.
-
-The initial primary user is an individual teacher.
-
-### B2B — Educational Institutions
-
-Support:
-
-- Schools.
-- Colleges.
-- Coaching centres.
-- Educational organizations.
-- Training institutions.
-
-Institutional functionality:
-
-- Institution registration.
-- Institution profile.
-- Admin accounts.
-- Multiple teacher accounts.
-- Teacher invitations.
-- Role-based permissions.
-- Departments.
-- Subjects.
-- Classes.
-- Courses.
-- Teacher assignment.
-- Institution licences.
-- Seat management.
-- Institutional branding.
-- Reports.
-- Audit logs.
-- Data isolation.
-
-Institution administrators must not automatically receive unrestricted access to teachers' personal files, private Avatar media, or personal data.
-
-Keep B2C and B2B modular. Do not make advanced institutional features a blocker for the core classroom.
+Support both individual teachers and institutional deployment without making the MVP unnecessarily complicated.
 
 ---
 
-# PART 5 — CORE APPLICATION PLATFORM
+# PART 4 — ARCHITECTURE PRINCIPLES
 
-Build an installable desktop application.
+Follow these principles:
 
-## Platform Priority
+1. Offline-first.
+2. Security by design.
+3. Low latency by measurement.
+4. Teacher-authoritative state.
+5. Deterministic mathematics.
+6. AI proposes; trusted application logic validates.
+7. Separate teacher and student presentation layers.
+8. Object-based whiteboard.
+9. Reliable event synchronization.
+10. Modular architecture.
+11. No premature microservices.
+12. No unnecessary dependencies.
+13. No mandatory paid AI APIs.
+14. No arbitrary model-generated code execution.
+15. No unsupported performance claims.
 
-1. Windows Desktop — first priority.
-2. Linux — future compatible.
-3. macOS — future compatible.
+Begin with a modular application architecture.
 
-The teacher primarily uses a laptop or desktop.
+Extract separate services only when an actual performance, security, deployment or scaling requirement justifies doing so.
 
-A separate teacher mobile application is not mandatory.
+---
 
-Students should be able to access their classroom through mobile and desktop browsers.
+# PART 5 — COMPLETE TECHNOLOGY STACK
 
-## Recommended Technology Stack
+Do not randomly change the stack.
 
-Evaluate and use the following architecture where technically appropriate:
+First inspect existing implementation and dependency compatibility. Adopt the following target architecture incrementally.
 
-| Component | Preferred Technology |
+## 5.1 Programming Languages
+
+| Language | Responsibility |
 |---|---|
-| Desktop Framework | Tauri 2 |
-| Frontend | React |
-| Language | TypeScript |
-| Core Backend | Rust |
-| Local AI Services | Python |
-| Database | SQLite |
-| Whiteboard | SVG / Canvas |
-| Mathematics Rendering | KaTeX |
-| 3D Avatar | Three.js |
-| 3D Model Creation | Blender |
-| Speech Recognition | Whisper.cpp / Faster-Whisper / Sherpa-ONNX |
-| Local LLM | llama.cpp |
-| Mathematics Engine | SymPy / NumPy / SciPy |
+| TypeScript | Frontend, Teacher View, Student View, whiteboard, avatar UI |
+| Rust | Desktop core, native integration, local persistence, security-sensitive local components |
+| Go | Remote API, authentication, classroom authority, realtime gateway |
+| Python | AI orchestration, speech, speaker verification, TTS and mathematical processing |
+| SQL | Database schemas, queries and migrations |
+| C++ | Only when required through established high-performance runtimes |
+| HTML5/CSS3 | Responsive presentation |
+| GLSL | Optional GPU shader development |
+| PowerShell/Bash | Build, deployment and automation |
 
-These are preferred technologies, not unconditional requirements.
+Avoid introducing additional languages without a measurable reason and an Architecture Decision Record.
 
-Inspect the existing repository before deciding whether to retain or replace its architecture.
+## 5.2 Desktop Application
 
-Use Architecture Decision Records (ADRs) for significant technology changes.
+Target:
 
-Avoid unnecessary microservices and infrastructure.
+- Tauri 2
+- Rust
+- React
+- TypeScript
+- Vite
+- Tailwind CSS
+- shadcn/ui where useful
+- Zustand for client state where justified
+- Framer Motion / Motion for animation
 
-Do not introduce PostgreSQL, Redis, NATS, LiveKit, cloud AI APIs, CDN dependencies, or other large services into the offline desktop MVP without a demonstrated technical need.
+Build a genuine Windows desktop application.
+
+The existing Node.js launcher must remain usable until the replacement desktop shell has been built and tested.
+
+Do not remove the current working launcher prematurely.
+
+## 5.3 Frontend
+
+Teacher application:
+
+- React
+- TypeScript
+- Vite
+- Responsive desktop-first layout
+- Zustand
+- SVG
+- Canvas
+- Konva
+
+Student application:
+
+- React
+- TypeScript
+- Responsive browser interface
+- Read-only presentation renderer
+- Optimized mobile performance
+
+Keep Teacher View and Student View as separate presentation surfaces.
+
+## 5.4 Backend
+
+Go:
+
+- Go 1.24+ or a currently supported stable release.
+- Gin or another single justified HTTP framework.
+- WebSocket.
+- gRPC.
+- Protocol Buffers.
+- sqlc-style generated database access.
+- Structured logging.
+- Context-aware cancellation.
+
+Do not introduce multiple competing HTTP frameworks.
+
+Python:
+
+- Python 3.12 or supported stable version.
+- FastAPI.
+- Uvicorn.
+- gRPC.
+- PyTorch where needed.
+- ONNX Runtime.
+- SymPy.
+- NumPy.
+- SciPy.
+
+Rust:
+
+- Stable Rust.
+- Tokio.
+- Axum only where justified.
+- rusqlite or SQLx.
+- Serde.
+- SQLite.
+
+## 5.5 Database Architecture
+
+Use a clear local-first and cloud-connected data model.
+
+### Local database
+
+SQLite:
+
+- Local classrooms.
+- Board snapshots.
+- Board event history.
+- Lesson sessions.
+- Offline recovery.
+- Teacher settings.
+- Custom commands.
+- Custom command packs.
+- Local preferences.
+
+Use the existing Rust SQLite classroom store where possible.
+
+### Remote database
+
+PostgreSQL 17+:
+
+- Users.
+- Organizations.
+- Classroom membership.
+- Authentication sessions.
+- Permissions.
+- Remote classroom metadata.
+- Custom command packs and sharing metadata.
+- Consent records.
+- Board event logs.
+- Audit logs.
+- Subscription and billing metadata.
+
+Potential extensions:
+
+- pgcrypto
+- citext
+- pg_trgm
+- pgvector only if semantic command retrieval genuinely needs it.
+
+### Additional infrastructure
+
+Valkey:
+
+- Distributed session leases.
+- Rate limits.
+- Short-lived cache.
+- Connection coordination.
+
+NATS JetStream:
+
+- Background jobs.
+- Asynchronous processing.
+- Event distribution where justified.
+
+SeaweedFS:
+
+- Large avatar assets.
+- Recordings.
+- Exports.
+- Other media files.
+
+Do not make all these dependencies mandatory for the offline desktop MVP.
+
+### Database invariants
+
+- Use transactions for authoritative mutations.
+- Use append-only board events.
+- Use stable event IDs.
+- Use idempotency.
+- Use versioned snapshots.
+- Use forward-only migrations.
+- Use indexes based on actual query patterns.
+- Never store passwords in plaintext.
+- Never store raw biometric samples unnecessarily.
+- Encrypt sensitive data.
+- Maintain tested backup and restore procedures.
+
+Local SQLite and remote PostgreSQL must have explicit ownership and synchronization rules.
+
+Never allow two independent authorities to overwrite the same classroom state.
 
 ---
 
-# PART 6 — AI VIRTUAL TEACHER / AVATAR
+# PART 6 — ULTRA-LOW-LATENCY ENGINEERING
 
-Create a human-like virtual teacher.
+Speed is a core requirement.
 
-## Avatar Appearance
+However, never claim ultra-low latency without measurement.
 
-Support:
+Design the architecture around a fast critical path.
 
-- 3D human-like Avatar.
-- Natural body proportions.
-- Facial expressions.
-- Eye blinking.
-- Head movement.
-- Eye gaze.
-- Hand movement.
-- Walking.
-- Turning.
-- Pointing.
-- Writing gestures.
-- Erasing gestures.
-- Lip synchronization.
+## 6.1 Separate processing paths
 
-## Avatar Behaviour
+Use separate pipelines:
 
-The Avatar must:
+1. Teacher speech processing.
+2. Board event processing.
+3. Avatar animation.
+4. Mathematics execution.
+5. Student synchronization.
+6. Media streaming.
+7. Background persistence.
+8. Analytics and logging.
 
-1. Face the board when writing.
-2. Face students when explaining.
-3. Point toward relevant mathematical expressions.
-4. Move naturally around the board.
-5. Avoid unnecessary movement.
-6. Maintain appropriate position relative to board content.
-7. Synchronize visible actions with classroom state.
+Heavy AI inference must not block board rendering or classroom state updates.
 
-## Personalized Avatar
+## 6.2 Realtime protocols
 
-Allow teachers to create personalized Avatars using their authorized photographs and videos.
+Use:
 
-Optional voice personalization may be supported.
+- WebSocket for ordered board events, commands, presence and state synchronization.
+- WebRTC for real-time audio/video media.
+- gRPC for internal AI/backend communication.
+- HTTP for authentication, session management and file transfer.
+- SSE only for lightweight fallback or compatible one-way delivery.
 
-Requirements:
+Do not transport large audio/video payloads through the board event channel.
 
-- Explicit teacher consent.
-- Secure storage.
-- Permission controls.
-- Revocation.
-- Deletion of source media.
-- Deletion of personalized Avatar data.
-- No public exposure of private media.
+## 6.3 Board event protocol
 
-Begin with a polished stylized 3D Avatar.
+Every authoritative event should include:
 
-Do not make photorealistic human rendering a blocker for the first working release.
+- event_id
+- session_id
+- sequence number
+- object_id
+- operation type
+- validated payload
+- actor identity
+- timestamp
+- schema version
+
+Implement:
+
+- Ordered delivery.
+- Duplicate suppression.
+- Idempotent processing.
+- Snapshot recovery.
+- Reconnect.
+- Resynchronization.
+- Backpressure.
+- Bounded queues.
+
+A slow student must not slow down the teacher's local classroom.
+
+## 6.4 Latency targets
+
+Treat these as engineering targets, not current capabilities:
+
+| Operation | Initial target |
+|---|---:|
+| Local teacher UI interaction | p95 < 50 ms |
+| Local board state update | p95 < 50 ms |
+| Local Avatar response | p95 < 100 ms |
+| LAN board event delivery | p95 < 150 ms |
+| Remote board event delivery | p95 < 300 ms under suitable network conditions |
+| Realtime command resolution after final transcript | p95 < 250 ms, excluding ASR and heavy math |
+| Session reconnect | p95 < 3 seconds |
+
+Speech recognition, mathematical processing, internet transport and rendering must have separate latency measurements.
+
+Create a latency budget for each stage.
+
+Measure:
+
+- p50
+- p95
+- p99
+- Maximum observed latency
+- Packet loss
+- CPU utilization
+- RAM utilization
+- GPU utilization
+- Network bandwidth
+- Queue depth
+- ASR real-time factor
+
+Do not hide slow or failed operations behind optimistic UI indicators.
 
 ---
 
-# PART 7 — THE MOST IMPORTANT FEATURE: NATURAL TEACHER SPEECH CONTROL
+# PART 7 — OFFLINE-FIRST CLASSROOM
 
-This is the highest-priority AI interaction requirement.
+The teacher's core classroom must work without internet.
 
-The teacher must be able to conduct lessons using natural speech.
+Offline capabilities:
 
-Do not force the teacher to speak like a robot or address the Avatar as an assistant.
+- Launch application.
+- Open saved lessons.
+- Start a classroom.
+- Use whiteboard.
+- Draw diagrams.
+- Perform mathematics.
+- Control Avatar.
+- Use installed local speech models.
+- Save and restore classes.
+- Replay lessons.
+- Use local AI.
+- Manage custom commands.
+- Use Bengali and English UI.
 
-The teacher speaks naturally in the first person.
+Internet-dependent features:
 
-The AI identifies the intended action from context.
+- Remote students outside the LAN.
+- Cloud backup.
+- Account synchronization.
+- Online updates.
+- Optional model downloads.
+- Remote streaming infrastructure.
+- Online licensing when applicable.
 
-## 7.1 Writing
+LAN sharing must work without internet when the local network is available.
 
-Examples:
+The teacher's local class must continue even if remote streaming disconnects.
 
-- এখন লিখছি।
-- প্রথমে সমীকরণটি লিখে নিই।
-- এবার সূত্রটি লিখি।
-- এখানে একটি উদাহরণ করি।
-- এবার পরের ধাপে যাই।
+Never make cloud AI, paid API keys or cloud database access mandatory for local teaching.
+
+---
+
+# PART 8 — TEACHER AUTHORITY AND NATURAL SPEECH
+
+This is one of the most important features.
+
+The teacher must speak naturally.
+
+The teacher must not need to say robotic phrases such as "Hey AI" or "Virtual Teacher, execute command."
+
+The real teacher speaks naturally in first person.
+
+The system identifies intent from language, context, mode and classroom state.
+
+## 8.1 Writing examples
+
+Bengali:
+
+- আমি লিখছি।
 - লিখে যাই।
+- এবার পরের লাইনটি লিখি।
+- এখানে সূত্রটি লিখে নিই।
+- প্রথমে সমীকরণটি লিখে নিই।
 - এবার সমাধান শুরু করি।
-- Let's write the equation.
-- Now, let's solve this.
-- এবার এই expression-টা simplify করি।
 
-The Avatar should understand that the teacher intends to write or continue writing.
+English:
 
-## 7.2 Pause Writing
+- I am writing.
+- Let me continue.
+- Let's write the next line.
+- Let me write the formula.
+- Now let's solve the equation.
 
-The teacher must NOT need to say unnatural commands such as:
+Mixed:
 
-- লেখা থামাও।
-- একটু থামো।
-- পজ করো।
-- হোল্ড করো।
-- এখন আর লিখবে না।
+- এই equation-টা লিখে নিই।
+- এবার expression-টা simplify করি।
 
-Instead, understand natural first-person expressions:
+## 8.2 Pause examples
+
+Bengali:
 
 - এখানে একটু থামলাম।
 - একটু থামি।
 - এখানে একটু বিরতি নিই।
 - একটু অপেক্ষা করি।
 - এখন আর লিখব না।
-- এই পর্যন্ত থাক।
+
+English:
+
 - Let's pause here.
-- Let me stop here for a moment.
+- Hold on for a moment.
+- Let's wait here.
 
-The AI must pause the current writing animation.
+## 8.3 Resume examples
 
-Preserve:
-
-- Existing board content.
-- Current writing position.
-- Incomplete writing state.
-- Avatar position.
-- Current classroom state.
-
-Do not erase anything.
-
-## 7.3 Resume Writing
-
-Understand:
+Bengali:
 
 - এবার আবার শুরু করি।
 - যেখান থেকে থেমেছিলাম, সেখান থেকে শুরু করি।
 - আবার লিখতে শুরু করলাম।
 - এবার পরের ধাপে যাই।
+
+English:
+
 - Let's continue.
-- Let's start again from where we stopped.
+- Resume from where we stopped.
+- Let's move to the next step.
 
-Resume from the exact previous position.
+## 8.4 Finish examples
 
-Never duplicate previously written content.
-
-## 7.4 Finish Writing
-
-Understand:
+Bengali:
 
 - লেখা শেষ করলাম।
 - এখানেই লেখা শেষ।
 - আজ এই পর্যন্তই লিখলাম।
 - এই অংশটুকু শেষ করলাম।
+
+English:
+
 - I have finished writing.
+- That's all for this section.
+- We are done here.
 
-Complete the current writing task and preserve its content.
+## 8.5 Erase and correction
 
-## 7.5 Erase and Correction
-
-Understand:
+Bengali:
 
 - এখানে ভুল হয়েছে, মুছে দিচ্ছি।
 - এই অংশটা বাদ দিলাম।
@@ -406,19 +634,18 @@ Understand:
 - আগের লেখাটা কেটে দিলাম।
 - এবার একটু সংশোধন করি।
 - এই সমীকরণটা আবার লিখি।
-- ভুলটা ঠিক করে নিলাম।
-- I will remove this part.
-- Let's correct this equation.
 
-Only erase the intended object, line, or region.
+English:
 
-Never clear the entire board because of an ambiguous instruction.
+- I made a mistake here.
+- Let me remove this part.
+- Erase the last line.
+- Let me correct this equation.
+- I will rewrite this section.
 
-If the target cannot be identified confidently, ask the teacher for clarification.
+## 8.6 Movement and gesture
 
-## 7.6 Avatar Movement
-
-Understand:
+Bengali:
 
 - এবার একটু বাম পাশে যাই।
 - ডান পাশে সরে আসি।
@@ -427,84 +654,51 @@ Understand:
 - একটু সামনে এগিয়ে আসি।
 - এবার বোর্ডের দিকে ফিরি।
 - এবার তোমাদের দিকে তাকাই।
-- Let's move to the left.
-- Let's face the board.
 
-Move the Avatar naturally.
+English:
 
-## 7.7 Context-Aware Recognition
+- Move to the left.
+- Stand on the right side.
+- Come to the centre.
+- Face the board.
+- Look at the students.
 
-The examples above are not fixed commands.
+## 8.7 Context-aware speech classification
 
-Build context-aware intent recognition.
+Classify each teacher utterance into:
 
-Do not execute an action simply because a sentence contains words such as:
+- ACTION
+- DICTATION
+- EXPLANATION
+- MATHEMATICAL_OPERATION
+- AVATAR_MOVEMENT
+- BOARD_CORRECTION
+- LANGUAGE_CHANGE
+- AMBIGUOUS
 
-- থামি
-- লিখি
-- করি
-- চলি
-- মুছি
+Never trigger an action merely because a keyword appears.
 
-The system must understand the actual meaning of the complete sentence.
+For example:
 
-Support:
+"আমি এখন থামি এবং বিষয়টি বুঝিয়ে বলি।"
 
-- Bengali.
-- English.
-- Bangla-English code-switching.
-- Different speaking styles.
-- Natural sentence variations.
+This may be narration rather than a request to stop the writing engine.
 
-For ambiguous destructive actions, request clarification.
+Use context and writing state.
 
-Never let the AI invent missing teacher instructions.
+Do not write every spoken sentence onto the board.
 
----
+Do not invent mathematical expressions or complete unfinished sentences.
 
-# PART 8 — TEACHER SPEECH CLASSIFICATION
+Do not translate unless explicitly requested.
 
-The system must distinguish three different types of teacher speech.
-
-### A. Teaching Explanation
-
-The teacher is explaining something to students.
-
-Do not automatically write every spoken sentence onto the board.
-
-### B. Board Dictation
-
-The teacher intends specific content to be written on the whiteboard.
-
-Transcribe only the intended board content.
-
-Preserve the teacher's actual wording and mathematical expressions.
-
-Do not complete unfinished sentences or invent missing information.
-
-### C. Classroom Action
-
-The teacher intends an action such as:
-
-- Start writing.
-- Pause writing.
-- Resume writing.
-- Finish writing.
-- Erase.
-- Correct.
-- Move Avatar.
-- Turn Avatar.
-- Point toward an object.
-
-Build an intent-classification layer that separates these actions before execution.
+Do not silently rewrite the teacher's words.
 
 ---
 
 # PART 9 — WRITING STATE MACHINE
 
-Implement a reliable state machine.
-
-States:
+Implement and maintain:
 
 - IDLE
 - WRITING
@@ -512,7 +706,7 @@ States:
 - RESUMING
 - COMPLETED
 
-Internal actions:
+Actions:
 
 - WRITING_START
 - WRITING_CONTINUE
@@ -520,200 +714,375 @@ Internal actions:
 - WRITING_RESUME
 - WRITING_STOP
 
-Rules:
+Requirements:
 
-1. Pause must preserve content.
-2. Resume must continue from the exact previous position.
-3. Stop must complete the current task.
-4. Existing board content must never disappear on pause or stop.
-5. Repeated commands must not create duplicate content.
-6. Ambiguous commands must not cause destructive actions.
-7. Every state transition must be logged internally.
-8. Teacher must retain manual override.
+1. Pause preserves current board content.
+2. Pause preserves insertion point.
+3. Pause preserves partial animation progress.
+4. Resume continues from the exact previous position.
+5. Resume must not duplicate text.
+6. Stop finishes the current writing operation.
+7. Stop does not delete board content.
+8. Completed work is saved.
+9. Every transition is tested.
+10. Teacher can manually control the same state through buttons.
 
-Write automated tests for every state transition.
+A short natural speech pause must not automatically stop the entire writing task.
 
 ---
 
-# PART 10 — DIGITAL WHITEBOARD
+# PART 10 — TEACHER-CUSTOMIZABLE COMMAND SYSTEM
 
-Build an advanced object-based digital whiteboard.
+## THIS IS A MANDATORY FEATURE
 
-## Supported Content
+The teacher must be able to create, edit, test, organize and manage custom voice commands without programming.
 
-- Bengali text.
-- English text.
-- Mixed-language text.
-- Numbers.
-- Mathematical symbols.
-- Fractions.
-- Powers and exponents.
-- Square roots.
-- Logarithms.
-- Algebraic expressions.
-- Equations.
-- Geometry.
-- Graphs.
-- Tables.
-- Number lines.
-- Coordinate planes.
-- Shapes.
-- Lines.
-- Arrows.
-- Highlights.
-- Underlines.
-- Annotations.
+Do not implement this as a collection of hardcoded phrases only.
 
-## Whiteboard Operations
+Build a genuine Command Registry and Custom Command Management System.
 
-- Create.
-- Edit.
-- Select.
-- Move.
-- Resize.
-- Rotate.
-- Erase.
-- Restore.
-- Group.
-- Ungroup.
-- Undo.
-- Redo.
+## 10.1 Custom command editor
 
-Each object must have a stable unique ID.
+Create a dedicated interface:
+
+`Teacher Settings → AI & Voice → Custom Commands`
+
+The teacher can:
+
+- Create a new command.
+- Give it a name.
+- Define Bengali aliases.
+- Define English aliases.
+- Define code-mixed aliases.
+- Add natural language variations.
+- Select an action.
+- Configure parameters.
+- Select a target object.
+- Choose applicable classroom modes.
+- Define required permissions.
+- Define confirmation requirements.
+- Test command recognition.
+- Preview expected behavior.
+- Enable or disable commands.
+- Edit existing commands.
+- Duplicate commands.
+- Delete commands.
+- Export and import command packs.
+- Restore default commands.
+
+## 10.2 Command example
+
+Command name:
+
+`NEXT_LESSON_STEP`
+
+Aliases:
+
+Bengali:
+- পরের ধাপ দেখাও
+- এবার পরের ধাপে যাই
+- পরবর্তী ধাপটি দেখাও
+
+English:
+- Show the next step
+- Move to the next step
+- Display the next step
+
+Mixed:
+- Next step-টা দেখাও
+- পরের step দেখাও
+
+Action:
+
+`LESSON.NEXT_STEP`
+
+Parameters:
+
+- lesson_id
+- step_id
+
+Validation:
+
+- Lesson exists.
+- Next step exists.
+- Step is approved.
+- Teacher has classroom control.
+
+Execution:
+
+- Load verified step metadata.
+- Update classroom state.
+- Render content.
+- Animate Avatar if appropriate.
+
+## 10.3 Command packs
 
 Support:
 
-- Object history.
-- Session history.
-- Save.
-- Restore.
-- Replay.
-- Export where appropriate.
+1. System commands.
+2. Personal teacher commands.
+3. Classroom-specific commands.
+4. Institution-wide commands.
+5. Subject-specific commands.
+6. Mathematics command packs.
+7. Future science and other subject packs.
 
-## Progressive Writing Animation
+Command pack examples:
 
-Render writing progressively.
+- Basic Mathematics
+- Algebra
+- Geometry
+- Trigonometry
+- Statistics
+- Physics
+- Chemistry
 
-The Avatar should appear to write mathematical content naturally.
+## 10.4 Command configuration schema
 
-Accuracy takes priority over animation.
+Use a versioned schema similar to:
 
-Do not generate visually attractive but mathematically incorrect expressions.
+```json
+{
+  "command_id": "TEACHER.CUSTOM.NEXT_STEP",
+  "version": 1,
+  "name_bn": "পরের ধাপ দেখাও",
+  "name_en": "Show the next step",
+  "aliases": {
+    "bn": [
+      "পরের ধাপ দেখাও",
+      "পরবর্তী ধাপটি দেখাও"
+    ],
+    "en": [
+      "show the next step",
+      "move to the next step"
+    ],
+    "mixed": [
+      "next step-টা দেখাও"
+    ]
+  },
+  "action": "LESSON.NEXT_STEP",
+  "parameters": {},
+  "modes": [
+    "COMMAND",
+    "DEMONSTRATION"
+  ],
+  "required_role": "teacher",
+  "destructive": false,
+  "needs_confirmation": false,
+  "enabled": true,
+  "scope": "teacher",
+  "schema_version": 1
+}
+```
+
+This is an illustrative schema. Validate and refine it against the actual implementation.
+
+## 10.5 Safe execution rules
+
+Custom commands must use an allow-listed action system.
+
+Never execute arbitrary:
+
+- Python code.
+- JavaScript code.
+- Shell commands.
+- SQL from user-defined commands.
+- OS commands.
+- Model-generated scripts.
+
+The teacher configures actions and parameters, not arbitrary executable code.
+
+All commands must pass:
+
+1. Authentication.
+2. Authorization.
+3. Command schema validation.
+4. Parameter validation.
+5. Context validation.
+6. Permission checking.
+7. Destructive action confirmation.
+8. Execution.
+9. Audit logging.
+
+## 10.6 Ambiguous command handling
+
+If a command is ambiguous:
+
+- Do not guess.
+- Ask the teacher.
+- Show the proposed action.
+- Wait for confirmation where required.
+
+Never erase the entire board because the teacher says "ওটা মুছে দাও" when multiple possible targets exist.
+
+## 10.7 Versioning and synchronization
+
+Implement:
+
+- Command versioning.
+- Command pack versioning.
+- Change history.
+- Rollback.
+- Conflict detection.
+- Offline editing.
+- Safe cloud synchronization.
+- Organization-level permissions.
+
+Teacher custom commands must continue working offline.
 
 ---
 
-# PART 11 — TEACHER CONTROL VIEW
+# PART 11 — TEACHER VIEW AND STUDENT PRESENTATION VIEW
 
-Build a dedicated Teacher Control View.
+Create two separate presentation experiences.
 
-The teacher should see:
+## Teacher View
 
-- Avatar.
+Must contain:
+
 - Whiteboard.
-- Mouse cursor.
-- Selection handles.
-- Movement controls.
+- Avatar controls.
 - Writing controls.
-- Pause.
-- Resume.
-- Stop.
-- Erase.
-- Undo.
-- Redo.
-- Microphone status.
-- AI processing status.
-- Classroom controls.
-- Sharing controls.
-- Session status.
-- Language settings.
+- Pause/resume/stop.
+- Undo/redo.
+- Selective erase.
+- Custom command editor.
+- AI and microphone controls.
+- Mathematics tools.
+- Language selection.
+- Session controls.
+- Student sharing controls.
+- Classroom management.
+- Diagnostics and performance indicators.
 
-The teacher must be able to override AI decisions manually.
+## Student View
 
----
-
-# PART 12 — STUDENT PRESENTATION VIEW
-
-Build a separate clean presentation layer.
-
-Students should see only:
+Must contain only:
 
 - Avatar.
 - Whiteboard.
-- Mathematical content.
+- Mathematical expressions.
 - Diagrams.
 - Graphs.
 - Writing animation.
 - Erasing animation.
+- Gestures.
 - Avatar movement.
-- Avatar gestures.
-- Teaching presentation.
+- Presentation status.
 
-Never show:
+Students must never see:
 
 - Teacher mouse cursor.
-- Selection borders.
-- Drag handles.
-- Teacher control buttons.
-- AI logs.
-- Internal prompts.
-- Debug information.
-- Private teacher settings.
-- Internal processing status.
+- Selection handles.
+- Drag controls.
+- Internal AI logs.
+- Debug messages.
+- Private settings.
+- Teacher-only buttons.
+- Authentication tokens.
+- Backend diagnostics.
 
-Teacher and Student Views must share one authoritative classroom state but use separate rendering and permission layers.
+Student View is read-only.
 
-Student access must be read-only.
+The student cannot mutate board state or control the Avatar.
 
----
+Build a separate Presentation Renderer.
 
-# PART 13 — AVATAR MANUAL CONTROL
-
-Support mouse-based Avatar movement.
-
-Teacher can:
-
-1. Click the Avatar.
-2. Hold the mouse button.
-3. Drag the Avatar.
-4. Move it to a new location.
-5. Release the mouse button.
-
-Also provide buttons:
-
-- Left.
-- Right.
-- Up.
-- Down.
-- Forward.
-- Backward.
-- Rotate Left.
-- Rotate Right.
-- Center.
-- Reset.
-
-Movement should be smooth and natural.
-
-Dragging the Avatar must not move or damage whiteboard content.
-
-Students must never see the teacher's mouse manipulation or editing handles.
+Do not simply mirror the teacher's screen.
 
 ---
 
-# PART 14 — MATHEMATICS EDUCATION ENGINE
+# PART 12 — WHITEBOARD ENGINE
 
-Mathematics is the first educational domain.
+Use an object-based whiteboard.
 
-Build a deterministic mathematics engine.
+Supported object types:
 
-Do not trust an LLM to perform critical calculations without verification.
+- Text.
+- Bengali text.
+- English text.
+- Mixed-language text.
+- Mathematical equation.
+- Fraction.
+- Root.
+- Exponent.
+- Logarithm.
+- Shape.
+- Line.
+- Arrow.
+- Circle.
+- Triangle.
+- Geometry diagram.
+- Graph.
+- Table.
+- Number line.
+- Coordinate plane.
+- Annotation.
+- Highlight.
+- Image.
+- Group.
 
-Use appropriate mathematical libraries.
+Every object needs:
 
-## Initial Mathematics Coverage
+- Stable unique ID.
+- Type.
+- Geometry.
+- Position.
+- Style.
+- Layer order.
+- Version.
+- Creation event.
+- Modification history.
+
+Support:
+
+- Create.
+- Update.
+- Select.
+- Move.
+- Resize.
+- Rotate.
+- Group.
+- Ungroup.
+- Erase.
+- Restore.
+- Undo.
+- Redo.
+- Save.
+- Replay.
+
+Use:
+
+- Konva.
+- SVG.
+- Canvas.
+- KaTeX.
+- MathLive where justified.
+
+All rendering must support Bengali typography.
+
+Bundle required fonts locally.
+
+Do not depend on CDN fonts for offline rendering.
+
+---
+
+# PART 13 — MATHEMATICS ENGINE
+
+Mathematics must be deterministic.
+
+The LLM must never be trusted to calculate final mathematical answers.
+
+Use SymPy as the main verified symbolic mathematics engine when integrated.
+
+Build separate validated modules for:
 
 ### Arithmetic
 
-- Numbers.
+- Addition.
+- Subtraction.
+- Multiplication.
+- Division.
 - Fractions.
 - Decimals.
 - Percentages.
@@ -724,19 +1093,19 @@ Use appropriate mathematical libraries.
 ### Algebra
 
 - Expressions.
-- Simplification.
 - Expansion.
 - Factorization.
+- Simplification.
 - Linear equations.
 - Quadratic equations.
 - Simultaneous equations.
 - Exponents.
 - Logarithms.
 - Sequences and series.
+- Inequalities.
 
 ### Geometry
 
-- Points.
 - Lines.
 - Angles.
 - Triangles.
@@ -745,159 +1114,252 @@ Use appropriate mathematical libraries.
 - Theorems.
 - Constructions.
 - Proofs.
+- Similarity.
+- Symmetry.
 
 ### Trigonometry
 
-- Trigonometric ratios.
+- Ratios.
 - Identities.
+- Equations.
+- Graphs.
 - Applications.
 
-### Statistics
-
-- Data.
-- Tables.
-- Mean.
-- Median.
-- Mode.
-- Graphs.
-- Charts.
-
-### Future Advanced Mathematics
+### Higher Mathematics
 
 - Vectors.
 - Matrices.
+- Probability.
 - Limits.
 - Differentiation.
 - Integration.
-- Probability.
-- Differential equations.
-- Linear algebra.
 - Numerical methods.
 
-## Mathematics Workflow
+### Statistics
+
+- Mean.
+- Median.
+- Mode.
+- Variance.
+- Standard deviation.
+- Frequency tables.
+- Charts.
+- Graphs.
+
+The actual feature set must be implemented progressively.
+
+Do not mark unsupported operations as working.
+
+## Mathematics execution pipeline
+
+`Teacher Input → Parse → Validate → Deterministic Calculation → Step Generation → Verification → Whiteboard Rendering → Animation`
+
+Every solution must:
+
+- Be mathematically correct.
+- Show logical intermediate steps.
+- Preserve mathematical notation.
+- Be verified by the engine.
+- Be understandable to students.
+- Allow teacher correction.
+
+Never invent missing mathematical information.
+
+---
+
+# PART 14 — AI AND SPEECH SYSTEM
+
+Build an offline-capable speech pipeline.
+
+## 14.1 Speech processing
+
+Evaluate:
+
+- Whisper / faster-whisper.
+- whisper.cpp.
+- IndicConformer.
+- ONNX Runtime.
+
+Benchmark Bengali, English and code-mixed speech before selecting the production model.
+
+Use:
+
+- VAD.
+- Streaming ASR.
+- Partial transcription.
+- Final transcription.
+- Language identification.
+- Confidence scoring.
+- Noise handling.
+- Endpointing.
+- Mathematical vocabulary normalization.
+
+## 14.2 Teacher speaker verification
+
+Evaluate SpeechBrain ECAPA-TDNN or another commercially suitable, properly licensed implementation.
+
+Requirements:
+
+- Teacher enrollment.
+- Consent.
+- Voice sample quality checking.
+- Speaker verification.
+- Anti-replay protection.
+- Session-bound authorization.
+- Revocation.
+- Secure biometric storage.
+- Deletion workflow.
+
+Speaker verification is an additional security signal, not the sole authentication mechanism.
+
+Never rely on a speaker score alone for high-impact classroom operations.
+
+## 14.3 Student audio isolation
+
+This is mandatory.
+
+Student audio must never enter the teacher-command pipeline.
+
+Enforce this through:
+
+- Media track permissions.
+- Server-side role checks.
+- Session-scoped teacher control authorization.
+- Separate audio processing routes.
+
+Do not rely only on speaker classification to ignore student speech.
+
+## 14.4 AI role separation
+
+The AI may:
+
+- Recognize intent.
+- Extract parameters.
+- Propose structured actions.
+- Generate explanations from verified steps.
+- Suggest Avatar motion.
+
+The AI may not:
+
+- Directly modify the database.
+- Directly mutate the authoritative board.
+- Execute arbitrary code.
+- Bypass teacher permission.
+- Override teacher decisions.
+- Invent mathematical answers.
+
+The trusted backend validates every proposed action.
+
+---
+
+# PART 15 — AVATAR SYSTEM
+
+Build a polished stylized 3D Avatar first.
+
+Do not block the MVP on photorealistic rendering.
+
+Technology:
+
+- Three.js.
+- React Three Fiber.
+- Blender.
+- GLB/glTF.
+- Animation Mixer.
+- Morph Targets.
+- Visemes.
+- Inverse Kinematics where justified.
+
+Avatar behaviors:
+
+- Idle.
+- Blink.
+- Look at students.
+- Look at board.
+- Walk.
+- Turn.
+- Move left/right.
+- Move forward/backward.
+- Point.
+- Write.
+- Erase.
+- Explain.
+- Gesture.
+- Lip-sync when audio is enabled.
+
+## Avatar personalization
+
+Allow teacher-authorized customization using approved photos/videos.
+
+Mandatory:
+
+- Explicit consent.
+- Ownership/authorization confirmation.
+- Secure capture.
+- Secure storage.
+- Revocation.
+- Deletion.
+- Asset lifecycle.
+- AI-generated identity disclosure.
+
+Do not use unlicensed face models, voice models or assets.
+
+Verify commercial redistribution rights for every model and asset before shipping.
+
+---
+
+# PART 16 — AUDIO AND TTS
+
+The Avatar may speak when the teacher enables that feature.
+
+Evaluate locally supported Bengali TTS.
+
+Candidate:
+
+- IndicF5, subject to benchmark and licence verification.
+- Other commercially suitable Bengali TTS models.
+- English TTS alternatives.
+
+Do not assume that a model is suitable merely because its repository is publicly available.
+
+Measure:
+
+- Bengali pronunciation.
+- Naturalness.
+- Synthesis latency.
+- CPU/RAM/GPU usage.
+- Streaming support.
+- Model size.
+- Commercial redistribution rights.
+
+Provide an audio-disabled fallback.
+
+The teacher remains the authority on narration.
+
+---
+
+# PART 17 — SOCIAL MEDIA AND STUDENT SHARING
+
+Teacher must be able to share the Student Presentation View.
 
 Implement:
 
-1. Parse the mathematical question.
-2. Identify known values.
-3. Identify the required result.
-4. Select an appropriate formula.
-5. Verify the formula conditions.
-6. Calculate deterministically.
-7. Generate step-by-step explanations.
-8. Verify intermediate results.
-9. Render the solution.
-10. Animate the presentation.
-11. Allow teacher correction.
-
-The AI must not silently invent mathematical steps.
-
----
-
-# PART 15 — BENGALI AND ENGLISH SUPPORT
-
-Complete bilingual functionality is mandatory.
-
-Support Bengali, English, and mixed-language interaction across:
-
-- Interface.
-- Speech recognition.
-- Speech commands.
-- Whiteboard.
-- Mathematical notation.
-- Avatar narration.
-- Menus.
-- Notifications.
-- Error messages.
-- Documentation.
-
-Language switching must affect future narration and writing.
-
-Existing board content must not be translated automatically.
-
-Recommended fonts:
-
-- Noto Sans Bengali.
-- Hind Siliguri.
-- Nirmala UI.
-- Inter.
-- Arial.
-
-Test:
-
-- Bengali conjuncts.
-- Vowel signs.
-- Bengali punctuation.
-- Mixed Bengali-English text.
-- Mathematical symbols.
-
-Never claim perfect Bengali speech recognition without real testing.
-
----
-
-# PART 16 — SOCIAL MEDIA SHARING AND STUDENT ACCESS
-
-This is a mandatory major feature.
-
-The teacher must be able to share the Student Presentation View with students through social media and other communication platforms.
-
-## 16.1 Teacher Share Interface
-
-Add a dedicated Share button to Teacher Control View.
-
-When clicked, allow the teacher to:
-
-- Start sharing.
-- Generate a classroom viewing link.
-- Generate a QR code.
-- Copy the link.
-- Share the link through supported applications.
-- Stop sharing.
-- Pause sharing where appropriate.
-- Revoke access.
-
-## 16.2 Supported Platforms
-
-Support sharing through:
-
-- Facebook.
-- YouTube, where technically supported.
-- WhatsApp.
-- Messenger.
-- Telegram.
-- Instagram, where technically supported.
-- Email.
-- Other compatible platforms.
-
-Use native operating-system sharing where available.
-
-Provide a copy-link option.
+- Secure classroom link.
+- QR code.
+- Copy link.
+- Native share API.
+- Facebook sharing.
+- WhatsApp sharing.
+- Messenger sharing.
+- Telegram sharing.
+- Email sharing.
+- YouTube-compatible sharing where supported.
+- Instagram-compatible sharing where supported.
 
 Important:
 
-Sharing a classroom link on a social platform does not guarantee that the live classroom can run inside that platform.
+Sharing a link through a social platform does not mean the platform can embed the entire live classroom.
 
-Where direct embedding is unsupported, open the secure browser-based Student View.
-
-Do not promise unsupported social-media integrations.
-
-## 16.3 Student Access
-
-Students should be able to:
-
-1. Receive a shared link.
-2. Click the link.
-3. Scan a QR code.
-4. Open Student View in a browser.
-5. Watch the live classroom.
-6. See the Avatar.
-7. See the whiteboard.
-8. Follow mathematical writing and explanations.
-9. Watch Avatar movement and gestures.
-
-Students should not need to install the V-Class desktop application for basic viewing.
-
-## 16.4 Access Controls
+When embedding is unsupported, students open the browser-based Student View.
 
 Support:
 
@@ -907,115 +1369,180 @@ Support:
 - Invitation-only.
 - Expiring links.
 - Revocable links.
-- Session-based permissions.
+- Teacher-controlled access.
 
-The teacher must retain control over student access.
+Do not use permanent, unrevocable public classroom tokens.
 
-## 16.5 Multiple Students
+The teacher must be able to stop sharing and revoke access.
 
-Support multiple simultaneous viewers.
-
-Design for:
-
-- Live classroom synchronization.
-- Adaptive streaming quality.
-- Temporary disconnection.
-- Automatic reconnection.
-- Session expiry.
-- Viewer access management.
-
-Do not assume an unlimited number of viewers without load testing.
+Students should not need to install V-Class to view a basic presentation.
 
 ---
 
-# PART 17 — OFFLINE-FIRST AND NETWORK ARCHITECTURE
+# PART 18 — REALTIME STREAMING ARCHITECTURE
 
-The teacher's core application must work offline.
+Separate board synchronization from media transport.
 
-## Offline Capabilities
+Board:
 
-Without internet, the teacher must still be able to:
+- WebSocket.
+- Ordered events.
+- Snapshots.
+- Reconnect.
+- Resync.
 
-- Launch V-Class.
-- Open a classroom.
-- Use the local microphone.
-- Run supported local AI models.
-- Recognize supported Bengali and English speech.
-- Control the Avatar.
-- Use the whiteboard.
-- Solve mathematics.
-- Save sessions.
-- Restore sessions.
+Media:
 
-Do not make cloud AI mandatory.
+- WebRTC.
+- LiveKit SFU or another justified, self-hostable SFU.
+- STUN.
+- coturn TURN.
+- Simulcast.
+- Adaptive bitrate.
+- Reconnection.
+- Network fallback.
 
-## LAN Classroom
+Use LAN synchronization without internet where possible.
 
-Allow students on the same local network to view the Student Presentation View without internet when technically possible.
+Use remote streaming infrastructure only when students are outside the teacher's local network.
 
-## Remote Classroom
-
-Remote students require internet connectivity.
-
-Design a separate streaming/relay architecture for internet-based viewing.
-
-Keep the teacher's local classroom independent from the remote streaming service.
-
-If internet connectivity fails, the teacher's local lesson must continue.
-
-When connectivity returns, the system may reconnect viewers without corrupting classroom state.
-
-## Important Network Distinction
-
-Implement and test these three separate scenarios:
-
-1. Same computer with projector.
-2. Local Wi-Fi/LAN viewing.
-3. Remote internet viewing.
-
-Do not treat them as identical networking problems.
+Never build a custom SFU unless an extraordinary, benchmark-backed requirement justifies it.
 
 ---
 
-# PART 18 — LOCAL AI AND SPEECH TECHNOLOGY
+# PART 19 — SECURITY ARCHITECTURE
 
-Evaluate suitable offline models.
+Security is mandatory.
 
-Potential speech recognition technologies:
+Implement and verify:
 
-- Whisper.cpp.
-- Faster-Whisper.
-- Sherpa-ONNX.
+## Authentication
 
-Potential local LLM runtime:
+- Argon2id password hashing.
+- Secure session management.
+- Short-lived access tokens.
+- Rotating refresh tokens.
+- Refresh-token reuse detection.
+- MFA/passkeys where appropriate.
+- Device management.
+- Session revocation.
+- Rate limiting.
 
-- llama.cpp.
+## Authorization
 
-Evaluate Bengali and English TTS technologies.
+Use:
 
-Requirements:
+- RBAC.
+- ABAC.
+- Session membership.
+- Device trust.
+- Teacher control tokens.
+- Server-side action validation.
+- Object-level permissions.
 
-- Offline capability.
-- Model licence verification.
-- Commercial usage rights verification.
-- Redistribution rights verification.
-- CPU compatibility.
-- GPU acceleration where available.
-- Memory usage.
-- Latency.
-- Bengali recognition accuracy.
+The student must never obtain teacher-level control.
 
-Do not assume a model supports commercial redistribution just because it is publicly downloadable.
+## Transport security
 
-Use a modular provider interface so models can be replaced without rewriting the entire application.
+- TLS 1.2+.
+- Prefer TLS 1.3 where supported.
+- Secure WebSocket.
+- WebRTC SRTP/DTLS.
+- Strict origin validation.
+- Secure cookies.
+- CSP.
+- CORS allow-list.
+- Request size limits.
+- Input validation.
+
+Never put access tokens in WebSocket URLs.
+
+## Database security
+
+- Parameterized queries.
+- PostgreSQL Row Level Security.
+- Tenant isolation.
+- Least-privilege database roles.
+- Encrypted backups.
+- Secure migrations.
+- Append-only audit records.
+
+## AI security
+
+- Prompt injection defenses.
+- Model output validation.
+- Tool allow-list.
+- Structured output schema.
+- No arbitrary code execution.
+- Upload sanitization.
+- Model revision pinning.
+- Model checksum verification.
+
+## Privacy
+
+- Teacher consent.
+- Student privacy.
+- Minors' privacy.
+- Recording consent.
+- Data retention policies.
+- Biometric deletion.
+- Avatar deletion.
+- Audit logs.
+- Secure export.
+- Private-by-default classrooms.
+
+Target OWASP ASVS Level 2 as an initial security baseline, with stronger controls for authentication, teacher authority and biometric data.
+
+Run dependency vulnerability checks, secret scanning, SBOM generation and security tests.
+
+Do not claim that a system is secure merely because encryption is enabled.
 
 ---
 
-# PART 19 — HARDWARE DETECTION
+# PART 20 — BILINGUAL SYSTEM
 
-Build hardware detection.
+Bengali and English support must be present throughout the product.
 
-Detect:
+Include:
+
+- UI.
+- Teacher controls.
+- Student presentation.
+- Menus.
+- Notifications.
+- Errors.
+- Commands.
+- AI explanations.
+- Speech recognition.
+- Mathematics narration.
+- Documentation.
+
+Use:
+
+- Bengali fonts: Noto Sans Bengali, Hind Siliguri.
+- English fonts: Inter, Arial.
+- Unicode-safe rendering.
+- Proper Bengali conjunct support.
+
+Language modes:
+
+- Bengali.
+- English.
+- Automatic / mixed.
+
+Switching language affects future narration and writing.
+
+Existing board content must not automatically translate.
+
+No user-facing string without Bengali and English versions.
+
+---
+
+# PART 21 — HARDWARE AND RESOURCE OPTIMIZATION
+
+The application must work on modest hardware where feasible.
+
+Build hardware detection for:
 
 - CPU.
 - RAM.
@@ -1025,511 +1552,631 @@ Detect:
 - Microphone.
 - Camera.
 - Speakers.
+- Network.
 
 Provide:
 
-- Hardware report.
-- Compatibility report.
-- Performance profile.
 - CPU fallback.
-- Optional GPU acceleration.
+- GPU acceleration when available.
+- Model-size selection.
+- Memory-aware loading.
+- Lazy loading.
+- Model caching.
+- Quantized models where quality remains acceptable.
+- Avatar quality tiers.
+- Reduced animation mode.
+- Low-bandwidth student mode.
 
-Benchmark actual performance before declaring minimum hardware requirements.
+Benchmark before setting minimum hardware requirements.
 
-Do not assume every user has a dedicated GPU.
+Do not assume a GPU exists.
+
+Do not require an expensive GPU for basic whiteboard teaching.
 
 ---
 
-# PART 20 — DATA STORAGE AND SESSION MANAGEMENT
-
-Use SQLite or another justified local database.
-
-Store:
-
-- User profile.
-- Teacher preferences.
-- Avatar configuration.
-- Classroom configuration.
-- Whiteboard objects.
-- Mathematical content.
-- Session history.
-- Lesson information.
-- Local application settings.
+# PART 22 — OBSERVABILITY AND PERFORMANCE DIAGNOSTICS
 
 Implement:
 
-- Automatic saving.
-- Session recovery.
-- Backup.
-- Restore.
-- Export.
-- Import where appropriate.
+- OpenTelemetry.
+- Prometheus.
+- Grafana.
+- Structured logs.
+- Error tracking.
+- Performance metrics.
 
-Protect personal information.
+Measure:
 
-Never upload private teacher media, voice samples, credentials, or secrets to GitHub.
+- ASR latency.
+- Intent resolution latency.
+- Mathematics latency.
+- Board commit latency.
+- Board synchronization latency.
+- Avatar render frame rate.
+- WebRTC connection quality.
+- Packet loss.
+- CPU.
+- RAM.
+- GPU.
+- Database query time.
+- Reconnect time.
 
----
+Provide a teacher-friendly diagnostics panel.
 
-# PART 21 — SECURITY AND PRIVACY
+Do not expose sensitive internal logs to students.
 
-Implement:
-
-1. Secure authentication.
-2. Strong password hashing.
-3. Role-based permissions.
-4. Teacher-only command authorization.
-5. Student read-only permissions.
-6. Student audio isolation.
-7. Secure local storage.
-8. Protected backups.
-9. Session access controls.
-10. Link revocation.
-11. Audit logs.
-12. Sandboxed code execution where required.
-13. Avatar consent management.
-14. Personal media deletion.
-15. Voice personalization revocation.
-
-Use Argon2id or an appropriate secure password hashing method.
-
-Never expose internal AI prompts or private teacher data to students.
-
-Consider relevant Bangladesh and international privacy requirements.
-
-Do not claim legal compliance without appropriate review.
-
----
-
-# PART 22 — USER EXPERIENCE AND DESIGN
-
-Create a professional, modern, education-focused interface.
-
-Design principles:
-
-- Simple.
-- Clean.
-- Responsive.
-- Accessible.
-- Fast.
-- Teacher-friendly.
-- Bengali-first.
-- Consistent.
-
-Teacher Control View must make classroom operation straightforward.
-
-Student Presentation View must look like a clean educational presentation rather than a software dashboard.
-
-Avoid unnecessary menus and complicated workflows.
-
-Use clear status indicators for:
-
-- Microphone.
-- AI.
-- Writing.
-- Pause.
-- Streaming.
-- Student connections.
-- Offline status.
-
-Do not expose technical complexity to teachers unnecessarily.
+Do not log raw voice or private educational content unnecessarily.
 
 ---
 
 # PART 23 — TESTING AND QUALITY ASSURANCE
 
-No feature is complete merely because code exists.
+No feature is complete without tests.
 
-Write and execute tests.
+## TypeScript
 
-## Core Tests
+- Vitest.
+- React Testing Library.
+- Playwright.
 
-- Application launch.
-- Local login.
-- Classroom creation.
-- Microphone.
-- Bengali speech recognition.
-- English speech recognition.
-- Mixed-language recognition.
-- Teaching explanation classification.
-- Board dictation classification.
-- Action classification.
-- Writing start.
-- Writing pause.
-- Writing resume.
-- Writing stop.
-- Selective erase.
-- Correction.
-- Undo.
-- Redo.
-- Mathematics calculation.
-- Geometry drawing.
-- Avatar movement.
-- Mouse dragging.
-- Teacher View isolation.
-- Student View isolation.
-- Sharing link.
-- QR code.
-- Multiple student viewing.
-- Link revocation.
-- LAN viewing.
-- Remote viewing.
-- Offline mode.
-- Session save.
-- Session restore.
-- Language switching.
-- Windows build.
+## Rust
 
-## Speech Recognition Testing
+- Cargo Test.
+- Clippy.
+- Formatting checks.
 
-Use real Bengali and English speech samples.
+## Go
+
+- Go test.
+- Go vet.
+- Race detector.
+- Integration tests.
+
+## Python
+
+- Pytest.
+- Ruff.
+- Type checking.
+
+## Realtime
 
 Test:
 
-- Different speaking speeds.
-- Different accents.
-- Background noise.
-- Natural pauses.
-- Mixed-language sentences.
-- Similar-sounding words.
-- Ambiguous instructions.
+- Multiple students.
+- Concurrent events.
+- Out-of-order messages.
+- Duplicate events.
+- Slow clients.
+- Reconnect.
+- Packet loss.
+- Network interruption.
+- Snapshot recovery.
 
-Measure:
+## Security
 
-- Word Error Rate.
-- Character Error Rate.
-- Intent classification accuracy.
-- Command execution accuracy.
-- False destructive-action rate.
+Test:
 
-## Mathematics Testing
+- Student cannot mutate board.
+- Student cannot invoke teacher commands.
+- Expired token rejected.
+- Revoked token rejected.
+- Cross-tenant access denied.
+- Unauthorized classroom access denied.
+- Destructive commands require confirmation.
+- Malformed model output rejected.
+- Student audio cannot enter the teacher-command path.
 
-Create a golden test set with known correct answers.
+## Custom Commands
 
-Test intermediate calculations and final results.
+Test:
 
-## Performance Testing
+- Bengali aliases.
+- English aliases.
+- Mixed-language aliases.
+- Similar command names.
+- Ambiguous commands.
+- Invalid parameters.
+- Permission failure.
+- Version conflict.
+- Rollback.
+- Disabled commands.
+- Offline execution.
+- Destructive command confirmation.
 
-Measure:
+## Performance
 
-- Application startup.
-- Speech recognition latency.
-- AI response latency.
-- Avatar frame rate.
-- CPU usage.
-- RAM usage.
-- GPU/VRAM usage.
-- Streaming latency.
-- Multiple-viewer performance.
+Run:
 
-Never fabricate test results.
+- Load tests.
+- Stress tests.
+- Soak tests.
+- Memory leak checks.
+- Long-duration lessons.
+- Concurrent student tests.
+- LAN and remote network tests.
 
----
+Record actual results.
 
-# PART 24 — OFFLINE ACCEPTANCE TEST
-
-The following complete scenario must eventually pass.
-
-1. Install V-Class on a Windows computer.
-2. Disconnect the internet.
-3. Launch the application.
-4. Log in locally.
-5. Create a classroom.
-6. Start the microphone.
-7. Speak Bengali naturally.
-8. Ask the Avatar to write a mathematical equation using natural first-person language.
-9. Verify that the equation is correct.
-10. Pause using natural first-person speech.
-11. Verify that existing writing remains unchanged.
-12. Resume from the previous position.
-13. Erase only a specified line.
-14. Undo the erase.
-15. Solve a mathematical problem.
-16. Draw a geometry diagram.
-17. Move the Avatar using the mouse.
-18. Move the Avatar using natural speech.
-19. Switch the language.
-20. Save the session.
-21. Close the application.
-22. Reopen the application.
-23. Restore the previous session.
-
-The core scenario must work without internet, using locally available models and services.
-
-Remote sharing is tested separately because it requires network connectivity.
+Never fabricate test reports.
 
 ---
 
-# PART 25 — DEVELOPMENT ROADMAP
+# PART 24 — DEVELOPMENT ROADMAP
 
-Implement in the following order.
+Follow a staged implementation plan.
 
-## Phase 1 — Repository Audit
+## Phase 0 — Audit and stabilization
 
-Inspect the actual GitHub repository.
+- Complete repository audit.
+- Reconcile documentation.
+- Fix critical defects.
+- Establish baseline tests.
+- Create technical decision records.
+- Establish a measurable performance baseline.
 
-Document current implementation and technical risks.
+## Phase 1 — Core classroom hardening
 
-Do not stop here.
+- Classroom state.
+- Whiteboard.
+- Autosave.
+- Restore.
+- Event ordering.
+- Local persistence.
+- Teacher/student isolation.
 
-## Phase 2 — Desktop Foundation
+## Phase 2 — Desktop and offline
 
-Build:
+- Tauri desktop shell.
+- Windows build.
+- SQLite integration.
+- Local AI model management.
+- Offline validation.
+- LAN sharing.
 
-- Tauri application.
-- React interface.
-- Rust backend.
-- Local database.
-- Windows development and build workflow.
+Do not remove the current launcher before the desktop application is verified.
 
-## Phase 3 — Teacher and Student Views
+## Phase 3 — Custom command system
 
-Implement separate views and permissions.
+- Command registry.
+- Teacher command editor.
+- Command packs.
+- Bilingual aliases.
+- Parameter validation.
+- Permission checks.
+- Versioning.
+- Offline support.
 
-## Phase 4 — Digital Whiteboard
+## Phase 4 — Speech and AI
 
-Implement object-based content, mathematical rendering, editing, undo, and redo.
+- Local ASR.
+- Bengali benchmark.
+- English benchmark.
+- Code-mixed benchmark.
+- VAD.
+- Speaker verification.
+- Context-aware intent.
+- TTS.
 
-## Phase 5 — Writing State Machine
+## Phase 5 — Mathematics
 
-Implement start, continue, pause, resume, and stop.
+- Expand deterministic engine.
+- SymPy integration.
+- Geometry.
+- Graphs.
+- Step validation.
+- Mathematical correctness tests.
 
-## Phase 6 — Avatar Control
+## Phase 6 — Avatar
 
-Implement:
+- 3D stylized Avatar.
+- Natural movement.
+- Board interaction.
+- Gesture.
+- Speech.
+- Lip-sync.
 
-- Avatar rendering.
-- Mouse dragging.
-- Movement buttons.
-- Smooth movement.
-- Rotation.
+## Phase 7 — Remote streaming
 
-## Phase 7 — Local Speech Recognition
+- Go API.
+- Realtime gateway.
+- WebRTC.
+- SFU.
+- TURN.
+- Remote Student View.
+- Adaptive streaming.
 
-Implement Bengali, English, and mixed-language recognition.
+## Phase 8 — Security and institutional support
 
-## Phase 8 — Natural Language Intent Engine
+- Authentication.
+- Authorization.
+- Organization management.
+- Roles.
+- Tenant isolation.
+- Audit.
+- Consent.
+- Backup and recovery.
 
-Separate explanation, dictation, and action.
+## Phase 9 — Performance and launch readiness
 
-Implement context-aware speech control.
+- Load testing.
+- Security testing.
+- Latency optimization.
+- Resource optimization.
+- Pilot testing.
+- Deployment documentation.
 
-## Phase 9 — Mathematics Engine
-
-Implement deterministic mathematical processing and step-by-step rendering.
-
-## Phase 10 — 3D Avatar
-
-Implement animation, gestures, facial expressions, and lip sync.
-
-## Phase 11 — Session Management
-
-Implement local persistence, save, restore, and backup.
-
-## Phase 12 — Sharing and Student Access
-
-Implement:
-
-- Share links.
-- QR codes.
-- Browser-based Student View.
-- LAN viewing.
-- Remote streaming.
-- Access control.
-
-## Phase 13 — B2C and B2B
-
-Implement individual teacher and institution workflows.
-
-## Phase 14 — Security and Performance
-
-Run security, reliability, and performance tests.
-
-## Phase 15 — Windows Release
-
-Build and test the Windows installer.
-
-Prepare release documentation.
+Every phase must have measurable exit criteria.
 
 ---
 
-# PART 26 — DEVELOPMENT RULES
+# PART 25 — REPOSITORY STRUCTURE
 
-Follow these rules throughout the project.
+Do not blindly restructure the repository.
 
-### Rule 1: Real Implementation
+First inspect the existing structure.
 
-Do not replace implementation with documentation.
+Preserve existing working modules.
 
-### Rule 2: No Fake Features
+Use a clean modular layout where justified.
 
-A button that does nothing is not a completed feature.
+A possible target:
 
-### Rule 3: No Empty Placeholders
+```text
+V-class/
+│
+├── apps/
+│   ├── web/
+│   │   ├── src/
+│   │   ├── public/
+│   │   └── tests/
+│   │
+│   ├── desktop/
+│   │   ├── src-tauri/
+│   │   ├── src/
+│   │   └── tests/
+│   │
+│   └── student-web/
+│
+├── crates/
+│   └── vclass-core/
+│
+├── services/
+│   ├── api/
+│   ├── realtime/
+│   └── ai/
+│       ├── speech/
+│       ├── intent/
+│       ├── speaker/
+│       ├── tts/
+│       └── mathematics/
+│
+├── packages/
+│   ├── classroom-core/
+│   ├── whiteboard/
+│   ├── avatar/
+│   ├── command-registry/
+│   ├── shared-types/
+│   └── localization/
+│
+├── infrastructure/
+│   ├── database/
+│   ├── monitoring/
+│   ├── deployment/
+│   └── security/
+│
+├── ai-models/
+│   ├── manifests/
+│   └── models.lock.yaml
+│
+├── docs/
+│   ├── 00-executive-summary-bn.md
+│   ├── 01-audit/
+│   ├── 02-product/
+│   ├── 03-architecture/
+│   ├── 04-security/
+│   ├── 05-infrastructure/
+│   ├── 06-delivery/
+│   └── 07-audit/
+│
+├── tests/
+├── scripts/
+├── .github/
+│   └── workflows/
+│
+├── AGENTS.md
+├── README.md
+├── PROJECT_STATUS.md
+└── LICENSE
+```
 
-Do not mark incomplete functionality as implemented.
+This is a target, not permission to move everything without checking imports, build paths and history.
 
-### Rule 4: No Duplicate Files
+---
 
-Maintain one authoritative implementation for each feature.
+# PART 26 — DOCUMENTATION REQUIREMENTS
 
-### Rule 5: Preserve Existing Work
+Maintain these documents:
 
-Inspect before modifying or deleting.
+1. `README.md`
+2. `AGENTS.md`
+3. `PROJECT_STATUS.md`
+4. `docs/07-audit/REPOSITORY_AUDIT.md`
+5. `docs/03-architecture/language-and-stack-matrix.md`
+6. `docs/03-architecture/system-architecture.md`
+7. `docs/03-architecture/database-design.md`
+8. `docs/03-architecture/ai-pipeline.md`
+9. `docs/03-architecture/command-registry.md`
+10. `docs/04-security/security-architecture.md`
+11. `docs/05-infrastructure/offline-deployment.md`
+12. `docs/06-delivery/roadmap.md`
+13. `docs/06-delivery/mvp-verification.md`
 
-### Rule 6: Test Before Committing
+Maintain Bengali and English documentation where appropriate.
 
-Run relevant tests before committing.
-
-### Rule 7: Honest Reporting
-
-Clearly distinguish:
+Every document must distinguish:
 
 - Implemented.
 - Tested.
-- Partially tested.
-- Not tested.
-- Blocked.
-
-### Rule 8: Offline-First
-
-Do not introduce mandatory cloud dependencies into core classroom functionality.
-
-### Rule 9: Teacher Authority
-
-Teacher actions always have priority over AI suggestions.
-
-### Rule 10: Student Isolation
-
-Students must never receive teacher-only controls or permissions.
-
-### Rule 11: Incremental Development
-
-Implement a working vertical slice before expanding the system.
-
-### Rule 12: Avoid Overengineering
-
-Build only the infrastructure required for the current milestone.
-
-### Rule 13: Maintainable Code
-
-Use clear architecture, meaningful names, type safety, error handling, logging, and tests.
-
-### Rule 14: Secure by Design
-
-Do not expose private media, secrets, or internal classroom state.
-
-### Rule 15: Continue Until the Actual Milestone Is Complete
-
-Do not stop after generating a plan.
+- Verified.
+- Partially implemented.
+- Planned.
+- Not implemented.
+- Not verified.
 
 ---
 
-# PART 27 — REQUIRED FIRST EXECUTION
+# PART 27 — GITHUB EXECUTION RULES
+
+Work in the existing repository.
+
+Target:
+
+`shahrukh275/V-class`
+
+Branch:
+
+`main`
+
+The repository's current workflow specifies direct integration into `main` without pull requests. Respect that instruction unless repository policy changes.
+
+Before each write:
+
+1. Inspect the current branch head.
+2. Inspect the relevant files.
+3. Preserve unrelated changes.
+4. Make the smallest justified change.
+5. Run relevant tests.
+6. Commit the verified changes.
+
+Never force-push.
+
+Never overwrite newer remote work.
+
+Do not create duplicate files.
+
+Do not claim that a commit was pushed without checking the remote branch.
+
+After changes:
+
+- Verify GitHub commit SHA.
+- Verify changed files.
+- Verify branch head.
+- Verify CI status.
+- Verify test results.
+
+Maintain `PROJECT_STATUS.md` with:
+
+- Current milestone.
+- Completed work.
+- Incomplete work.
+- Bugs.
+- Architecture.
+- Dependencies.
+- Test evidence.
+- Build evidence.
+- Latest verified commit SHA.
+- Next milestone.
+
+---
+
+# PART 28 — STRICT ENGINEERING RULES
+
+1. Do not fabricate implementation.
+2. Do not fabricate test results.
+3. Do not claim untested security.
+4. Do not claim unsupported Bengali speech accuracy.
+5. Do not claim unlimited student capacity.
+6. Do not claim ultra-low latency without benchmark evidence.
+7. Do not introduce unnecessary microservices.
+8. Do not add dependencies without reviewing licences.
+9. Do not ship non-commercial AI models in a commercial product.
+10. Do not store secrets in Git.
+11. Do not expose biometric information.
+12. Do not allow student audio into teacher-command processing.
+13. Do not allow AI to bypass teacher authority.
+14. Do not let the LLM execute arbitrary code.
+15. Do not let the LLM calculate unverified mathematical answers.
+16. Do not delete existing working functionality to simplify implementation.
+17. Do not leave broken imports or unused duplicate modules.
+18. Do not silently ignore errors.
+19. Do not use placeholder implementations for features marked complete.
+20. Do not stop after producing an architecture document.
+
+---
+
+# PART 29 — FIRST EXECUTION TASK
 
 Start working immediately.
 
-Perform these steps in order:
+### Step 1
 
-**STEP 1:** Connect to `shahrukh275/V-class`.
+Audit the repository and produce a verified report.
 
-**STEP 2:** Inspect the actual `main` branch and latest commit.
+### Step 2
 
-**STEP 3:** Inspect repository structure, source code, documentation, dependencies, tests, and existing architecture.
+Identify the top 20 highest-priority defects and missing capabilities.
 
-**STEP 4:** Compare the existing implementation with this complete product specification.
+### Step 3
 
-**STEP 5:** Identify reusable code and architecture conflicts.
+Produce a recommended architecture that is compatible with the existing code.
 
-**STEP 6:** Prepare a concise implementation roadmap based on actual repository conditions.
+### Step 4
 
-**STEP 7:** Start implementing the first working milestone immediately.
+Compare the existing stack against the target stack.
 
-**STEP 8:** Write and run tests.
+For every technology decision, state:
 
-**STEP 9:** Fix discovered errors.
+- Keep.
+- Replace.
+- Add.
+- Defer.
+- Reject.
 
-**STEP 10:** Update `PROJECT_STATUS.md`.
+Explain why.
 
-**STEP 11:** Commit and push verified changes to `main`.
+### Step 5
 
-**STEP 12:** Verify the pushed commit from the remote repository.
+Implement the highest-priority safe improvements.
 
-**STEP 13:** Continue with the next milestone.
+Start with critical security, data integrity, state synchronization, custom command architecture and offline reliability.
 
-Do not ask me to manually repeat requirements already stated in this prompt.
+### Step 6
 
-If essential information is missing, make a conservative, documented engineering decision. Ask only when a decision cannot safely be made without my approval.
+Create the teacher-customizable command system.
 
----
+Do not leave it as documentation only.
 
-# PART 28 — FINAL DELIVERY REQUIREMENTS
+### Step 7
 
-At every major milestone, provide a concise report containing:
+Run tests, build the application, inspect failures and fix them.
 
-1. What was inspected.
-2. What was implemented.
-3. Which files were created.
-4. Which files were modified.
-5. Which tests were executed.
-6. Actual test results.
-7. Actual build results.
-8. Known issues.
-9. Remaining work.
-10. GitHub branch.
-11. Verified commit SHA.
-12. Next milestone.
+### Step 8
 
-At the end of the complete project, provide:
+Update documentation and PROJECT_STATUS.md.
 
-- Working V-Class source code.
-- Windows installer.
-- Setup instructions.
-- User documentation.
-- Developer documentation.
-- Architecture documentation.
-- Test reports.
-- Performance reports.
-- Security review.
-- Release notes.
-- GitHub synchronization report.
+### Step 9
 
-If Windows build execution is unavailable in the current environment, do not claim the installer is tested. Prepare the build workflow and clearly identify the remaining external verification.
+Commit and synchronize verified changes to the existing GitHub repository.
+
+### Step 10
+
+Report the actual result.
 
 ---
 
-# FINAL DIRECTIVE
+# PART 30 — FINAL DELIVERY REPORT
 
-I do not want a theoretical V-Class project.
+At the end of each development session, report:
 
-I want a real, working, maintainable, secure, offline-first AI-powered virtual classroom application.
+## A. Repository audit
 
-The real teacher must be able to teach naturally.
+- Files inspected.
+- Architecture findings.
+- Critical defects.
+- Missing features.
 
-The AI Avatar must understand the teacher's intended actions and follow them.
+## B. Technology decisions
 
-The Avatar must write, pause, resume, erase, correct, move, gesture, and present lessons.
+- Languages.
+- Frameworks.
+- Databases.
+- AI models.
+- Networking.
+- Security.
+- Infrastructure.
 
-The digital whiteboard must support accurate mathematics.
+## C. Implemented work
 
-Teacher Control View and Student Presentation View must remain separate.
+- Feature names.
+- Changed files.
+- Important implementation details.
 
-Teachers must be able to share live Student View through social media, links, and QR codes.
+## D. Testing
 
-Students must be able to watch from their own phones, tablets, and computers.
+- Tests executed.
+- Passed.
+- Failed.
+- Not run.
+- Build result.
 
-Core teaching must continue offline.
+## E. Performance
 
-Remote viewing must work through a properly designed internet-based streaming system.
+- Measured latency.
+- CPU.
+- RAM.
+- GPU.
+- Network.
+- Test environment.
 
-Both individual teachers and educational institutions must be supported.
+If not measured, write `NOT MEASURED`.
 
-Most importantly:
+## F. Security
 
-**DO NOT JUST TELL ME HOW TO BUILD V-CLASS. BUILD IT IN THE EXISTING GITHUB REPOSITORY.**
+- Implemented controls.
+- Tested controls.
+- Remaining vulnerabilities.
+- Unverified controls.
 
-Start with repository inspection, then implement, test, fix, commit, push, verify, and continue.
+## G. GitHub
 
-Never claim completion without evidence.
+- Branch.
+- Commit SHA.
+- Changed files.
+- Push result.
+- CI result.
 
-**BEGIN ACTUAL DEVELOPMENT NOW.**
+## H. Remaining work
+
+- P0.
+- P1.
+- P2.
+- P3.
+
+---
+
+# FINAL MISSION
+
+Build V-Class as a dependable, secure, offline-first, bilingual AI-powered virtual classroom.
+
+The real teacher must remain in complete control.
+
+The AI Avatar must behave naturally and respond to the teacher's normal Bengali, English and mixed-language speech.
+
+Teachers must be able to create their own voice commands without programming.
+
+Students must receive a clean, synchronized, read-only presentation on mobile, tablet and desktop.
+
+The mathematics engine must be deterministic and verifiable.
+
+The classroom must continue working locally without internet.
+
+Remote sharing must be secure and reliable.
+
+The architecture must be fast, maintainable, resource-efficient and scalable through measured engineering.
+
+**Do not merely create plans. Audit the existing repository, implement the work, test it, fix it, document it and verify the actual GitHub changes.**
+
+Begin with the repository audit and continue through the highest-priority implementation tasks without waiting for another instruction, provided the changes are safe and within the repository's existing permissions.
+
+Continue actual development in the existing `shahrukh275/V-class` repository.
+
+Do not generate another plan or repeat the architecture documentation.
+
+First inspect the current `main` branch and `PROJECT_STATUS.md`. Identify the highest-priority unfinished task and implement it completely.
+
+Pay special attention to:
+
+1. Security and teacher authority.
+2. Reliable offline classroom and data persistence.
+3. Teacher-customizable Command Registry.
+4. Bengali, English and mixed-language natural speech.
+5. Low-latency board synchronization.
+6. Separate Teacher and Student views.
+
+Run the relevant tests, fix failures, update documentation, commit verified changes and confirm the actual remote commit SHA.
+
+Do not claim anything is complete without implementation and test evidence.
+
+Continue from the actual repository state, not from an assumed state.
+Always upload everything to github repo main branch 
