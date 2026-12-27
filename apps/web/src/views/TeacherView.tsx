@@ -414,6 +414,9 @@ export function TeacherView() {
               else classroom.select(id ? [id] : []);
             }}
             onSelectRect={(rect) => classroom.selectInRect(rect)}
+            onRotateStart={() => classroom.beginRotate()}
+            onRotate={(deg) => classroom.setRotation(deg)}
+            onRotateEnd={() => classroom.endRotate()}
             onSelectAvatar={() => setAvatarSelected(true)}
           />
             <ObjectTools classroom={classroom} />

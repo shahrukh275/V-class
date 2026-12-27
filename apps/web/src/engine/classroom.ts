@@ -222,6 +222,32 @@ export class Classroom {
     this.emit();
   }
 
+  /** A rotate-handle drag: the first frame records history, the rest ride on it. */
+  private rotating = false;
+
+  beginRotate() {
+    this.rotating = false;
+  }
+
+  setRotation(degrees: number): number {
+    const rotation = ((Math.round(degrees) % 360) + 360) % 360;
+    const changed = this.board.updateMany(
+      this.selection,
+      (obj) => ({ geometry: { ...obj.geometry, rotation } }),
+      'rotate',
+      !this.rotating,
+    );
+    if (changed.length) {
+      this.rotating = true;
+      this.emit();
+    }
+    return changed.length;
+  }
+
+  endRotate() {
+    this.rotating = false;
+  }
+
   /** Rubber band: select everything the rectangle touched. Returns how many are selected. */
   selectInRect(rect: { x: number; y: number; w: number; h: number }): number {
     this.selection = this.board.objectsInRect(rect).map((obj) => obj.id);

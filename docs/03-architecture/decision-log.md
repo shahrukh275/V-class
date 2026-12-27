@@ -608,3 +608,19 @@ likeness is claimed or possible without a 3D pipeline (ADR-026 stands).
 
 **Tests.** Five cases pin the canon: 7.5 heads, joint order head→foot, feet on the floor, shoulders wider
 than waist, and identical proportions at double the height.
+
+## ADR-037 — Turning by hand, as one gesture
+
+**Context.** Turning a formula was three buttons (±15°, 90°) or the bracket keys. A teacher standing at a
+board reaches for the handle, not for a number.
+
+**Decision.** `angleTo(centre, point)` gives degrees from a centre with 0 pointing up and clockwise
+positive, normalised to 0–359. With exactly one object selected, the board draws a knob above it; dragging
+the knob calls `onRotateStart` once, `onRotate(degrees)` on every move, then `onRotateEnd`.
+`Classroom.setRotation` passes `record = false` to `Board.updateMany` after the first frame, so the whole
+drag is **one** undo step instead of one per pointer move — the same trap ADR-034 closed for colours.
+
+**Why absolute, not incremental.** Dragging from 10° to 350° the long way round would otherwise accumulate
+error and leave the object at an angle the teacher never pointed at.
+
+**Not done.** The knob exists only for a single object; a multi-selection still turns with the buttons.

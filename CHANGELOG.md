@@ -15,6 +15,8 @@
   whose resources are incomplete.
 
 ### Added
+- **Rotate handle**: select one object and drag the knob above it to turn it by hand; the whole drag is a
+  single undo step.
 - **The virtual teacher is drawn at the board's full height** with human proportions (7.5 heads, shoulders,
   elbows and knees where a body has them) instead of a 150×300 doll.
 - **Rubber-band selection**: drag on empty board to select every object the rectangle touches.

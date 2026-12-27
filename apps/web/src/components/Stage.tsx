@@ -8,11 +8,14 @@ interface Props {
   avatarSelected?: boolean;
   onSelectObject?: (id: string | null, additive?: boolean) => void;
   onSelectRect?: (rect: { x: number; y: number; w: number; h: number }) => void;
+  onRotateStart?: () => void;
+  onRotate?: (degrees: number) => void;
+  onRotateEnd?: () => void;
   onSelectAvatar?: () => void;
 }
 
 /** Shared presentation stage: board layer + avatar layer. Both views render from the same state. */
-export function Stage({ classroom, interactive, avatarSelected, onSelectObject, onSelectAvatar, onSelectRect }: Props) {
+export function Stage({ classroom, interactive, avatarSelected, onSelectObject, onSelectAvatar, onSelectRect, onRotateStart, onRotate, onRotateEnd }: Props) {
   const objects = classroom.board.live();
   const avatar = classroom.avatarView();
   return (
@@ -25,6 +28,9 @@ export function Stage({ classroom, interactive, avatarSelected, onSelectObject, 
         lang={classroom.lang}
         onSelect={onSelectObject}
         onSelectRect={onSelectRect}
+        onRotateStart={onRotateStart}
+        onRotate={onRotate}
+        onRotateEnd={onRotateEnd}
         onMoveObject={(id, dx, dy) => classroom.moveObject(id, dx, dy)}
         onResizeObject={(id, w, h) => classroom.resizeObject(id, w, h)}
       />

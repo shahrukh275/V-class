@@ -1,7 +1,7 @@
 import katex from 'katex';
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import 'katex/dist/katex.min.css';
-import { boardDelta, boardPoint, normaliseRect, visibleObjects } from '../engine/board';
+import { angleTo, boardDelta, boardPoint, normaliseRect, visibleObjects } from '../engine/board';
 import { formatTick, ticks, type PlotSpec } from '../engine/math/plot';
 import type { BoardObject, Lang } from '../engine/types';
 import { BOARD_HEIGHT, BOARD_WIDTH } from '../engine/types';
@@ -23,6 +23,10 @@ interface Props {
   onResizeObject?: (id: string, w: number, h: number) => void;
   /** A rubber band was released: the caller decides what the rectangle means. */
   onSelectRect?: (rect: { x: number; y: number; w: number; h: number }) => void;
+  /** A rotate-handle drag: begin once, then absolute degrees, then end. */
+  onRotateStart?: () => void;
+  onRotate?: (degrees: number) => void;
+  onRotateEnd?: () => void;
 }
 
 function renderLatex(latex: string, fontSize: number): string {
@@ -37,13 +41,15 @@ function renderLatex(latex: string, fontSize: number): string {
 }
 
 /** Board content only. The avatar is a separate layer (see AvatarLayer) so it can never touch content. */
-export function BoardLayer({ objects, scroll = 0, selected, interactive, theme = 'white', lang = 'bn', onSelect, onMoveObject, onResizeObject, onSelectRect }: Props) {
+export function BoardLayer({ objects, scroll = 0, selected, interactive, theme = 'white', lang = 'bn', onSelect, onMoveObject, onResizeObject, onSelectRect, onRotateStart, onRotate, onRotateEnd }: Props) {
   /** Where the pointer started, in screen pixels, and what is being dragged. */
   const drag = useRef<{ id: string; x: number; y: number; w: number; h: number; mode: 'move' | 'resize' } | null>(null);
 
   // A rubber band only exists while the pointer is down on empty board, never on an object. It is state,
   // not a ref, because the dashed rectangle has to follow the pointer on screen.
   const [band, setBand] = useState<{ from: { x: number; y: number }; to: { x: number; y: number } } | null>(null);
+  // A rotation drag needs the object's centre, captured when the handle is grabbed.
+  const turning = useRef<{ center: { x: number; y: number } } | null>(null);
 
   const startDrag = (e: ReactPointerEvent, obj: BoardObject, mode: 'move' | 'resize') => {
     if (!interactive) return;
@@ -52,6 +58,12 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
   };
 
   const onPointerMove = (e: ReactPointerEvent<SVGSVGElement>) => {
+    if (turning.current) {
+      const box = e.currentTarget.getBoundingClientRect();
+      const at = boardPoint(box, e.clientX, e.clientY, box.left, box.top, scroll);
+      onRotate?.(angleTo(turning.current.center, at));
+      return;
+    }
     if (band) {
       const box = e.currentTarget.getBoundingClientRect();
       const to = boardPoint(box, e.clientX, e.clientY, box.left, box.top, scroll);
@@ -75,6 +87,10 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
   };
 
   const endDrag = () => {
+    if (turning.current) {
+      turning.current = null;
+      onRotateEnd?.();
+    }
     drag.current = null;
     const finished = band;
     setBand(null);
@@ -114,6 +130,42 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
       </defs>
       <rect width={BOARD_WIDTH} height={BOARD_HEIGHT} fill={surface} />
       <rect width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="url(#board-grid)" />
+
+      {(() => {
+        if (!interactive || selected.length !== 1) return null;
+        const obj = visibleObjects(objects, scroll).find((o) => o.id === selected[0]);
+        if (!obj) return null;
+        const { x, y, w } = obj.geometry;
+        const knob = { x: x + w / 2, y: y - 34 };
+        return (
+          <g className="rotate-handle">
+            <line x1={x + w / 2} y1={y} x2={knob.x} y2={knob.y + 10} stroke="#1d7dfa" strokeWidth={2} strokeDasharray="4 3" />
+            <circle
+              cx={knob.x}
+              cy={knob.y}
+              r={13}
+              fill="#ffffff"
+              stroke="#1d7dfa"
+              strokeWidth={2}
+              style={{ cursor: 'grab' }}
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                turning.current = { center: { x: x + w / 2, y: y + obj.geometry.h / 2 } };
+                (e.target as Element).setPointerCapture?.(e.pointerId);
+                onRotateStart?.();
+              }}
+            />
+            <path
+              d={`M ${knob.x - 6} ${knob.y + 2} a 6 6 0 1 1 3 5`}
+              fill="none"
+              stroke="#1d7dfa"
+              strokeWidth={1.6}
+              strokeLinecap="round"
+              pointerEvents="none"
+            />
+          </g>
+        );
+      })()}
 
       {band && (() => {
         const rect = normaliseRect(band.from, band.to);

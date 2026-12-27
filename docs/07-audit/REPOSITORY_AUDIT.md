@@ -1,5 +1,9 @@
 # Repository audit — V-Class, December 2026
 
+> **Counts in this file are from the commit it audited and are kept as a record, not as current status.**
+> The suites have grown since: as of `main` after ADR-037 the numbers are web 436 in 27 files, launcher 82,
+> Rust 31, Python 29. `PROJECT_STATUS.md` is the current summary.
+
 | Field | Value |
 |---|---|
 | Scope | The whole repository at commit `ff69c7c` (before this session’s changes) |

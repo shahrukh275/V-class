@@ -552,6 +552,14 @@ packaged at all (wrong target path for a cargo workspace). Added: the run log an
   That remains the largest unbuilt promise.
 - Tests: web **432/27 files** (5 new figure tests), tsc and build clean.
 
+## Milestone 29: turning by hand, and repository hygiene (2026-12-27)
+
+- **Rotate handle** (ADR-037): a knob above the single selected object; `angleTo` converts a pointer to
+  0–359°, and the whole drag is one undo step (`updateMany(record=false)` after the first frame).
+- **Hygiene from the audit:** `services/ai/.pytest_cache/` removed from git and ignored; the duplicate
+  `delete/Vclass.md` (byte-identical to `vclass.md`) removed — it stays in git history.
+- Tests run locally: web **436/27 files**, launcher **82**, Rust **31** (3+18+10), Python **29** — all green; tsc and build clean.
+
 ## Next task
 
 Milestone 18 — the virtual teacher speaks. Every classroom behaviour exists except the voice: the figure

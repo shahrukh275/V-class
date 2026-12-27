@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from 'vitest';
-import { Board, boardDelta, boardPoint, normaliseRect, rectsTouch, visibleObjects } from '../src/engine/board';
+import { Board, angleTo, boardDelta, boardPoint, normaliseRect, rectsTouch, visibleObjects } from '../src/engine/board';
 import { BOARD_HEIGHT, BOARD_WIDTH } from '../src/engine/types';
 import { Classroom } from '../src/engine/classroom';
 
@@ -401,5 +401,66 @@ describe('rubber-band selection (ADR-035)', () => {
     expect(rectsTouch({ x: 0, y: 0, w: 10, h: 10 }, { x: 10, y: 10, w: 5, h: 5 })).toBe(true);
     expect(rectsTouch({ x: 0, y: 0, w: 10, h: 10 }, { x: 11, y: 11, w: 5, h: 5 })).toBe(false);
     expect(rectsTouch({ x: 0, y: 0, w: 10, h: 10 }, { x: 5, y: 5, w: 1, h: 1 })).toBe(true);
+  });
+});
+
+describe('the rotate handle (ADR-037)', () => {
+  test('a point above the centre is 0°, a point to the right is 90°', () => {
+    const centre = { x: 100, y: 100 };
+    expect(angleTo(centre, { x: 100, y: 40 })).toBe(0);
+    expect(angleTo(centre, { x: 160, y: 100 })).toBe(90);
+    expect(angleTo(centre, { x: 100, y: 160 })).toBe(180);
+    expect(angleTo(centre, { x: 40, y: 100 })).toBe(270);
+    expect(angleTo(centre, centre)).toBe(0);
+    // diagonal up-right is 45°, and the result never leaves 0–359
+    expect(angleTo(centre, { x: 130, y: 70 })).toBe(45);
+  });
+
+  test('a whole drag is one undo step, not one per pointer move', () => {
+    const c = new Classroom();
+    const obj = c.board.add({ type: 'text', text: 'x' });
+    c.select([obj.id]);
+
+    c.beginRotate();
+    c.setRotation(15);
+    c.setRotation(30);
+    c.setRotation(45);
+    c.endRotate();
+    expect(c.board.live().find((o) => o.id === obj.id)!.geometry.rotation).toBe(45);
+
+    // a second drag is its own step
+    c.beginRotate();
+    c.setRotation(90);
+    c.endRotate();
+
+    expect(c.board.undo()).toBe(true);
+    expect(c.board.live().find((o) => o.id === obj.id)!.geometry.rotation).toBe(45);
+    expect(c.board.undo()).toBe(true);
+    expect(c.board.live().find((o) => o.id === obj.id)!.geometry.rotation).toBe(0);
+  });
+
+  test('turning several selected objects sets them all to the same angle', () => {
+    const c = new Classroom();
+    const a = c.board.add({ type: 'text', text: 'a' });
+    const b = c.board.add({ type: 'text', text: 'b' });
+    c.select([a.id, b.id]);
+    c.beginRotate();
+    expect(c.setRotation(270)).toBe(2);
+    c.endRotate();
+    const live = c.board.live();
+    expect(live.find((o) => o.id === a.id)!.geometry.rotation).toBe(270);
+    expect(live.find((o) => o.id === b.id)!.geometry.rotation).toBe(270);
+  });
+
+  test('an angle outside 0–359 is normalised rather than stored as given', () => {
+    const c = new Classroom();
+    const obj = c.board.add({ type: 'text', text: 'x' });
+    c.select([obj.id]);
+    c.beginRotate();
+    c.setRotation(450);
+    expect(c.board.live()[0].geometry.rotation).toBe(90);
+    c.setRotation(-30);
+    expect(c.board.live()[0].geometry.rotation).toBe(330);
+    c.endRotate();
   });
 });

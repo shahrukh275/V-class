@@ -55,6 +55,15 @@ export function boardPoint(
   };
 }
 
+/** Degrees from a centre to a point, 0 = up, clockwise — what a rotate handle needs. */
+export function angleTo(center: { x: number; y: number }, point: { x: number; y: number }): number {
+  const dx = point.x - center.x;
+  const dy = point.y - center.y;
+  if (dx === 0 && dy === 0) return 0;
+  const deg = (Math.atan2(dx, -dy) * 180) / Math.PI;
+  return ((Math.round(deg) % 360) + 360) % 360;
+}
+
 /** A drag can start at any corner, so the rectangle is built from whichever ends it actually got. */
 export function normaliseRect(
   from: { x: number; y: number },
@@ -211,11 +220,13 @@ export class Board {
     ids: string[],
     patch: (obj: BoardObject) => Partial<Omit<BoardObject, 'id' | 'createdAt' | 'style'>> & { style?: Partial<BoardStyle> },
     label = 'change',
+    /** A drag passes `false` after its first frame, so the whole gesture undoes as one. */
+    record = true,
   ): BoardObject[] {
     const wanted = new Set(ids);
     const targets = this.live().filter((o) => wanted.has(o.id));
     if (targets.length === 0) return [];
-    this.pushHistory(label);
+    if (record) this.pushHistory(label);
     const changed: BoardObject[] = [];
     for (const target of targets) {
       const part = patch(target);
