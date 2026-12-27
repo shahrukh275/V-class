@@ -8,21 +8,22 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 497 web tests in 36 files, 21 Go gateway tests and 41 Rust
+Latest local verification after these changes: 497 web tests in 36 files, 23 Go gateway tests and 41 Rust
 tests pass; Python tests need SymPy and run in CI.
 
-## Milestone 44 — quiz/exam snapshots in the Go gateway (2026-12-27)
+## Milestone 44 — quiz, exam and class-feed snapshots in the Go gateway (2026-12-27)
 
-The gateway's quiz/exam API was memory-only: a gateway restart erased the active paper and every answer.
-`--data <dir>` (or `VCLASS_GATEWAY_DATA`) now loads `assessment.json` at startup and writes an atomic
-snapshot after publish, answer and close. An empty flag keeps the old in-memory behaviour, so tests and
-single-shot demos are unchanged. A corrupt or unsupported snapshot fails startup instead of silently
-starting empty.
+The gateway's quiz/exam API and class feed were memory-only: a gateway restart erased the active paper,
+every answer, teacher posts and private student submissions. `--data <dir>` (or
+`VCLASS_GATEWAY_DATA`) now loads `assessment.json`, `feed.json` and the `feed-files/` blobs at startup,
+and writes atomic snapshots after each publish, answer, close, post or upload. An empty flag keeps the
+old in-memory behaviour, so tests and single-shot demos are unchanged. A corrupt or oversized snapshot
+fails startup instead of silently starting empty.
 
 This is a Go distributed-state improvement, not a language swap: the gateway stays the Go edge, the
 classroom file stays Rust, the UI stays TypeScript, the maths sidecar stays Python and the audio codec
-stays C++. The class feed/private uploads are still in memory; a shared multi-replica store is the next
-step, not something this snapshot claims to solve.
+stays C++. The snapshot is one directory per gateway, not a shared multi-replica store; object storage,
+scanning and a fleet-wide session store remain the next step.
 
 ## Milestone 43 — C++ native ADPCM relay (2026-12-27)
 
@@ -49,8 +50,8 @@ the measured C++→WASM audio trial was slower than TypeScript (milestone 43 lat
 codec, not a WASM rewrite).
 
 **Decision:** no blind swap and no old-language deletion. The missing pieces for the scale target are
-architectural: an SFU/TURN tier (LiveKit/mediasoup), persistent feed/session stores (quiz snapshots now
-optional), many gateway
+architectural: an SFU/TURN tier (LiveKit/mediasoup), persistent session stores (quiz/feed snapshots are per gateway),
+many gateway
 replicas and many Rust shards, plus load tests. A language rewrite does not remove those limits. The
 verdict table and scale matrix are in `docs/03-architecture/language-and-stack-matrix.md`; the audit is
 `docs/03-architecture/language-boundaries.md` §Scale review.
@@ -86,7 +87,8 @@ in the token-protected inbox, uploaded a PDF (public) and a PNG (private), downl
 headers, and got `401` for the private file without the token. 497 web tests in 36 files pass; `tsc
 --noEmit` and `npm run build` pass. Not verified: a real two-device exam-camera session, a full
 class-recording capture including students (there is no SFU), virus scanning/image re-encode, or
-100,000-teacher/1,000,000-student load. The feed is in memory and clears on restart.
+100,000-teacher/1,000,000-student load. At this milestone the feed was in memory; milestone 44 adds
+opt-in snapshots.
 
 ## Milestone 40 — sharded multi-room gateway (2026-12-27)
 
@@ -103,7 +105,8 @@ SSE relay; the gateway injects the shard's upstream token only after its own tea
   cap is 4096.
 - **Browser:** `serverShareInfo`/`openServerShare` carry `?room=` so the gateway can route a join before a
   ticket exists. The student link still keeps the id in the fragment.
-- **Quizzes:** gateway caps raised to 4096 rooms and 2000 answers per room. Still in memory.
+- **Quizzes:** gateway caps raised to 4096 rooms and 2000 answers per room. At this milestone they were
+  in memory; milestone 44 adds opt-in snapshots.
 
 **Verified here.** 14 Go tests (including token→shard, room-prefix routing, legacy room/default shard and
 route-file loading), 492 web tests, 38 Rust tests; `go vet`, `go test`, `cargo test`, `tsc --noEmit` pass.

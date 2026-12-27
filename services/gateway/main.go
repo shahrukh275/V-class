@@ -120,7 +120,11 @@ func New(cfg Config) (*gateway, error) {
 	if err != nil {
 		return nil, err
 	}
-	g := &gateway{shards: map[string]*shard{}, teacherShards: map[string]string{}, assessment: assessment, feed: NewFeed()}
+	feed, err := NewFeedAt(cfg.DataDir)
+	if err != nil {
+		return nil, err
+	}
+	g := &gateway{shards: map[string]*shard{}, teacherShards: map[string]string{}, assessment: assessment, feed: feed}
 	for _, config := range shardConfigs {
 		if err := validShard(config); err != nil {
 			return nil, err

@@ -33,7 +33,7 @@ npm run preview    # serve the build
 | Students on the same Wi-Fi through a relay | works, verified against a second host | `src/relay.ts`, `crates/vclass-server/src/relay.rs` |
 | Students across the internet through the Go gateway | works on loopback; gateway shards rooms by prefix; public NAT/TURN not measured | `services/gateway`, `src/relay.ts` |
 | Two-way media: student camera/mic to teacher, teacher camera to student, teacher mute controls | works in unit tests; no two-device camera run yet | `src/engine/rtc.ts`, `TeacherCamera`, `StudentVideo` |
-| Online quiz/exam: teacher publishes, student answers, teacher sees a live report | works on loopback; in-memory and link-scoped | `src/assessment.ts`, `AssessmentPanel`, `StudentQuiz`, `services/gateway/assessment.go` |
+| Online quiz/exam: teacher publishes, student answers, teacher sees a live report | works on loopback; link-scoped, in-memory by default, opt-in gateway snapshots with `--data` | `src/assessment.ts`, `AssessmentPanel`, `StudentQuiz`, `services/gateway/assessment.go` |
 | Class messages, links and PDF/image delivery | works on loopback; teacher posts public to the room | `src/roomfeed.ts`, `ClassFeed`, `StudentFeed`, `services/gateway/feed.go` |
 | Private student messages/links and exam-paper photos | works on loopback; teacher token required to read | `StudentFeed`, `services/gateway/feed.go` |
 | Exam camera gate | UI gate plus `camera: true`; submit stays disabled until a video track is active; the classroom media link auto-joins so the teacher can see it | `StudentQuiz`, `StudentVideo`, `services/gateway/assessment.go` |
@@ -92,8 +92,9 @@ Read this before trusting a demo.
 8. **One teacher tab publishes to one room.** The share panel can create several rooms, but the board,
    quiz and feed in one tab belong to one room; separate rooms with different content need separate
    teacher windows/browser profiles. The resume slot is per classroom file, not per room.
-9. **The class feed is in memory and link-scoped.** Teacher messages/links/PDFs and private student
-   messages/photos live in the Go gateway (not the LAN relay) and clear on restart. Student names are self-declared; the room
+9. **The class feed is link-scoped, with opt-in local snapshots.** Teacher messages/links/PDFs and private
+   student messages/photos live in the Go gateway (not the LAN relay). With `--data` they survive a restart;
+   without it they clear. The snapshot is one directory per gateway, not a shared store. Student names are self-declared; the room
    id is a capability, not an account. Uploads are allow-listed and capped (5 MB/file, 64 MB/room, 256 MB total) but not virus-scanned or
    re-encoded. The exam camera gate (including its `camera: true` assertion) and local teacher recording are
    UI/device features, not proctoring or a cloud recording store.

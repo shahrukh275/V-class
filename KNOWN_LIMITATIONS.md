@@ -35,9 +35,9 @@ Real limits of the code in this repository today, not roadmap wishes.
    classroom database; a restart ends live streams and invalidates tickets, but the teacher can reopen an
    unexpired share from its existing link (password is still required where configured). The Go gateway
    routes rooms across Rust shards, but each shard is one process (default caps 4096 rooms and 1000 viewers);
-   the 100,000-teacher/1,000,000-student target is a fleet, not one binary. Quiz/exam papers survive a
-   restart only when the gateway runs with `--data`; the class feed and private uploads are still in
-   memory and are cleared on restart.
+   the 100,000-teacher/1,000,000-student target is a fleet, not one binary. Quiz/exam papers, the class
+   feed and private uploads survive a restart only when the gateway runs with `--data`; without it they
+   are cleared, and even with it the snapshot is one directory per gateway, not a shared fleet store.
 6. **Quizzes/exams are classroom tools, not proctoring.** The online gateway keeps one active MCQ paper per
    room, hides answers from the student read, and reports named answers to the teacher. It has no identity
    verification, lockdown, timer, gradebook persistence or audit trail. An exam asks the student for a
@@ -88,9 +88,9 @@ Real limits of the code in this repository today, not roadmap wishes.
   gateway shards them, but the board, quiz and feed in one browser tab belong to one room. Separate rooms
   with different content need separate teacher windows/browser profiles; the resume slot is per classroom
   file, not per room.
-- **The class feed is online-gateway only and in memory.** Teacher messages/links/files and the private
-  student inbox live in the Go gateway (`services/gateway/feed.go`), not in the LAN relay; they are cleared
-  on restart. A student name is
+- **The class feed is online-gateway only.** Teacher messages/links/files and the private student inbox
+  live in the Go gateway (`services/gateway/feed.go`), not in the LAN relay. With `--data` they are
+  snapshotted to `feed.json` + `feed-files/`; without it they are cleared on restart. A student name is
   self-declared; the room id is a capability, not a named account. The feed is not a gradebook or an
   evidence store.
 - **Uploads have a baseline, not a full scanner.** PDF/PNG/JPEG/WebP are checked by magic bytes, capped at

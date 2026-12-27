@@ -50,13 +50,13 @@ sees in sync.
   LAN peers use host candidates; a non-private gateway adds a free STUN server. There is **no TURN/SFU**, so a
   strict NAT can still fail (documented in `services/gateway/README.md`).
 - **Online gateway** (`services/gateway`, Go): public TLS listener in front of one or more loopback Rust
-  shards, gateway teacher tokens mapped to a shard, HTTP+SSE proxy, `/api/gateway/health`, and a quiz/exam
-  API (`/api/gateway/assessment/*`) that is in memory by default and snapshots to `assessment.json` when
-  `--data` is set. A route file maps teacher tokens to shards; student requests
+  shards, gateway teacher tokens mapped to a shard, HTTP+SSE proxy, `/api/gateway/health`, a quiz/exam
+  API (`/api/gateway/assessment/*`) and a class feed that are in memory by default and snapshot to
+  `assessment.json`, `feed.json` and `feed-files/` when `--data` is set. A route file maps teacher tokens to shards; student requests
   route by the `s_<shard>_` room prefix, so no global share-id registry exists. Multiple teacher tokens share
   one publisher id, so the last board snapshot wins; only one teacher should start the student-media link at
-  a time. Assessment is link-scoped, not an identity/proctoring system; with `--data` it survives a restart,
-  otherwise it is cleared.
+  a time. Assessment is link-scoped, not an identity/proctoring system; with `--data` the paper, answers,
+  feed and private uploads survive a restart, otherwise they are cleared.
 - **Relay lease** (`crates/vclass-server/src/relay.rs`, `relay.ts`): one publisher per room via `x-vclass-publisher` + a 10-second
   TTL; a second window gets 409, stops publishing, and the teacher sees why in the activity list.
 - **Real-teacher voice, silent avatar** (ADR-041): with the mic on and a relay configured, the teacher's
@@ -72,7 +72,7 @@ sees in sync.
 - **3D avatar** (ADR-043; on by default where WebGL2 exists): `avatar3d/scene3d.ts` builds a low-poly humanoid from Three.js primitives
   (no mesh download; MIT only) driven by the pure `engine/rig3d.ts` rig. Three.js is a lazy chunk behind the
   teacher's `3D avatar` toggle; a missing WebGL2 context or a context loss falls back to the SVG figure.
-- **Verified**: 497 web tests in 36 files, 29 Pytest cases (`services/ai`), 21 Go gateway tests
+- **Verified**: 497 web tests in 36 files, 29 Pytest cases (`services/ai`), 23 Go gateway tests
   (`go test ./...` in `services/gateway`) and 41 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
@@ -86,8 +86,8 @@ sees in sync.
   same-browser windows also share a `BroadcastChannel`. Teacher authority is a token/UI boundary (no accounts),
   the microphone uses the browser Speech API (not self-hosted), the virtual teacher stays silent and lip-syncs
   only by energy envelope, the 3D figure is a low-poly beta, internet media still needs TURN/SFU on strict NATs,
-  the gateway shards rooms across Rust processes but the class feed and private student submissions are still
-  in memory (quiz snapshots are opt-in), the offline maths engine stops at polynomials, linear/quadratic equations and pairs of linear
+  the gateway shards rooms across Rust processes but its quiz/feed snapshot is one directory per gateway,
+  not a shared fleet store; the offline maths engine stops at polynomials, linear/quadratic equations and pairs of linear
   equations (calculus and cubics need `services/ai` running), there are no graphs, and Tauri is not built
   (ADR-019). The exam camera gate and local teacher recording are UI/device features, not proctoring or a
   cloud recording store. Keep this list in `apps/web/README.md` current whenever a gap closes.
@@ -201,8 +201,9 @@ npm run build    # production build + sw.js/manifest offline shell
   but it also means the last board snapshot wins (no CRDT merge) and two teacher windows must not both answer
   the same student's media offer. Only one teacher should start the student-media link.
 - **The quiz answer endpoint is link-scoped.** Anyone who knows the room can submit; names are self-declared.
-  Do not present it as proctoring or as a gradebook. Quizzes are in gateway memory unless `--data` is set;
-  with `--data` they survive a restart, but the snapshot is one file per gateway, not a shared store.
+  Do not present it as proctoring or as a gradebook. Quiz and feed state is in gateway memory unless
+  `--data` is set; with `--data` it survives a restart, but the snapshot is one directory per gateway, not
+  a shared store. Feed files are local blobs, not object storage or a virus scanner.
 - **Internet WebRTC needs TURN/SFU on strict NATs.** The free STUN URL only discovers addresses. Do not claim
   a public-internet camera/microphone path works until a TURN or SFU run is measured.
 

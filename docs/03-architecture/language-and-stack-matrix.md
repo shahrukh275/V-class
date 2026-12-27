@@ -45,7 +45,7 @@ removed after the Rust server passed its tests (ADR-048).
 | Local database | SQLite via `rusqlite` in Rust | PostgreSQL, DuckDB | MIT | yes | one file per classroom, crash recovery and offline restore already work |
 | Remote database | PostgreSQL 17 schema | MySQL, CockroachDB | permissive | target | the schema is verified; no remote runtime store is wired into the gateway yet |
 | Cache/lease | in-process Rust/Go maps | Valkey/Redis | BSD-3 | target | one gateway replica needs no external cache; multiple replicas will need it |
-| Object storage | gateway memory (bounded) | SeaweedFS, MinIO, S3 | Apache-2.0 | target | uploads are capped and in-memory for the MVP; persistence and scanning are gaps |
+| Object storage | gateway local files (bounded) with `--data`, else memory | SeaweedFS, MinIO, S3 | Apache-2.0 | target | uploads are capped; local snapshots and no scanning are the MVP gap |
 | Media SFU | not shipped | LiveKit, mediasoup, Janus, Jitsi | Apache-2.0 / MIT | target | a custom SFU is years of work; use a maintained one before 100+ cameras |
 | Containers | Docker Compose (schema/tests) | Podman, K8s | Apache-2.0 | yes | Compose is the right tool until multi-region |
 | CI/CD | GitHub Actions | GitLab CI, Drone | hosted free tier | n/a | zero-maintenance start |
@@ -80,7 +80,7 @@ language label:
 | Target | What is needed | Current state |
 |---|---|---|
 | 100+ students in one class | SFU (LiveKit/mediasoup) + TURN, simulcast/adaptive layers, audio mixing/forwarding; SSE board is fine | browser WebRTC mesh + SSE; no TURN/SFU; ADPCM audio is ~4× smaller than PCM16 but still not an SFU |
-| 100,000 teachers | many Go gateway replicas + many Rust shards, sticky/room routing, external session/quiz/feed store | gateway route file and sharded rooms; quiz snapshots are per-gateway files, feed is in-memory; no shared multi-replica store |
+| 100,000 teachers | many Go gateway replicas + many Rust shards, sticky/room routing, external session/quiz/feed store | gateway route file and sharded rooms; quiz/feed snapshots are per-gateway directories; no shared multi-replica store |
 | 1,000,000 students | SFU/TURN fleet, CDN/edge for static, sharded board fan-out, Postgres/Valkey, object storage, load tests | not tested; docs treat this as a fleet target |
 | Separate rooms with different boards | room-scoped classroom state and publisher leases; one teacher window per room today | gateway shards rooms and feed/quiz are room-keyed; board/resume is per classroom file |
 

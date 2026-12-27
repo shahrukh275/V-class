@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -25,12 +26,13 @@ const (
 
 // Feed is the online room's notice board and private inbox. Teacher posts are public to the
 // room; student messages and exam-paper photos are private and only the teacher can read them.
-// It is deliberately in-memory and link-scoped, like the quiz service: a real deployment replaces
-// the maps with object storage and a database without changing the HTTP shape.
+// With a data directory, metadata and file blobs are snapshotted beside the gateway so a restart
+// does not clear the class; without one it stays in memory.
 type Feed struct {
 	mu    sync.Mutex
 	rooms map[string]*roomFeed
 	bytes int
+	dir   string
 }
 
 type roomFeed struct {
@@ -319,6 +321,11 @@ func (f *Feed) add(room string, post Post) error {
 		return fmt.Errorf("room feed is full")
 	}
 	entry.posts = append(entry.posts, post)
+	if err := f.saveLocked(); err != nil {
+		entry.posts = entry.posts[:len(entry.posts)-1]
+		f.dropEmpty(room, entry)
+		return err
+	}
 	return nil
 }
 
@@ -332,16 +339,39 @@ func (f *Feed) addFile(room string, post Post, file storedFile) error {
 	if len(entry.posts) >= maxFeedPosts || len(entry.files) >= maxFeedFiles {
 		return fmt.Errorf("room feed is full")
 	}
+	if _, exists := entry.files[post.File]; exists {
+		return fmt.Errorf("room feed is full")
+	}
 	if entry.bytes+len(file.data) > maxFeedBytes {
 		return fmt.Errorf("room file storage is full")
 	}
 	if f.bytes+len(file.data) > maxFeedTotal {
 		return fmt.Errorf("gateway file storage is full")
 	}
+	if f.dir != "" {
+		path := f.filePath(room, post.File)
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			return err
+		}
+		if err := writeFileAtomic(path, file.data, 0o600); err != nil {
+			return err
+		}
+	}
 	entry.posts = append(entry.posts, post)
 	entry.files[post.File] = file
 	entry.bytes += len(file.data)
 	f.bytes += len(file.data)
+	if err := f.saveLocked(); err != nil {
+		entry.posts = entry.posts[:len(entry.posts)-1]
+		delete(entry.files, post.File)
+		entry.bytes -= len(file.data)
+		f.bytes -= len(file.data)
+		if f.dir != "" {
+			_ = os.Remove(f.filePath(room, post.File))
+		}
+		f.dropEmpty(room, entry)
+		return err
+	}
 	return nil
 }
 

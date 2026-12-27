@@ -1149,8 +1149,8 @@ blind rewrite; this review checks whether the new scale target changes that verd
    or Rust server.
 3. **The 100+ / 100,000 / 1,000,000 target is an architecture problem.** It needs an SFU/TURN tier
    (LiveKit/mediasoup), many Go gateway replicas, many Rust shards, persistent quiz/feed/session stores
-   (Postgres/Valkey), object storage and load tests. The current gateway's quiz/feed are in memory and the
-   browser media is a mesh; neither is a 1M-user design.
+   (Postgres/Valkey), object storage and load tests. The current gateway's quiz/feed snapshots are local
+   (ADR-055), and the browser media is a mesh; neither is a 1M-user design.
 4. **Rooms stay one-per-teacher-window for now.** The gateway routes `s_<shard>_` rooms and the feed/quiz
    are room-keyed, but one teacher tab publishes one room and the resume slot is per classroom file.
    Separate rooms with different boards need separate teacher windows/profiles until room-scoped classroom
@@ -1210,22 +1210,25 @@ C++→WASM encoder (measured slower than TypeScript in the earlier audio trial);
 across viewers (a late joiner would decode noise); deleting the PCM path (old links, fallback and tests
 still need it); claiming ADPCM replaces the SFU/TURN work for 100+ cameras (it does not).
 
-## ADR-055 — Gateway quiz/exam snapshots are opt-in and local
+## ADR-055 — Gateway quiz and feed snapshots are opt-in and local
 
-**Context.** The Go gateway kept the active paper and every answer in a map. A restart during a class
-erased both. A full shared store (PostgreSQL/Valkey) is the 100,000-teacher design, but it is not needed to
-stop a single gateway from losing a quiz.
+**Context.** The Go gateway kept the active paper, every answer, the class feed and uploaded files in maps.
+A restart during a class erased all of them. A full shared store (PostgreSQL/Valkey/object storage) is the
+100,000-teacher design, but it is not needed to stop a single gateway from losing a class.
 
-**Decision.** `--data <dir>` / `VCLASS_GATEWAY_DATA` loads `assessment.json` at startup and writes a
-complete snapshot after publish, answer and close. The write goes to a temporary file and is renamed into
-place; on Windows, where rename cannot always replace, the old file is removed and the rename retried. A
-corrupt or unsupported file fails startup. An empty flag keeps the in-memory default. The snapshot is one
-file per gateway, not a shared multi-replica store; the class feed and private uploads remain in memory.
+**Decision.** `--data <dir>` / `VCLASS_GATEWAY_DATA` loads `assessment.json`, `feed.json` and
+`feed-files/` at startup and writes complete snapshots after publish, answer, close, post and upload. File
+blobs go through a temporary file and are renamed into place; on Windows, where rename cannot always
+replace, the old file is removed and the rename retried. A corrupt or unsupported store fails startup. An
+empty flag keeps the in-memory default. The snapshot is one directory per gateway, not a shared
+multi-replica store.
 
-**Consequences.** A single gateway survives a restart with the quiz intact. The file grows with rooms and
-answers (bounded by the existing 4096/2000 caps), so this is not the 1M-student store. Multiple gateway
-replicas need sticky sessions or the external store described in ADR-053.
+**Consequences.** A single gateway survives a restart with the quiz, feed, private inbox and uploads
+intact. The store grows with rooms, answers and files (bounded by the existing 4096 rooms / 2000 answers /
+256 MB file caps), so this is not the 1M-student store. Multiple gateway replicas need sticky sessions or
+the external store described in ADR-053.
 
 **Rejected.** Writing on every HTTP request (too much I/O); a SQLite dependency in the gateway (adds a
-second database engine to the edge and a migration burden); claiming the feed is persistent (it is not);
+second database engine to the edge and a migration burden); putting upload blobs in one JSON file (base64
+bloat and a 256 MB rewrite); claiming this is object storage, a virus scanner or a shared fleet store;
 silently starting empty on a corrupt file (hides data loss).

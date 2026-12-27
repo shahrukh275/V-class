@@ -23,9 +23,10 @@ go run . --listen :8080 --upstream http://127.0.0.1:7777 \
   --data "$HOME/.vclass-gateway"
 ```
 
-`--data` (or `VCLASS_GATEWAY_DATA`) is optional; without it the quiz/exam API keeps its old in-memory
-behaviour. With it the gateway loads `assessment.json` at startup and writes a snapshot after every
-publish, answer and close. The directory is created with owner-only permissions.
+`--data` (or `VCLASS_GATEWAY_DATA`) is optional; without it the quiz/exam API and class feed keep their
+old in-memory behaviour. With it the gateway loads `assessment.json`, `feed.json` and `feed-files/` at
+startup and writes a snapshot after every publish, answer, close, post and upload. The directory is
+created with owner-only permissions.
 
 Open `https://your-host:8080/?token=teacher-1` as the teacher. The token is stored in that tab and every
 teacher request is mapped to the Rust server's token. A second teacher opens the same URL with
@@ -70,8 +71,8 @@ go run . --listen :8080 --routes /etc/vclass/routes.json --cert cert.pem --key k
 ```
 
 Each shard owns its own SQLite classroom file, share list and SSE relay. Add shards for capacity; the
-gateway is stateless for routing, but the class-feed store is in memory and `--data` snapshots are local to
-one gateway, so use sticky sessions for those endpoints before running several gateway replicas. This scales the board, audio relay and quiz
+gateway is stateless for routing, but quiz/feed snapshots are local to one gateway, so use sticky sessions
+for those endpoints before running several gateway replicas. This scales the board, audio relay and quiz
 control plane; it does not by itself scale camera video (see the limits below).
 
 ## What it protects
@@ -97,8 +98,8 @@ The assessment service lives beside the proxy:
 | `DELETE` | `/api/gateway/assessment/{room}` | teacher |
 
 It keeps one active paper per room (at most 4096 rooms) and at most 2000 answers per room. It is in
-memory by default and survives a restart when the gateway runs with `--data`; the snapshot is one file
-for the whole gateway, not a shared multi-replica store. An `exam` paper requires `camera: true` on each answer; that flag is client-asserted,
+memory by default and survives a restart when the gateway runs with `--data`; the snapshot is one
+directory for the whole gateway, not a shared multi-replica store. An `exam` paper requires `camera: true` on each answer; that flag is client-asserted,
 not proof that a camera was on. The teacher panel polls the results every three seconds; the student card appears
 when a paper is published.
 
@@ -121,18 +122,20 @@ by magic bytes; one file is at most 5 MB, a room holds at most 100 files / 64 MB
 holds at most 256 MB of files and 4096 room feeds. Files are served with `X-Content-Type-Options: nosniff`,
 `Content-Security-Policy: default-src 'none'`, `Cache-Control: no-store`, and PDFs are an attachment.
 
-The feed is in memory and link-scoped: a restart clears it, there is no per-student identity, and there is
-no virus scan or image re-encode yet. Treat it as a classroom notice board and submission tray, not a
-gradebook or an evidence store.
+The feed is link-scoped. With `--data` its metadata and file blobs are snapshotted to `feed.json` and
+`feed-files/` and survive a restart; without it they are cleared. There is no per-student identity, no
+virus scan, no image re-encode, and the snapshot is local to one gateway. Treat it as a classroom notice
+board and submission tray, not a gradebook or an evidence store.
 
 ## Honest limits
 
 - **No TURN server.** Internet WebRTC uses a free STUN server for discovery; symmetric NAT or a strict
   firewall still needs a self-hosted TURN (coturn) or an SFU. Without it, media may fail even though the
   board and quiz work.
-- **The gateway is stateless for routing, but quizzes and the class feed are in memory.** Use sticky sessions
-  for those endpoints or move the stores to Redis/Postgres before running several gateway replicas. Board,
-  share and classroom routes already route by token/room prefix and can use any replica.
+- **The gateway is stateless for routing; quiz/feed snapshots are local.** Without `--data` they are in
+  memory. With `--data` they survive a restart on that gateway, but another replica does not see them. Use
+  sticky sessions or move the stores to Redis/Postgres/object storage before running several replicas.
+  Board, share and classroom routes already route by token/room prefix and can use any replica.
 - **A shard is still a single Rust process.** The relay caps are `VCLASS_MAX_ROOMS` (default 4096) and
   `VCLASS_MAX_VIEWERS` per room (default 1000). Run more shards for more simultaneous rooms; the gateway
   does not share a room across shards.

@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -167,22 +166,7 @@ func (a *Assessment) saveLocked() error {
 	if err != nil {
 		return err
 	}
-	tmp := filepath.Join(a.dir, "assessment.json.tmp")
-	target := filepath.Join(a.dir, "assessment.json")
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp, target); err != nil {
-		// Windows refuses to replace an existing file with Rename on some versions.
-		if runtime.GOOS != "windows" {
-			return err
-		}
-		if removeErr := os.Remove(target); removeErr != nil && !os.IsNotExist(removeErr) {
-			return err
-		}
-		return os.Rename(tmp, target)
-	}
-	return nil
+	return writeFileAtomic(filepath.Join(a.dir, "assessment.json"), data, 0o600)
 }
 
 func (a *Assessment) ServeHTTP(w http.ResponseWriter, r *http.Request, authorized func(*http.Request) bool) {
