@@ -167,6 +167,10 @@ Evidence: `docs/06-delivery/mvp-verification.md`, `apps/web/README.md`.
 
 ## Last verified commit
 
+`c2ee3cf` — milestone 17 on `main`: the installer, the app window and the hardware report. GitHub Actions
+run `52084272697` is green in all four jobs with **382 web tests in 24 files**, 56 launcher tests, 29
+AI-service tests and 28 Rust tests.
+
 `86bd95e` — milestone 16 on `main`: revocable, launcher-enforced share sessions. GitHub Actions run
 `52080881185` is green in all four jobs (web types/tests/build, AI service, Rust core, launcher) with **378 web
 tests in 23 files**, 39 launcher tests, 29 AI-service tests and 28 Rust tests. The browser evidence in
@@ -335,7 +339,10 @@ is why the Tier-B avatar exists. Camera-based classes over the internet are the 
   (`AMD EPYC 9B14`, 4 cores, 15.6 GB) and `403` on the LAN address; the card rendered in Chromium
   (comfortable / comfortable / not built yet); 17 new launcher tests, 4 new web tests.
 - Not built: a signed `.exe`/`.dmg`/`.AppImage` (needs Tauri on a machine with WebKitGTK — ADR-015/019).
-  A `HOME` override hides pip's user site, so SymPy looks missing; that is the environment, not a bug.
+- A `HOME` override hides pip's user site, so SymPy looks missing; that is the environment, not a bug.
+- This work landed in `c2ee3cf`, whose subject says "fix(install)…" because a temporarily unset `HOME` had
+  hidden the git identity when the intended commit ran. The diff is the installer; the subject is wrong,
+  the history is not rewritten.
 
 ## Next task
 
