@@ -96,6 +96,27 @@ const DRAW_SHAPES: Array<{ shape: ShapeKind; label: string; re: RegExp }> = [
 const DRAW_VERB = /(আঁক|এঁক|draw|sketch)/u;
 const POINT_VERB = /(দেখাও|দেখাই|দেখাচ্ছি|দেখিয়ে|point|show (?:it|that|this))/u;
 
+const SYSTEM =
+  /(দুই সমীকরণ|দুটি সমীকরণ|দুইটি সমীকরণ|সমীকরণ ?জোড়|দুই চলক|দুই অজ্ঞাত|দুটি অজ্ঞাত|simultaneous|system of equations|two equations|pair of equations)/u;
+
+/** Keeps commas, so "x + y = 5, x - y = 1" survives as two equations instead of one run-on. */
+const SYSTEM_NOISE =
+  /(সমাধান|সমীকরণ|দুই|দুটি|দুইটি|চলক|অজ্ঞাত|জোড়|solve|simultaneous|system|equations?|pair|of|kar|kori|করো|করি|কর|দাও|এবার|এই|তা|টা|টি|লিখি|লিখে|নিই|লেখা)/giu;
+
+export function extractSystem(text: string): string | null {
+  const cleaned = text
+    .replace(SYSTEM_NOISE, ' ')
+    .replace(/[^0-9a-z+\-*/^=,;\s]/giu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const parts = cleaned
+    .split(/[,;]|\band\b/u)
+    .map((part) => part.trim())
+    .filter((part) => part.includes('='));
+  if (parts.length < 2) return null;
+  return `${parts[0]}, ${parts[1]}`;
+}
+
 const MATH = {
   solve: /(সমাধান|solve)/u,
   simplify: /(সরল|simplify)/u,
@@ -184,6 +205,15 @@ export function parseUtterance(raw: string, ctx: ParseContext): ParseResult {
   if (has(text, RESUME) || (has(text, CONTINUE) && ctx.writingState === 'PAUSED')) {
     const action: Action = ctx.writingState === 'PAUSED' ? { kind: 'WRITING_RESUME' } : { kind: 'WRITING_CONTINUE' };
     return done([action], 0.92, `resume (state=${ctx.writingState})`, 'action');
+  }
+
+  // 6b. a pair of equations is a different solve from a single equation, so it is matched first
+  // the pair may arrive already as notation ("x+y=5, x-y=1") or still as Bengali words
+  const pairInput = extractSystem(spokenMath(raw).text) ?? extractSystem(raw);
+  if (pairInput || SYSTEM.test(text)) {
+    if (pairInput) return done([{ kind: 'MATH', op: 'solve', input: pairInput }], 0.95, `simultaneous: ${pairInput}`, 'action');
+    if (ctx.hasBoardContent) return done([{ kind: 'MATH', op: 'solve', input: null }], 0.85, 'simultaneous solve of the last two equations', 'action');
+    return ask([{ kind: 'MATH', op: 'solve', input: null }], 'কোন দুইটি সমীকরণ সমাধান করব? / which two equations should I solve?', 'simultaneous intent but nothing on the board');
   }
 
   // 7. mathematics verbs before generic writing verbs ("সমাধান শুরু করি" is a solve)

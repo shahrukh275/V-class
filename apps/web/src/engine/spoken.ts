@@ -6,6 +6,7 @@
  * accepts it, so ordinary prose that happens to contain a maths word falls back untouched.
  */
 import { looksMathematical, parseEquation, parseExpression } from './math';
+import { parseTwoVar } from './math/system';
 
 /** Bengali number words. Words are matched longest-first, so পঞ্চাশ is never eaten by পাঁচ. */
 const BENGALI_NUMBERS: Array<[string, string]> = [
@@ -199,13 +200,30 @@ export interface SpokenMath {
   converted: boolean;
 }
 
-/** True when the deterministic engine accepts the text as an expression or equation. */
-export function parses(text: string): boolean {
+/** True when the deterministic engine accepts one equation — one unknown or a linear x/y line. */
+export function parsesOne(text: string): boolean {
   try {
-    if (text.includes('=')) {
-      parseEquation(text);
-      return true;
-    }
+    parseEquation(text);
+    return true;
+  } catch {
+    // fall through to the two-unknown reader
+  }
+  try {
+    parseTwoVar(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** True when the deterministic engine accepts the text as an expression, equation, or a pair of them. */
+export function parses(text: string): boolean {
+  if (text.includes('=')) {
+    const parts = text.split(/[,;]/u).map((part) => part.trim()).filter(Boolean);
+    if (parts.length >= 2) return parts.every(parsesOne);
+    return parsesOne(text);
+  }
+  try {
     parseExpression(text);
     return true;
   } catch {
@@ -278,10 +296,20 @@ export function spokenMath(raw: string): SpokenMath {
     .replace(/([a-z])\s+(\d)/gi, '$1$2')
     .trim();
 
+  // Trailing prose ("… সমাধান করি") must not stop the maths in front of it from being written, so the
+  // longest run of maths characters that the engine accepts is the candidate.
+  const runs = compact
+    .split(/[^0-9a-z+\-*/^=,;.() ]+/iu)
+    .map((run) => run.trim())
+    .filter(Boolean);
+  const candidate = runs.length ? runs.reduce((a, b) => (b.length > a.length ? b : a)) : compact;
+
   // Two guards: the deterministic engine must accept the notation, or the notation must be pure
   // maths symbols. Either way no word of the original sentence may survive, so prose that only
   // mentions a maths word keeps its plain text.
-  const pureNotation = /^[0-9a-z^+\-*/=.()]+$/i.test(compact) && looksMathematical(compact);
-  if (!parses(compact) && !pureNotation) return { text: original, converted: false };
-  return { text: compact, converted: compact !== original };
+  // a lone number is not mathematics worth replacing a sentence with
+  const hasOperator = /[=+\-*/^,;]/u.test(candidate);
+  const pureNotation = /^[0-9a-z^+\-*/=.,;()]+$/i.test(candidate) && looksMathematical(candidate);
+  if (!hasOperator || (!parses(candidate) && !pureNotation)) return { text: original, converted: false };
+  return { text: candidate, converted: candidate !== original };
 }

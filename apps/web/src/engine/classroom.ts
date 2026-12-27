@@ -1,6 +1,7 @@
 import { Board } from './board';
 import { isCancel, isConfirm, parseUtterance, type ParseResult } from './intent';
-import { looksMathematical, runMath } from './math';
+import { looksMathematical, runMath, type MathOutcome } from './math';
+import { parseTwoVar, solvePair, twoVarLatex } from './math/system';
 import { parseEquationWithVar, parseExpressionWithVar } from './math/parser';
 import { polyToLatex } from './math/poly';
 import type { Action, ActionResult, AvatarPose, AvatarState, BoardObject, ClassroomSnapshot, Lang } from './types';
@@ -22,6 +23,15 @@ export function plainFromLatex(latex: string): string {
 /** A confirmed destructive action becomes a normal parse result so callers see one shape. */
 function confirmedParse(action: Action, reason: string): ParseResult {
   return { actions: [action], confidence: 1, needsConfirmation: false, reason, speech: 'action' };
+}
+
+/** "x + y = 5, x - y = 1" → the two equations the teacher said in one breath. */
+export function splitPair(src: string): [string, string] | null {
+  const parts = src
+    .split(/[,;]|\band\b|\bএবং\b/u)
+    .map((part) => part.trim())
+    .filter((part) => (part.match(/=/g) ?? []).length === 1);
+  return parts.length >= 2 ? [parts[0], parts[1]] : null;
 }
 
 export interface ClassroomEvent {
@@ -356,22 +366,29 @@ export class Classroom {
       const parsed = parseExpressionWithVar(raw);
       return polyToLatex(parsed.poly, parsed.v);
     } catch {
-      return null;
+      // a line with two unknowns is not a polynomial in one variable, but it still belongs on the board
+      return twoVarLatex(raw);
     }
   }
 
   /* ------------------------------------------------------------------ maths */
 
   runMathAction(op: Extract<Action, { kind: 'MATH' }>['op'], input: string | null): ActionResult {
+    const action: Action = { kind: 'MATH', op, input };
+    const pair = input ? splitPair(input) : op === 'solve' ? this.lastEquationPair() : null;
+    if (pair && op === 'solve') return this.writeOutcome(solvePair(pair[0], pair[1]), action);
+
     const source = input ?? this.lastEquationSource();
     if (input && (input.match(/=/g) ?? []).length === 1) this.problem = input;
-    const action: Action = { kind: 'MATH', op, input };
     if (!source) return { ok: false, action, message: 'no expression to work with — dictate an equation first' };
 
     const result = runMath(op, source);
     if (!result.ok) return { ok: false, action, message: `maths engine: ${result.error}` };
+    return this.writeOutcome(result.outcome, action);
+  }
 
-    const outcome = result.outcome;
+  /** Writes the steps of a finished outcome to the board, skipping lines the class already sees. */
+  writeOutcome(outcome: MathOutcome, action: Action): ActionResult {
     const onBoard = new Set(
       this.board
         .live()
@@ -406,6 +423,28 @@ export class Classroom {
     this.writing.setCursor(lastId);
     this.setPose('write', 1500);
     return { ok: true, action, message: `${outcome.title}: ${plainFromLatex(outcome.resultLatex)}`, createdObjectId: lastId };
+  }
+
+  /**
+   * The last two linear equations on the board that carry both x and y, oldest first. Both rendered
+   * equations and plain dictated lines count — a teacher may have written the pair as text.
+   */
+  lastEquationPair(): [string, string] | null {
+    const usable: string[] = [];
+    for (const obj of this.board.live()) {
+      if (obj.type !== 'equation' && obj.type !== 'text') continue;
+      for (const line of obj.text.split(/\n|;|,/u)) {
+        const candidate = line.trim();
+        if (!candidate || (candidate.match(/=/g) ?? []).length !== 1 || !/[xy]/u.test(candidate)) continue;
+        try {
+          parseTwoVar(candidate);
+          usable.push(candidate);
+        } catch {
+          // a one-unknown line, or prose; neither belongs in a pair
+        }
+      }
+    }
+    return usable.length >= 2 ? [usable[usable.length - 2], usable[usable.length - 1]] : null;
   }
 
   lastEquationSource(): string | null {

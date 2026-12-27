@@ -408,17 +408,19 @@ describe('a teacher who works in another letter', () => {
     expect(c.board.live().some((o) => o.text.includes('y = 4'))).toBe(true);
   });
 
-  it('writes two unknowns as text and says plainly that it cannot solve them', () => {
+  it('renders a two-unknown line and refuses to solve it alone, in words', () => {
     const c = new Classroom();
     c.say('লিখছি।');
     c.say('দুই এক্স যোগ তিন ওয়াই সমান ছয়');
     const obj = c.board.live()[0];
-    expect(obj.type).toBe('text');
-    expect(obj.text).toBe('2x+3y=6');
+    expect(obj.type).toBe('equation');
+    expect(obj.latex).toContain('2x+3y');
+    expect(obj.latex).toContain('6');
 
+    // one line with two unknowns has no single answer, and the board is not given a pretend one
     const { results } = c.say('সমাধান করো');
     expect(results[0].ok).toBe(false);
-    expect(results[0].message).toMatch(/dictate an equation first/i);
+    expect(results[0].message).toMatch(/maths engine/i);
   });
 });
 
@@ -467,5 +469,47 @@ describe('drawing and pointing by voice', () => {
     expect(parse.needsConfirmation).toBe(true);
     expect(results[0].ok).toBe(false);
     expect(parse.question).toMatch(/কী দেখাব/);
+  });
+});
+
+describe('simultaneous equations said out loud', () => {
+  it('solves a pair spoken in one breath, in Bengali words', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    const { results, parse } = c.say('এক্স যোগ ওয়াই সমান পাঁচ, এক্স বিয়োগ ওয়াই সমান এক — দুই সমীকরণ সমাধান করি।');
+    expect(parse.speech).toBe('action');
+    expect(results.some((r) => r.ok)).toBe(true);
+    const last = c.board.live().filter((o) => o.type === 'equation').at(-1);
+    expect(last?.latex).toContain('x = 3');
+    expect(last?.latex).toContain('y = 2');
+  });
+
+  it('solves the last two equations on the board when the teacher only says "solve the pair"', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    c.say('x + y = 5');
+    c.say('x - y = 1');
+    const { results } = c.say('দুই সমীকরণ সমাধান করি।');
+    expect(results[0].ok).toBe(true);
+    expect(c.board.live().at(-1)?.latex).toContain('x = 3');
+  });
+
+  it('answers in words when the lines have no single meeting point', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    c.say('x + y = 2');
+    c.say('x + y = 5');
+    const { results } = c.say('দুই সমীকরণ সমাধান করি।');
+    expect(results[0].ok).toBe(true);
+    expect(c.board.live().at(-1)?.latex).toContain('no solution');
+  });
+
+  it('does not treat a single equation as a pair', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    c.say('2y - 4 = 8');
+    const { results } = c.say('সমাধান করি।');
+    expect(results[0].ok).toBe(true);
+    expect(c.board.live().at(-1)?.latex).toContain('y = 6');
   });
 });
