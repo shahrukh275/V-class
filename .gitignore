@@ -13,3 +13,8 @@ target/
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
+
+# python
+__pycache__/
+*.pyc
+.pytest_cache/

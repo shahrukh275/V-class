@@ -1,0 +1,2 @@
+# the AI service runs on the teacher's machine, offline: one pure-Python dependency
+sympy>=1.13,<2
