@@ -12,6 +12,7 @@ import { useClassroom } from '../useClassroom';
 import { Stage } from '../components/Stage';
 import { SharePanel } from '../components/SharePanel';
 import { ReplayPanel } from '../components/ReplayPanel';
+import { SystemCard } from '../components/SystemCard';
 import { createTape } from '../replay';
 
 const QUICK: { label: string; action: Parameters<Classroom['apply']>[0] }[] = [
@@ -459,6 +460,8 @@ export function TeacherView() {
           />
 
           <ReplayPanel classroom={classroom} tape={tape.current} />
+
+          <SystemCard />
 
           <div className="panel">
             <h3>Session</h3>

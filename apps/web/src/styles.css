@@ -332,3 +332,12 @@ input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194, 2
 .share-sessions h4 { margin: 0; font-size: 13px; opacity: 0.8; }
 .share-session { align-items: center; gap: 8px; }
 .share-session code { font-size: 12px; }
+
+.system-rows { display: grid; gap: 6px; margin: 6px 0; }
+.system-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; }
+.system-row em { grid-column: 1 / -1; font-style: normal; font-size: 11px; opacity: 0.65; }
+.system-area { font-size: 12px; }
+.system-tag { font-size: 11px; padding: 1px 6px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.system-tag.good { color: #1f7a4d; }
+.system-tag.warn { color: #8a6100; }
+.system-tag.off { color: #8a6a6a; opacity: 0.85; }

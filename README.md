@@ -24,13 +24,45 @@ lip-sync, no video transport, at most two unknowns and only linear pairs in the 
 that cannot be revoked once copied. Each is listed with its plan in [`PROJECT_STATUS.md`](PROJECT_STATUS.md) and
 `apps/web/README.md`. Do not treat the documents as evidence that a missing feature works.
 
-## Run it
+## Install it on your laptop or desktop
+
+The honest version: V-Class installs as **a folder plus a launcher entry**, not a signed `.exe`/`.dmg`/`.AppImage`
+(that needs a Tauri build on a machine with the desktop toolchain — see `docs/03-architecture/decision-log.md`,
+ADR-015 and ADR-019). You need [Node.js 18+](https://nodejs.org) once; after that the classroom is offline.
+
+```bash
+git clone https://github.com/shahrukh275/V-class.git
+cd V-class/apps/desktop
+node install.mjs
+```
+
+That builds the app, builds the Rust classroom store if `cargo` is present, and writes a real launcher for
+this OS:
+
+| OS | What appears | Where |
+|---|---|---|
+| Windows | `vclass.cmd` + a **Start-menu shortcut** "V-Class Classroom" | `%LOCALAPPDATA%\V-Class\` |
+| macOS | a double-clickable **V-Class.app** (drag it to `/Applications` if you like) | `~/Applications/` |
+| Linux | a menu entry "V-Class Classroom" + `vclass` command | `~/.local/share/applications/`, `~/.local/bin/` |
+
+The launcher opens the classroom in a browser **app window** (no tabs, no address bar) when Chrome, Edge,
+Brave or Chromium is installed, and prints the teacher token plus the address students should open.
+
+```bash
+node install.mjs --check       # what this machine can do, installs nothing
+node install.mjs --uninstall   # remove the launcher (the folder and your classes stay)
+```
+
+`--check` prints the CPU, RAM, GPU and a verdict for the classroom, the maths service and (honestly) the
+voice layer that does not exist yet. The same report appears in the teacher sidebar as **This computer**.
+
+## Run it without installing
 
 ```bash
 cd apps/web
 npm install
 npm run dev      # http://localhost:12000  — teacher view
-npm test         # 241 tests
+npm test         # 378 tests
 npm run build    # production build + offline shell
 ```
 

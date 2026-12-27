@@ -316,9 +316,30 @@ is why the Tier-B avatar exists. Camera-based classes over the internet are the 
   (printed the capability in the query); the publisher ignored a share created after page load; password
   attempts were unlimited.
 
+## Install on a laptop or desktop (milestone 17, verified 2026-12-27)
+
+- `apps/desktop/install.mjs` is the installer: it builds the web app, builds the Rust store when `cargo`
+  exists, and writes a **real launcher for the OS** — `.desktop` entry + `vclass` command (Linux), a
+  double-clickable `V-Class.app` bundle (macOS), `vclass.cmd` + Start-menu shortcut (Windows, via
+  PowerShell `WScript.Shell`). `--check` reports hardware; `--uninstall` removes exactly what it wrote.
+- `apps/desktop/app-window.mjs` opens the classroom in a Chromium **app window** (`--app=`, no tabs, no
+  address bar) when Chrome/Edge/Brave/Chromium is installed, and falls back to the system handler.
+- `apps/desktop/system-info.mjs` answers **what this machine can do** (Vclass.md §15): OS, CPU, RAM,
+  best-effort GPU (`system_profiler` / `nvidia-smi`+`lspci` / `Get-CimInstance`), and three verdicts —
+  classroom, maths service, and voice marked **not built yet** whatever the hardware. Thresholds are
+  documented as estimates, not measurements.
+- `GET /api/system` serves that report **loopback only** (`403` for a student's phone), and the teacher
+  sidebar shows it as **This computer** (`apps/web/src/components/SystemCard.tsx`, `src/system.ts`).
+- Verified: `node install.mjs --no-build` with a temporary `HOME` wrote both Linux entries; the written
+  launcher started the server and found the SQLite store; `/api/system` answered `200` with real hardware
+  (`AMD EPYC 9B14`, 4 cores, 15.6 GB) and `403` on the LAN address; the card rendered in Chromium
+  (comfortable / comfortable / not built yet); 17 new launcher tests, 4 new web tests.
+- Not built: a signed `.exe`/`.dmg`/`.AppImage` (needs Tauri on a machine with WebKitGTK — ADR-015/019).
+  A `HOME` override hides pip's user site, so SymPy looks missing; that is the environment, not a bug.
+
 ## Next task
 
-Milestone 17 — the virtual teacher speaks. Every classroom behaviour exists except the voice: the figure
+Milestone 18 — the virtual teacher speaks. Every classroom behaviour exists except the voice: the figure
 moves, points, writes and lip-syncs from a pose state machine, but there is no audio, so a student watching
 alone reads the board instead of hearing the lesson. The target is a self-hosted voice path: a local TTS
 (likely Piper/ONNX Bengali + English weights, benchmarked for intelligibility before it is adopted), the

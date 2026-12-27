@@ -302,3 +302,26 @@ Defects found and fixed while verifying:
 Not verified in this milestone, and not claimed: accounts or per-student identity, revocation surviving a
 launcher restart (the registry is in memory), a cross-origin student page using the ticket cookie, an audit
 log of joins, and any WebRTC media path.
+
+## Milestone 17 — install it on a laptop or desktop
+
+Verified on 2026-12-27 on this machine (Linux, Node 24, headless Chromium).
+
+| Step | Command | What was measured |
+|---|---|---|
+| Clean install | `npm ci` in a fresh clone | 1.7 s with a warm cache, 2.6 s with an empty cache; `node_modules` 107 MB |
+| Build | `npm run build` | 4.4 s, `dist` 3.7 MB (app shell, service worker, Bengali font) |
+| Install | `node install.mjs --no-build` with `HOME=/tmp/vc-home-test` | wrote `~/.local/bin/vclass` (0755) and `~/.local/share/applications/v-class-classroom.desktop` |
+| Launch | the written `~/.local/bin/vclass` | server answered in **393 ms**; found the SQLite store; printed token and LAN address |
+| Hardware report | `curl /api/system` | `200` on loopback with `linux 6.8.0 x64`, `AMD EPYC 9B14`, 4 cores, 15.6 GB; **`403`** on the LAN address |
+| Card | teacher sidebar | "This computer | 4 cores · 15.6 GB RAM | classroom: আরামে চলবে / comfortable | maths: comfortable | voice: এখনো নেই / not built yet" |
+| Board sync | publish → student SSE | median **0.6 ms** (n=20, max 1.1) on localhost |
+| Dictation | Enter → new board object | median **8 ms** (7–15) |
+| Maths | cubic through the local SymPy service | **172 ms** end to end (134 ms first call, 2–5 ms after) |
+| Animation | requestAnimationFrame during writing | 180 frames in 3 s = **60 fps**, p95 16.8 ms, no dropped frames |
+| Memory | launcher + AI sidecar | 81 MB + 59 MB RSS |
+
+Honest limits of this verification: no display, so the app window (`--app=`) could not be seen opening —
+only the command it would run was tested; no Windows or macOS machine was available, so those launchers
+are covered by unit tests over the exact paths and contents, not by running them; LAN latency was not
+measured across a real network, only on loopback.

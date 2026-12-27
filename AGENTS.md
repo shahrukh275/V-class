@@ -195,3 +195,19 @@ docker exec -i vc-pg psql -U postgres -d vclass -v ON_ERROR_STOP=1 -f /tmp/0001.
 Toolchains available in this workspace as of 2026-12-26: Node 24, Python 3.13, Docker 29.
 Go, Rust, and PostgreSQL client are **not** installed — install them before writing code in those
 languages (Go lives in `services/api` and `services/rt`).
+
+## Trap: "install" means a launcher entry, and `HOME` decides whether Python finds SymPy
+
+`apps/desktop/install.mjs` writes a `.desktop` entry (Linux), a `.app` bundle (macOS) or a Start-menu
+shortcut (Windows) that runs `server.mjs --app`. There is no compiled `.exe`/`.dmg`; do not claim one
+exists. `--app` needs a Chromium-family browser; otherwise the launcher falls back to the default handler,
+which is a tab, not a window.
+
+`HOME` must stay the real home (`/home/openhands` here). A test that installs into a temporary `HOME`
+must restore it afterwards, because two things break quietly when it is wrong or unset:
+
+- the Python AI service stops finding SymPy (pip installs it into the user site under the real home), and
+  the launcher prints `AI service: not started — No module named 'sympy'` while the offline engine carries on;
+- `git commit` fails with "Author identity unknown", since the identity lives in `$HOME/.gitconfig`.
+
+Both are the environment, not a bug. `export HOME=/home/openhands` before blaming the product.

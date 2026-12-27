@@ -6,7 +6,7 @@
  * server has no dependencies: it serves the built files on 127.0.0.1, refuses to leave the root
  * folder, and opens the classroom in the default browser in app mode.
  *
- * Usage: node server.mjs [--root <dir>] [--port <n>] [--no-open]
+ * Usage: node server.mjs [--root <dir>] [--port <n>] [--no-open] [--app]
  */
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, statSync } from 'node:fs';
@@ -22,6 +22,9 @@ import { startAiService } from './ai-service.mjs';
 import { createAiProxy } from './ai-proxy.mjs';
 import { createShareApi } from './share-api.mjs';
 import { createStoreApi } from './store-api.mjs';
+import { isLoopback } from './http-guards.mjs';
+import { systemReport } from './system-info.mjs';
+import { openCommand } from './app-window.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 
@@ -35,6 +38,9 @@ const root = resolve(arg('--root', join(here, '..', 'web', 'dist')));
 const shellPath = join(root, 'index.html');
 const port = Number(arg('--port', process.env.VCLASS_PORT ?? '7777'));
 const open = !args.includes('--no-open');
+// --app asks for a browser window with no tabs and no address bar, i.e. something that behaves like
+// the application it is. A browser that cannot do it falls back to the normal handler.
+const openInApp = args.includes('--app');
 // 0.0.0.0 so students on the same Wi-Fi can join; pass --host 127.0.0.1 for a private session
 const host = arg('--host', process.env.VCLASS_HOST ?? '0.0.0.0');
 const token = arg('--token', process.env.VCLASS_TOKEN ?? randomUUID());
@@ -72,6 +78,31 @@ const shares = createShareApi({
 });
 
 const storeApi = createStoreApi({ core, token });
+
+/**
+ * What this machine is, for the teacher's own eyes (Vclass.md §15). Loopback only: hardware details
+ * of the teacher's computer are not something a student's phone should be able to read.
+ */
+const systemApi = {
+  async handle(req, res) {
+    const path = (req.url ?? '').split('?')[0];
+    if (path !== '/api/system') return false;
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.writeHead(405, { 'Content-Type': 'application/json; charset=utf-8', Allow: 'GET, HEAD' });
+      res.end(JSON.stringify({ ok: false, error: 'method not allowed' }));
+      return true;
+    }
+    if (!isLoopback(req)) {
+      res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ ok: false, error: 'the hardware report answers the teacher machine only' }));
+      return true;
+    }
+    const report = await systemReport();
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(req.method === 'HEAD' ? undefined : JSON.stringify({ ok: true, report }));
+    return true;
+  },
+};
 // same-origin door to the AI service: a student's browser cannot open it (loopback peers only)
 const aiProxy = createAiProxy({ base: ai?.ok ? ai.base : null });
 
@@ -133,6 +164,7 @@ const server = createServer(async (req, res) => {
   try {
     if (await aiProxy.handle(req, res)) return;
     if (await storeApi.handle(req, res)) return;
+    if (await systemApi.handle(req, res)) return;
     if (await shares.handle(req, res)) return;
     if (await relay.handle(req, res)) return;
   } catch (e) {
@@ -189,10 +221,7 @@ const server = createServer(async (req, res) => {
 });
 
 function launcher(url) {
-  if (process.platform === 'darwin') return { cmd: 'open', args: [url] };
-  if (process.platform === 'win32') return { cmd: 'cmd', args: ['/c', 'start', '', url] };
-  // --app opens a bare window in Chromium browsers; falls back to the default handler
-  return { cmd: 'xdg-open', args: [url] };
+  return openCommand(process.platform, url, openInApp ? undefined : null);
 }
 
 server.on('error', (err) => {
