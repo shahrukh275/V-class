@@ -467,8 +467,9 @@ Rules this encodes:
 - An unknown machine gets `low`, not a generous guess.
 - The profile never disables the board, the classroom, the database or sharing: those are the promises.
 
-Open work: the budgets are not yet enforced in the UI (the board does not refuse its 201st object), and no
-profile has been measured on real i3/i5 hardware. Both are listed in `KNOWN_LIMITATIONS.md`.
+Board-object budgets are enforced before every teacher-facing creation path, including copy and paste.
+Restoring an existing board above the current profile's budget preserves its content but blocks further
+additions. No profile has been measured on real i3/i5 hardware; that remains listed in `KNOWN_LIMITATIONS.md`.
 
 ## ADR-029 — Paint only the board a window can see
 

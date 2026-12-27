@@ -14,6 +14,7 @@
 ### Fixed
 - Browser speech recognition now restarts after the browser ends a continuous session, and an explicit
   stop cancels any pending restart.
+- Copy and paste now respect the hardware profile's board-object budget and report when the board is full.
 
 ### Added
 - **Browser speech bridge**: when a host exposes Web Speech Recognition, final Bengali/English transcripts

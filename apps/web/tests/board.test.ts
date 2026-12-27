@@ -259,6 +259,20 @@ describe('turning, copying and colouring an object (ADR-033)', () => {
     );
   });
 
+  test('copy and paste refuse to exceed the hardware board budget', () => {
+    const c = new Classroom();
+    c.setObjectLimit(1);
+    const obj = c.board.add({ type: 'text', text: 'a + b' });
+    c.select([obj.id]);
+    const clipboard = c.copySelected();
+
+    expect(c.duplicateObject(obj.id)).toBeNull();
+    expect(c.paste(clipboard)).toBeNull();
+    expect(c.board.live()).toHaveLength(1);
+    expect(c.log.filter((event) => event.kind === 'error')).toHaveLength(2);
+    expect(c.log.at(-1)?.message).toContain('board full');
+  });
+
   test('ink and highlight change only the chosen object, and a made-up colour is refused', () => {
     const c = new Classroom();
     const one = c.board.add({ type: 'text', text: 'one' });

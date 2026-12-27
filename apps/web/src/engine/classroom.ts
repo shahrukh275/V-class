@@ -126,6 +126,11 @@ export class Classroom {
 
   /** Copy an object next to itself and select the copy. */
   duplicateObject(id: string, dx = 24, dy = 24): string | null {
+    const full = this.budgetRefusal();
+    if (full) {
+      this.note(full, 'error');
+      return null;
+    }
     const copy = this.board.duplicate(id, dx, dy);
     if (!copy) return null;
     this.selection = [copy.id];

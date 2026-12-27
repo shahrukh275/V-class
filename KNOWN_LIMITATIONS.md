@@ -39,9 +39,9 @@ Real limits of the code in this repository today, not roadmap wishes.
 11. **Python is not bundled.** The SymPy sidecar needs a system `python3` with `sympy`; without it the
     offline maths engine still answers, but cubics, calculus and equation pairs do not.
 12. **The board budget counts objects, not pixels or cost.** It is a ceiling, not a measurement: on a
-    slow machine a heavy board can still feel slow long before the ceiling. The `low` profile now also
-    removes blur, shadows and long transitions, but no frame time has been measured on real hardware,
-    and the board still renders every object on each paint.
+    slow machine a heavy board can still feel slow long before the ceiling. The `low` profile also
+    removes blur, shadows and long transitions, and off-screen objects are culled; no frame time has
+    been measured on real hardware.
 13. **The offline speech models are planned, not present.** Browser speech recognition can provide text
    where the host exposes it, but no recogniser or TTS model is bundled, downloadable, or managed by the
    app. `engine/vad.ts` is model-free speech activity detection, not transcription. `ModelsCard` reports
