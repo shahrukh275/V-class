@@ -37,5 +37,8 @@ Two constraints this repository imposes on every workflow, both learned from rea
 - `resources/classroom/bin/vclass-core.exe` — the Rust store.
 - Electron 33 (Chromium + Node), so no developer runtime is needed on the target machine.
 
+Built and measured: 79.4 MiB for `V-Class-Setup-0.1.0-x64.exe` (run `52091215888`). Most of it is Chromium:
+that is the price of an installer that needs nothing else on the teacher's machine.
+
 Not bundled: Python/SymPy (optional maths service), speech models, TTS voices, a code-signing certificate.
 `KNOWN_LIMITATIONS.md` says what each omission costs.
