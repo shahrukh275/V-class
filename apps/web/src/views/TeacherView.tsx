@@ -207,9 +207,10 @@ export function TeacherView() {
               </button>
             ))}
           </div>
-          <button className="ghost" onClick={() => window.open(`${location.pathname}?view=student`, 'vclass-student', 'width=1280,height=800')}>
+          {/* a link, not window.open: when the popup is blocked the teacher's own view must survive */}
+          <a className="ghost" href="?view=student" target="vclass-student" rel="noreferrer">
             Open student view
-          </button>
+          </a>
           <button className="ghost" onClick={save}>Save</button>
         </div>
       </header>

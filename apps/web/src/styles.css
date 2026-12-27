@@ -42,9 +42,9 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-button, input { font: inherit; color: inherit; }
+button, input, a.ghost { font: inherit; color: inherit; }
 
-button {
+button, a.ghost {
   background: var(--panel-2);
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -52,10 +52,10 @@ button {
   cursor: pointer;
   transition: background 120ms ease, border-color 120ms ease, transform 60ms ease;
 }
-button:hover { background: #243959; border-color: #35506f; }
+button:hover, a.ghost:hover { background: #243959; border-color: #35506f; }
 button:active { transform: translateY(1px); }
 button.primary { background: linear-gradient(180deg, #2f8fd8, #1f6fb0); border-color: #3aa4f0; font-weight: 600; }
-button.ghost { background: transparent; }
+button.ghost, a.ghost { background: transparent; text-decoration: none; display: inline-flex; align-items: center; }
 button.rec { display: inline-flex; align-items: center; gap: 6px; }
 button.rec.on { background: #3a1620; border-color: #7a2436; color: #ffb4c1; }
 

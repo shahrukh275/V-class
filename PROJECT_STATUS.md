@@ -111,6 +111,35 @@ folder on `127.0.0.1` and opens it, so the class runs with no internet and no CD
 Native shells are **not** claimed: this container has no Rust toolchain, no GTK/WebKit development
 packages and no display, so Tauri and Electron cannot be built or verified here.
 
+## Two unknowns (milestone 10)
+
+A pair of linear equations is now a first-class board object and a solvable problem, not a refusal.
+`apps/web/src/engine/math/system.ts` reads `ax + by = c` in exact rationals, keeps the pair on the board
+as a rendered `cases` block, removes *y* by cross-multiplication, shows D, Dx, Dy, both values, and
+checks the answer against **both** original equations before anything green is written. A wrong pair
+never reaches the board: the check throws first.
+
+Ways the teacher can ask:
+
+- Say the whole pair in one breath: "এক্স যোগ ওয়াই সমান পাঁচ, এক্স বিয়োগ ওয়াই সমান এক — দুই সমীকরণ
+  সমাধান করি।" The spoken-maths layer now accepts a pair (it used to fall back to plain text) and finds
+  the maths run inside a sentence that ends in prose.
+- Write the two lines first, then say only "দুই সমীকরণ সমাধান করি" — the last two x/y equations already
+  on the board are solved.
+- With nothing to solve, it asks which two equations instead of guessing.
+
+Parallel and coincident lines are answered in words ("no solution", "infinitely many solutions"). One
+line with two unknowns still cannot be solved alone and says so.
+
+Verified in the live teacher window and in a second window as a student: the pair was written, the
+solver added `remove y: (a₁b₂−a₂b₁)x = c₁b₂−c₂b₁`, `−2x = −6`, `D = −2, Dx = −6, Dy = −4`,
+`x = 3`, `y = 2`, the check line, and the green `x = 3, y = 2`; the student window showed the same board
+with no teacher controls.
+
+Alongside it, "Open student view" is now a plain link with `target`, so a blocked popup can no longer
+replace the teacher's own window with the student view (it did, and the classroom was lost from that
+window).
+
 ## Replay (milestone 9)
 
 While the class runs, every change is recorded on a tape of board frames (pruned to 300 by thinning the
