@@ -29,6 +29,11 @@ demonstrable. Photoreal realism is a paid upgrade, not a launch blocker.
 **Rejected.** Photoreal-first (cost + licence risk kills the schedule); 2D sprite avatar (cannot walk,
 point, or write convincingly, and looks unserious for a paid product).
 
+> **Correction (2026-12-27):** what actually ships in `apps/web` is a stylised **2D SVG figure**
+> (`avatar-layer` with pose classes: idle, facing-students, writing, walking, legs/arms/marker), not the 3D
+> glTF/Three.js avatar this ADR chose — see ADR-026 for what was decided in practice and why this ADR is
+> left standing as the target rather than rewritten.
+
 ## ADR-003 — Two transports: LiveKit for media, WebSocket for board
 
 **Context.** Board updates need ordered, reliable, persistable, replayable delivery. Media needs an SFU
@@ -394,3 +399,26 @@ internet. The cost is that a launcher restart ends every open class share — a 
 app with no persistent identity — and a cross-origin student page cannot use the cookie (the LAN page served
 by the launcher is same-origin, which is the documented path). Accounts, per-student identity and revocable
 links across restarts belong to the remote backend phase.
+
+## ADR-026 — What actually ships now, and how it differs from the requested stack
+
+**Context.** `Languages.md`, `Instructions.md` and the ADRs describe a stack (Tauri 2, Tailwind, shadcn/ui,
+Zustand, SQLx, Three.js avatar, LiveKit, PostgreSQL). An audit of the tree on 2026-12-27 shows several of
+those are **targets, not software**, and two of them were described as shipped when they were not (the avatar,
+and implicitly the UI stack). A repository whose documents overstate what runs is worse than an incomplete
+one, so the difference is recorded here.
+
+| Requested | What runs today | Why |
+|---|---|---|
+| Tauri 2 + Rust shell | `apps/desktop/server.mjs` — a zero-dependency Node launcher that serves `apps/web/dist` and prints a teacher token | ADR-015 / ADR-019: Tauri cannot be compiled or launched in this environment; the launcher is the same UI with a shell that could be wrapped later |
+| Tailwind CSS + shadcn/ui | hand-written CSS in `apps/web/src/styles.css` (~300 lines), no utility framework | The design is two screens with a shared palette; a build-time CSS framework would add a toolchain without changing the output. Revisit if a third screen or a second contributor appears |
+| Zustand | React `useSyncExternalStore` over the `Classroom` store | One writer, many readers is exactly what `useSyncExternalStore` is for; a state library would duplicate it |
+| Rust + SQLx | `crates/vclass-core` with `rusqlite` (bundled SQLite), stdio protocol | SQLx is async and brings a runtime; the core is one synchronous append-only writer, so `rusqlite` is the smaller correct tool |
+| Three.js avatar (ADR-002) | stylised **2D SVG** figure with pose classes and a marker hand | A lip-synced 3D head needs TTS first (there is no audio yet); the SVG figure already walks, points, writes and erases, and costs 0 ms of GPU. ADR-002 stays as the 3D target |
+| LiveKit / WebRTC media | SSE for the board, nothing for audio/video | ADR-016: the board is text-first and must replay; media is unbuilt, so there is no SFU to justify |
+| PostgreSQL | SQLite file via the Rust core | ADR-001: one classroom, one machine, no backend yet |
+
+**Consequences.** The product is smaller than its own specification and every one of these choices is a
+deliberate, reversible simplification — none of them blocks the classroom. The honest gaps (self-hosted ASR,
+TTS, lip-sync, 3D, media transport, accounts, installer) are tracked in `PROJECT_STATUS.md` and are the
+remaining milestones, in that order of value.
