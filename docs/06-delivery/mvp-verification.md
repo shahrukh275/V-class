@@ -101,6 +101,7 @@ on `127.0.0.1:12001`, fresh Chromium profile, one teacher page and one student p
 | 5 | The student page after steps 3–4 | Same board: `5x − y = 3` present, the erased equation and the triangle gone, badge `AI-generated instructor`, hint `ক্লাস চলছে — Live` |
 | 6 | `এখন বাংলায় লেখো।`, `সমীকরণটি সমাধান করি` (narration), `x^2 - 9 = 0`, `উভয় পাশে ২ দিয়ে গুণ করো`, `Now write in English`, `y = 3x + 1` | Narration wrote nothing; the equation, the multiply command and the English line each landed; language ended as `en` |
 | 7 | Store read after step 6 | `revision 18`, snapshot 19 objects, `lang: "en"` — the autosave kept up with dictation, commands and language switches |
+| 8 | Launcher started with no core binary in reach (`target/*/vclass-core` moved aside) | Prints `No classroom store found: classes stay in the browser`, `/api/health` reports `store: "unavailable"`, the page carries `<meta name="vclass-store" content="unavailable">`; a dictated line autosaved to IndexedDB and came back after a reload as `Previous class restored` |
 
 Defects found and fixed by this run:
 
