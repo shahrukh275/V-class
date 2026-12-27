@@ -1,13 +1,13 @@
 # V-Class — Project Status
 
-Updated: 2026-12-27 (milestone 5)
+Updated: 2026-12-27 (milestone 6)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 ## Current milestone
 
-**Milestone 5 — the maths engine carries the teacher's own variable.**
-Milestones 1-4 (classroom, speech control, sharing, spoken mathematics) are merged.
-Milestone 6 (a desktop launcher for a classroom with no internet) is next.
+**Milestone 6 — a desktop launcher for a classroom with no internet.**
+Milestones 1-5 (classroom, speech control, sharing, spoken mathematics, any single unknown) are merged.
+Milestone 7 (diagram drawing and pointing on the board by voice) is next.
 
 ## Implemented and tested
 
@@ -82,7 +82,7 @@ No server, no external API, no CDN, no paid service.
 | Check | Result |
 |---|---|
 | `npx tsc --noEmit` | clean |
-| `npx vitest run` | **203 passing** in 10 files |
+| `npx vitest run` | **210 passing** in 11 files |
 | `npx vite build` | success, 462 kB JS (143 kB gzip) |
 | Browser verification | pause keeps the board; an explanation is not written and poses the avatar as talking; a password share link gates the student page, rejects a wrong password, then mirrors live updates; a spoken Bengali quadratic is written as a rendered equation; a spoken equation in *y* is written and solved step by step to `y = 4` |
 
@@ -93,9 +93,21 @@ Evidence: `docs/06-delivery/mvp-verification.md`, `apps/web/README.md`.
 `02c203f` — milestone 4 merged to `main`.
 Milestone 5 is the commit carrying this file; its SHA is recorded in the following status update.
 
+## Desktop launcher (milestone 6)
+
+`apps/desktop/server.mjs` is a zero-dependency Node server that serves the built classroom from a
+folder on `127.0.0.1` and opens it, so the class runs with no internet and no CDN.
+
+- Serves the app shell for routes without an extension, 404 for a missing asset, real MIME types
+  (a service worker must never arrive as `text/html`).
+- Refuses any path that resolves outside the served folder, and anything but GET/HEAD.
+- Sends local-only security headers, including a CSP without external origins.
+- 7 integration tests spawn the real server (temporary folder, random port) and check each of those.
+
+Native shells are **not** claimed: this container has no Rust toolchain, no GTK/WebKit development
+packages and no display, so Tauri and Electron cannot be built or verified here.
+
 ## Next task
 
-Milestone 6 — a desktop launcher: a zero-dependency local server that serves the built classroom
-from a folder on 127.0.0.1 and opens it, so a teacher can run the class with no internet and no
-CDN. Native shells (Tauri/Electron) are not buildable in this container: no Rust, no GTK/WebKit
-development packages and no display, so that route is recorded as blocked rather than claimed.
+Milestone 7 — diagram drawing and pointing by voice: "একটা বৃত্ত আঁকো", "এই জায়গায় দেখাও" should
+add and point at board objects with named ids, so the teacher can build a figure while explaining.
