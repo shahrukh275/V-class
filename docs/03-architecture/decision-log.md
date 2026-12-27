@@ -869,3 +869,62 @@ blocks its group; alignment and distribution still ignore lock because they are 
 path); nested groups (needs a tree and a parent/child invariant); lock enforced only in the UI (a spoken or
 toolbar move would bypass it); a rubber band that groups automatically (selection and grouping are different
 teacher intentions).
+
+## ADR-046 — Teacher camera over WebRTC host candidates, signalled by the LAN relay
+
+**Context.** The class already heard the real teacher (PCM16 over SSE, ADR-041), but there was no video.
+Every hosted media service (LiveKit Cloud, Daily, Twilio, Agora) is metered, and the owner will not pay for one.
+Self-hosted LiveKit is Apache-2.0 but adds a server, TURN and deployment work; the classroom is normally one
+LAN, where browser-to-browser WebRTC needs no relay at all.
+
+**Decision.**
+
+1. **One-way video, teacher to student.** A student offers a `recvonly` video transceiver; the teacher answers
+   with the camera track. Students never publish audio or video, so the student-audio rule (ADR-041) holds.
+2. **Host candidates only.** `RTCPeerConnection` is created with `iceServers: []` — no STUN, no TURN, no cloud.
+   This is same-network by design; internet classrooms need a TURN service, which is not in this build.
+3. **The existing relay is the signalling channel.** `POST/GET /api/classroom/<room>/rtc` carries offers,
+   answers, ICE and `bye`. A student authenticates with the share ticket, the teacher with the publish token;
+   a viewer cannot answer and the teacher cannot offer. Teacher messages are fanned out on the board's SSE
+   stream; student offers are polled by the teacher. Bodies (64 kB), descriptions (32 kB), candidates (2 kB),
+   rates (40/s) and the mailbox (200 messages) are bounded; the mailbox is cleared by `closeRoom`.
+4. **Camera off is honest.** Without a camera stream the teacher does not answer; a student retries a fresh
+   offer every 5 s until a peer connects, so starting the camera after students joined still works. A new offer
+   for the same peer replaces the old connection; `bye` closes it.
+5. **No paid dependency.** No media SDK is added; the browser API and the zero-dependency launcher are enough.
+   The free-only gate (ADR-047) enforces that no paid host or credential enters shipped code.
+
+**Consequences.** A free teacher camera on the same network, with no per-viewer cost and no cloud account. It is
+not an internet video call: no TURN, no SFU, no recording, no student camera, and the audio and video paths are
+independent (the microphone stays PCM over SSE). `getUserMedia` also needs a secure context, so plain HTTP on a
+LAN may block the camera. Signalling and peer glue are unit-tested; a two-camera LAN session was not run here.
+
+**Rejected.** A hosted SFU (metered, against the owner's constraint); self-hosted LiveKit now (a second server,
+TURN and deployment work for a LAN-first product); video over MediaRecorder/SSE chunks (late joiners need an init
+segment and keyframe handling, and it re-implements what WebRTC already does); student video (not needed and it
+would put student media in the pipeline).
+
+## ADR-047 — A CI gate, not a promise, keeps the dependency set free
+
+**Context.** The owner repeatedly requires zero cost: no fees, no metered API, no paid cloud, commercial use
+allowed. A one-off audit is not enough; the next dependency could quietly add a paid SDK, and a copied snippet
+could add a provider URL or key.
+
+**Decision.**
+
+1. **A reviewed allow-list.** `scripts/check-free.mjs` lists every runtime, dev, Python and Rust dependency with
+   its licence (React/Three/KaTeX/qrcode MIT, TypeScript Apache-2.0, SymPy BSD, rusqlite/serde/sha2/tempfile
+   MIT/Apache). A new dependency fails until a human checks its licence and adds it.
+2. **A deny-list of paid hosts and credentials.** Shipped code is scanned for metered media/AI/cloud hosts and
+   provider environment variables; a hit fails the build. Tests and documentation are excluded because they
+   discuss alternatives rather than ship them.
+3. **CI, not a checklist.** The `free` job runs on every push before the other jobs, so a paid dependency cannot
+   merge unnoticed.
+
+**Consequences.** The current shipped set is free and CI keeps it so. The gate cannot judge a licence it has
+never seen: a new package still needs the human check that adds it to the list. Documentation may still describe
+paid alternatives (LiveKit Cloud, hosted ASR) as options; they are not dependencies.
+
+**Rejected.** A licence-scanning SaaS (itself a paid service); trusting `npm audit`/`cargo deny` alone (they
+check licences, not "is this endpoint metered"); scanning documentation (it would fail on the honest price
+tables).

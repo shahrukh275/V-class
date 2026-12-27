@@ -22,11 +22,11 @@ Real limits of the code in this repository today, not roadmap wishes.
    than reaches, and there is no wrist or full-body IK.
 4. **No accounts.** "Teacher only" is enforced by the interface, the loopback rule and the publish token,
    not by a signed-in person. A share link is a capability for a class, not for a named student.
-5. **Sharing is SSE: board + real-teacher audio only.** The same LAN relay that carries the board now also
-   carries base64 PCM16 frames of the teacher's microphone (`event: audio`, ADR-041) when the teacher turns
-   the mic on; nothing is stored. Still absent: video, WebRTC, an SFU, student→teacher audio, and any audio
-   path other than the LAN relay (same-machine windows share the board over `BroadcastChannel` but not
-   voice). Share definitions now persist
+5. **Sharing is the LAN relay: board + real-teacher audio + teacher camera.** The relay carries base64 PCM16
+   frames of the teacher's microphone (`event: audio`, ADR-041) and one-way WebRTC video from the teacher's
+   camera (ADR-046); nothing is stored. Peers use host candidates only, so this is same-network, not
+   internet, and there is no STUN/TURN/SFU, no student→teacher audio/video, no recording. The camera also
+   needs a secure context (localhost or HTTPS); plain HTTP on a LAN may block `getUserMedia`. Share definitions now persist
    beside the classroom database; a restart ends live streams and invalidates tickets, but the teacher can
    reopen an unexpired share from its existing link (password is still required where configured).
 6. **Mathematics** covers one unknown, linear/quadratic (cubic through the optional service), factoring,

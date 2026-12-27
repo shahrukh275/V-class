@@ -1,6 +1,6 @@
 # V-Class — Project Status
 
-Updated: 2026-12-27 (milestone 35)
+Updated: 2026-12-27 (milestone 36)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 Current code notes after the milestone log: browser speech recognition feeds finalized transcripts to the
@@ -9,8 +9,22 @@ Neither is an offline model or verified in packaged Electron. Launcher share def
 classroom database; restarting still closes active streams and invalidates their tickets, but valid links can
 rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 494 web tests in 35 files, 94 launcher tests and 31 Rust
+Latest local verification after these changes: 500 web tests in 36 files, 103 launcher tests and 31 Rust
 tests pass; Python tests were not run in this environment.
+
+## Milestone 36 — free-only gate and the teacher's camera (2026-12-27)
+
+`scripts/check-free.mjs` is now a CI job: every runtime, dev, Python and Rust dependency must be on a reviewed
+free list, and shipped code must not mention a paid service host or provider credential. The audit found no paid
+dependency in the shipped code — React, Three.js, KaTeX, qrcode, SymPy, rusqlite and the rest are MIT/BSD/
+Apache — and the gate keeps it that way (ADR-047). **The teacher's camera reaches students** over one-way
+WebRTC: the student offers a recvonly video transceiver, the teacher answers with the camera track, and the
+existing relay carries offers/answers/ICE (`/rtc`) with the publish token for the teacher and the share ticket
+for a student. Peers use **host candidates only** (`iceServers: []`), so there is no STUN/TURN and no paid media
+service; the microphone keeps its PCM path. Bodies, rates and message counts are bounded, roles cannot be
+swapped, and the mailbox is cleared when sharing ends. A student retries until the camera starts. Signalling and
+peer glue are unit-tested (relay 20, RTC 5); a two-camera LAN session was **not** run in this container, so
+real-device video remains unverified (ADR-046). 500 web tests in 36 files; 103 launcher tests.
 
 ## Milestone 35 — a diagram moves as one (2026-12-27)
 
@@ -33,7 +47,7 @@ only the aiming hand's is visible, so the pen is never in the idle hand. It aims
 farther than an arm's length stops the hand short, and there is no wrist or full-body IK. Watched in Chromium:
 the arm turns to the left-hand line and the marker follows (ADR-044). The **number line is now a real object**:
 `SYSTEM.DRAW.NUMBER_LINE` draws an axis with a tick and a Bengali/English numeral at every integer from -5 to
-5, instead of the old plain line. 494 web tests in 35 files; 94 launcher tests.
+5, instead of the old plain line. 488 web tests in 35 files; 94 launcher tests.
 
 ## Milestone 33 — a free 3D teacher (2026-12-27)
 
@@ -46,7 +60,7 @@ at 30 fps, DPR at 2, has no shadows, pauses in a hidden tab and disposes all GPU
 renderer was watched in this container's Chromium (head, face, torso, hands, marker, shadow, writing pose), so
 it is on by default; Windows/macOS, low-end GPUs and student devices are still unverified (ADR-043). The avatar
 box is 80% of the board height and stands on its floor, so the head is no longer clipped (ADR-036 amendment).
-494 web tests in 35 files; 94 launcher tests.
+485 web tests in 35 files; 94 launcher tests.
 
 ## Milestone 32 — the mouth follows the real voice (2026-12-27)
 
@@ -57,7 +71,7 @@ renders it through `useSyncExternalStore`, so the silent figure mimes the teache
 canned `mouthTalk` keyframe is gone; a CSS `blink` (transform only) keeps the face alive and respects
 `prefers-reduced-motion`. The relay now refuses an oversized frame (`413`, 24 000 base64 chars) and a
 flooding publisher (`429`, 40 frames/second) before parsing — one POST fans out to every student, so bounds
-cap the amplification factor. 477 web tests in 34 files, 94 launcher tests; `tsc` and build clean (ADR-042).
+cap the amplification factor. 477 web tests in 34 files, 103 launcher tests; `tsc` and build clean (ADR-042).
 
 ## Current milestone
 

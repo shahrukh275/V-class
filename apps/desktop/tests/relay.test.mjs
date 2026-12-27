@@ -202,3 +202,104 @@ test('a flooding publisher is rate-limited instead of amplified to every student
   assert.equal(res.status, 429);
   assert.match(res.body, /too many audio frames/);
 });
+
+// --- WebRTC signalling for the teacher's camera (ADR-046) ---
+
+const rtcBody = (over = {}) => JSON.stringify({ peer: 'p1', kind: 'offer', sdp: { type: 'offer', sdp: 'v=0' }, ...over });
+
+async function openViewer(relay, room = 'class8') {
+  const frames = [];
+  const viewer = response();
+  viewer.write = (chunk) => frames.push(String(chunk ?? ''));
+  viewer.end = (chunk) => frames.push(String(chunk ?? ''));
+  const req = request({ method: 'GET', path: `/api/classroom/${room}/stream` });
+  const onClose = [];
+  req.on = (event, handler) => {
+    if (event === 'close') onClose.push(handler);
+  };
+  await relay.handle(req, viewer);
+  return { frames, close: () => { relay.closeRoom(room); onClose.forEach((handler) => handler()); } };
+}
+
+test('rtc signalling fails closed for a viewer without a ticket', async () => {
+  const relay = attachRelay({ token: 'teacher' });
+  const res = response();
+  await relay.handle(request({ path: '/api/classroom/class8/rtc', body: rtcBody() }), res);
+  assert.equal(res.status, 403);
+  assert.match(res.body, /viewing is closed/);
+});
+
+test('a ticketed student offer reaches the teacher and is not broadcast to other viewers', async () => {
+  const relay = attachRelay({ token: 'teacher', authorizeViewer: () => ({ ok: true }) });
+  const viewer = await openViewer(relay);
+  const res = response();
+  await relay.handle(request({ path: '/api/classroom/class8/rtc', body: rtcBody() }), res);
+  assert.equal(res.status, 200);
+  assert.equal(relay.rooms.get('class8').rtc.length, 1);
+  assert.equal(relay.rooms.get('class8').rtc[0].from, 'viewer');
+  assert.doesNotMatch(viewer.frames.join(''), /event: rtc/, 'a student offer is for the teacher, not the class');
+
+  const poll = response();
+  await relay.handle(request({ method: 'GET', path: '/api/classroom/class8/rtc?since=0', token: 'teacher' }), poll);
+  assert.equal(poll.status, 200);
+  const parsed = JSON.parse(poll.body);
+  assert.equal(parsed.messages.length, 1);
+  assert.equal(parsed.messages[0].peer, 'p1');
+  viewer.close();
+});
+
+test('the teacher answer is fanned out to the viewers and needs the token', async () => {
+  const relay = attachRelay({ token: 'teacher', requireViewerAuth: false });
+  const viewer = await openViewer(relay);
+  const answer = JSON.stringify({ peer: 'p1', kind: 'answer', sdp: { type: 'answer', sdp: 'v=0' } });
+  const sent = response();
+  await relay.handle(request({ path: '/api/classroom/class8/rtc', token: 'teacher', body: answer }), sent);
+  assert.equal(sent.status, 200);
+  assert.match(viewer.frames.join(''), /event: rtc/);
+  assert.match(viewer.frames.join(''), /"kind":"answer"/);
+
+  const refused = response();
+  await relay.handle(request({ path: '/api/classroom/class8/rtc', token: 'guessed', body: answer }), refused);
+  assert.equal(refused.status, 401);
+  viewer.close();
+});
+
+test('roles cannot be swapped: a viewer cannot answer and the teacher cannot offer', async () => {
+  const relay = attachRelay({ token: 'teacher', authorizeViewer: () => ({ ok: true }) });
+  const viewerAnswer = response();
+  await relay.handle(request({ path: '/api/classroom/class8/rtc', body: rtcBody({ kind: 'answer' }) }), viewerAnswer);
+  assert.equal(viewerAnswer.status, 400);
+  const teacherOffer = response();
+  await relay.handle(request({ path: '/api/classroom/class8/rtc', token: 'teacher', body: rtcBody() }), teacherOffer);
+  assert.equal(teacherOffer.status, 400);
+});
+
+test('a malformed or oversized rtc message is refused, not broadcast', async () => {
+  const relay = attachRelay({ token: 'teacher' });
+  const badPeer = response();
+  await relay.handle(request({ path: '/api/classroom/class8/rtc', token: 'teacher', body: rtcBody({ peer: 'bad id!' }) }), badPeer);
+  assert.equal(badPeer.status, 400);
+  const badSdp = response();
+  await relay.handle(request({ path: '/api/classroom/class8/rtc', token: 'teacher', body: rtcBody({ peer: 'p1', kind: 'answer', sdp: { type: 'answer', sdp: 'x'.repeat(33_000) } }) }), badSdp);
+  assert.equal(badSdp.status, 400);
+  const badIce = response();
+  await relay.handle(request({ path: '/api/classroom/class8/rtc', token: 'teacher', body: JSON.stringify({ peer: 'p1', kind: 'ice', candidate: { candidate: 'x'.repeat(2_100) } }) }), badIce);
+  assert.equal(badIce.status, 400);
+});
+
+test('rtc signalling is rate limited per room and cleared when sharing ends', async () => {
+  const relay = attachRelay({ token: 'teacher', maxRtcPerSecond: 2 });
+  const body = JSON.stringify({ peer: 'p1', kind: 'answer', sdp: { type: 'answer', sdp: 'v=0' } });
+  const first = response();
+  await relay.handle(request({ path: '/api/classroom/class8/rtc', token: 'teacher', body }), first);
+  assert.equal(first.status, 200);
+  const second = response();
+  await relay.handle(request({ path: '/api/classroom/class8/rtc', token: 'teacher', body }), second);
+  assert.equal(second.status, 200);
+  const third = response();
+  await relay.handle(request({ path: '/api/classroom/class8/rtc', token: 'teacher', body }), third);
+  assert.equal(third.status, 429);
+  assert.ok(relay.rooms.get('class8').rtc.length > 0);
+  relay.closeRoom('class8');
+  assert.equal(relay.rooms.get('class8').rtc.length, 0);
+});

@@ -4,6 +4,7 @@ import { readRelayConfig, subscribeRelay } from '../relay';
 import { useClassroom } from '../useClassroom';
 import { Stage } from '../components/Stage';
 import { StudentAudio } from '../components/StudentAudio';
+import { StudentVideo } from '../components/StudentVideo';
 import {
   ShareRequestError,
   checkShare,
@@ -234,6 +235,7 @@ export function StudentView() {
     <div className="student-view">
       <Stage classroom={classroom} interactive={false} />
       <StudentAudio hasRelay={hasRelay} />
+      <StudentVideo hasRelay={hasRelay} />
       <div className="student-badge" role="note" aria-label="Virtual teacher disclosure">
         <span className="dot" aria-hidden="true" />
         <span className="student-badge-copy">

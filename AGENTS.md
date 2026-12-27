@@ -28,6 +28,11 @@ sees in sync.
   ADR-021): aliases in bn/en/mixed bound to one allow-listed action, validated before storage, matched
   before the built-in phrases, ambiguous ties ask, destructive commands confirm, packs import/export with
   version rules. The book lives in this browser for now.
+- **Free-only gate** (`scripts/check-free.mjs`, CI job `free`): runtime/dev/Python/Rust dependencies must be on
+  a reviewed free list, and shipped code must not mention a paid service host or provider credential. Adding a
+  dependency without updating the list fails the build.
+- **Teacher camera** (`engine/rtc.ts`, `TeacherCamera.tsx`, `StudentVideo.tsx`, relay `rtc` endpoint): one-way
+  WebRTC video from teacher to students; host candidates only, signalling over the existing relay, no STUN/TURN.
 - **Relay lease** (`relay.mjs`, `relay.ts`): one publisher per room via `x-vclass-publisher` + a 10-second
   TTL; a second window gets 409, stops publishing, and the teacher sees why in the activity list.
 - **Real-teacher voice, silent avatar** (ADR-041): with the mic on and a relay configured, the teacher's
@@ -42,7 +47,7 @@ sees in sync.
 - **3D avatar** (ADR-043; on by default where WebGL2 exists): `avatar3d/scene3d.ts` builds a low-poly humanoid from Three.js primitives
   (no mesh download; MIT only) driven by the pure `engine/rig3d.ts` rig. Three.js is a lazy chunk behind the
   teacher's `3D avatar` toggle; a missing WebGL2 context or a context loss falls back to the SVG figure.
-- **Verified**: 494 web tests in 35 files, 94 launcher tests (`node --test tests/*.test.mjs`), 29 Pytest
+- **Verified**: 500 web tests in 36 files, 103 launcher tests (`node --test tests/*.test.mjs`), 29 Pytest
   cases (`services/ai`) and 31 Rust tests (`cargo test`); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
@@ -57,8 +62,9 @@ sees in sync.
   browser Speech API (not self-hosted), the virtual teacher stays silent and lip-syncs only by energy
   envelope (no phoneme visemes), the 3D figure is a low-poly beta (watched only in this container's Chromium)
   that is not photoreal, while
-  students hear the real teacher only over the LAN relay (no WebRTC, no video, no student audio),
-  students on the same
+  students hear the real teacher over the LAN relay and, when the teacher turns the camera on, see the
+  teacher's video over WebRTC with host candidates only (same network; no TURN, no cloud SFU, no student
+  audio/video publish), students on the same
   machine sync through `BroadcastChannel` (elsewhere only through the LAN relay), the offline maths engine
   stops at polynomials, linear/quadratic equations and pairs of linear equations (calculus and cubics need
   `services/ai` running), there are no graphs, and Tauri is not built (ADR-019). Keep this list in
@@ -70,7 +76,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 494 tests: engine, intent, maths (incl. two-unknown pairs), board, replay, share, relay, lipsync, rig3d, launcher, session store
+npm test         # vitest — 500 tests: engine, intent, maths (incl. two-unknown pairs), board, replay, share, relay, lipsync, rig3d, launcher, session store
 npm run build    # production build + sw.js/manifest offline shell
 ```
 

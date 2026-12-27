@@ -1,0 +1,182 @@
+import { describe, expect, it } from 'vitest';
+import { StudentCameraLink, TeacherCameraLink, newPeerId, type PeerLike } from '../src/engine/rtc';
+import { postRtc, type RelayConfig, type RtcSignal } from '../src/relay';
+
+const config: RelayConfig = { base: 'http://127.0.0.1:7777', room: 'class8', token: 'teacher' };
+
+class FakePeer {
+  tracks: MediaStreamTrack[] = [];
+  remote: RTCSessionDescriptionInit[] = [];
+  ice: RTCIceCandidateInit[] = [];
+  closed = false;
+  transceiver = false;
+  connectionState: RTCPeerConnectionState = 'new';
+  localDescription: RTCSessionDescriptionInit | null = null;
+  onicecandidate: ((event: RTCPeerConnectionIceEvent) => void) | null = null;
+  ontrack: ((event: RTCTrackEvent) => void) | null = null;
+
+  addTrack(track: MediaStreamTrack) {
+    this.tracks.push(track);
+  }
+  addTransceiver() {
+    this.transceiver = true;
+  }
+  async setRemoteDescription(description: RTCSessionDescriptionInit) {
+    this.remote.push(description);
+  }
+  async createAnswer(): Promise<RTCSessionDescriptionInit> {
+    return { type: 'answer', sdp: 'answer-sdp' };
+  }
+  async createOffer(): Promise<RTCSessionDescriptionInit> {
+    return { type: 'offer', sdp: 'offer-sdp' };
+  }
+  async setLocalDescription(description: RTCSessionDescriptionInit) {
+    this.localDescription = description;
+  }
+  async addIceCandidate(candidate: RTCIceCandidateInit) {
+    this.ice.push(candidate);
+  }
+  close() {
+    this.closed = true;
+  }
+}
+
+const fakeStream = (): MediaStream => ({ getTracks: () => [{ kind: 'video' } as MediaStreamTrack] }) as unknown as MediaStream;
+
+describe('the teacher camera link (ADR-046)', () => {
+  it('answers a student offer with the camera track and publishes the answer', async () => {
+    const peer = new FakePeer();
+    const signals: RtcSignal[] = [];
+    const link = new TeacherCameraLink({
+      config,
+      stream: fakeStream(),
+      createPeer: () => peer as unknown as PeerLike,
+      post: (signal) => {
+        signals.push(signal);
+        return true;
+      },
+      poll: async () => ({
+        seq: 1,
+        messages: [{ peer: 'p1', kind: 'offer', sdp: { type: 'offer', sdp: 'offer-sdp' } }],
+      }),
+      intervalMs: 1_000_000,
+    });
+    await link.tick();
+    expect(peer.remote).toHaveLength(1);
+    expect(peer.remote[0].sdp).toBe('offer-sdp');
+    expect(peer.tracks).toHaveLength(1);
+    expect(signals.find((s) => s.kind === 'answer')?.sdp?.sdp).toBe('answer-sdp');
+    expect(link.peerCount).toBe(1);
+    link.stop();
+  });
+
+  it('forwards ICE both ways and closes the peer on bye', async () => {
+    const peer = new FakePeer();
+    const signals: RtcSignal[] = [];
+    const link = new TeacherCameraLink({
+      config,
+      stream: fakeStream(),
+      createPeer: () => peer as unknown as PeerLike,
+      post: (signal) => {
+        signals.push(signal);
+        return true;
+      },
+      poll: async () => ({ seq: 0, messages: [] }),
+      intervalMs: 1_000_000,
+    });
+    await link.handle({ peer: 'p1', kind: 'offer', sdp: { type: 'offer', sdp: 'offer-sdp' } });
+    peer.onicecandidate?.({
+      candidate: { toJSON: () => ({ candidate: 'cand-1', sdpMid: '0', sdpMLineIndex: 0 }) },
+    } as unknown as RTCPeerConnectionIceEvent);
+    expect(signals.some((s) => s.kind === 'ice' && s.candidate?.candidate === 'cand-1')).toBe(true);
+    await link.handle({ peer: 'p1', kind: 'ice', candidate: { candidate: 'cand-2' } });
+    expect(peer.ice).toEqual([{ candidate: 'cand-2' }]);
+    await link.handle({ peer: 'p1', kind: 'bye' });
+    expect(peer.closed).toBe(true);
+    expect(link.peerCount).toBe(0);
+    link.stop();
+  });
+
+  it('replaces a stale peer when a student retries the offer', async () => {
+    const peers: FakePeer[] = [];
+    const link = new TeacherCameraLink({
+      config,
+      stream: fakeStream(),
+      createPeer: () => {
+        const peer = new FakePeer();
+        peers.push(peer);
+        return peer as unknown as PeerLike;
+      },
+      post: () => true,
+      poll: async () => ({ seq: 0, messages: [] }),
+      intervalMs: 1_000_000,
+    });
+    await link.handle({ peer: 'p1', kind: 'offer', sdp: { type: 'offer', sdp: 'one' } });
+    await link.handle({ peer: 'p1', kind: 'offer', sdp: { type: 'offer', sdp: 'two' } });
+    expect(peers).toHaveLength(2);
+    expect(peers[0].closed).toBe(true);
+    expect(link.peerCount).toBe(1);
+    link.stop();
+  });
+});
+
+describe('the student camera link (ADR-046)', () => {
+  it('offers recvonly, applies the answer, and hands the stream to the view', async () => {
+    const peer = new FakePeer();
+    const signals: RtcSignal[] = [];
+    const streams: MediaStream[] = [];
+    const states: RTCPeerConnectionState[] = [];
+    const link = new StudentCameraLink({
+      config,
+      createPeer: () => peer as unknown as PeerLike,
+      post: (signal) => {
+        signals.push(signal);
+        return true;
+      },
+      onStream: (stream) => streams.push(stream),
+      onState: (state) => states.push(state),
+      retryMs: 1_000_000,
+    });
+    await link.offer();
+    expect(peer.transceiver).toBe(true);
+    expect(peer.localDescription?.type).toBe('offer');
+    expect(signals[0]).toMatchObject({ peer: link.peer, kind: 'offer' });
+
+    await link.handle({ peer: 'someone-else', kind: 'answer', sdp: { type: 'answer', sdp: 'no' } });
+    expect(peer.remote).toHaveLength(0);
+    await link.handle({ peer: link.peer, kind: 'answer', sdp: { type: 'answer', sdp: 'answer-sdp' } });
+    expect(peer.remote[0]).toMatchObject({ type: 'answer', sdp: 'answer-sdp' });
+
+    const stream = fakeStream();
+    peer.ontrack?.({ streams: [stream] } as unknown as RTCTrackEvent);
+    expect(streams).toEqual([stream]);
+    expect(states.length).toBeGreaterThan(0);
+
+    link.stop();
+    expect(signals.some((s) => s.kind === 'bye')).toBe(true);
+    expect(peer.closed).toBe(true);
+  });
+
+  it('never presents the teacher token from a student page', async () => {
+    const calls: RequestInit[] = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = (async (_url: string, init: RequestInit) => {
+      calls.push(init);
+      return { ok: true } as Response;
+    }) as typeof fetch;
+    try {
+      await postRtc(config, { peer: 'p1', kind: 'offer', sdp: { type: 'offer', sdp: 'v=0' } }, true);
+      await postRtc(config, { peer: 'p1', kind: 'answer', sdp: { type: 'answer', sdp: 'v=0' } });
+      expect((calls[0].headers as Record<string, string>)['x-vclass-token']).toBeUndefined();
+      expect((calls[1].headers as Record<string, string>)['x-vclass-token']).toBe('teacher');
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
+  it('uses an unguessable peer id that fits the relay limit', () => {
+    const id = newPeerId();
+    expect(id).toMatch(/^p[A-Za-z0-9_-]{1,63}$/);
+    expect(newPeerId()).not.toBe(id);
+  });
+});

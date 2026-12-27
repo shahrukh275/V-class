@@ -11,7 +11,7 @@ on the same machine receives the board through `BroadcastChannel`; sessions pers
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 494 unit tests, 35 files (engine, intent, maths, board, sync, replay, lipsync, rig3d)
+npm test         # 500 unit tests, 36 files (engine, intent, maths, board, sync, replay, lipsync, rig3d)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -62,11 +62,13 @@ Read this before trusting a demo.
    on-device measurement. The arm now aims at the line just written or the pointed object with a planar
    two-bone solve and puts the marker in that hand (ADR-044); it does not reach a distant line and has no
    wrist or full-body IK.
-5. **No video transport, and audio is LAN-relay only.** Two windows on one machine share state through
-   `BroadcastChannel` (board only, no voice). The LAN relay now carries the teacher's microphone as
-   base64 PCM16 `event: audio` frames over the same SSE stream as the board, but there is no WebRTC, no
-   SFU, no student→teacher audio, and a student needs the relay (the realtime gateway `services/rt` and
-   LiveKit remain unbuilt).
+5. **Live media is LAN-relay only.** Two windows on one machine share state through `BroadcastChannel`
+   (board only, no voice). The LAN relay carries the teacher's microphone as base64 PCM16 `event: audio`
+   frames over the same SSE stream as the board, and — when the teacher starts the camera — one-way WebRTC
+   video to each student (student offer, teacher answer, host candidates only; no STUN/TURN/cloud SFU).
+   There is no student→teacher audio/video, no SFU, no recording, and no internet path; the realtime gateway
+   `services/rt` and LiveKit remain unbuilt. The camera needs the relay and a secure context (localhost or
+   HTTPS), which plain HTTP on a LAN may not provide.
 6. **The maths engine is our own exact-rational implementation, not SymPy.** It is deterministic and
    unit-tested, but it covers polynomials, linear and quadratic equations, and pairs of linear
    equations in two unknowns (determinant method, answer substituted back into both equations before
@@ -120,7 +122,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-494 tests in 35 files:
+500 tests in 36 files:
 
 | File | Tests | Covers |
 |---|---|---|
@@ -139,6 +141,7 @@ npm test
 | `desktop-launcher.test.ts` | 7 | the launcher: MIME types, path escape, method guard, headers |
 | `lipsync.test.ts` | 5 | RMS → mouth openness, attack vs release, clamping, store subscribe/reset |
 | `rig3d.test.ts` | 10 | 3D pose: yaw/turn, mouth clamp, blink window, opposite legs, write arm, arm aim, hostile input |
+| `rtc.test.ts` | 6 | WebRTC teacher answers, ICE, bye, student offer/answer/track, peer id |
 
 Unit tests do not cover audio, rendering, or the two-window link; those were verified by hand — see
 `docs/06-delivery/mvp-verification.md`.

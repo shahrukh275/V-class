@@ -16,6 +16,15 @@ env:
   GIT_CONFIG_VALUE_0: sha256
 
 jobs:
+  free:
+    name: free-only (no paid dependency or endpoint)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: node scripts/check-free.mjs
+
   web:
     name: web (types, tests, build)
     runs-on: ubuntu-latest

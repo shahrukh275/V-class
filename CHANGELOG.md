@@ -11,6 +11,15 @@
 
 ## Unreleased
 
+### Added
+- **The teacher's camera reaches the class** (ADR-046): one-way WebRTC video from the teacher's camera to
+  each student, with student offers, teacher answers and ICE over the existing LAN relay (`/rtc`). Peers use
+  host candidates only — no STUN, TURN, SFU or paid media service — and the microphone keeps its PCM path.
+  Signalling is token/ticket checked, bounded and rate-limited; the mailbox clears when sharing ends.
+- **Free-only gate** (ADR-047): `scripts/check-free.mjs` and a CI job fail the build if a runtime, dev,
+  Python or Rust dependency is not on a reviewed free list, or if shipped code mentions a paid service host
+  or provider credential. The audit found no paid dependency in the shipped code.
+
 ### Fixed
 - Browser speech recognition now restarts after the browser ends a continuous session, and an explicit
   stop cancels any pending restart.

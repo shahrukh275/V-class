@@ -3,7 +3,7 @@
 ## Run everything
 
 ```bash
-# classroom (494 tests in 35 files, tsc, build)
+# classroom (500 tests in 36 files, tsc, build)
 cd apps/web && npm ci && npx tsc --noEmit && npx vitest run && npm run build
 
 # launcher, relay, share sessions, store, installer plan, hardware report (94 tests)

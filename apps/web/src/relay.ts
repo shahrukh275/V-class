@@ -121,6 +121,65 @@ export function audioEndpoint(config: RelayConfig): string {
   return `${config.base}/api/classroom/${sanitiseRoom(config.room)}/audio`;
 }
 
+export function rtcEndpoint(config: RelayConfig): string {
+  return `${config.base}/api/classroom/${sanitiseRoom(config.room)}/rtc`;
+}
+
+/** One WebRTC signalling message. The teacher answers offers and polls; students post offers. */
+export interface RtcSignal {
+  seq?: number;
+  from?: 'teacher' | 'viewer';
+  peer: string;
+  kind: 'offer' | 'answer' | 'ice' | 'bye';
+  sdp?: { type: string; sdp: string };
+  candidate?: { candidate: string; sdpMid?: string | null; sdpMLineIndex?: number | null };
+}
+
+/** Sends one signalling message. A student passes no token; the relay checks the share ticket. */
+export async function postRtc(config: RelayConfig, signal: RtcSignal, asViewer = false): Promise<boolean> {
+  try {
+    const res = await fetch(rtcEndpoint(config), {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        // a student page can share the teacher's localStorage; never let it present the token
+        ...(config.token && !asViewer ? { 'x-vclass-token': config.token } : {}),
+      },
+      body: JSON.stringify(signal),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+/** The teacher's inbox: offers and ICE from students, since the last sequence number. */
+export async function pollRtc(
+  config: RelayConfig,
+  since: number,
+): Promise<{ seq: number; messages: RtcSignal[] }> {
+  if (!config.token) return { seq: since, messages: [] };
+  try {
+    const res = await fetch(`${rtcEndpoint(config)}?since=${Math.max(0, Math.floor(since))}`, {
+      headers: { 'x-vclass-token': config.token },
+    });
+    if (!res.ok) return { seq: since, messages: [] };
+    const body = (await res.json()) as { seq?: number; messages?: RtcSignal[] };
+    return { seq: typeof body.seq === 'number' ? body.seq : since, messages: Array.isArray(body.messages) ? body.messages : [] };
+  } catch {
+    return { seq: since, messages: [] };
+  }
+}
+
+type RtcHandler = (signal: RtcSignal) => void;
+const rtcListeners = new Set<RtcHandler>();
+
+/** Students receive the teacher's answers and ICE over the board stream. */
+export function onRelayRtc(handler: RtcHandler): () => void {
+  rtcListeners.add(handler);
+  return () => rtcListeners.delete(handler);
+}
+
 type AudioHandler = (frame: string, seq: number) => void;
 const audioListeners = new Set<AudioHandler>();
 
@@ -286,6 +345,14 @@ export function subscribeRelay(
       source?.close();
       source = null;
       onClosed(reason);
+    });
+    source.addEventListener('rtc', (event) => {
+      try {
+        const signal = JSON.parse((event as MessageEvent<string>).data) as RtcSignal;
+        if (signal && typeof signal.peer === 'string') for (const handler of rtcListeners) handler(signal);
+      } catch {
+        /* a torn signalling frame is skipped; the next offer retries */
+      }
     });
     source.addEventListener('audio', (event) => {
       try {

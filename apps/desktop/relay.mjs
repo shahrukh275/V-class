@@ -49,6 +49,9 @@ export function attachRelay({
   maxBody = 2_000_000,
   maxAudioFrameChars = 24_000,
   maxAudioPerSecond = 40,
+  maxRtcBody = 64_000,
+  maxRtcPerSecond = 40,
+  maxRtcMessages = 200,
   maxRooms = 64,
   maxViewers = 40,
   healthExtra,
@@ -71,7 +74,15 @@ export function attachRelay({
           rooms.delete(oldest[0]);
         }
       }
-      entry = { seq: 0, state: null, at: Date.now(), viewers: new Set(), publishers: new Map() };
+      entry = {
+        seq: 0,
+        state: null,
+        at: Date.now(),
+        viewers: new Set(),
+        publishers: new Map(),
+        rtc: [],
+        rtcSeq: 0,
+      };
       rooms.set(id, entry);
     }
     return entry;
@@ -114,7 +125,7 @@ export function attachRelay({
       return true;
     }
 
-    const match = /^\/api\/classroom\/([A-Za-z0-9_-]{1,64})\/(state|stream|meta|audio)$/.exec(url.pathname);
+    const match = /^\/api\/classroom\/([A-Za-z0-9_-]{1,64})\/(state|stream|meta|audio|rtc)$/.exec(url.pathname);
     if (!match) {
       json(res, 404, { error: 'unknown relay endpoint' }, CORS);
       return true;
@@ -228,6 +239,104 @@ export function attachRelay({
       return true;
     }
 
+    // rtc: WebRTC signalling for the teacher's camera. The teacher answers offers and polls the
+    // students' offers/ICE; students post offers and receive the teacher's answers over the same SSE
+    // stream as the board. Payloads are bounded and rate-limited because one answer fans out to every
+    // viewer. No STUN/TURN and no cloud service are involved: the classroom is on one network.
+    if (action === 'rtc') {
+      const entry = room(id);
+      if (req.method === 'GET') {
+        if (req.headers['x-vclass-token'] !== token) {
+          json(res, 401, { error: 'the teacher token is wrong or missing' }, CORS);
+          return true;
+        }
+        const since = Number(url.searchParams.get('since') ?? 0);
+        const from = Number.isFinite(since) && since > 0 ? since : 0;
+        const messages = entry.rtc.filter((m) => m.from === 'viewer' && m.seq > from);
+        json(res, 200, { seq: entry.rtcSeq, messages }, CORS);
+        return true;
+      }
+      if (req.method !== 'POST') {
+        json(res, 405, { error: 'rtc signalling needs GET or POST' }, { ...CORS, Allow: 'GET, POST, OPTIONS' });
+        return true;
+      }
+      const presented = req.headers['x-vclass-token'];
+      if (presented !== undefined && presented !== token) {
+        json(res, 401, { error: 'the teacher token is wrong' }, CORS);
+        return true;
+      }
+      const teacher = presented === token;
+      if (!teacher) {
+        if (requireViewerAuth) {
+          const verdict = authorizeViewer ? authorizeViewer(req, id) : { ok: false, status: 403, error: 'viewing is closed' };
+          if (!verdict.ok) {
+            json(res, verdict.status ?? 403, { error: verdict.error ?? 'not allowed to join this classroom' }, CORS);
+            return true;
+          }
+        }
+      }
+      const now = Date.now();
+      if (!entry.rtcSince || now - entry.rtcSince >= 1_000) {
+        entry.rtcSince = now;
+        entry.rtcCount = 0;
+      }
+      entry.rtcCount = (entry.rtcCount ?? 0) + 1;
+      if (entry.rtcCount > maxRtcPerSecond) {
+        json(res, 429, { error: 'too much rtc signalling; slow down' }, CORS);
+        return true;
+      }
+      let body;
+      try {
+        body = JSON.parse(await readBody(req, maxRtcBody));
+      } catch (err) {
+        const status = err?.status ?? 400;
+        json(res, status, { error: status === 413 ? 'rtc message is too large' : 'the rtc message is not valid JSON' }, CORS);
+        return true;
+      }
+      const peer = typeof body?.peer === 'string' ? body.peer : '';
+      const kind = typeof body?.kind === 'string' ? body.kind : '';
+      const allowed = teacher ? ['answer', 'ice', 'bye'] : ['offer', 'ice', 'bye'];
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(peer) || !allowed.includes(kind)) {
+        json(res, 400, { error: 'the rtc message needs a peer id and an allowed kind' }, CORS);
+        return true;
+      }
+      const message = { seq: ++entry.rtcSeq, from: teacher ? 'teacher' : 'viewer', peer, kind, at: now };
+      if (kind === 'offer' || kind === 'answer') {
+        const sdp = body?.sdp;
+        if (!sdp || typeof sdp.type !== 'string' || typeof sdp.sdp !== 'string' || sdp.sdp.length > 32_000) {
+          json(res, 400, { error: 'the rtc description is not valid' }, CORS);
+          return true;
+        }
+        message.sdp = { type: sdp.type, sdp: sdp.sdp };
+      }
+      if (kind === 'ice') {
+        const candidate = body?.candidate;
+        if (!candidate || typeof candidate.candidate !== 'string' || candidate.candidate.length > 2_000) {
+          json(res, 400, { error: 'the rtc candidate is not valid' }, CORS);
+          return true;
+        }
+        message.candidate = {
+          candidate: candidate.candidate,
+          sdpMid: typeof candidate.sdpMid === 'string' ? candidate.sdpMid : null,
+          sdpMLineIndex: typeof candidate.sdpMLineIndex === 'number' ? candidate.sdpMLineIndex : null,
+        };
+      }
+      entry.rtc.push(message);
+      if (entry.rtc.length > maxRtcMessages) entry.rtc.splice(0, entry.rtc.length - maxRtcMessages);
+      if (teacher) {
+        const frame = `event: rtc\ndata: ${JSON.stringify(message)}\n\n`;
+        for (const viewer of entry.viewers) {
+          try {
+            viewer.write(frame);
+          } catch {
+            entry.viewers.delete(viewer);
+          }
+        }
+      }
+      json(res, 200, { ok: true, seq: message.seq }, CORS);
+      return true;
+    }
+
     // stream: students subscribe here
     if (requireViewerAuth) {
       const verdict = authorizeViewer ? authorizeViewer(req, id) : { ok: false, status: 403, error: 'viewing is closed' };
@@ -301,6 +410,7 @@ export function attachRelay({
       }
     }
     entry.viewers.clear();
+    entry.rtc.length = 0;
     return closed;
   }
 

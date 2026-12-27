@@ -100,7 +100,7 @@ and why Tier B uses no neural face synthesis at all.
 | Item | Term | Effect |
 |---|---|---|
 | Unreal Engine 5 + MetaHuman + Pixel Streaming | royalty above revenue threshold, per-seat editor terms, real-person likeness terms | Enterprise SKU only; legal review |
-| LiveKit Cloud | free tier + $50 / $500 / custom (captured 2026-12-26) | optional managed alternative |
+| LiveKit Cloud | free tier + $50 / $500 / custom (captured 2026-12-26) | **not used**; V-Class ships no paid media service and CI enforces it (ADR-047). Self-hosted LiveKit is Apache-2.0 and free, but the current camera uses plain WebRTC host candidates. |
 | App Store / Play Store | 15–30 % commission on IAP | affects pricing design |
 | Payment gateways | per-country availability + KYB | billing is a modular interface; see PRD |
 | Biometric regimes (GDPR Art. 9, BIPA-style laws) | consent + deletion + DPIA | see `docs/04-security/privacy-compliance.md` |

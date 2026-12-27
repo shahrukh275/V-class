@@ -18,6 +18,7 @@ import { ReplayPanel } from '../components/ReplayPanel';
 import { SystemCard } from '../components/SystemCard';
 import { ModelsCard } from '../components/ModelsCard';
 import { VoicePanel } from '../components/VoicePanel';
+import { TeacherCamera } from '../components/TeacherCamera';
 import { ObjectTools } from '../components/ObjectTools';
 import { createTape } from '../replay';
 
@@ -571,6 +572,7 @@ export function TeacherView() {
 
           <SystemCard />
             <ModelsCard />
+          <TeacherCamera />
           <VoicePanel
             recognitionLang={classroom.lang === 'en' ? 'en-US' : 'bn-BD'}
             onUtterance={(text) => {
