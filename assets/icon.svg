@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- The room: deep navy, with the teal light of a classroom screen. -->
+  <defs>
+    <linearGradient id="room" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b2136"/>
+      <stop offset="1" stop-color="#123f4c"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fdfcf8"/>
+      <stop offset="1" stop-color="#eef1ec"/>
+    </linearGradient>
+    <linearGradient id="mark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#12a99a"/>
+      <stop offset="1" stop-color="#0b6f78"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="112" fill="url(#room)"/>
+  <!-- the glow behind the board, so the icon reads as a lit screen -->
+  <ellipse cx="256" cy="196" rx="196" ry="150" fill="#1b7f8c" opacity="0.22"/>
+
+  <!-- the board itself -->
+  <rect x="76" y="96" width="360" height="248" rx="20" fill="url(#screen)"/>
+  <rect x="76" y="96" width="360" height="248" rx="20" fill="none" stroke="#9fd8d0" stroke-width="4"/>
+  <!-- chalk tray -->
+  <rect x="120" y="356" width="272" height="14" rx="7" fill="#9aa7a3"/>
+
+  <!-- the V: this product's letter, in the classroom's own teal, dark enough to read on chalk -->
+  <path d="M172 140 L234 140 L256 244 L278 140 L340 140 L292 320 L220 320 Z" fill="url(#mark)"/>
+  <!-- notes beside the mark: what a board is for -->
+  <rect x="112" y="196" width="44" height="10" rx="5" fill="#b9c3bd"/>
+  <rect x="112" y="222" width="30" height="10" rx="5" fill="#cfd7d1"/>
+  <rect x="112" y="248" width="38" height="10" rx="5" fill="#b9c3bd"/>
+  <rect x="356" y="248" width="36" height="10" rx="5" fill="#cfd7d1"/>
+  <rect x="356" y="274" width="26" height="10" rx="5" fill="#b9c3bd"/>
+
+  <!-- the assistant mark: four points, amber, unmistakably not a letter -->
+  <path d="M370 148 l12 26 26 12 -26 12 -12 26 -12 -26 -26 -12 26 -12 z" fill="#ffc76b"/>
+
+  <!-- two students in front, only as silhouettes: the reason the board exists -->
+  <circle cx="176" cy="412" r="26" fill="#1f6f7d"/>
+  <rect x="134" y="436" width="84" height="60" rx="26" fill="#1f6f7d"/>
+  <circle cx="336" cy="412" r="22" fill="#17596a"/>
+  <rect x="298" y="432" width="76" height="58" rx="24" fill="#17596a"/>
+</svg>

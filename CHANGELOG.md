@@ -3,6 +3,11 @@
 ## Unreleased
 
 ### Added
+- **A real application icon** (`assets/icon.svg` is the source): a classroom board with the V, the
+  amber assistant mark and the room's teal. `scripts/make-icons.py` renders every size the app needs —
+  window icon, `favicon.ico`, PWA icons including a maskable one, and a multi-resolution
+  `assets/icon.ico` for the installer, which now uses it instead of a PNG electron-builder had to
+  convert.
 - **Pre-flight check in the desktop shell.** Before the window opens, V-Class verifies that the lesson
   folder is writable and that about 1 GB is free; a failure stops startup with text stating that
   nothing was changed. A probe that cannot run is "not measured", never a blocker. Missing maths/speech

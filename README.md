@@ -1,3 +1,5 @@
+<img src="assets/icon-256.png" width="96" alt="V-Class">
+
 # V-Class
 
 **A live classroom where a real teacher speaks, and an AI-generated virtual teacher does the teaching

@@ -49,7 +49,7 @@
     ],
     "win": {
       "target": [{ "target": "nsis", "arch": ["x64"] }],
-      "icon": "../../web/public/icon-512.png",
+      "icon": "../../../assets/icon.ico",
       "artifactName": "V-Class-Setup-${version}-x64.${ext}"
     },
     "nsis": {
