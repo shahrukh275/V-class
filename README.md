@@ -14,8 +14,8 @@ every student in the room.
 | | |
 |---|---|
 | **Phase** | 1 complete (design + cost model) · 2 in progress — a **running, offline-capable classroom** in `apps/web` plus a desktop launcher in `apps/desktop` |
-| **Code** | TypeScript: teacher view, student view, board engine, intent parser, spoken-mathematics normaliser, exact maths solver, share links + QR, offline shell, zero-dependency desktop launcher |
-| **Verified on this machine** | 227 tests; teacher→student sessions driven in live windows; save → reload → restore; spoken Bengali dictation written and solved; password share link gating and mirroring; launcher serving a build from a folder. Details in [`PROJECT_STATUS.md`](PROJECT_STATUS.md) |
+| **Code** | TypeScript: teacher view, student view, board engine, intent parser, spoken-mathematics normaliser, exact maths solver, share links + QR, lesson replay tape, LAN relay, offline shell, zero-dependency desktop launcher |
+| **Verified on this machine** | 232 tests; teacher→student sessions driven in live windows; save → reload → restore; spoken Bengali dictation written and solved; password share link gating and mirroring; drawing and pointing by voice; LAN relay to a second host; lesson replay scrubbed and returned to live; launcher serving a build from a folder. Details in [`PROJECT_STATUS.md`](PROJECT_STATUS.md) |
 | **Not verified** | anything audio-related (speech recognition ran through the browser API, not a self-hosted model), any network path (there is no backend yet), and every accuracy figure, latency target, price and capacity claim in `docs/` — those are **targets and assumptions** |
 
 It is genuinely usable software, with honest edges: no accounts, no self-hosted ASR, no TTS, no
@@ -29,7 +29,7 @@ be revoked once copied. Each is listed with its plan in [`PROJECT_STATUS.md`](PR
 cd apps/web
 npm install
 npm run dev      # http://localhost:12000  — teacher view
-npm test         # 227 tests
+npm test         # 232 tests
 npm run build    # production build + offline shell
 ```
 

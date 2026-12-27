@@ -1,13 +1,14 @@
 # V-Class — Project Status
 
-Updated: 2026-12-27 (milestone 8)
+Updated: 2026-12-27 (milestone 9)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 ## Current milestone
 
-**Milestone 8 — drawing a figure and pointing at it by voice.**
-Milestones 1-7 (classroom, speech control, sharing, spoken mathematics, any single unknown, offline
-launcher, LAN relay) are merged. Milestone 9 (lesson replay from the session log) is next.
+**Milestone 9 — lesson replay: walk the class back without losing it.**
+Milestones 1-8 (classroom, speech control, sharing, spoken mathematics, any single unknown, offline
+launcher, LAN relay, drawing and pointing) are merged. Milestone 10 (a second unknown in one equation)
+is next.
 
 ## Implemented and tested
 
@@ -82,7 +83,7 @@ No server, no external API, no CDN, no paid service.
 | Check | Result |
 |---|---|
 | `npx tsc --noEmit` | clean |
-| `npx vitest run` | **227 passing** in 12 files |
+| `npx vitest run` | **232 passing** in 13 files |
 | `npx vite build` | success, 462 kB JS (143 kB gzip) |
 | Browser verification | pause keeps the board; an explanation is not written and poses the avatar as talking; a password share link gates the student page, rejects a wrong password, then mirrors live updates; a spoken Bengali quadratic is written as a rendered equation; a spoken equation in *y* is written and solved step by step to `y = 4` |
 
@@ -106,6 +107,18 @@ folder on `127.0.0.1` and opens it, so the class runs with no internet and no CD
 
 Native shells are **not** claimed: this container has no Rust toolchain, no GTK/WebKit development
 packages and no display, so Tauri and Electron cannot be built or verified here.
+
+## Replay (milestone 9)
+
+While the class runs, every change is recorded on a tape of board frames (pruned to 300 by thinning the
+middle, never dropping the first frame or the newest). "পুনরায় দেখুন / Replay lesson" scrims the tape
+with a slider and a play button; "ফিরে যাও / Back to live" puts the live board back exactly as it was.
+Replay only looks — it never edits the board or the tape — and a saved session carries its tape, so a
+teacher can reopen last week's lesson and show how the board got to its final state.
+
+Verified in the live teacher window: wrote "প্রথম লাইন: x = 1" and "y = 2" (5 frames recorded), entered
+replay at frame 1 (empty board), scrubbed to frame 3 (both lines), then returned to live with both lines
+untouched.
 
 ## Figures and pointing (milestone 8)
 
@@ -140,6 +153,6 @@ is why the Tier-B avatar exists. Camera-based classes over the internet are the 
 
 ## Next task
 
-Milestone 9 — lesson replay: the session log already records every action with a timestamp; add a
-scrubber in the teacher view that replays the period from the start of the class, so a teacher can show
-"how we got here" without re-writing anything.
+Milestone 10 — two unknowns in one equation ("x + y = 5, x − y = 1"): keep the exact-rational engine,
+solve the pair by substitution or elimination, and write both steps to the board. The engine currently
+refuses a second unknown in words, which is honest but limited.

@@ -8,6 +8,8 @@ import { createPublisher, readRelayConfig, type Publisher } from '../relay';
 import { useClassroom } from '../useClassroom';
 import { Stage } from '../components/Stage';
 import { SharePanel } from '../components/SharePanel';
+import { ReplayPanel } from '../components/ReplayPanel';
+import { createTape } from '../replay';
 
 const QUICK: { label: string; action: Parameters<Classroom['apply']>[0] }[] = [
   { label: 'শুরু / Start', action: { kind: 'WRITING_START' } },
@@ -42,6 +44,7 @@ export function TeacherView() {
   const sync = useRef<SyncChannel | null>(null);
   const publishTimer = useRef<number | null>(null);
   const relay = useRef<Publisher | null>(null);
+  const tape = useRef(createTape(300));
   const recognition = useRef<{ stop: () => void } | null>(null);
 
   const revision = classroom.getRevision();
@@ -53,6 +56,7 @@ export function TeacherView() {
       const snapshot = classroom.snapshot();
       sync.current?.publish(snapshot);
       relay.current?.send(snapshot);
+      tape.current.record(snapshot);
     }, 50);
   }, [revision, classroom]);
 
@@ -162,7 +166,13 @@ export function TeacherView() {
 
   const save = async () => {
     const id = `session-${new Date().toISOString().slice(0, 19)}`;
-    await saveSession({ id, title: `Class ${new Date().toLocaleString()}`, updatedAt: Date.now(), snapshot: classroom.snapshot() });
+    await saveSession({
+      id,
+      title: `Class ${new Date().toLocaleString()}`,
+      updatedAt: Date.now(),
+      snapshot: classroom.snapshot(),
+      tape: tape.current.frames(),
+    });
     setSavingState('Saved locally');
     setSessions(await listSessions());
   };
@@ -171,6 +181,7 @@ export function TeacherView() {
     const rec = await loadSession(id);
     if (!rec) return;
     classroom.load(rec.snapshot);
+    tape.current.reset(rec.tape ?? []);
     setSavingState(`Loaded ${rec.title}`);
   };
 
@@ -319,6 +330,8 @@ export function TeacherView() {
               <small>or drag the avatar on the board</small>
             </div>
           </div>
+
+          <ReplayPanel classroom={classroom} tape={tape.current} />
 
           <div className="panel">
             <h3>Session</h3>

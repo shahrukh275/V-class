@@ -1,4 +1,5 @@
 import type { ClassroomSnapshot } from './engine/types';
+import type { ReplayFrame } from './replay';
 
 /** Minimal IndexedDB store. No dependency, works offline, one object store for sessions. */
 
@@ -11,6 +12,8 @@ export interface SessionRecord {
   title: string;
   updatedAt: number;
   snapshot: ClassroomSnapshot;
+  /** the lesson tape, so a saved lesson can be shown again */
+  tape?: ReplayFrame[];
 }
 
 function open(): Promise<IDBDatabase> {
