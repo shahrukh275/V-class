@@ -1,21 +1,31 @@
 import { Board } from './board';
 import { isCancel, isConfirm, parseUtterance, type ParseResult } from './intent';
-import { looksMathematical, runMath, type MathOutcome } from './math';
+import { looksMathematical, runMath, type MathOp, type MathOutcome } from './math';
 import { parseTwoVar, solvePair, twoVarLatex } from './math/system';
 import { parseEquationWithVar, parseExpressionWithVar } from './math/parser';
 import { polyToLatex } from './math/poly';
 import type { Action, ActionResult, AvatarPose, AvatarState, BoardObject, ClassroomSnapshot, Lang } from './types';
 import { BOARD_WIDTH, BOARD_HEIGHT } from './types';
 import { WritingMachine } from './writing';
+import { validateRemoteAction, type RemoteIntent, type RemoteMath } from './ai-client';
 
 /** LaTeX → short readable text for teacher-facing messages (never shown to students). */
 export function plainFromLatex(latex: string): string {
+  // exponents first: SymPy writes x^{3}, which would otherwise break the fraction pattern
   return latex
-    .replace(/\\text\{([^}]*)\}/g, '$1')
-    .replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, '($1)/($2)')
-    .replace(/\\sqrt\{([^}]*)\}/g, 'sqrt($1)')
-    .replace(/\\(?:left|right|;|,|!|quad|qquad)/g, ' ')
+    .replace(/\\text\{([^{}]*)\}/g, '$1')
+    .replace(/\\mathrm\{([^{}]*)\}/g, '$1')
+    .replace(/\^\{([^{}]*)\}/g, '^$1')
+    .replace(/_\{([^{}]*)\}/g, '_$1')
+    .replace(/\\sqrt\{([^{}]*)\}/g, 'sqrt($1)')
+    .replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, '$1/$2')
+    .replace(/\\cdot|\\times/g, '*')
+    .replace(/\\pm/g, '±')
+    .replace(/\\pi/g, 'pi')
+    .replace(/\\left|\\right/g, '')
+    .replace(/\\(?:quad|qquad|;|,|!| )/g, ' ')
     .replace(/[{}]/g, '')
+    .replace(/\s*\/\s*/g, '/')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -53,6 +63,9 @@ const AVATAR_DEFAULT: AvatarState = { x: BOARD_WIDTH - 250, y: 560, depth: 0, ro
  * The authoritative classroom state. Both the teacher view and the student view render from this.
  * Actions are validated here; the UI never mutates the board directly.
  */
+/** The operations the TypeScript engine owns; anything else needs the AI service. */
+const LOCAL_MATH_OPS = new Set<string>(['solve', 'simplify', 'expand', 'factor', 'evaluate', 'mean', 'median', 'mode']);
+
 export class Classroom {
   readonly board = new Board();
   readonly writing = new WritingMachine();
@@ -356,6 +369,21 @@ export class Classroom {
 
   private problem: string | null = null;
 
+  /** The optional local AI service. Absent means the classroom runs on its own engine alone. */
+  private remoteMath: RemoteMath | null = null;
+  private remoteIntent: RemoteIntent | null = null;
+  private mathEngineUsed: 'local' | 'sympy' = 'local';
+
+  setAiService(ai: { math?: RemoteMath; intent?: RemoteIntent } | null): void {
+    this.remoteMath = ai?.math ?? null;
+    this.remoteIntent = ai?.intent ?? null;
+  }
+
+  /** Which engine produced the last result — shown to the teacher, never guessed. */
+  getMathEngine(): 'local' | 'sympy' {
+    return this.mathEngineUsed;
+  }
+
   private toEquation(raw: string): string | null {
     if (!looksMathematical(raw)) return null;
     try {
@@ -372,6 +400,58 @@ export class Classroom {
   }
 
   /* ------------------------------------------------------------------ maths */
+
+  /**
+   * The mathematics path used by the panel and by an escalated sentence. The local engine answers
+   * first (instant, offline, exact for what it knows); only a refusal — or an operation the local
+   * engine does not have, like calculus — goes to the local AI service, and its answer is written
+   * through the same board path. With no service running this behaves like `runMathAction`.
+   */
+  async runMathActionWithAi(op: string, input: string | null): Promise<ActionResult> {
+    const action = { kind: 'MATH', op, input } as Action;
+    const local = LOCAL_MATH_OPS.has(op)
+      ? this.runMathAction(op as Exclude<MathOp, 'multiply'>, input)
+      : ({ ok: false, action, message: `maths engine: ${op} is not in the offline engine` } as ActionResult);
+    this.mathEngineUsed = 'local';
+    if (local.ok || !this.remoteMath) return local;
+    const source = input ?? this.lastEquationSource();
+    if (!source) return local;
+    const outcome = await this.remoteMath(op, source);
+    if (!outcome) return local;
+    this.mathEngineUsed = 'sympy';
+    return this.writeOutcome(outcome, action);
+  }
+
+  /**
+   * The teacher's Send path: local first, and only a sentence that stalled — not understood, or
+   * mathematics the local engine refused — is offered to the AI service. Whatever comes back is
+   * validated here: the service proposes, the classroom decides.
+   *
+   * The first pass logs "not understood" like any other sentence; when the service then succeeds
+   * that entry is withdrawn, so the activity list never shows a failure for an action that happened.
+   */
+  async sayWithAi(text: string): Promise<{ results: ActionResult[]; parse: ParseResult; escalated: boolean }> {
+    const mark = this.log.length;
+    const local = this.say(text);
+    // a sentence the parser did not understand, or a maths action the local engine refused
+    const stalled = local.results.find((r) => !r.ok && (r.action.kind === 'UNKNOWN' || r.action.kind === 'MATH'));
+    if (!stalled || !this.remoteIntent) return { ...local, escalated: false };
+
+    const proposal = validateRemoteAction(await this.remoteIntent(text));
+    if (!proposal) return { ...local, escalated: true };
+
+    this.log.length = mark;
+    const result = await this.runMathActionWithAi(proposal.op, proposal.input);
+    this.log.push({
+      at: Date.now(),
+      kind: result.ok ? 'action' : 'error',
+      message: result.message,
+      transcript: text,
+    });
+    if (this.log.length > 200) this.log.shift();
+    this.emit();
+    return { results: [result], parse: local.parse, escalated: true };
+  }
 
   runMathAction(op: Extract<Action, { kind: 'MATH' }>['op'], input: string | null): ActionResult {
     const action: Action = { kind: 'MATH', op, input };

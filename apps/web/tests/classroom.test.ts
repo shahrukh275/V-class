@@ -611,7 +611,7 @@ describe('erasing by the name the teacher spoke', () => {
 
     const { results } = c.say('সব মুছে দাও');
 
-    expect(results[0].needsConfirmation).toBe(true);
+    expect('needsConfirmation' in results[0] && results[0].needsConfirmation).toBe(true);
     expect(c.board.live()).toHaveLength(1);
   });
 

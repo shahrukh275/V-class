@@ -14,7 +14,7 @@ import { checkShare, readShareFromHash, type ShareSettings } from '../share';
  * the device cannot be recalled without a relay.
  */
 export function StudentView() {
-  const classroom = useClassroom();
+  const { classroom } = useClassroom();
   const [linked, setLinked] = useState(false);
   const share = useMemo(() => readShareFromHash(window.location.hash), []);
   const [gate, setGate] = useState<ShareSettings | null>(null);

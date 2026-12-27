@@ -1,4 +1,5 @@
-import { useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { attachAiService, type AiStatus } from './ai-service';
 import { Classroom } from './engine/classroom';
 import type { ClassroomSnapshot } from './engine/types';
 
@@ -8,12 +9,22 @@ import type { ClassroomSnapshot } from './engine/types';
  */
 export function useClassroom() {
   const classroom = useMemo(() => new Classroom(), []);
+  const [ai, setAi] = useState<AiStatus>('checking');
   useSyncExternalStore(
     (cb) => classroom.subscribe(cb),
     () => classroom.getRevision(),
     () => 0,
   );
-  return classroom;
+  useEffect(() => {
+    let live = true;
+    void attachAiService(classroom).then((status) => {
+      if (live) setAi(status);
+    });
+    return () => {
+      live = false;
+    };
+  }, [classroom]);
+  return { classroom, ai };
 }
 
 export function applySnapshot(classroom: Classroom, snapshot: ClassroomSnapshot) {

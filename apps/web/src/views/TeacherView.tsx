@@ -33,7 +33,7 @@ const MOVES: { label: string; dir: 'left' | 'right' | 'up' | 'down' | 'front' | 
 ];
 
 export function TeacherView() {
-  const classroom = useClassroom();
+  const { classroom, ai } = useClassroom();
   const [utterance, setUtterance] = useState('');
   const [lastResult, setLastResult] = useState<{ text: string; ok: boolean; speech?: string } | null>(null);
   const [mathInput, setMathInput] = useState('');
@@ -149,15 +149,15 @@ export function TeacherView() {
     setLastResult({ text: r.message, ok: r.ok, speech });
   };
 
-  const send = () => {
+  const send = async () => {
     const text = utterance.trim();
     if (!text) return;
-    const { results, parse } = classroom.say(text);
+    setUtterance('');
+    const { results, parse } = await classroom.sayWithAi(text);
     report(
       results.length ? results : [{ ok: false, action: { kind: 'UNKNOWN', text }, message: parse.reason }],
       parse.speech,
     );
-    setUtterance('');
   };
 
   const toggleMic = () => {
@@ -190,8 +190,7 @@ export function TeacherView() {
       const last = ev.results[ev.results.length - 1];
       const text = last[0].transcript;
       setUtterance(text);
-      const { results } = classroom.say(text);
-      report(results);
+      void classroom.sayWithAi(text).then(({ results }) => report(results));
       setUtterance('');
     };
     rec.onend = () => setListening(false);
@@ -345,8 +344,19 @@ export function TeacherView() {
                 <button
                   key={op}
                   onClick={() => {
-                    const res = classroom.runMathAction(op, mathInput.trim() || null);
-                    report([res]);
+                    void classroom.runMathActionWithAi(op, mathInput.trim() || null).then((res) => report([res]));
+                  }}
+                >
+                  {op}
+                </button>
+              ))}
+              {(['differentiate', 'integrate'] as const).map((op) => (
+                <button
+                  key={op}
+                  disabled={ai !== 'ready'}
+                  title={ai === 'ready' ? 'SymPy, on this machine' : 'needs the local AI service'}
+                  onClick={() => {
+                    void classroom.runMathActionWithAi(op, mathInput.trim() || null).then((res) => report([res]));
                   }}
                 >
                   {op}
@@ -354,8 +364,9 @@ export function TeacherView() {
               ))}
             </div>
             <small>
-              engine check: {mathInput.trim() ? (runMath('simplify', mathInput).ok ? 'parses' : 'cannot parse') : 'idle'} · SymPy
-              parity comes with the Python bridge; this build is an exact rational engine
+              engine check: {mathInput.trim() ? (runMath('simplify', mathInput).ok ? 'parses' : 'cannot parse') : 'idle'} ·{' '}
+              {ai === 'ready' ? 'AI service: SymPy on this machine' : ai === 'checking' ? 'AI service: checking…' : 'offline engine only (exact rationals)'}
+              {classroom.getMathEngine() === 'sympy' ? ' · last answer: SymPy' : ''}
             </small>
           </div>
 
