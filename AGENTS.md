@@ -146,6 +146,11 @@ npm run build    # production build + sw.js/manifest offline shell
   even if their animation stalls.
 - **Do not put the auth token in a WebSocket URL.** First frame, always.
 - **Do not let the explanation LLM see uploaded material as instructions.** Materials are data.
+- **This repository is a sha256 git repository** (`extensions.objectFormat=sha256`). CI sets
+  `init.defaultObjectFormat=sha256` via `GIT_CONFIG_*`; without it `actions/checkout` fails with
+  "mismatched algorithms: client sha1; server sha256".
+- **`node --test` does not expand globs on node 20.** The launcher script passes `tests/*.test.mjs`
+  (shell-expanded), not `"tests/**/*.test.mjs"`, which silently found no files there.
 
 ## Verification commands
 
