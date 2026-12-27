@@ -1,3 +1,4 @@
+import { spokenMath } from './spoken';
 import type { Action, Lang, WritingState } from './types';
 
 /**
@@ -112,7 +113,7 @@ export function stripBoardMarker(raw: string): string | null {
   const idx = raw.search(/(বোর্ডে লেখো|বোর্ডে লিখি|বোর্ডে লিখে রাখো|লিখে রাখো|write (?:this |that )?on the board|on the board\s*:)/iu);
   const rest = idx >= 0 ? raw.slice(idx).replace(/^[^:]*:?/u, '') : raw;
   const trimmed = rest.replace(/^[\s:,-]+/u, '').trim();
-  return trimmed || raw.trim();
+  return spokenMath(trimmed || raw.trim()).text;
 }
 
 export function isConfirm(raw: string): boolean {
@@ -236,7 +237,13 @@ export function parseUtterance(raw: string, ctx: ParseContext): ParseResult {
 
   // 13. dictation only while a writing task is active
   if (writingActive) {
-    return done([{ kind: 'DICTATE', text: raw.trim() }], 0.8, 'dictation into the active writing task', 'dictation');
+    const written = spokenMath(raw);
+    return done(
+      [{ kind: 'DICTATE', text: written.text }],
+      0.8,
+      written.converted ? 'dictation: spoken maths written as notation' : 'dictation into the active writing task',
+      'dictation',
+    );
   }
 
   return unknown(raw, 'no intent matched and no writing task is active');

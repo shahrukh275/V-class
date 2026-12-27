@@ -347,3 +347,48 @@ describe('spec Part 8 — explanation is not written', () => {
     expect(c.log.some((e) => e.kind === 'action')).toBe(true);
   });
 });
+
+describe('Bengali spoken mathematics on the board', () => {
+  it('writes a dictated Bengali equation as a real equation object', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    const { results, parse } = c.say('দুই এক্স যোগ পাঁচ সমান সাত');
+    expect(parse.speech).toBe('dictation');
+    expect(results[0].ok).toBe(true);
+    const live = c.board.live();
+    expect(live).toHaveLength(1);
+    expect(live[0].type).toBe('equation');
+    expect(live[0].text).toBe('2x+5=7');
+    expect(live[0].latex).toContain('x');
+  });
+
+  it('solves that equation by voice and shows the steps', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    c.say('দুই এক্স যোগ পাঁচ সমান সাত');
+    const { results } = c.say('সমাধান করো');
+    expect(results[0].ok).toBe(true);
+    expect(c.board.live().length).toBeGreaterThan(1);
+    expect(c.board.live().some((o) => o.text.includes('x = 1'))).toBe(true);
+  });
+
+  it('writes a mixed-script equation announced at the board', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    c.say('শুধু বুঝিয়ে দাও।');
+    const { results } = c.say('বোর্ডে লেখো: তিন এক্স স্কোয়ার যোগ পাঁচ এক্স যোগ ছয় সমান শূন্য');
+    expect(results[0].ok).toBe(true);
+    const eq = c.board.live()[0];
+    expect(eq.type).toBe('equation');
+    expect(eq.text).toBe('3x^2+5x+6=0');
+  });
+
+  it('leaves prose with a number word as plain text', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    c.say('আজ আমরা দুইটা অধ্যায় শেষ করব');
+    const obj = c.board.live()[0];
+    expect(obj.type).toBe('text');
+    expect(obj.text).toBe('আজ আমরা দুইটা অধ্যায় শেষ করব');
+  });
+});

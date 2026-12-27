@@ -13,7 +13,7 @@ import {
   type MathOutcome,
 } from './solver';
 
-export { MathError } from './parser';
+export { MathError, normalizeMathInput, parseEquation, parseExpression } from './parser';
 export type { MathOutcome, MathStep } from './solver';
 export { Frac } from './fraction';
 
