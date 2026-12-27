@@ -164,11 +164,27 @@ infrastructure/            docker, database schema, monitoring, deployment
 docs/                      this document set
 ```
 
-## Stack (short version)
+## Language allocation (shipped now vs future)
 
-TypeScript (UI) · Go (API, realtime) · Python (AI, maths) · PostgreSQL + pgvector · Valkey · SeaweedFS ·
-NATS · LiveKit (Apache-2.0 SFU) · Three.js · Konva · KaTeX · SymPy · Whisper large-v3 / IndicConformer ·
-ECAPA speaker embeddings · IndicF5 Bengali TTS · Prometheus + Grafana + OpenTelemetry · Docker Compose.
+| Layer | Language | Status |
+|---|---|---|
+| Teacher/student UI, board, maths, share panel | TypeScript + React | **shipped** |
+| Local server, SSE relay, RTC signalling, share tickets, store API, AI proxy | Rust (Axum/Tokio) | **shipped** |
+| SQLite classroom file | Rust (`crates/vclass-core`) | **shipped** |
+| SymPy maths and AI second opinion | Python (`services/ai`) | **optional, shipped** |
+| Native audio/video/ONNX hot paths | C++ | **not shipped** — enters only behind a native/WASM boundary with a benchmark |
+| Remote gateway, cloud API, institution services | Go | **not shipped** — `Languages.md` reserves it for the future remote stage |
+
+No blind swap: the working Rust server is not rewritten in C++/Go without a measured bottleneck, and the
+browser UI cannot become C++/Rust. The audit, entry criteria and deletion status are in
+[`docs/03-architecture/language-boundaries.md`](docs/03-architecture/language-boundaries.md) (ADR-049).
+
+## Target stack (short version)
+
+TypeScript (UI) · Rust (local server/core/security) · Python (AI, maths) · C++ (future native media) ·
+Go (future remote gateway) · PostgreSQL + pgvector · Valkey · SeaweedFS · NATS · LiveKit (Apache-2.0 SFU) ·
+Three.js · Konva · KaTeX · SymPy · Whisper large-v3 / IndicConformer · ECAPA speaker embeddings ·
+IndicF5 Bengali TTS · Prometheus + Grafana + OpenTelemetry · Docker Compose.
 
 No mandatory paid AI API. No non-commercial model. No per-viewer GPU for the default experience.
 

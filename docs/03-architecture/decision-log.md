@@ -963,3 +963,45 @@ a Tauri installer is still future work. The free-only gate now scans `crates/vcl
 verified); keeping Node behind a Rust proxy (two runtimes, no real swap); porting the UI or board engine to
 Rust/WASM now (high regression risk, no measured win); Go for the local server (the user assigned Go to
 distributed work; a local single-teacher server does not need it).
+
+## ADR-049 — No blind language swap: the boundary is measured, not fashionable
+
+**Context.** The owner asked for the fastest possible stack: C++ for ultra-low-latency work, Rust for the
+maintainable, memory-safe core, Go for distributed services, Python for AI/ML. `Languages.md` assigns
+TypeScript to the UI, Rust to the desktop core/backend/security, C++ only to selected native audio/video/
+speech components, Python only to AI/scientific modules, and Go to the future remote/cloud stage (it says
+Go is not mandatory for the local desktop app). The working tree now contains exactly those layers: a
+TypeScript browser UI, a Rust local server and store, and an optional Python SymPy sidecar. The only
+wrong-language code — the Node launcher and Electron shell — was already deleted in ADR-048.
+
+**Decision.**
+
+1. **Keep TypeScript for the UI.** A browser cannot run a C++/Rust view layer without replacing React,
+   the DOM, Web Audio and WebRTC; that is a product rewrite, not a speed-up. `Languages.md` §1.1 is
+   mandatory here.
+2. **Keep Rust for the local server, store and security boundary.** The relay's measured LAN latency is
+   already sub-millisecond on loopback and the share/token checks are the security boundary. C++ would
+   trade memory safety for no measured win; Go would add a second runtime and duplicate the lease/share
+   model.
+3. **Do not add C++ until a native boundary exists.** C++ enters behind Rust FFI (Tauri native audio,
+   Opus, noise suppression, ONNX preprocessing) or a measured WASM kernel. A C++ file with no caller is
+   not a performance improvement. The current browser PCM16 path stays TypeScript until Tauri is built
+   (ADR-019) or a benchmark proves the JavaScript path is the bottleneck.
+4. **Do not add Go until a remote service exists.** Go is the remote gateway/cloud language; the product
+   currently has no remote mode. Adding a Go server now would be dead code and another deployment to
+   keep free.
+5. **Delete old-language code when a real swap happens.** The Node/Electron deletion is the precedent:
+   old files were removed only after the Rust replacement passed tests. No `.go` or `.cpp` source exists
+   today, so there is nothing else to delete.
+6. **Record the audit.** `docs/03-architecture/language-boundaries.md` maps each module to its language
+   and lists the entry criteria for C++ and Go.
+
+**Consequences.** The stack stays small enough for one teacher's laptop, the security boundary stays in
+memory-safe Rust, and the UI keeps the browser APIs it needs. The cost is that the C++/Go layers remain
+future work; they are not claimed as shipped. A future native media kernel or remote gateway must bring
+its own benchmark and tests, and must delete the code it replaces.
+
+**Rejected.** Rewriting the Rust server in C++ "for speed" (no benchmark; loses memory safety); rewriting
+the React UI in C++/Rust (browser cannot run it); adding a Go gateway with no remote classroom (dead code);
+moving SymPy maths to Rust (loses exact symbolic coverage); swapping working code without deleting the old
+implementation (two sources of truth).

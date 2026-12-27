@@ -1,6 +1,6 @@
 # V-Class — Project Status
 
-Updated: 2026-12-27 (milestone 37)
+Updated: 2026-12-27 (milestone 38)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 Current code notes after the milestone log: browser speech recognition feeds finalized transcripts to the
@@ -10,6 +10,23 @@ closes active streams and invalidates their tickets, but valid links can rejoin.
 
 Latest local verification after these changes: 487 web tests in 34 files and 37 Rust tests pass; Python tests
 need SymPy and run in CI.
+
+## Milestone 38 — language boundaries audited, no blind swap (2026-12-27)
+
+The owner asked for C++ on the hottest path, Rust for the safe maintainable core, Go for distributed
+services and Python for AI/ML. The audit against `Languages.md` found the working tree already matches that
+allocation: TypeScript is the browser UI (§1.1), Rust is the local server/store/security boundary (§1.2),
+Python is the optional SymPy sidecar (§1.4), and the only wrong-language code — the Node launcher and
+Electron shell — was deleted in milestone 37. C++ is specified only for selected native audio/video/speech
+components, and the browser audio path is Web Audio/TypeScript until a Tauri native boundary exists. Go is
+specified for the future remote/cloud stage and `Languages.md` says it is not mandatory for the local
+desktop app; no remote gateway exists yet, so a Go service would be dead code.
+
+**Decision (ADR-049):** keep the working layers; add C++ only behind a native/WASM boundary with a measured
+bottleneck, and Go only when a multi-machine remote classroom exists. Deleting the working Rust/TypeScript/
+Python implementation for a label would trade a tested, memory-safe system for unmeasured risk. The
+allocation table, swap verdicts and entry criteria are in `docs/03-architecture/language-boundaries.md`.
+No `.go` or `.cpp` source exists in the tree, so there is no old-language file to delete.
 
 ## Milestone 37 — the Node/Electron launcher is replaced by a Rust server (2026-12-27)
 

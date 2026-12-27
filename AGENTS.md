@@ -33,6 +33,11 @@ sees in sync.
 - **Free-only gate** (`scripts/check-free.mjs`, CI job `free`): runtime/dev/Python/Rust dependencies must be on
   a reviewed free list, and shipped code must not mention a paid service host or provider credential. Adding a
   dependency without updating the list fails the build.
+- **Language boundaries** (`docs/03-architecture/language-boundaries.md`, ADR-049): TypeScript owns the browser
+  UI, Rust owns the local server/store/security boundary, Python owns the optional SymPy sidecar, C++ enters
+  only behind a native/WASM boundary with a benchmark, and Go waits for a real remote gateway. The Node/Electron
+  code was deleted in ADR-048; there is no `.go`/`.cpp` source to delete today. Do not "swap" a working layer
+  just to match a language label.
 - **Teacher camera** (`engine/rtc.ts`, `TeacherCamera.tsx`, `StudentVideo.tsx`, relay `rtc` endpoint): one-way
   WebRTC video from teacher to students; host candidates only, signalling over the existing relay, no STUN/TURN.
 - **Relay lease** (`crates/vclass-server/src/relay.rs`, `relay.ts`): one publisher per room via `x-vclass-publisher` + a 10-second
@@ -217,6 +222,9 @@ npm run build    # production build + sw.js/manifest offline shell
   file, not just a new room name.
 - **Erased board objects stay in the snapshot as `deleted: true`.** `live()` filters them, so a restore shows
   the same board; do not "clean up" tombstones — ids, undo and redo depend on them.
+- **A language swap is not a performance fix by itself.** Measure the hot path first. The browser UI cannot
+  become C++/Rust; the Rust relay already answers in sub-millisecond loopback time; a Go gateway with no remote
+  classroom is dead code. C++/Go need a caller, a benchmark and a test before they enter.
 - **The Rust server is the only desktop runtime.** Do not add a second HTTP server or a Node shim:
   the relay, share tickets, store and AI proxy share one `AppState` and one token. A new transport
   that serves board content must pass `ShareStore::authorize_viewer` too.
