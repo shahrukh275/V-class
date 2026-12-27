@@ -167,10 +167,11 @@ Evidence: `docs/06-delivery/mvp-verification.md`, `apps/web/README.md`.
 
 ## Last verified commit
 
-`cafb7a4` — milestone 15 on `main`: graphs by voice. GitHub Actions `verify.yml` run `52076760497` is green in
-all four jobs (AI service, Rust core, web types/tests/build, launcher relay/store/AI proxy) with **366 web
-tests in 22 files**, 25 launcher tests, 29 AI-service tests and 28 Rust tests. The browser evidence above was
-taken against this build. Milestone 14 sits at `4073e70` (run `52073847825`, green).
+`86bd95e` — milestone 16 on `main`: revocable, launcher-enforced share sessions. GitHub Actions run
+`52080881185` is green in all four jobs (web types/tests/build, AI service, Rust core, launcher) with **378 web
+tests in 23 files**, 39 launcher tests, 29 AI-service tests and 28 Rust tests. The browser evidence in
+`docs/06-delivery/mvp-verification.md` was taken against this build. Milestones 15 and 14 sit at `cafb7a4` and
+`4073e70`.
 
 ## Desktop launcher (milestone 6)
 
