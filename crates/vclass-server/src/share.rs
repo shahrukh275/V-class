@@ -23,7 +23,7 @@ use subtle::ConstantTimeEq;
 use crate::{cookie_value, json_response, may_write, set_cookie, Ctx};
 
 const MAX_BODY: usize = 8 * 1024;
-const MAX_SHARES: usize = 1024;
+const MAX_SHARES: usize = 4096;
 const TICKET_TTL_MS: i64 = 12 * 60 * 60 * 1000;
 const OPEN_WINDOW: Duration = Duration::from_secs(5 * 60);
 const MAX_OPEN_ATTEMPTS: u32 = 8;

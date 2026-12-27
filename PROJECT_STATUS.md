@@ -23,7 +23,7 @@ SSE relay; the gateway injects the shard's upstream token only after its own tea
   room prefix. Legacy single-upstream flags still work. The health response reports the shard count.
 - **Rust:** `VCLASS_ROOM_PREFIX` adds a validated optional room prefix; old `s_<hex>` rooms still load.
   Relay caps are configurable (`VCLASS_MAX_ROOMS` default 4096, `VCLASS_MAX_VIEWERS` default 1000); share
-  cap is 1024.
+  cap is 4096.
 - **Browser:** `serverShareInfo`/`openServerShare` carry `?room=` so the gateway can route a join before a
   ticket exists. The student link still keeps the id in the fragment.
 - **Quizzes:** gateway caps raised to 4096 rooms and 2000 answers per room. Still in memory.
