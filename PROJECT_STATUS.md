@@ -560,6 +560,17 @@ packaged at all (wrong target path for a cargo workspace). Added: the run log an
   `delete/Vclass.md` (byte-identical to `vclass.md`) removed — it stays in git history.
 - Tests run locally: web **436/27 files**, launcher **82**, Rust **31** (3+18+10), Python **29** — all green; tsc and build clean.
 
+## Milestone 30: free models, chosen by the machine; a detector with no model (2026-12-27)
+
+- **`engine/resources.ts`** (ADR-038): the free-model ladder (VAD, three ASR sizes, Bengali TTS — no key,
+  no subscription) plus `planResident(ramGB)` that obeys both the **8/16/32 GB tier table** and a memory
+  budget of 45 % of RAM after a 2 GB Windows reserve. `nextToUnload` fixes the release order.
+- **`engine/vad.ts`**: energy + zero-crossing detection with a 180 ms minimum, 500 ms hangover and a 20 s
+  ceiling — no model file, no network, tested on synthetic 16 kHz frames.
+- The models panel now shows what *this* machine may run together, next to the statement that nothing is
+  bundled: `vad-energy + asr-tiny-q5 + tts-bn — 648 of 2764 MB`.
+- Tests: web **449/29 files** (13 new: 8 resource cases, 5 VAD cases), tsc and build clean.
+
 ## Next task
 
 Milestone 18 — the virtual teacher speaks. Every classroom behaviour exists except the voice: the figure

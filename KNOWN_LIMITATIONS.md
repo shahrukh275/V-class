@@ -41,7 +41,9 @@ Real limits of the code in this repository today, not roadmap wishes.
     slow machine a heavy board can still feel slow long before the ceiling. The `low` profile now also
     removes blur, shadows and long transitions, but no frame time has been measured on real hardware,
     and the board still renders every object on each paint.
-13. **No speech or TTS model packs**, and no way to install one: a table (`ModelsCard`) states each
+13. **The speech models are planned, not present.** `engine/resources.ts` says which free models a machine
+   may hold together and `engine/vad.ts` detects speech without any model, but **no recogniser is bundled
+   and no audio ever reaches text**: the app still cannot hear. There is also no way to install one: a table (`ModelsCard`) states each
    candidate's estimated size, memory, Bengali quality and licence, and says plainly that nothing ships in
    this build. No automatic updates, no crash reporting.
 14. **No installer for macOS or Linux.** A `.app` bundle and a `.desktop` entry exist through `install.mjs`,

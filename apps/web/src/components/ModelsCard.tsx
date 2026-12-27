@@ -6,6 +6,7 @@ import {
   recommendModels,
   type ModelCandidate,
 } from '../models';
+import { planResident } from '../engine/resources';
 import { fetchSystemReport, type SystemReport } from '../system';
 
 /**
@@ -28,6 +29,7 @@ export function ModelsCard() {
   }, []);
 
   const recommendation = recommendModels(report?.ramGB ?? 0);
+  const plan = report ? planResident(report.ramGB) : null;
   const verdictFor = (model: ModelCandidate): string => {
     if (recommendation.fits.some((m) => m.id === model.id)) return 'fits this computer';
     if (recommendation.blockedByLicence.some((m) => m.id === model.id)) return 'licence blocks it';
@@ -38,6 +40,13 @@ export function ModelsCard() {
     <section className="card models-card">
       <h3>কণ্ঠ ও AI মডেল · speech and AI models</h3>
       <small>{NO_PACKS_YET}</small>
+      {plan && (
+        <p className="models-plan">
+          <strong>এই কম্পিউটারে একসঙ্গে যা চলতে পারে · what this machine may run together:</strong>{' '}
+          {plan.resident.map((m) => m.id).join(' + ')} — {plan.usedMb} of {plan.budgetMb} MB of AI memory.
+          {plan.refused.length > 0 && ` ${plan.refused.length} model(s) do not fit this machine.`}
+        </p>
+      )}
       <small>{recommendation.summary}</small>
       <table>
         <thead>

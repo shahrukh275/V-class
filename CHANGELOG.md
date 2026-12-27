@@ -15,6 +15,11 @@
   whose resources are incomplete.
 
 ### Added
+- **Free-model planner**: the app now states which free speech models may be resident together on this
+  computer (8 GB → small, 16 GB → medium, 32 GB+ → large), inside a memory budget that leaves room for
+  Windows, plus the order to release them under pressure.
+- **Model-free voice activity detection**: energy and zero-crossing frames with a minimum speech length,
+  a pause hangover and an open-microphone ceiling — the front of the offline voice pipeline.
 - **Rotate handle**: select one object and drag the knob above it to turn it by hand; the whole drag is a
   single undo step.
 - **The virtual teacher is drawn at the board's full height** with human proportions (7.5 heads, shoulders,

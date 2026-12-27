@@ -624,3 +624,28 @@ drag is **one** undo step instead of one per pointer move — the same trap ADR-
 error and leave the object at an angle the teacher never pointed at.
 
 **Not done.** The knob exists only for a single object; a multi-selection still turns with the buttons.
+
+## ADR-038 — Free models only, chosen by the machine, and the detector that needs no model
+
+**Context.** Two product promises collide: "all AI inside the installer, no paid API" and "works on 8 GB
+and on 32 GB alike". The honest way to hold both is to ship only models that cost nothing and to let the
+hardware choose which of them may be resident.
+
+**Decision.**
+
+1. `engine/resources.ts` holds `FREE_MODEL_LADDER` — every entry free of charge, no key, no subscription —
+   with the memory it needs while loaded. `planResident(ramGB)` picks the combination that fits both the
+   **tier table** (8 GB → small, 16 GB → medium, 32 GB+ → large) and a **memory budget** of 45 % of RAM
+   after a 2 GB Windows reserve. Speech in is planned before speech out, so a full budget never buys a
+   voice at the cost of hearing the teacher. `nextToUnload` orders release: TTS, then the recognisers,
+   then detection — losing voice output costs a lecture's colour, losing dictation costs the lesson.
+2. `engine/vad.ts` is voice activity detection with **no model file at all**: frame RMS plus zero-crossing
+   rate and a small state machine with a 180 ms minimum (a cough is not a sentence), a 500 ms hangover (a
+   pause is not the end of dictation), and a 20 s ceiling for an open microphone. It decides *when* to
+   send audio; it never guesses *what* was said.
+
+**What this does not do.** No recogniser runs yet: no pack is bundled, so `planResident` states what a
+machine *may* run and the app still hears nothing. The panel says that in the same breath as the plan.
+
+**Tests.** 13 cases: the 8/16/32 GB table, budget arithmetic, never exceeding the budget at ten RAM sizes,
+a 3 GB machine still getting detection, the unload order, and VAD behaviour on synthetic 16 kHz frames.
