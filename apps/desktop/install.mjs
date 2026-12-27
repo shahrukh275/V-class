@@ -19,6 +19,7 @@
 import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
+import { posix, win32 } from 'node:path';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { formatReport, systemReport } from './system-info.mjs';
@@ -84,6 +85,8 @@ StartupNotify=false
  * touching a real profile.
  */
 export function planInstall({ platform = process.platform, home = homedir(), nodePath = process.execPath, repo = repoDir } = {}) {
+  // a Linux plan must look the same wherever it is computed: use the target OS's separator, not the host's
+  const join = platform === 'win32' ? win32.join : posix.join;
   const serverPath = join(repo, 'apps', 'desktop', 'server.mjs');
   if (platform === 'darwin') {
     const root = join(home, 'Applications', 'V-Class.app');
@@ -126,6 +129,7 @@ export function planInstall({ platform = process.platform, home = homedir(), nod
 
 /** Pure: everything install wrote, so uninstall removes exactly that and nothing else. */
 export function planUninstall({ platform = process.platform, home = homedir() } = {}) {
+  const join = platform === 'win32' ? win32.join : posix.join;
   if (platform === 'darwin') return { remove: [join(home, 'Applications', 'V-Class.app')] };
   if (platform === 'win32') {
     return {

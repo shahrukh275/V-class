@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { test } from 'node:test';
 import { planInstall, planUninstall, writeEntries } from '../install.mjs';
 import { appWindowCandidates, findAppBrowser, openCommand } from '../app-window.mjs';
@@ -21,7 +21,8 @@ test('linux writes a launcher script and a desktop entry', () => {
   const h = home();
   const plan = planInstall({ platform: 'linux', home: h, nodePath: '/usr/bin/node', repo: '/opt/V-Class' });
   const paths = plan.entries.map((e) => e.path);
-  assert.deepEqual(paths, [join(h, '.local', 'bin', 'vclass'), join(h, '.local', 'share', 'applications', 'v-class-classroom.desktop')]);
+  // a linux plan must read the same on every host, so expectations use posix separators too
+  assert.deepEqual(paths, [posix.join(h, '.local', 'bin', 'vclass'), posix.join(h, '.local', 'share', 'applications', 'v-class-classroom.desktop')]);
 
   const script = plan.entries[0];
   assert.equal(script.mode, 0o755);
@@ -32,7 +33,7 @@ test('linux writes a launcher script and a desktop entry', () => {
   assert.match(desktop.content, /^\[Desktop Entry\]/);
   assert.match(desktop.content, /Name=V-Class Classroom/);
   assert.match(desktop.content, /Terminal=true/, 'the token is printed in a terminal, so the entry must keep one');
-  assert.match(desktop.content, new RegExp(`Exec=${join(h, '.local', 'bin', 'vclass')}`));
+  assert.match(desktop.content, new RegExp(`Exec=${posix.join(h, '.local', 'bin', 'vclass')}`));
   rmSync(h, { recursive: true, force: true });
 });
 
@@ -71,9 +72,9 @@ test('installing twice is the same as installing once', () => {
   const first = writeEntries(plan.entries);
   const again = writeEntries(plan.entries);
   assert.deepEqual(first, again);
-  assert.equal(readdirSync(join(h, '.local', 'bin')).length, 1, 'no duplicate files');
+  assert.equal(readdirSync(posix.join(h, '.local', 'bin')).length, 1, 'no duplicate files');
   assert.match(readFileSync(again[0], 'utf8'), /--app/);
-  assert.ok(statSync(again[0]).mode & 0o100, 'the launcher stays executable');
+  if (process.platform !== 'win32') assert.ok(statSync(again[0]).mode & 0o100, 'the launcher stays executable');
   rmSync(h, { recursive: true, force: true });
 });
 
@@ -91,7 +92,7 @@ test('uninstall removes exactly what install wrote', () => {
   rmSync(h, { recursive: true, force: true });
 });
 
-test('an install on this machine really starts the launcher', () => {
+test('an install on this machine really starts the launcher', { skip: process.platform === 'win32' ? 'a POSIX shell script cannot be run on Windows' : false }, () => {
   const h = home();
   const plan = planInstall({ platform: 'linux', home: h, nodePath: process.execPath, repo: process.cwd().replace(/\/apps\/desktop$/, '') });
   const [script] = writeEntries(plan.entries);
@@ -125,13 +126,14 @@ test('findAppBrowser looks on PATH and stops at the first hit', () => {
       return path === '/opt/bin/chromium';
     },
     { PATH: '/usr/bin:/opt/bin' },
+    'linux',
   );
   assert.equal(found, '/opt/bin/chromium');
   assert.deepEqual(seen, ['/usr/bin/google-chrome', '/opt/bin/google-chrome', '/usr/bin/chromium', '/opt/bin/chromium']);
 
-  const absolute = findAppBrowser(['/Applications/Chromium.app/Contents/MacOS/Chromium'], (p) => p.startsWith('/Applications'), { PATH: '' });
+  const absolute = findAppBrowser(['/Applications/Chromium.app/Contents/MacOS/Chromium'], (p) => p.startsWith('/Applications'), { PATH: '' }, 'darwin');
   assert.equal(absolute, '/Applications/Chromium.app/Contents/MacOS/Chromium');
-  assert.equal(findAppBrowser(['nothing'], () => false, { PATH: '/bin' }), null);
+  assert.equal(findAppBrowser(['nothing'], () => false, { PATH: '/bin' }, 'linux'), null);
 });
 
 test('--check prints a report and writes nothing', () => {
