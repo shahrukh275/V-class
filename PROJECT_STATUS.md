@@ -1,9 +1,19 @@
 # V-Class — Project Status
 
-Updated: 2026-12-27 (milestone 13)
+Updated: 2026-12-27 (milestone 14)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 ## Current milestone
+
+**Milestone 14 — the teacher's command book lives in the classroom file.**
+Milestone 13 kept the book in browser storage; clearing the profile lost it. It now lives in
+`crates/vclass-core` (schema 2: `commands` + `command_history`, migrated in place from a v1 file) and is
+reached through `commands_list` / `commands_put` / `commands_delete` / `commands_history` on the line
+protocol and `/api/commands` over HTTP, teacher-only. The merge rule is version-based and refuses to guess: a
+newer version wins, an identical record is `unchanged`, and an equal version with different words is
+reported instead of overwritten. The editor shows the outcome in one line, so a conflict is a sentence the
+teacher reads, not a silent loss. Verified in a real browser, including a full `localStorage.clear()` that
+brought every command back from the file (docs/06-delivery/mvp-verification.md).
 
 **Milestone 13 — teacher-defined voice commands.**
 A teacher writes their own aliases (Bengali, English, mixed), binds each to one action from a closed
@@ -63,14 +73,15 @@ Shell: installable PWA, offline app shell, bundled OFL Bengali font.
 | AI service | `services/ai` (Python + SymPy) — calculus, cubics, pairs, and an intent second opinion; started by the launcher, proxied same-origin, loopback only (ADR-018/020) | not bundled into an installer yet; no ASR/TTS/LLM in it |
 | Avatar | stylised 2D/SVG figure | no 3D model, no lip-sync, no TTS |
 | Accounts / roles | none | teacher-only control is a UI boundary, not a security boundary |
-| Custom commands | registry, editor, packs, offline book, 48 tests | the book is browser-local (not yet in `vclass-core`); no multi-step macros; no partial-prefix matching |
+| Custom commands | registry, editor, packs, book in the classroom file (schema 2) with a two-way version merge, 48 + 10 web and 10 Rust tests | deletions are not replicated between devices (no tombstones); no multi-step macros; no partial-prefix matching |
 | One writer per room | publisher lease (`x-vclass-publisher`, 10 s), a second window gets `409` and a visible warning | the lease trusts the id a client sends: it protects cooperating pages, not an attacker — the token is the authority boundary |
 
 ## Known bugs and limits
 
-- No authentication, so "teacher only" is enforced by the interface alone.
-- Two teacher windows on the same origin both publish; the last writer wins. The desktop
-  single-window shell removes this, a relay-based design would fix it properly.
+- No authentication, so "teacher only" is enforced by the interface alone. The command book is teacher-only
+  on the wire, but "teacher" means "has the token, or is on this machine" — not a signed-in person.
+- A command deleted in the editor on one device is not deleted in the file, so it reappears on the next pull
+  from another device. Deletions need tombstones and a compaction story before they can replicate.
 - The microphone path needs the browser speech service, i.e. network; typing is fully offline.
 - A share token is not revocable once it has left the device, and the student page reaches the
   teacher only through same-origin `BroadcastChannel`, so a link works on this machine. Both
@@ -91,13 +102,17 @@ Shell: installable PWA, offline app shell, bundled OFL Bengali font.
 React 18, Vite 5, TypeScript 5, KaTeX, Vitest, `@fontsource/noto-sans-bengali`.
 No server, no external API, no CDN, no paid service.
 
-## Test and build results (milestone 2)
+## Test and build results (milestone 14)
 
 | Check | Result |
 |---|---|
 | `npx tsc --noEmit` | clean |
-| `npx vitest run` | **232 passing** in 13 files |
-| `npx vite build` | success, 462 kB JS (143 kB gzip) |
+| `npx vitest run` | **339 passing** in 20 test files |
+| `npx vite build` | success |
+| `npm test` in `apps/desktop` | **25 passing** (`node --test`) |
+| `cargo test` in `crates/vclass-core` | **28 passing** (10 commands, 3 sidecar, 15 store) |
+| `pytest` in `services/ai` | **29 passing** |
+| GitHub Actions `verify.yml` | four jobs, all green |
 | Browser verification | pause keeps the board; an explanation is not written and poses the avatar as talking; a password share link gates the student page, rejects a wrong password, then mirrors live updates; a spoken Bengali quadratic is written as a rendered equation; a spoken equation in *y* is written and solved step by step to `y = 4` |
 
 Evidence: `docs/06-delivery/mvp-verification.md`, `apps/web/README.md`.
@@ -216,8 +231,26 @@ is why the Tier-B avatar exists. Camera-based classes over the internet are the 
   intent dropped the figure's name; `y = 3x + 1` was written as `y = 3y + 1`; store reads could be served
   from the browser cache.
 
+## Command book in the classroom file (milestone 14, verified 2026-12-27)
+
+- `crates/vclass-core` schema **2**: `commands` and `command_history`, `put_commands` with a transactional
+  merge (newer wins, identical is `unchanged`, equal-version-different-words is refused, `expected_version`
+  mismatch is `StaleRevision`), `delete_command` and `command_history`. Limits: 16 KiB per record, 200 per
+  write, ids limited to `A-Z 0-9 . _ -`. A v1 file is migrated in place; a file from a newer schema is
+  refused instead of damaged (28 cargo tests).
+- HTTP: `GET/POST /api/commands`, `DELETE /api/commands/:id`, `GET /api/commands/history` — all teacher-only
+  (token, or loopback + same origin). A student on the network gets `403` before the store is touched.
+- Web: `command-sync.ts` reconciles the book with the file (`syncBook`), `CommandBook.adopt` takes a record at
+  the file's version without bumping it, the book notifies subscribers so the editor list follows a pull, and
+  the editor shows one line: pulled / sent / in step / conflict. Every local edit mirrors to the file 800 ms
+  after the teacher stops typing.
+- No launcher, no file: the sync reports “commands stay in this browser” and nothing else changes.
+- Defects found while verifying: the service worker cached `/api/` (so the book could never move again), a
+  stale `target/release` core binary hung every new op for 5 s, and the relay's CORS list would have blocked a
+  cross-origin teacher page.
+
 ## Next task
 
-Milestone 11 — plot by voice: "এক্স স্কোয়ার বিয়োগ চার এর গ্রাফ আঁকো" should place a real plot on the
+Milestone 15 — plot by voice: "এক্স স্কোয়ার বিয়োগ চার এর গ্রাফ আঁকো" should place a real plot on the
 board (axes, labelled ticks, the curve sampled from the exact engine) and let the teacher point at it.
 The board still draws shapes and writes equations, but has no coordinate plane of its own.

@@ -185,3 +185,31 @@ Not verified in this milestone, and not claimed: partial-prefix matching (a trun
 multi-step macros, institutional packs over a network, and any latency figure for command resolution beyond
 the unit-test scale. The publisher lease is a courtesy between cooperating pages — the token, not the lease,
 remains the authority boundary.
+
+## Milestone 14 — the command book survives the browser (verified 2026-12-27)
+
+Run against the built app served by the launcher (`node apps/desktop/server.mjs --root apps/web/dist`), fresh
+SQLite file, one Chromium controlled over the DevTools protocol.
+
+| Step | What was done | What was observed |
+|---|---|---|
+| 1 | `GET /api/commands` with the teacher token | `{"commands":[]}` |
+| 2 | `POST /api/commands` with one record | `outcomes: [{status: "stored", version: 1}]`, and the next `GET` returned it |
+| 3 | Same POST with the same version and different words | refused: `already stored at version 1 with different content; bump the version` |
+| 4 | `GET /api/commands` from a non-loopback address with a foreign `Origin` | `403 only the teacher may read or change the command book` |
+| 5 | Opened the teacher page, created a command in the editor (বাংলা name + English aliases) | `localStorage` gained `TEACHER.CUSTOM.MARK_THIS_EXACT_LINE`; two seconds later the file did too; the panel line read “1 পাঠানো হলো / sent · 7 মিলে গেছে / in step” |
+| 6 | `localStorage.clear()` + service worker/caches cleared + reload | the book came back with **all 7 commands**, including the three created in earlier sessions: “7 মিলে গেছে / in step” |
+| 7 | Typed “mark this exact line” (the offline speech path) | activity log: `already writing; continuing the same task · custom command TEACHER.CUSTOM.MARK_THIS_EXACT_LINE` — the file-restored command matched and executed |
+| 8 | A fresh tab, nothing copied by hand | `book_has_custom` listed all four teacher commands before any editing |
+
+Defects this found and fixed:
+
+- **The service worker cached the launcher API.** Its cache-first rule applied to every same-origin GET, so
+  `/api/commands` and `/api/sessions` could be frozen at their first response (`Cache-Control: no-store` on
+  the server does not help — `caches.match()` ignores headers). `/api/` now bypasses the worker; a test pins
+  the rule.
+- **A stale core binary hung every new op for 5 s.** `findCore` prefers `target/release/vclass-core`; an
+  older release answered `commands_list` with `id: 0`, which the client matched against nothing. It now fails
+  the waiting call immediately with the core's own error.
+- **CORS would have blocked a cross-origin teacher page.** `x-vclass-publisher` was missing from
+  `Access-Control-Allow-Headers` and `DELETE` from the allowed methods.

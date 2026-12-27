@@ -149,6 +149,13 @@ npm run build    # production build + sw.js/manifest offline shell
 - **This repository is a sha256 git repository** (`extensions.objectFormat=sha256`). CI sets
   `init.defaultObjectFormat=sha256` via `GIT_CONFIG_*`; without it `actions/checkout` fails with
   "mismatched algorithms: client sha1; server sha256".
+- **The launcher prefers `target/release/vclass-core`.** A release build from an earlier milestone answers a
+  new op with `{"id":0,"error":"bad request: unknown variant ..."}`, and the client used to wait for its
+  5 s timeout because the ids did not match. Rebuild both profiles after touching the protocol
+  (`cargo build && cargo build --release`), and note that the client now fails such a call at once.
+- **The service worker must never cache `/api/`.** Its cache-first rule for build assets applies to every
+  same-origin GET, so a cached `/api/commands` or `/api/sessions` can never change again. `Cache-Control:
+  no-store` on the server does not help: `caches.match()` ignores HTTP headers.
 - **`node --test` does not expand globs on node 20.** The launcher script passes `tests/*.test.mjs`
   (shell-expanded), not `"tests/**/*.test.mjs"`, which silently found no files there.
 

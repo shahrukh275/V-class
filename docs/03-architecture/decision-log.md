@@ -317,3 +317,31 @@ stops teaching.
 **Rejected.** Last-write-wins with a warning only (the board is still corrupted); a lease tied to the socket
 (addresses change behind a NAT); server-side sessions with logins (no accounts yet, and the launcher must work
 with no configuration); refusing the *newest* window forever (a crashed tab would lock the classroom).
+
+## ADR-023 — The teacher's book lives in the classroom file, and versions are its clock
+
+**Context.** ADR-021 put teacher-defined commands in browser storage: durable across reloads, but gone when
+the profile is cleared, and invisible to the same teacher on another device. The classroom file (SQLite in
+`crates/vclass-core`) already holds the lesson; the command book belongs there too.
+
+**Decision.** A new table `commands` (`command_id` primary key, `version`, `enabled`, `scope`, `body`, one
+`updated_at`) plus `command_history` in schema version 2, with a migration that upgrades a v1 file in place
+and refuses a file from a newer schema. Rust owns identity, size (16 KiB per record, 200 per write) and the
+version rules; the app owns meaning, because `engine/commands.ts` is the only validator. The merge rule is
+the one two devices can reason about: **newer version wins**, an identical record is `unchanged`, an *equal
+version with different words* is refused (the teacher's stored words are never overwritten by a guess), and
+a write that names a stale `expected_version` fails. Every accepted change is appended to
+`command_history`. On the wire: `commands_list`, `commands_put`, `commands_delete`, `commands_history`; over
+HTTP: `GET/POST /api/commands`, `DELETE /api/commands/:id`, `GET /api/commands/history` — teacher-only, since
+the book is lesson material and the student page never asks for it.
+
+**Consequences.** Clearing the browser (or opening the classroom on another device) brings the book back,
+and a command created in the editor reaches the file within a second. Conflicts and refusals are *shown*
+(“⚠ 1 সংঘাত / conflict: …”) rather than silently resolved; when no launcher is running the book simply stays
+in the browser and the lesson continues. Deletions are not replicated (no tombstones), so a command deleted
+on one device stays on another until it is deleted there — a documented limit, not an accident.
+
+**Rejected.** Last-write-wins on the body (a stale window would erase the teacher's newest wording);
+timestamps as the clock (device clocks disagree, and the version already moves on every content edit);
+storing whole packs as one row (a single edit would rewrite the teacher's entire book and lose per-command
+history); replicating deletes with tombstones now (needs a compaction story before it is safe).
