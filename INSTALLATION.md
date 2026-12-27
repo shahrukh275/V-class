@@ -3,15 +3,23 @@
 Two ways in. Use the first for a Windows classroom with no developer tools; use the second to build from
 source on any OS.
 
-## 1. Windows portable zip (the product)
+## 1. Windows installer (recommended)
 
-Download `V-Class-windows-x64.zip` from the repository's Actions artifacts (or from a release once one is
-published), unzip it, and run `start.bat`.
+Download `V-Class-Setup-x64.exe` from the repository's Actions artifacts (or from a release once one is
+published) and run it. It installs per-user under `%LOCALAPPDATA%\V-Class`, creates Desktop and Start
+Menu shortcuts, and registers an uninstaller in Windows Settings. It does not need administrator rights.
+
+Uninstall removes the program but **preserves** `%USERPROFILE%\.vclass` (the classroom SQLite file and
+share definitions) unless you delete that folder yourself.
+
+## 1b. Windows portable zip
+
+Download `V-Class-windows-x64.zip`, unzip it, and run `start.bat`.
 
 | | |
 |---|---|
 | Needs to be installed separately | **nothing** for the core classroom; a Chromium-family browser gives the app window |
-| Where the app goes | wherever you unzipped it |
+| Where the app goes | wherever you unzipped it, or `%LOCALAPPDATA%\V-Class` from the installer |
 | Where classes go | `%USERPROFILE%\.vclass\classroom.sqlite` |
 | Start | `start.bat` (runs `vclass-server.exe --root web --app`) |
 | Signature | **unsigned** — Windows SmartScreen will warn until a code-signing certificate is configured |
@@ -19,8 +27,9 @@ published), unzip it, and run `start.bat`.
 First run: the server opens the teacher view and prints the teacher token. **Class → Share** hands the
 student link to the same Wi-Fi. Everything except remote classrooms works offline.
 
-There is **no NSIS/Tauri installer** yet. The zip is built by `.github/workflows/release-windows.yml` on
-`windows-latest`; it is not built in the development container.
+The installer is built by `.github/workflows/release-windows.yml` with NSIS on `windows-latest`; it is
+**not** built in this Linux development container and has not been launched on a real Windows machine
+yet. There is still no Tauri bundle or macOS/Linux installer.
 
 ## 2. From source, on Windows, macOS or Linux
 

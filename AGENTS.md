@@ -16,7 +16,7 @@ sees in sync.
   teacher view at `/`, student view at `/?view=student`, plus one **Rust local server** in
   `crates/vclass-server` (static app, SSE relay, share tickets, store API, AI proxy). No accounts,
   no self-hosted ASR, and no bundled TTS. The Node launcher and Electron shell were deleted; the
-  Windows release is a portable zip, not an installer (Tauri is a later step).
+  Windows release is a per-user NSIS installer plus a portable zip (Tauri is a later step).
 - **Milestones delivered** (details and evidence in `PROJECT_STATUS.md`): classroom + speech control,
   sharing (link, QR, password, expiry), spoken mathematics, any single unknown, offline server, LAN
   relay, drawing and pointing, lesson replay, simultaneous equations in two unknowns, a saved class on
@@ -73,7 +73,7 @@ sees in sync.
   (no mesh download; MIT only) driven by the pure `engine/rig3d.ts` rig. Three.js is a lazy chunk behind the
   teacher's `3D avatar` toggle; a missing WebGL2 context or a context loss falls back to the SVG figure.
 - **Verified**: 497 web tests in 36 files, 29 Pytest cases (`services/ai`), 23 Go gateway tests
-  (`go test ./...` in `services/gateway`) and 41 Rust workspace tests (`cargo test`, core + server); teacher→student
+  (`go test ./...` in `services/gateway`) and 42 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
   narration writing nothing while dictation writes; Bengali → English switch inside one lesson. Evidence,
@@ -226,6 +226,10 @@ npm run build    # production build + sw.js/manifest offline shell
   new op with `{"id":0,"error":"bad request: unknown variant ..."}`, and the client used to wait for its
   5 s timeout because the ids did not match. Rebuild both profiles after touching the protocol
   (`cargo build && cargo build --release`), and note that the client now fails such a call at once.
+- **`--app` is a browser contract, not a flag the OS honours.** On Windows the Rust launcher must ask
+  Edge/Chrome with `--app=<url>`; `cmd /C start <url>` opens a tab. `browser_candidates` is unit-tested.
+- **The NSIS source and output paths are relative to the `.nsi` file, not the shell.** `packaging/windows/vclass.nsi`
+  uses `../../dist/...`; a path that works from the repo root still fails in `makensis`.
 - **The service worker must never cache `/api/`.** Its cache-first rule for build assets applies to every
   same-origin GET, so a cached `/api/commands` or `/api/sessions` can never change again. `Cache-Control:
   no-store` on the server does not help: `caches.match()` ignores HTTP headers.
@@ -264,8 +268,9 @@ npm run build    # production build + sw.js/manifest offline shell
 - **The Rust server is the only desktop runtime.** Do not add a second HTTP server or a Node shim:
   the relay, share tickets, store and AI proxy share one `AppState` and one token. A new transport
   that serves board content must pass `ShareStore::authorize_viewer` too.
-- **Tauri is not built.** There is no `.exe`/`.dmg` installer; the Windows workflow publishes
-  `V-Class-windows-x64.zip` with `vclass-server.exe` and `apps/web/dist`. Do not claim an installer.
+- **Tauri is not built.** The Windows workflow publishes a per-user NSIS `V-Class-Setup-x64.exe` and
+  `V-Class-windows-x64.zip`; there is no Tauri bundle or macOS/Linux installer. The installer is unsigned
+  and has not been launched on real Windows. Do not claim a Tauri build.
 
 ## Verification commands
 
@@ -286,11 +291,12 @@ and Go 1.24 (installed this session). The PostgreSQL client is **not** installed
 running the schema check. Go code lives in `services/gateway`; there is no `services/api` or
 `services/rt` in the shipped tree.
 
-## Trap: there is no installer, and `HOME` decides whether Python finds SymPy
+## Trap: the installer is unsigned, and `HOME` decides whether Python finds SymPy
 
 The desktop app is `target/release/vclass-server --root apps/web/dist --app`; the Windows release is a
-portable zip. `--app` needs a Chromium-family browser; otherwise the server falls back to the default
-handler, which is a tab, not a window. Do not claim a Tauri/Electron installer exists.
+portable zip and a per-user NSIS installer. `--app` needs a Chromium-family browser; otherwise the server
+falls back to the default handler, which is a tab, not a window. The installer is unsigned and has not
+been launched on a real Windows machine; do not claim a Tauri/Electron installer exists.
 
 `HOME` must stay the real home (`/home/openhands` here). A test that installs into a temporary `HOME`
 must restore it afterwards, because two things break quietly when it is wrong or unset:

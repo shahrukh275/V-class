@@ -1,7 +1,7 @@
 name: release-windows
 
-# Builds the Windows classroom a teacher can unzip and run: vclass-server.exe plus the built web app.
-# There is no Electron shell any more, so this is a portable folder, not an NSIS installer.
+# Builds the Windows classroom as a portable zip and a per-user NSIS installer. There is no Electron
+# shell any more; the Rust server and the built web app are the product.
 on:
   workflow_dispatch:
   push:
@@ -70,20 +70,34 @@ jobs:
           powershell -NoProfile -Command "Compress-Archive -Path 'V-Class/*' -DestinationPath 'V-Class-windows-x64.zip' -Force"
           ls -la
 
+      - name: Build the per-user Windows installer
+        run: |
+          choco install nsis -y --no-progress
+          MAKENSIS="$(command -v makensis || true)"
+          if [ -z "$MAKENSIS" ]; then MAKENSIS="/c/Program Files (x86)/NSIS/makensis.exe"; fi
+          "$MAKENSIS" /DAPP_VERSION=0.1.9 packaging/windows/vclass.nsi
+          ls -la dist/V-Class-Setup-x64.exe
+
       - uses: actions/upload-artifact@v4
         with:
           name: v-class-windows-x64
-          path: dist/V-Class-windows-x64.zip
+          path: |
+            dist/V-Class-windows-x64.zip
+            dist/V-Class-Setup-x64.exe
           if-no-files-found: error
 
-      - name: Attach the zip to the release
+      - name: Attach the artifacts to the release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/V-Class-windows-x64.zip
+          files: |
+            dist/V-Class-windows-x64.zip
+            dist/V-Class-Setup-x64.exe
           body: |
-            V-Class ${{ github.ref_name }} — Windows x64 portable classroom.
+            V-Class ${{ github.ref_name }} — Windows x64 classroom.
 
-            Unzip, then run `start.bat` (or `vclass-server.exe --root web --app`). The AI-generated
-            virtual teacher is disclosed in the app. The build is unsigned; Windows SmartScreen will
-            warn until a signing certificate is configured. Classes are stored in `%USERPROFILE%\.vclass`.
+            Run `V-Class-Setup-x64.exe` for the per-user installer, or unzip
+            `V-Class-windows-x64.zip` and run `start.bat`. The installer creates Desktop and Start Menu
+            shortcuts and preserves `%USERPROFILE%\.vclass` on uninstall. The AI-generated virtual
+            teacher is disclosed in the app. The build is unsigned; Windows SmartScreen will warn until a
+            signing certificate is configured. Classes are stored in `%USERPROFILE%\.vclass`.

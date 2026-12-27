@@ -17,5 +17,6 @@ cargo build --release -p vclass-server
 Options: `--port`, `--host`, `--token`, `--data`, `--no-store`, `--no-ai`, `--ai-port`, `--no-open`.
 The teacher token is printed at startup; paste it into the share panel on the teacher page.
 
-There is no packaged `.exe`/`.dmg` yet. The Windows release workflow publishes a portable zip
-(`vclass-server.exe` + `apps/web/dist`). A Tauri installer is a later step, not a claim of this build.
+The Windows release workflow publishes a portable zip (`vclass-server.exe` + `apps/web/dist`) and a
+per-user NSIS installer (`V-Class-Setup-x64.exe`). The installer is unsigned and not launched on a real
+Windows machine yet; there is no Tauri bundle or macOS/Linux installer.

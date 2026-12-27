@@ -61,9 +61,10 @@ Real limits of the code in this repository today, not roadmap wishes.
 ## Packaging and hardware
 
 10. **The Windows build is unsigned.** SmartScreen warns; there is no code-signing certificate in the project.
-11. **The Windows build is a portable zip**, not an NSIS/Tauri installer, and it is built only on Windows CI,
-    never launched on a real Windows machine by this project. Nothing has been verified on a Core i3 / 8 GB
-    laptop. Performance numbers in the docs come from a container.
+11. **The Windows build is a per-user NSIS installer plus a portable zip.** The installer is unsigned,
+    built only on Windows CI, and never launched on a real Windows machine by this project. There is no
+    Tauri bundle or macOS/Linux installer. Nothing has been verified on a Core i3 / 8 GB laptop; performance
+    numbers in the docs come from a container.
 12. **Python is not bundled.** The SymPy sidecar needs a system `python3` with `sympy`; without it the
     offline maths engine still answers, but cubics, calculus and equation pairs do not.
 13. **The board budget counts objects, not pixels or cost.** It is a ceiling, not a measurement: on a

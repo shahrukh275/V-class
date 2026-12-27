@@ -18,8 +18,8 @@ every student in the room.
 | **Phase** | 1 complete (design + cost model) · 2 in progress — a **running, offline-capable classroom** in `apps/web`, a Rust local server in `crates/vclass-server`, and an optional **Go internet gateway** in `services/gateway` |
 | **Code** | TypeScript: teacher view, student view, board engine, intent parser, spoken-mathematics normaliser, exact maths solver (one unknown and linear pairs), **teacher-defined voice commands** (registry, editor, packs), share links + QR, lesson replay tape, LAN relay, offline shell. Rust: the local server (`crates/vclass-server`) and the classroom file (`crates/vclass-core`). Go: the online gateway, shard routing, teacher-token mapping, quiz/exam API and room feed/file uploads (`services/gateway`). Python: an optional SymPy service (`services/ai`) |
 | **Verified on this machine** | 497 web tests, 23 Go gateway tests and the Rust workspace tests run green here; the Python (29 cases) suite needs SymPy and is run in CI; teacher→student sessions driven in live windows; save → reload → restore; spoken Bengali dictation written and solved; a spoken pair of equations solved and mirrored to a student window; a Bengali cubic and an integral solved through the local SymPy service; a teacher-created command ("erase the last part") matched, confirmed with হ্যাঁ and erased exactly one object, and surviving a reload; password share link gating and mirroring; drawing and pointing by voice; a real number line and an arm that aims at the line it wrote; LAN relay to a second host; lesson replay scrubbed and returned to live; the Rust server serving a build from a folder; the Go gateway proxying static files, teacher-token APIs, SSE state and a public student ticket; a quiz published, answered and reported through the gateway; a gateway restart reloading the quiz, class feed and uploaded PDF from `--data`; two-way RTC signalling with a control message; teacher messages/links/PDFs and private student messages/photos through the gateway room feed; a live SSE audio post split into a C++ ADPCM frame for one viewer and PCM for an old viewer. Details in [`PROJECT_STATUS.md`](PROJECT_STATUS.md) |
-| **CI** | GitHub Actions `verify` — six jobs on every push to `main`: free-only gate, web (tsc, tests, build), Go gateway, Rust server, Python service, Rust core. The server job runs `cargo test -p vclass-server` and a release build. |
-| **Not verified** | real-device audio and camera (the PCM codec, relay fan-out and WebRTC signalling/glue are unit-tested, but no two-device listening or camera test was run), a public-internet media path with TURN or an SFU (the gateway and STUN path were exercised on loopback only), the 3D renderer beyond this container's Chromium (the rig is unit-tested and the scene was watched here, but not on Windows/macOS, low-end GPUs or student devices), a real two-device exam-camera session or a full class recording (the camera gate is client-asserted and recording is teacher-side only), and every accuracy figure, latency target, price and capacity claim in `docs/` — those are **targets and assumptions** |
+| **CI** | GitHub Actions `verify` — six jobs on every push to `main`: free-only gate, web (tsc, tests, build), Go gateway, Rust server, Python service, Rust core. The server job runs `cargo test -p vclass-server` and a release build. `release-windows` builds the portable zip and the NSIS installer. |
+| **Not verified** | the Windows installer has been built in CI but never installed or launched on real Windows, and real-device audio and camera (the PCM codec, relay fan-out and WebRTC signalling/glue are unit-tested, but no two-device listening or camera test was run), a public-internet media path with TURN or an SFU (the gateway and STUN path were exercised on loopback only), the 3D renderer beyond this container's Chromium (the rig is unit-tested and the scene was watched here, but not on Windows/macOS, low-end GPUs or student devices), a real two-device exam-camera session or a full class recording (the camera gate is client-asserted and recording is teacher-side only), and every accuracy figure, latency target, price and capacity claim in `docs/` — those are **targets and assumptions** |
 
 It is genuinely usable software, with honest edges: no accounts, no self-hosted ASR, no bundled offline TTS, an
 energy-envelope lip-sync (unit-tested, not measured on a real device), a low-poly 3D avatar watched only in
@@ -35,8 +35,10 @@ and browser tickets do not. Each is listed with its plan in [`PROJECT_STATUS.md`
 The Node launcher and the Electron shell are gone. One Rust binary, `vclass-server`, serves the built
 classroom, the relay, share tickets, saved classes and the optional AI proxy.
 
-- **Windows:** unzip `V-Class-windows-x64.zip` from the release and run `start.bat`. It is unsigned,
-  so SmartScreen warns.
+- **Windows installer:** run `V-Class-Setup-x64.exe` from the release. It installs per-user, creates
+  Desktop/Start Menu shortcuts, registers an uninstaller, and preserves `%USERPROFILE%\.vclass` on
+  uninstall. It is unsigned, so SmartScreen warns.
+- **Windows portable:** unzip `V-Class-windows-x64.zip` and run `start.bat`.
 - **Anywhere else (or from source):** build the web app and run the Rust server. No Node runtime is
   needed after the build; no Python is needed for the core classroom.
 
@@ -54,8 +56,8 @@ Chrome or Edge is installed, and prints the teacher token plus the address stude
 Hardware is detected, not assumed: **Class → This computer** reports the machine's profile (`low`, `balanced`,
 `high`, `advanced`), its budgets, and the honest verdict for the voice layer (*not built yet*).
 
-There is no packaged `.exe`/`.dmg`/Tauri installer yet. The Windows workflow publishes a portable zip,
-not an NSIS installer; do not claim otherwise.
+The Windows workflow publishes both a per-user NSIS `V-Class-Setup-x64.exe` and a portable zip. There
+is no Tauri bundle or macOS/Linux installer; do not claim otherwise.
 
 ## Run it without installing
 

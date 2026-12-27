@@ -41,7 +41,7 @@ is evidence that a feature works — the two files above are.
 |---|---|
 | `03-architecture/system-architecture.md` | five deployable units, the command lifecycle, session write-lease, failure modes, scaling path, non-choices |
 | `03-architecture/language-and-stack-matrix.md` | which language owns what, and every alternative we rejected |
-| `03-architecture/decision-log.md` | 14 ADRs (context → decision → consequences → rejected) |
+| `03-architecture/decision-log.md` | ADR-001 … ADR-056 (context → decision → consequences → rejected) |
 | `03-architecture/database-design.md` | tables, tenancy/RLS, indexes, retention, backup posture, **verification results** |
 | `03-architecture/api-and-events.md` | REST map, WebSocket frames, resync protocol, internal gRPC, webhook security |
 | `03-architecture/ai-pipeline.md` | stages, latency budget, model choices, **the benchmark that gates everything**, sandbox rules |

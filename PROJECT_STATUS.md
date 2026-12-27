@@ -1,6 +1,6 @@
 # V-Class — Project Status
 
-Updated: 2026-12-27 (milestone 44)
+Updated: 2026-12-27 (milestone 45)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 Current code notes after the milestone log: browser speech recognition feeds finalized transcripts to the
@@ -8,8 +8,25 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 497 web tests in 36 files, 23 Go gateway tests and 41 Rust
+Latest local verification after these changes: 497 web tests in 36 files, 23 Go gateway tests and 42 Rust
 tests pass; Python tests need SymPy and run in CI.
+
+## Milestone 45 — a per-user Windows installer and a real app-window launch (2026-12-27)
+
+The Windows build was a portable zip that opened the default browser tab; `--app` was ignored on
+Windows even though the shortcut and documentation passed it. The Rust launcher now tries Microsoft Edge
+and Chrome in `--app` mode first, then falls back to the default browser, so the installed classroom is a
+window without tabs or an address bar. macOS gets the same Chrome/Edge app-window attempt; Linux keeps the
+existing Chromium candidates.
+
+The new `packaging/windows/vclass.nsi` builds `V-Class-Setup-x64.exe` from the assembled
+`dist/V-Class` payload. It is a per-user installer (`%LOCALAPPDATA%\V-Class`, no administrator rights),
+creates Desktop and Start Menu shortcuts, registers an uninstaller, and deliberately preserves
+`%USERPROFILE%\.vclass` (classroom SQLite + share definitions) on uninstall. The Windows workflow installs
+NSIS with Chocolatey, compiles the script, and uploads both the installer and the portable zip. The NSIS
+script compiles with NSIS 3.11 here against a dummy payload; the real installer is built on
+`windows-latest`. It is still unsigned and has not been launched on a real Windows machine, and it does
+not bundle Python/SymPy or speech/TTS models.
 
 ## Milestone 44 — quiz, exam and class-feed snapshots in the Go gateway (2026-12-27)
 
@@ -867,7 +884,7 @@ than trust in earlier status reports. This is that audit, section by section, at
 | ১৪ | Student classroom and sharing | LAN relay or internet through the Go gateway; two-way WebRTC audio/video (no TURN/SFU); link and QR. |
 | ১৫ | Assessment | Online MCQ quiz/exam through the Go gateway with a teacher report; no assignment, attendance, marks book, timer or proctoring. |
 | ১৬ | Bilingual UI and typography | Bengali and English throughout; Bengali labels tested through the store round trip; no font QA on Windows yet. |
-| ১৭ | Desktop app and installer | One Rust server with the built web app and SQLite store; portable Windows zip; **no Tauri/NSIS installer yet**. |
+| ১৭ | Desktop app and installer | One Rust server with the built web app and SQLite store; per-user NSIS `V-Class-Setup-x64.exe` plus portable Windows zip; **no Tauri bundle, no macOS/Linux installer, not launched on real Windows**. |
 | ১৮ | Hardware-aware performance | Hardware probe picks a profile that caps board objects and background tasks; model table applies the memory rule. **No measurement on 8/16/32 GB hardware.** |
 | ১৯ | Technology architecture | TypeScript/React UI + Rust server/core + Go online gateway + Python sidecar for symbolic maths. Node/Electron deleted; Tauri not built yet. |
 | ২০ | Database and storage | SQLite (schema 3) with WAL, migrations, chain checksums, audit table, backups; single-writer by design, no file locking. |

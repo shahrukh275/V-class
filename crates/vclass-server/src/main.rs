@@ -368,22 +368,7 @@ fn lan_addresses(port: u16) -> Vec<String> {
 
 fn open_browser(url: &str, app: bool) {
     use std::process::Command;
-    let app_url = format!("--app={url}");
-    let candidates: Vec<(&str, Vec<String>)> = if cfg!(target_os = "windows") {
-        vec![("cmd", vec!["/C".into(), "start".into(), "".into(), url.into()])]
-    } else if cfg!(target_os = "macos") {
-        vec![("open", vec![url.into()])]
-    } else if app {
-        vec![
-            ("chromium", vec![app_url.clone()]),
-            ("google-chrome", vec![app_url.clone()]),
-            ("microsoft-edge", vec![app_url.clone()]),
-            ("xdg-open", vec![url.into()]),
-        ]
-    } else {
-        vec![("xdg-open", vec![url.into()])]
-    };
-    for (cmd, args) in candidates {
+    for (cmd, args) in browser_candidates(url, app) {
         if Command::new(cmd).args(&args).spawn().is_ok() {
             return;
         }
@@ -391,3 +376,95 @@ fn open_browser(url: &str, app: bool) {
     eprintln!("Open {url} in a browser to start the class.");
 }
 
+fn browser_candidates(url: &str, app: bool) -> Vec<(&'static str, Vec<String>)> {
+    let app_url = format!("--app={url}");
+    if cfg!(target_os = "windows") {
+        if app {
+            return vec![
+                (
+                    "cmd",
+                    vec![
+                        "/C".into(),
+                        "start".into(),
+                        "".into(),
+                        "msedge".into(),
+                        app_url.clone(),
+                    ],
+                ),
+                (
+                    "cmd",
+                    vec![
+                        "/C".into(),
+                        "start".into(),
+                        "".into(),
+                        "chrome".into(),
+                        app_url,
+                    ],
+                ),
+                (
+                    "cmd",
+                    vec!["/C".into(), "start".into(), "".into(), url.into()],
+                ),
+            ];
+        }
+        return vec![(
+            "cmd",
+            vec!["/C".into(), "start".into(), "".into(), url.into()],
+        )];
+    }
+    if cfg!(target_os = "macos") {
+        if app {
+            return vec![
+                (
+                    "open",
+                    vec![
+                        "-a".into(),
+                        "Google Chrome".into(),
+                        "--args".into(),
+                        app_url.clone(),
+                    ],
+                ),
+                (
+                    "open",
+                    vec![
+                        "-a".into(),
+                        "Microsoft Edge".into(),
+                        "--args".into(),
+                        app_url,
+                    ],
+                ),
+                ("open", vec![url.into()]),
+            ];
+        }
+        return vec![("open", vec![url.into()])];
+    }
+    if app {
+        return vec![
+            ("chromium", vec![app_url.clone()]),
+            ("google-chrome", vec![app_url.clone()]),
+            ("microsoft-edge", vec![app_url]),
+            ("xdg-open", vec![url.into()]),
+        ];
+    }
+    vec![("xdg-open", vec![url.into()])]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::browser_candidates;
+
+    #[test]
+    fn app_launch_asks_for_a_chromium_app_window() {
+        let url = "http://127.0.0.1:7777/";
+        let candidates = browser_candidates(url, true);
+        assert!(
+            candidates
+                .iter()
+                .any(|(_, args)| args.iter().any(|arg| arg == &format!("--app={url}"))),
+            "an app launch must pass --app=URL: {candidates:?}"
+        );
+        assert!(browser_candidates(url, false)
+            .iter()
+            .all(|(_, args)| args.iter().all(|arg| !arg.starts_with("--app="))));
+    }
+}

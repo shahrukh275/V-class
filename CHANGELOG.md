@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.9 — 2026-12-27
+
+### Added
+- **Per-user Windows installer** (`packaging/windows/vclass.nsi`): `V-Class-Setup-x64.exe` installs under
+  `%LOCALAPPDATA%\V-Class`, creates Desktop/Start Menu shortcuts, registers an uninstaller, and preserves
+  `%USERPROFILE%\.vclass` on uninstall. The Windows workflow builds it with NSIS alongside the portable zip.
+- **Windows app-window launch**: `--app` now tries Edge/Chrome before falling back to the default browser.
+
+### Changed
+- `BUILD.md`, `INSTALLATION.md`, `README.md`, `KNOWN_LIMITATIONS.md` and `apps/desktop/README.md` describe
+  the installer and its unsigned/not-launched status honestly.
+
 ## 0.1.8 — 2026-12-27
 
 ### Added

@@ -9,6 +9,24 @@ What was actually run, on what, and what it showed. Anything not in this file is
 Date: 2026-12-27. Environment: Chromium via the Agent Canvas browser, app served by `vite` on
 `localhost:12000` from `/workspace/project/V-class/apps/web`.
 
+## Milestone 45 — Windows installer and app-window launch (2026-12-27)
+
+The Windows release now has a per-user NSIS installer beside the portable zip. The launcher also stopped
+ignoring `--app` on Windows.
+
+| Check | What was run | Result |
+|---|---|---|
+| NSIS compile | NSIS 3.11 on Linux, `makensis packaging/windows/vclass.nsi` against a dummy `dist/V-Class` payload | `dist/V-Class-Setup-x64.exe` built; no script errors |
+| Shortcut contract | script review | Desktop/Start Menu shortcuts run `vclass-server.exe --app`; the server finds `web/` beside the exe |
+| Data preservation | script review | uninstall removes `$INSTDIR` and shortcuts, never `%USERPROFILE%\.vclass` |
+| Browser candidates | `cargo test -p vclass-server app_launch_asks_for_a_chromium_app_window` | app launch passes `--app=URL`; non-app launch does not |
+| Full gates | `cargo test -p vclass-server`, `cargo test -p vclass-core`, `go test ./...` | 11 server + 31 core Rust, 23 Go; green |
+| Web | `npx tsc --noEmit`, `npx vitest run` | 497 tests in 36 files; green |
+
+Not verified: running `V-Class-Setup-x64.exe` on real Windows, launching it after install, uninstalling it,
+SmartScreen behaviour, code signing, and the actual installer built by `windows-latest` (the check above
+used a dummy payload and NSIS on Linux). The installer does not bundle Python/SymPy or speech/TTS models.
+
 ## Milestone 44 — gateway quiz and class-feed snapshots (2026-12-27)
 
 The Go gateway can now keep the active paper, its answers, the class feed and uploaded file blobs across a

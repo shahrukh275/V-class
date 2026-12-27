@@ -6,10 +6,10 @@
 # classroom (497 tests in 36 files, tsc, build)
 cd apps/web && npm ci && npx tsc --noEmit && npx vitest run && npm run build
 
-# Rust server: relay, share tickets, store API, AI proxy, hardware report (6 tests)
+# Rust server: relay, share tickets, store API, AI proxy, hardware report, app launch (11 tests)
 cargo test -p vclass-server
 
-# Go online gateway: teacher auth, proxy, SSE, quizzes, shard routing (14 tests)
+# Go online gateway: teacher auth, proxy, SSE, quizzes, feed, shard routing (23 tests)
 cd services/gateway && go vet ./... && go test ./... && go build ./...
 
 # Rust classroom store (31 tests)
@@ -37,7 +37,7 @@ push to `main`. The Windows job (`release-windows.yml`) builds the web app and `
 
 ## What is not tested
 
-- Anything on real Windows/macOS hardware (the portable zip is built in CI, never launched by this project).
+- Anything on real Windows/macOS hardware (the portable zip and NSIS installer are built in CI, never launched by this project).
 - Audio: no bundled ASR or offline TTS. The energy-envelope lip-sync (`engine/lipsync.ts`) and the relay
   frame limits have unit tests, but no real browser voice-pack, microphone, acoustic, Bengali WER or
   on-device lip-sync accuracy has been measured.
@@ -51,4 +51,4 @@ push to `main`. The Windows job (`release-windows.yml`) builds the web app and `
 ## Adding a test
 
 Every new behaviour gets a test that exercises the real code path. If a test would need a mock to pass, the
-design is usually wrong: inject the dependency (as `system-info.mjs` does with its GPU probe) instead.
+design is usually wrong: inject the dependency (as the Rust `system.rs` hardware probe does) instead.

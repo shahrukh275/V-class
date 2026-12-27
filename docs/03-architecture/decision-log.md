@@ -1232,3 +1232,25 @@ the external store described in ADR-053.
 second database engine to the edge and a migration burden); putting upload blobs in one JSON file (base64
 bloat and a 256 MB rewrite); claiming this is object storage, a virus scanner or a shared fleet store;
 silently starting empty on a corrupt file (hides data loss).
+
+## ADR-056 — A per-user NSIS installer before Tauri
+
+**Context.** The Windows release was a portable zip. `Instructions.md` requires an installed product, but
+this Linux container cannot build or launch Tauri/WebView2, and an unsigned zip is not a Windows
+installer. The existing Rust server already finds `web/` beside its executable, so the payload was
+complete; only the wrapper and the `--app` launch were missing.
+
+**Decision.** `packaging/windows/vclass.nsi` builds `V-Class-Setup-x64.exe` with NSIS from the same
+`dist/V-Class` payload as the zip. It is per-user (`%LOCALAPPDATA%\V-Class`, `RequestExecutionLevel user`),
+creates Desktop and Start Menu shortcuts, registers an uninstaller, and preserves `%USERPROFILE%\.vclass`
+on uninstall. Shortcuts pass `--app`; the Rust launcher asks Edge/Chrome for a Chromium app window on
+Windows and macOS, with a default-browser fallback. The portable zip remains.
+
+**Consequences.** A teacher can install and uninstall without administrator rights, and classes survive
+uninstall. The installer is unsigned and built only on Windows CI; it has not been launched on a real
+Windows machine. It still does not bundle Python/SymPy, ASR/TTS models, WebView2 or a signing certificate.
+Tauri remains the later path if a native WebView2 bundle is required.
+
+**Rejected.** Claiming the zip is an installer; an MSI/WiX build with no signed publisher identity;
+a machine-wide `Program Files` install that needs elevation; deleting `%USERPROFILE%\.vclass` on
+uninstall; passing `--root web` from a shortcut whose working directory is not guaranteed.

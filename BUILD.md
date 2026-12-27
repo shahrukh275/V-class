@@ -7,6 +7,7 @@
 | Rust classroom store | `cargo build --release -p vclass-core` | `target/release/vclass-core[.exe]` (the server links the library directly) |
 | Optional maths service | `pip install sympy` (the server starts it when present) | `services/ai` on 127.0.0.1:8790 |
 | **Windows portable zip** | push to `main` (or a `v*` tag) | artifact `v-class-windows-x64` |
+| **Windows per-user installer** | same workflow, after the zip | `dist/V-Class-Setup-x64.exe` |
 
 ## The Windows build, step by step
 
@@ -16,10 +17,15 @@
 2. `npm run build` in `apps/web`.
 3. `cargo build --release -p vclass-server`.
 4. Assemble `V-Class/vclass-server.exe`, `V-Class/web/*`, `README.md` and `start.bat`.
-5. Zip it as `V-Class-windows-x64.zip`; upload the artifact; a `v*` tag attaches it to a release.
+5. Zip it as `V-Class-windows-x64.zip`.
+6. Install NSIS with Chocolatey, run `makensis /DAPP_VERSION=0.1.9 packaging/windows/vclass.nsi`, and
+   produce `V-Class-Setup-x64.exe` beside the zip.
+7. Upload both artifacts; a `v*` tag attaches both to a release.
 
-There is **no** Electron, no `electron-builder`, no NSIS installer and no Tauri bundle. The zip is the
-whole desktop app: unzip, run `start.bat`, and the server opens the classroom in a browser app window.
+There is **no** Electron and no Tauri bundle. The installer is a per-user NSIS package (no administrator
+rights); it installs `vclass-server.exe` + `web/`, creates Desktop/Start Menu shortcuts, registers an
+uninstaller, and preserves `%USERPROFILE%\.vclass` on uninstall. The portable zip remains for users who
+do not want an installer.
 
 Two constraints this repository imposes on every workflow, both learned from real failures:
 
@@ -39,5 +45,5 @@ The zip is built from `main` on every push, so no branch or pull request is need
 - `start.bat` — runs `vclass-server.exe --root web --app`.
 - `README.md` — the same run instructions.
 
-Not bundled: Python/SymPy (optional maths service), speech models, TTS voices, a code-signing certificate,
-and Tauri/WebView2. `KNOWN_LIMITATIONS.md` says what each omission costs.
+Not bundled: Python/SymPy (optional maths service), speech/TTS models, a code-signing certificate and
+WebView2. `KNOWN_LIMITATIONS.md` says what each omission costs.
