@@ -501,6 +501,17 @@ packaged at all (wrong target path for a cargo workspace). Added: the run log an
 - Tests: Rust **31** (18 store + 10 commands + 3 sidecar; 3 new), web **407/25 files** (3 new),
   tsc clean.
 
+## Milestone 24: a model table that tells the truth (2026-12-27)
+
+- **`ModelsCard`** (ADR-032) lists the speech/AI candidates with estimated size and memory, Bengali
+  quality, licence status and a verdict for *this* computer ("fits", "licence blocks it", "too large").
+  Every candidate is uninstalled: **no model pack ships in this build**, and the panel says so in
+  Bengali and English. Nothing is downloaded.
+- The budget rule is arithmetic: Windows and the classroom keep 3 GB, a model may use a quarter of the
+  rest. 8 GB fits VAD + Whisper tiny (+ Sherpa if it were licensed); 16 GB adds Whisper small; 32 GB adds
+  the small LLM. MMS TTS Bengali is CC-BY-NC, so it is never recommended.
+- Tests: web **413/26 files** (6 new), tsc and build clean.
+
 ## Next task
 
 Milestone 18 — the virtual teacher speaks. Every classroom behaviour exists except the voice: the figure

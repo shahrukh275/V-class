@@ -518,3 +518,21 @@ is not in the list. Free text lets a Bangladeshi teacher write "নবম শ্
 built later from what teachers actually type.
 
 **Not done.** No course entity, no filtering by a picker, no "same subject this week" view.
+
+## ADR-032 — Say what a model needs before offering it
+
+**Context.** The product promise is an offline Bengali teacher, and the honest position today is that no
+model ships. The risk is a table of "supported" AI that no machine in the target market can run.
+
+**Decision.** `models.ts` holds a candidate list — Silero VAD, Whisper tiny/small, a Sherpa-ONNX Bengali
+transducer, MMS TTS Bengali, a small local LLM — each with an estimated size, an estimated memory need,
+a Bengali quality that is *never* claimed better than "moderate", and a licence status. `recommendModels`
+gives a model a quarter of the RAM left after Windows and the classroom take 3 GB, so an 8 GB laptop fits
+the cheap recognisers and not Whisper small; 16 GB adds Whisper small; 32 GB adds the LLM. A model marked
+non-commercial (MMS TTS is CC-BY-NC) is never recommended at any memory size.
+
+**Why arithmetic rather than benchmarks.** Nothing here has been measured on the target hardware, and a
+made-up benchmark is worse than a rule a teacher can check. The rule is named as arithmetic in the UI.
+
+**Consequence to keep.** Every candidate is `installed: false` and the panel says no pack ships in this
+build. A test fails if any candidate claims to be installed or if any is described as good at Bengali.

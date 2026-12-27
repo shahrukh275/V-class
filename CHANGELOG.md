@@ -15,6 +15,9 @@
   whose resources are incomplete.
 
 ### Added
+- **A model table for this computer**: candidate speech/AI models with estimated size and memory, Bengali
+  quality, licence and a verdict ("fits", "licence blocks it", "too large"). No pack ships yet and
+  nothing is downloaded; the panel says exactly that.
 - **A class can be filed under its subject, level and chapter**, and the lesson library searches those
   fields as well as the name. Schema 3 migrates an existing classroom file in place.
 - **Move and resize a board object with the pointer.** Drag an object to move it, drag the blue corner

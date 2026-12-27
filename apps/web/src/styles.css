@@ -391,3 +391,26 @@ html[data-profile='low'] .board-object { transition: none; }
   border: 1px solid rgba(19, 32, 46, 0.15);
   font: inherit;
 }
+
+.models-card table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  margin: 8px 0;
+}
+
+.models-card th,
+.models-card td {
+  text-align: left;
+  padding: 4px 6px;
+  border-bottom: 1px solid rgba(19, 32, 46, 0.08);
+  vertical-align: top;
+}
+
+.models-card .model-fits td {
+  color: #14532d;
+}
+
+.models-card .model-not td {
+  color: rgba(19, 32, 46, 0.55);
+}
