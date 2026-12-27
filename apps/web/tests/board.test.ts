@@ -205,3 +205,83 @@ describe('moving and resizing an object by hand (ADR-030)', () => {
     expect(c.getRevision()).toBeGreaterThan(before);
   });
 });
+
+describe('turning, copying and colouring an object (ADR-033)', () => {
+  test('rotating keeps the angle inside 0–359 and is one undo step', () => {
+    const c = new Classroom();
+    const obj = c.board.add({ type: 'text', text: 'x = 5' });
+    expect(c.rotateObject(obj.id, 15)).toBe(true);
+    expect(c.board.live()[0].geometry.rotation).toBe(15);
+
+    c.rotateObject(obj.id, -30);
+    expect(c.board.live()[0].geometry.rotation).toBe(345);
+
+    c.rotateObject(obj.id, 720);
+    expect(c.board.live()[0].geometry.rotation).toBe(345);
+
+    c.rotateObject(obj.id, 15); // 360 -> back to 0
+    expect(c.board.live()[0].geometry.rotation).toBe(0);
+    expect(c.board.undo()).toBe(true);
+    // one undo takes back exactly one turn
+    expect(c.board.live()[0].geometry.rotation).toBe(345);
+  });
+
+  test('a copy is a new object with the same words, offset so the teacher can see it', () => {
+    const c = new Classroom();
+    const obj = c.board.add({ type: 'text', text: 'x^2 + 5x + 6 = 0' });
+    const before = c.board.live().length;
+    const copyId = c.duplicateObject(obj.id, 40, 10);
+
+    expect(copyId).not.toBeNull();
+    expect(copyId).not.toBe(obj.id);
+    const live = c.board.live();
+    expect(live.length).toBe(before + 1);
+    const copy = live.find((o) => o.id === copyId)!;
+    expect(copy.text).toBe('x^2 + 5x + 6 = 0');
+    expect(copy.geometry.x).toBe(obj.geometry.x + 40);
+    expect(copy.geometry.y).toBe(obj.geometry.y + 10);
+    expect(c.selected).toEqual([copyId!]);
+  });
+
+  test('paste steps away from the original each time, so two pastes do not land on each other', () => {
+    const c = new Classroom();
+    const obj = c.board.add({ type: 'text', text: 'a + b' });
+    c.select([obj.id]);
+    const clipboard = c.copySelected();
+    expect(clipboard).toBe(obj.id);
+
+    const first = c.paste(clipboard);
+    const second = c.paste(clipboard);
+    const xs = c.board.live().filter((o) => o.text === 'a + b').map((o) => o.geometry.x);
+    expect(new Set(xs).size).toBe(xs.length);
+    expect(c.board.live().find((o) => o.id === second)!.geometry.x).toBeGreaterThan(
+      c.board.live().find((o) => o.id === first)!.geometry.x,
+    );
+  });
+
+  test('ink and highlight change only the chosen object, and a made-up colour is refused', () => {
+    const c = new Classroom();
+    const one = c.board.add({ type: 'text', text: 'one' });
+    const two = c.board.add({ type: 'text', text: 'two' });
+
+    expect(c.setInk(one.id, '#c2261f')).toBe(true);
+    expect(c.board.live().find((o) => o.id === one.id)!.style.ink).toBe('#c2261f');
+    expect(c.board.live().find((o) => o.id === two.id)!.style.ink).not.toBe('#c2261f');
+
+    expect(c.setInk(one.id, 'red')).toBe(false);
+    expect(c.setInk(one.id, 'url(javascript:alert(1))')).toBe(false);
+
+    expect(c.setHighlight(one.id, '#fde68a')).toBe(true);
+    expect(c.board.live().find((o) => o.id === one.id)!.style.highlight).toBe('#fde68a');
+    expect(c.setHighlight(one.id, null)).toBe(true);
+    expect(c.board.live().find((o) => o.id === one.id)!.style.highlight).toBeNull();
+  });
+
+  test('nothing selected means paste does nothing rather than guessing', () => {
+    const c = new Classroom();
+    expect(c.copySelected()).toBeNull();
+    const before = c.board.live().length;
+    expect(c.paste(null)).toBeNull();
+    expect(c.board.live().length).toBe(before);
+  });
+});

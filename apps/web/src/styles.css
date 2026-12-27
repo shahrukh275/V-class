@@ -414,3 +414,64 @@ html[data-profile='low'] .board-object { transition: none; }
 .models-card .model-not td {
   color: rgba(19, 32, 46, 0.55);
 }
+
+.object-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(19, 32, 46, 0.05);
+  margin: 6px 0;
+}
+
+.object-tools-idle {
+  color: rgba(19, 32, 46, 0.6);
+}
+
+.object-tools button {
+  border: 1px solid rgba(19, 32, 46, 0.15);
+  background: #fff;
+  border-radius: 8px;
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.object-tools-sep {
+  width: 1px;
+  height: 18px;
+  background: rgba(19, 32, 46, 0.15);
+}
+
+.object-tools-value {
+  font-size: 12px;
+  min-width: 34px;
+  text-align: center;
+  color: rgba(19, 32, 46, 0.7);
+}
+
+.object-tools .swatch {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 7px;
+  border: 2px solid transparent;
+}
+
+.object-tools .swatch-off {
+  width: auto;
+  padding: 0 8px;
+  font-size: 11px;
+  background: #fff;
+}
+
+.object-tools .swatch-on {
+  width: auto;
+  padding: 0 8px;
+  font-size: 11px;
+  background: #fde68a;
+  border-color: #b45309;
+}

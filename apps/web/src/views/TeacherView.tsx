@@ -16,6 +16,7 @@ import { SharePanel } from '../components/SharePanel';
 import { ReplayPanel } from '../components/ReplayPanel';
 import { SystemCard } from '../components/SystemCard';
 import { ModelsCard } from '../components/ModelsCard';
+import { ObjectTools } from '../components/ObjectTools';
 import { createTape } from '../replay';
 
 const QUICK: { label: string; action: Parameters<Classroom['apply']>[0] }[] = [
@@ -146,6 +147,40 @@ export function TeacherView() {
   // The share panel can point the classroom at a new room after this window has opened, so the
   // publisher follows the saved settings instead of the ones that existed at load.
   const [relayRevision, setRelayRevision] = useState(0);
+  // copy/paste/duplicate and turning, from the keyboard: a teacher's hands stay on the board
+  useEffect(() => {
+    const clipboard = { id: null as string | null };
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      const selected = classroom.selected[0];
+      const mod = event.ctrlKey || event.metaKey;
+      if (mod && event.key.toLowerCase() === 'c') {
+        clipboard.id = classroom.copySelected();
+        if (clipboard.id) event.preventDefault();
+        return;
+      }
+      if (mod && event.key.toLowerCase() === 'v') {
+        if (clipboard.id) {
+          event.preventDefault();
+          classroom.paste(clipboard.id);
+        }
+        return;
+      }
+      if (mod && event.key.toLowerCase() === 'd') {
+        if (selected) {
+          event.preventDefault();
+          classroom.duplicateObject(selected);
+        }
+        return;
+      }
+      if (event.key === '[' && selected) classroom.rotateObject(selected, -15);
+      if (event.key === ']' && selected) classroom.rotateObject(selected, 15);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [classroom]);
+
   useEffect(() => onRelayConfigChange(() => setRelayRevision((n) => n + 1)), []);
 
   useEffect(() => {
@@ -376,6 +411,7 @@ export function TeacherView() {
             onSelectObject={() => setAvatarSelected(false)}
             onSelectAvatar={() => setAvatarSelected(true)}
           />
+            <ObjectTools classroom={classroom} selectedId={classroom.selected[0] ?? null} />
           <div className="board-footer">
             <span>
               {live.length} object{live.length === 1 ? '' : 's'} · avatar at ({Math.round(classroom.avatarView().x)},{' '}

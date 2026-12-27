@@ -512,6 +512,16 @@ packaged at all (wrong target path for a cargo workspace). Added: the run log an
   the small LLM. MMS TTS Bengali is CC-BY-NC, so it is never recommended.
 - Tests: web **413/26 files** (6 new), tsc and build clean.
 
+## Milestone 25: turn, copy and colour (2026-12-27)
+
+- **`ObjectTools`** (ADR-033): a row under the stage with −15° / +15° / 90°, the current angle, copy,
+  five ink swatches and a highlight toggle. With nothing selected it says so rather than pretending.
+- Engine: `Board.duplicate` (new id, content and style copied, offset clamped), `Board.rotate` (angle kept
+  in 0–359), `Board.ink`/`Board.highlight`; `Classroom.copySelected`/`paste` step 24 board units per paste.
+  Colour strings are accepted only as `#rrggbb`, so no transcript can carry a URL into the canvas.
+- Keyboard: Ctrl+C / Ctrl+V / Ctrl+D, `[` / `]` for a 15° turn, ignored while typing in a field.
+- Tests: web **418/26 files** (5 new in board.test.ts), tsc and build clean.
+
 ## Next task
 
 Milestone 18 — the virtual teacher speaks. Every classroom behaviour exists except the voice: the figure

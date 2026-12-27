@@ -15,6 +15,9 @@
   whose resources are incomplete.
 
 ### Added
+- **Turn, copy and colour a board object**: ±15° and 90° rotation, copy with Ctrl+D, copy/paste with
+  Ctrl+C/Ctrl+V (each paste steps away from the last), five ink colours and a highlight toggle, all one
+  undo step each.
 - **A model table for this computer**: candidate speech/AI models with estimated size and memory, Bengali
   quality, licence and a verdict ("fits", "licence blocks it", "too large"). No pack ships yet and
   nothing is downloaded; the panel says exactly that.

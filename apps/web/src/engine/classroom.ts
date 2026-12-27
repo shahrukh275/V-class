@@ -115,6 +115,54 @@ export class Classroom {
     return Boolean(moved);
   }
 
+  /** Turn the selected object. Returns false when nothing was selected. */
+  rotateObject(id: string, degrees: number): boolean {
+    const rotated = this.board.rotate(id, degrees);
+    if (rotated) this.emit();
+    return Boolean(rotated);
+  }
+
+  /** Copy an object next to itself and select the copy. */
+  duplicateObject(id: string, dx = 24, dy = 24): string | null {
+    const copy = this.board.duplicate(id, dx, dy);
+    if (!copy) return null;
+    this.selection = [copy.id];
+    this.emit();
+    return copy.id;
+  }
+
+  /** Copy and paste are the same gesture with different offsets, so the pasted copy keeps moving. */
+  private pasteCount = 0;
+
+  copySelected(): string | null {
+    const [id] = this.selection;
+    if (!id) return null;
+    this.pasteCount = 0;
+    return id;
+  }
+
+  paste(clipboard: string | null): string | null {
+    if (!clipboard) return null;
+    this.pasteCount += 1;
+    return this.duplicateObject(clipboard, 24 * this.pasteCount, 24 * this.pasteCount);
+  }
+
+  /** Ink for the selected object; a colour that is not a plain hex value is refused. */
+  setInk(id: string, ink: string): boolean {
+    if (!/^#[0-9a-f]{6}$/i.test(ink)) return false;
+    const changed = this.board.ink(id, ink);
+    if (changed) this.emit();
+    return Boolean(changed);
+  }
+
+  /** Highlight behind text, or null to remove it. */
+  setHighlight(id: string, colour: string | null): boolean {
+    if (colour !== null && !/^#[0-9a-f]{6}$/i.test(colour)) return false;
+    const changed = this.board.highlight(id, colour);
+    if (changed) this.emit();
+    return Boolean(changed);
+  }
+
   /** Resize one object from a corner drag. Returns false when nothing changed. */
   resizeObject(id: string, w: number, h: number): boolean {
     const resized = this.board.resize(id, w, h);

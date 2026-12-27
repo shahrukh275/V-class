@@ -113,7 +113,7 @@ export class Board {
     if (bottom > BOARD_HEIGHT + this.scroll) this.scroll = bottom - BOARD_HEIGHT;
   }
 
-  update(id: string, patch: Partial<Omit<BoardObject, 'id' | 'createdAt'>>): BoardObject | null {
+  update(id: string, patch: Partial<Omit<BoardObject, 'id' | 'createdAt' | 'style'>> & { style?: Partial<BoardStyle> }): BoardObject | null {
     const obj = this.live().find((o) => o.id === id);
     if (!obj) return null;
     this.pushHistory('update');
@@ -129,6 +129,46 @@ export class Board {
     return this.update(id, {
       geometry: { ...obj.geometry, x: clamp(obj.geometry.x + dx, 0, BOARD_WIDTH - obj.geometry.w), y: clamp(obj.geometry.y + dy, 0, BOARD_HEIGHT - obj.geometry.h) } as Geometry,
     });
+  }
+
+  /**
+   * A copy of an object, offset so the teacher can see it: the id is new, the content is the same.
+   * Copy and paste both come through here, which is why the offset is a parameter.
+   */
+  duplicate(id: string, dx = 24, dy = 24): BoardObject | null {
+    const obj = this.live().find((o) => o.id === id);
+    if (!obj) return null;
+    return this.add({
+      type: obj.type,
+      text: obj.text,
+      latex: obj.latex,
+      shape: obj.shape,
+      plot: obj.plot,
+      label: obj.label,
+      x: clamp(obj.geometry.x + dx, 0, BOARD_WIDTH - obj.geometry.w),
+      y: clamp(obj.geometry.y + dy, 0, BOARD_HEIGHT - obj.geometry.h),
+      w: obj.geometry.w,
+      h: obj.geometry.h,
+      style: { ...obj.style },
+    });
+  }
+
+  /** Turn an object. The angle is kept in 0–359 so a long session cannot produce 7200 degrees. */
+  rotate(id: string, degrees: number): BoardObject | null {
+    const obj = this.live().find((o) => o.id === id);
+    if (!obj) return null;
+    const next = ((Math.round(obj.geometry.rotation + degrees) % 360) + 360) % 360;
+    return this.update(id, { geometry: { ...obj.geometry, rotation: next } as Geometry });
+  }
+
+  /** Ink a teacher picked for the selected objects. */
+  ink(id: string, ink: string): BoardObject | null {
+    return this.update(id, { style: { ink } });
+  }
+
+  /** The marker-pen highlight behind text; null turns it off. */
+  highlight(id: string, colour: string | null): BoardObject | null {
+    return this.update(id, { style: { highlight: colour } });
   }
 
   /** Drag a corner or an edge: the object keeps its top-left and grows from there. */

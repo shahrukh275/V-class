@@ -536,3 +536,21 @@ made-up benchmark is worse than a rule a teacher can check. The rule is named as
 
 **Consequence to keep.** Every candidate is `installed: false` and the panel says no pack ships in this
 build. A test fails if any candidate claims to be installed or if any is described as good at Bengali.
+
+## ADR-033 — Turn, copy and colour on the board, each one undo step
+
+**Context.** A teacher could move and resize an object (ADR-030) but not turn it, duplicate a worked
+example, or mark one line in red while the class watched.
+
+**Decision.** `Board.duplicate` clones content and style into a new id, offset and clamped to the board, and
+`Board.rotate` keeps the angle in 0–359 so a long session cannot accumulate 7200°. `Classroom.copySelected`
+and `Classroom.paste` are the same duplicate with a growing offset, so two pastes never land on each other.
+`setInk` and `setHighlight` accept only `#rrggbb` — a colour string from anywhere else (a command, a
+transcript) cannot carry a URL or an expression into the canvas — and return false instead of silently
+doing nothing. Every operation goes through `Board.update`/`add`, so undo takes back exactly one change.
+
+**UI.** A row under the stage acts on the selected object and says so when nothing is selected. The
+keyboard does the same: Ctrl+C / Ctrl+V / Ctrl+D and `[` / `]` for a 15° turn, skipped while a text field
+has focus.
+
+**Not done.** No rotation by dragging a handle, no multi-object turn, no per-object font size UI.
