@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { join, win32 as winPath } from 'node:path';
+import { join, posix, win32 as winPath } from 'node:path';
 
 /**
  * Opening the classroom in an application window instead of a browser tab.
@@ -42,13 +42,15 @@ export function findAppBrowser(
   platformName = process.platform,
 ) {
   const dirs = (env.PATH ?? '').split(platformName === 'win32' ? ';' : ':').filter(Boolean);
+  // the answer must depend on the platform being asked about, not on the one running the test
+  const joinFor = platformName === 'win32' ? win32.join : posix.join;
   for (const candidate of candidates) {
     if (candidate.includes('/') || candidate.includes('\\')) {
       if (exists(candidate)) return candidate;
       continue;
     }
     for (const dir of dirs) {
-      const full = join(dir, candidate);
+      const full = joinFor(dir, candidate);
       if (exists(full)) return full;
     }
   }

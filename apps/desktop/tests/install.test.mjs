@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, posix } from 'node:path';
+import { join, posix, win32 } from 'node:path';
 import { test } from 'node:test';
 import { planInstall, planUninstall, writeEntries } from '../install.mjs';
 import { appWindowCandidates, findAppBrowser, openCommand } from '../app-window.mjs';
@@ -41,8 +41,8 @@ test('macOS writes a double-clickable .app bundle', () => {
   const h = home();
   const plan = planInstall({ platform: 'darwin', home: h, nodePath: '/usr/local/bin/node', repo: '/opt/V-Class' });
   const paths = plan.entries.map((e) => e.path);
-  assert.equal(paths[0], join(h, 'Applications', 'V-Class.app', 'Contents', 'MacOS', 'V-Class'));
-  assert.equal(paths[1], join(h, 'Applications', 'V-Class.app', 'Contents', 'Info.plist'));
+  assert.equal(paths[0], posix.join(h, 'Applications', 'V-Class.app', 'Contents', 'MacOS', 'V-Class'));
+  assert.equal(paths[1], posix.join(h, 'Applications', 'V-Class.app', 'Contents', 'Info.plist'));
   assert.equal(plan.entries[0].mode, 0o755);
 
   const plist = plan.entries[1].content;
