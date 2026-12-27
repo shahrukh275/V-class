@@ -464,6 +464,23 @@ that cannot write never throws.
 Tests: desktop **81** (73 + 4 packaging + 4 run-log). Version bumped
 to **0.1.1**, so the fixed installer is a new release rather than a silent replacement of a broken one.
 
+## Release v0.1.1 (2026-12-27) — first release that starts
+
+<https://github.com/shahrukh275/V-class/releases/tag/v0.1.1> (Latest). Supersedes v0.1.0, whose notes
+now say plainly that it crashes on launch.
+
+| | |
+|---|---|
+| Commit | `9ae2273` on `main` |
+| Built by | CI run `52100504992` (green, 2m44s) |
+| Asset | `V-Class-Setup-0.1.1-x64.exe`, **84,140,428 bytes** (80.2 MiB) |
+| SHA-256 | `b7da2d828f5d12ef5ea6b43def8eb3d4add734f23bcd5738ede656d6f09d9864` |
+| Completeness gate | CI listed the asar and printed `the asar and resources are complete` |
+| Verified here | downloaded and hashed; **not launched on Windows** |
+
+Fixed in this release: the missing `readiness.mjs` in the asar, and a SQLite store that had never been
+packaged at all (wrong target path for a cargo workspace). Added: the run log and crash handlers.
+
 ## Next task
 
 Milestone 18 — the virtual teacher speaks. Every classroom behaviour exists except the voice: the figure
