@@ -82,6 +82,11 @@ npm run build    # production build + sw.js/manifest offline shell
 6. **No user-facing string without `bn` and `en`.**
 7. **No claim without an acceptance criterion** in `docs/02-product/mvp-acceptance-criteria.md`.
 
+## Workflow
+
+- **Merge straight into `main`.** The owner does not want pull requests in this repository: commit on a
+  branch if it helps, then fast-forward or merge into `main` and push to `origin main`. Do not open a PR.
+
 ## Conventions
 
 - **Languages**: TypeScript (UI), Go (api, rt), Python (ai), Rust (the classroom store,
