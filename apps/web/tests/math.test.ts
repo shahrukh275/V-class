@@ -62,7 +62,7 @@ describe('math engine (exact rationals, no floating point)', () => {
   it('refuses unsupported input with a clear error (no silent wrong answer)', () => {
     const r = runMath('simplify', 'sin(x) + 1');
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.error).toContain('only the variable x');
+    if (!r.ok) expect(r.error).toContain('one variable at a time');
   });
 
   it('computes mean, median and mode', () => {
@@ -100,5 +100,43 @@ describe('step quality', () => {
     const r = runMath('solve', '2x + 3 = 7');
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.outcome.steps.map((s) => s.latex)).toContain('2x - 4 = 0');
+  });
+});
+
+describe('the engine carries the teacher\'s own variable', () => {
+  it('solves for y', () => {
+    const r = runMath('solve', '3y - 4 = 8');
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.outcome.resultLatex).toBe('y = 4');
+      expect(r.outcome.steps[0].latex).toBe('3y - 4 = 8');
+    }
+  });
+
+  it('solves for t with the letter in every step', () => {
+    const r = runMath('solve', '5t + 2 = 17');
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.outcome.resultLatex).toBe('t = 3');
+      expect(r.outcome.steps.some((step) => step.latex.includes('t = \\frac'))).toBe(true);
+    }
+  });
+
+  it('solves a quadratic in n', () => {
+    const r = runMath('solve', 'n^2 - 5n + 6 = 0');
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.outcome.resultLatex).toContain('n = ');
+  });
+
+  it('factors in y', () => {
+    const r = runMath('factor', 'y^2 + 5y + 6');
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.outcome.resultLatex).toBe('\\left(y + 2\\right)\\left(y + 3\\right)');
+  });
+
+  it('still refuses two different letters', () => {
+    const r = runMath('solve', '2x + 3y = 6');
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toContain('one variable at a time');
   });
 });

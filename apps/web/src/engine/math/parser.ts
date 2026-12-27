@@ -65,6 +65,9 @@ function tokenize(src: string): Token[] {
 
 class Parser {
   private pos = 0;
+  /** the single unknown the expression uses; 'x' when it uses none */
+  letter = 'x';
+  private seen = new Set<string>();
   constructor(private readonly toks: Token[]) {}
 
   private peek(): Token | undefined {
@@ -146,7 +149,11 @@ class Parser {
     }
     if (t.t === 'var') {
       this.pos++;
-      if (t.v !== 'x') throw new MathError(`only the variable x is supported in this build (got "${t.v}")`);
+      this.seen.add(t.v);
+      if (this.seen.size > 1) {
+        throw new MathError(`one variable at a time (found ${[...this.seen].join(', ')})`);
+      }
+      this.letter = t.v;
       return polyFrom([Frac.ZERO, Frac.ONE]);
     }
     if (t.t === 'op' && t.v === '(') {
@@ -160,20 +167,40 @@ class Parser {
   }
 }
 
-export function parseExpression(src: string): Poly {
+/** The unknown used by an expression or equation; 'x' when there is none. */
+export function variableOf(src: string): string {
+  const letters = new Set((normalizeMathInput(src).match(/[a-zA-Z]/g) ?? []).map((c) => c.toLowerCase()));
+  if (letters.size === 0) return 'x';
+  return [...letters][0];
+}
+
+export function parseExpressionWithVar(src: string): { poly: Poly; v: string } {
   const toks = tokenize(normalizeMathInput(src));
   if (toks.length === 0) throw new MathError('empty expression');
   if (toks.some((t) => t.t === 'op' && t.v === '=')) throw new MathError('this is an equation, not an expression');
   const p = new Parser(toks);
   const poly = p.parseExpression();
   if (!p.atEnd()) throw new MathError('unexpected trailing input');
-  return poly;
+  return { poly, v: p.letter };
 }
 
-export function parseEquation(src: string): { lhs: Poly; rhs: Poly } {
+export function parseExpression(src: string): Poly {
+  return parseExpressionWithVar(src).poly;
+}
+
+export function parseEquationWithVar(src: string): { lhs: Poly; rhs: Poly; v: string } {
   const parts = normalizeMathInput(src).split('=');
   if (parts.length !== 2) throw new MathError('an equation needs exactly one "="');
   const [l, r] = parts;
   if (!l.trim() || !r.trim()) throw new MathError('both sides of the equation are required');
-  return { lhs: parseExpression(l), rhs: parseExpression(r) };
+  const left = parseExpressionWithVar(l);
+  const right = parseExpressionWithVar(r);
+  const letters = new Set([...(left.v === 'x' ? [] : [left.v]), ...(right.v === 'x' ? [] : [right.v])]);
+  if (letters.size > 1) throw new MathError(`one variable at a time (found ${[...letters].join(', ')})`);
+  return { lhs: left.poly, rhs: right.poly, v: [...letters][0] ?? 'x' };
+}
+
+export function parseEquation(src: string): { lhs: Poly; rhs: Poly } {
+  const { lhs, rhs } = parseEquationWithVar(src);
+  return { lhs, rhs };
 }

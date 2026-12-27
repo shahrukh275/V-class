@@ -1,5 +1,5 @@
 import { Frac } from './fraction';
-import { normalizeMathInput } from './parser';
+import { normalizeMathInput, variableOf } from './parser';
 import {
   evaluateExpression,
   expandExpression,
@@ -13,7 +13,7 @@ import {
   type MathOutcome,
 } from './solver';
 
-export { MathError, normalizeMathInput, parseEquation, parseExpression } from './parser';
+export { MathError, normalizeMathInput, parseEquation, parseEquationWithVar, parseExpression, parseExpressionWithVar, variableOf } from './parser';
 export type { MathOutcome, MathStep } from './solver';
 export { Frac } from './fraction';
 
@@ -42,18 +42,19 @@ export function parseNumberList(src: string): number[] {
 export function runMath(op: MathOp, input: string, xValue?: number): MathResult {
   const src = (input ?? '').trim();
   if (!src) return { ok: false, error: 'no expression given' };
+  const v = variableOf(src);
   try {
     switch (op) {
       case 'solve':
-        return { ok: true, outcome: solveEquation(src) };
+        return { ok: true, outcome: solveEquation(src, v) };
       case 'simplify':
-        return { ok: true, outcome: simplifyExpression(src) };
+        return { ok: true, outcome: simplifyExpression(src, v) };
       case 'expand':
-        return { ok: true, outcome: expandExpression(src) };
+        return { ok: true, outcome: expandExpression(src, v) };
       case 'factor':
-        return { ok: true, outcome: factorPolynomial(src) };
+        return { ok: true, outcome: factorPolynomial(src, v) };
       case 'evaluate':
-        return { ok: true, outcome: evaluateExpression(src, xValue === undefined ? undefined : new Frac(xValue)) };
+        return { ok: true, outcome: evaluateExpression(src, xValue === undefined ? undefined : new Frac(xValue), v) };
       case 'mean':
         return { ok: true, outcome: meanOf(parseNumberList(src)) };
       case 'median':
@@ -63,7 +64,7 @@ export function runMath(op: MathOp, input: string, xValue?: number): MathResult 
       case 'multiply': {
         const factor = new Frac(parseNumberList(src)[0] ?? 1);
         const equation = src.replace(/^\s*[-+]?\d+(\.\d+)?\s*/, '');
-        return { ok: true, outcome: multiplyBothSides(equation.includes('=') ? equation : src, factor) };
+        return { ok: true, outcome: multiplyBothSides(equation.includes('=') ? equation : src, factor, v) };
       }
       default:
         return { ok: false, error: `unsupported operation: ${op}` };
@@ -76,5 +77,5 @@ export function runMath(op: MathOp, input: string, xValue?: number): MathResult 
 /** Detects an equation or expression hidden inside dictated speech. */
 export function looksMathematical(text: string): boolean {
   const t = normalizeMathInput(text);
-  return /[0-9xX]/.test(t) && /[=+\-*/^]/.test(t);
+  return /[0-9a-zA-Z]/.test(t) && /[=+\-*/^]/.test(t);
 }

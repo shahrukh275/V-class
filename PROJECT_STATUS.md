@@ -1,13 +1,13 @@
 # V-Class — Project Status
 
-Updated: 2026-12-27 (milestone 4)
+Updated: 2026-12-27 (milestone 5)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 ## Current milestone
 
-**Milestone 4 — Bengali and English spoken mathematics.**
-Milestones 1 (working classroom), 2 (speech control) and 3 (sharing) are merged.
-Milestone 5 (multi-letter variables in the maths engine) is next.
+**Milestone 5 — the maths engine carries the teacher's own variable.**
+Milestones 1-4 (classroom, speech control, sharing, spoken mathematics) are merged.
+Milestone 6 (a desktop launcher for a classroom with no internet) is next.
 
 ## Implemented and tested
 
@@ -25,6 +25,8 @@ Engine (`apps/web/src/engine`, no React, portable to a desktop shell):
   English and mixed. Past-tense narration (`থামিয়ে দিয়েছিল`) does not trigger an action.
 - **Safe destructive actions (spec 7.5)** — an erase with no identifiable target asks a
   question and waits; `হ্যাঁ` / `yes` executes, `না` / `no` drops it. The board is never cleared.
+- **Any single unknown** — "তিন ওয়াই বিয়োগ চার সমান আট" is written, solved and rendered in `y`;
+  a second unknown is refused in words the teacher can act on.
 - **Deterministic maths** — exact rational parser, linear and quadratic solving with steps
   (Δ, formula, substitution, roots), simplify/expand/factor/evaluate/mean/median/mode.
 - **Spoken mathematics** — "তিন এক্স স্কোয়ার যোগ পাঁচ এক্স যোগ ছয় সমান শূন্য" is written as
@@ -46,7 +48,7 @@ Shell: installable PWA, offline app shell, bundled OFL Bengali font.
 | Speech input | browser Speech API only | no self-hosted ASR (Whisper/Sherpa), so Bengali accuracy is unmeasured |
 | Student sync | `BroadcastChannel`, same machine | no LAN or internet transport |
 | Sharing | link + QR + password + expiry, all built locally | the token is unrevocable once copied, and viewing across devices still needs the relay |
-| Maths | polynomials in x, linear/quadratic solving | only the variable `x`; geometry, trigonometry, statistics, calculus |
+| Maths | single unknown of any letter (`x`, `y`, `t`, `n`), linear/quadratic solving, factoring | two unknowns at once; geometry, trigonometry, statistics, calculus |
 | Avatar | stylised 2D/SVG figure | no 3D model, no lip-sync, no TTS |
 | Accounts / roles | none | teacher-only control is a UI boundary, not a security boundary |
 
@@ -80,18 +82,20 @@ No server, no external API, no CDN, no paid service.
 | Check | Result |
 |---|---|
 | `npx tsc --noEmit` | clean |
-| `npx vitest run` | **196 passing** in 10 files |
+| `npx vitest run` | **203 passing** in 10 files |
 | `npx vite build` | success, 462 kB JS (143 kB gzip) |
-| Browser verification | pause keeps the board; an explanation is not written and poses the avatar as talking; a password share link gates the student page, rejects a wrong password, then mirrors live updates; a spoken Bengali quadratic is written as a rendered equation |
+| Browser verification | pause keeps the board; an explanation is not written and poses the avatar as talking; a password share link gates the student page, rejects a wrong password, then mirrors live updates; a spoken Bengali quadratic is written as a rendered equation; a spoken equation in *y* is written and solved step by step to `y = 4` |
 
 Evidence: `docs/06-delivery/mvp-verification.md`, `apps/web/README.md`.
 
 ## Last verified commit
 
-`262a955` — milestone 3 merged to `main`.
-Milestone 4 is the commit carrying this file; its SHA is recorded in the following status update.
+`02c203f` — milestone 4 merged to `main`.
+Milestone 5 is the commit carrying this file; its SHA is recorded in the following status update.
 
 ## Next task
 
-Milestone 5 — let the maths engine carry any single variable (`y`, `t`, `n`), so "তিন ওয়াই বিয়োগ
-চার সমান আট" can be solved and rendered as `3y - 4 = 8` instead of only being written.
+Milestone 6 — a desktop launcher: a zero-dependency local server that serves the built classroom
+from a folder on 127.0.0.1 and opens it, so a teacher can run the class with no internet and no
+CDN. Native shells (Tauri/Electron) are not buildable in this container: no Rust, no GTK/WebKit
+development packages and no display, so that route is recorded as blocked rather than claimed.

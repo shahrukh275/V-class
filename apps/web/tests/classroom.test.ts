@@ -392,3 +392,32 @@ describe('Bengali spoken mathematics on the board', () => {
     expect(obj.text).toBe('আজ আমরা দুইটা অধ্যায় শেষ করব');
   });
 });
+
+describe('a teacher who works in another letter', () => {
+  it('writes and solves for y from Bengali speech', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    c.say('তিন ওয়াই বিয়োগ চার সমান আট');
+    const eq = c.board.live()[0];
+    expect(eq.type).toBe('equation');
+    expect(eq.text).toBe('3y-4=8');
+    expect(eq.latex).toContain('y');
+
+    const { results } = c.say('সমাধান করো');
+    expect(results[0].ok).toBe(true);
+    expect(c.board.live().some((o) => o.text.includes('y = 4'))).toBe(true);
+  });
+
+  it('writes two unknowns as text and says plainly that it cannot solve them', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    c.say('দুই এক্স যোগ তিন ওয়াই সমান ছয়');
+    const obj = c.board.live()[0];
+    expect(obj.type).toBe('text');
+    expect(obj.text).toBe('2x+3y=6');
+
+    const { results } = c.say('সমাধান করো');
+    expect(results[0].ok).toBe(false);
+    expect(results[0].message).toMatch(/dictate an equation first/i);
+  });
+});

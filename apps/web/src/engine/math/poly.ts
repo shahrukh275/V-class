@@ -62,7 +62,7 @@ export function isConstant(p: Poly): boolean {
 }
 
 /** LaTeX for a polynomial, descending powers, e.g. 2x^{2} - 3x + 1 */
-export function polyToLatex(p: Poly): string {
+export function polyToLatex(p: Poly, v = 'x'): string {
   if (isZeroPoly(p)) return '0';
   const parts: string[] = [];
   for (let d = deg(p); d >= 0; d--) {
@@ -75,7 +75,7 @@ export function polyToLatex(p: Poly): string {
       body = abs.toLatex();
     } else {
       const coeff = abs.equals(Frac.ONE) ? '' : abs.toLatex();
-      const varPart = d === 1 ? 'x' : `x^{${d}}`;
+      const varPart = d === 1 ? v : `${v}^{${d}}`;
       body = `${coeff}${varPart}`;
     }
     if (parts.length === 0) parts.push(negative ? `-${body}` : body);

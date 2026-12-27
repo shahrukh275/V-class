@@ -1,7 +1,7 @@
 import { Board } from './board';
 import { isCancel, isConfirm, parseUtterance, type ParseResult } from './intent';
 import { looksMathematical, runMath } from './math';
-import { parseEquation, parseExpression } from './math/parser';
+import { parseEquationWithVar, parseExpressionWithVar } from './math/parser';
 import { polyToLatex } from './math/poly';
 import type { Action, ActionResult, AvatarPose, AvatarState, BoardObject, ClassroomSnapshot, Lang } from './types';
 import { BOARD_WIDTH, BOARD_HEIGHT } from './types';
@@ -326,10 +326,11 @@ export class Classroom {
     if (!looksMathematical(raw)) return null;
     try {
       if (raw.includes('=')) {
-        const { lhs, rhs } = parseEquation(raw);
-        return `${polyToLatex(lhs)} = ${polyToLatex(rhs)}`;
+        const { lhs, rhs, v } = parseEquationWithVar(raw);
+        return `${polyToLatex(lhs, v)} = ${polyToLatex(rhs, v)}`;
       }
-      return polyToLatex(parseExpression(raw));
+      const parsed = parseExpressionWithVar(raw);
+      return polyToLatex(parsed.poly, parsed.v);
     } catch {
       return null;
     }

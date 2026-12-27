@@ -15,23 +15,23 @@ export interface MathOutcome {
 }
 
 /** Solve a single-variable equation of degree ≤ 2. Every step is derived from the engine result. */
-export function solveEquation(src: string): MathOutcome {
-  const out = solveEquationSteps(src);
+export function solveEquation(src: string, v = 'x'): MathOutcome {
+  const out = solveEquationSteps(src, v);
   const steps = out.steps.filter((step, i, all) => i === 0 || step.latex !== all[i - 1].latex);
   return { ...out, steps };
 }
 
-function solveEquationSteps(src: string): MathOutcome {
+function solveEquationSteps(src: string, v = 'x'): MathOutcome {
   const { lhs, rhs } = parseEquation(src);
-  const p = sub(lhs, rhs); // p(x) = 0
-  const steps: MathStep[] = [{ latex: `${polyToLatex(lhs)} = ${polyToLatex(rhs)}`, note: 'given equation' }];
+  const p = sub(lhs, rhs); // p(v) = 0
+  const steps: MathStep[] = [{ latex: `${polyToLatex(lhs, v)} = ${polyToLatex(rhs, v)}`, note: 'given equation' }];
   const d = deg(p);
   if (d === 0) {
     if (p[0].isZero()) {
-      steps.push({ latex: '0 = 0', note: 'true for every x' });
-      return { op: 'solve', title: 'Equation', steps, resultLatex: 'x \\in \\mathbb{R}' };
+      steps.push({ latex: '0 = 0', note: `true for every ${v}` });
+      return { op: 'solve', title: 'Equation', steps, resultLatex: `${v} \\in \\mathbb{R}` };
     }
-    steps.push({ latex: `${p[0].toLatex()} = 0`, note: 'no x remains' });
+    steps.push({ latex: `${p[0].toLatex()} = 0`, note: `no ${v} remains` });
     throw new MathError('this equation has no solution');
   }
   if (d === 1) {
@@ -39,19 +39,19 @@ function solveEquationSteps(src: string): MathOutcome {
     const b = p[0];
     const root = b.neg().div(a);
     steps.push({
-      latex: `${a.toLatex()}x ${b.isNegative() ? '-' : '+'} ${(b.isNegative() ? b.neg() : b).toLatex()} = 0`,
+      latex: `${a.toLatex()}${v} ${b.isNegative() ? '-' : '+'} ${(b.isNegative() ? b.neg() : b).toLatex()} = 0`,
       note: 'move everything to one side',
     });
-    steps.push({ latex: `${a.toLatex()}x = ${b.neg().toLatex()}`, note: 'move the constant to the right' });
-    steps.push({ latex: `x = \\frac{${b.neg().toLatex()}}{${a.toLatex()}} = ${root.toLatex()}`, note: 'divide by the coefficient of x' });
-    return { op: 'solve', title: 'Linear equation', steps, resultLatex: `x = ${root.toLatex()}` };
+    steps.push({ latex: `${a.toLatex()}${v} = ${b.neg().toLatex()}`, note: 'move the constant to the right' });
+    steps.push({ latex: `${v} = \\frac{${b.neg().toLatex()}}{${a.toLatex()}} = ${root.toLatex()}`, note: `divide by the coefficient of ${v}` });
+    return { op: 'solve', title: 'Linear equation', steps, resultLatex: `${v} = ${root.toLatex()}` };
   }
   if (d === 2) {
     const a = p[2];
     const b = p[1];
     const c = p[0];
     const disc = b.mul(b).sub(new Frac(4).mul(a).mul(c));
-    steps.push({ latex: `${polyToLatex(p)} = 0`, note: 'standard form' });
+    steps.push({ latex: `${polyToLatex(p, v)} = 0`, note: 'standard form' });
     steps.push({ latex: `\\Delta = b^{2} - 4ac = ${disc.toLatex()}`, note: 'discriminant' });
     if (disc.isNegative()) {
       steps.push({ latex: '\\Delta < 0', note: 'no real roots' });
@@ -62,12 +62,12 @@ function solveEquationSteps(src: string): MathOutcome {
     if (sqrtDisc) {
       const r1 = b.neg().add(sqrtDisc).div(twoA);
       const r2 = b.neg().sub(sqrtDisc).div(twoA);
-      steps.push({ latex: `x = \\frac{-b \\pm \\sqrt{\\Delta}}{2a}`, note: 'quadratic formula' });
-      steps.push({ latex: `x = \\frac{${b.neg().toLatex()} \\pm ${sqrtDisc.toLatex()}}{${twoA.toLatex()}}`, note: 'substitute' });
-      const result = r1.equals(r2) ? `x = ${r1.toLatex()}` : `x = ${r1.toLatex()} \\;\\text{or}\\; x = ${r2.toLatex()}`;
+      steps.push({ latex: `${v} = \\frac{-b \\pm \\sqrt{\\Delta}}{2a}`, note: 'quadratic formula' });
+      steps.push({ latex: `${v} = \\frac{${b.neg().toLatex()} \\pm ${sqrtDisc.toLatex()}}{${twoA.toLatex()}}`, note: 'substitute' });
+      const result = r1.equals(r2) ? `${v} = ${r1.toLatex()}` : `${v} = ${r1.toLatex()} \\;\\text{or}\\; ${v} = ${r2.toLatex()}`;
       return { op: 'solve', title: 'Quadratic equation', steps: [...steps, { latex: result, note: 'roots' }], resultLatex: result };
     }
-    const result = `x = \\frac{${b.neg().toLatex()} \\pm \\sqrt{${disc.toLatex()}}}{${twoA.toLatex()}}`;
+    const result = `${v} = \\frac{${b.neg().toLatex()} \\pm \\sqrt{${disc.toLatex()}}}{${twoA.toLatex()}}`;
     return { op: 'solve', title: 'Quadratic equation', steps: [...steps, { latex: result, note: 'exact roots' }], resultLatex: result };
   }
   throw new MathError('equations above degree 2 are outside the current engine scope');
@@ -119,22 +119,22 @@ function evalAt(coeffs: bigint[], x: Frac): Frac {
   return acc;
 }
 
-export function factorPolynomial(src: string): MathOutcome {
+export function factorPolynomial(src: string, v = 'x'): MathOutcome {
   const p = parseExpression(src);
-  const steps: MathStep[] = [{ latex: polyToLatex(p), note: 'given expression' }];
+  const steps: MathStep[] = [{ latex: polyToLatex(p, v), note: 'given expression' }];
   if (deg(p) === 0) return { op: 'factor', title: 'Factorisation', steps, resultLatex: p[0].toLatex() };
   if (deg(p) === 1) {
     const a = p[1];
     const root = p[0].neg().div(a);
     const sign = root.isNegative() ? '+' : '-';
-    const result = `${a.equals(Frac.ONE) ? '' : a.toLatex()}\\left(x ${sign} ${root.isNegative() ? root.neg().toLatex() : root.toLatex()}\\right)`;
+    const result = `${a.equals(Frac.ONE) ? '' : a.toLatex()}\\left(${v} ${sign} ${root.isNegative() ? root.neg().toLatex() : root.toLatex()}\\right)`;
     steps.push({ latex: result, note: 'linear factor form' });
     return { op: 'factor', title: 'Factorisation', steps, resultLatex: result };
   }
   const roots = rationalRoots(p);
   if (roots.length === 0) {
     steps.push({ latex: '\\text{no rational roots}', note: 'irreducible over the rationals in this build' });
-    return { op: 'factor', title: 'Factorisation', steps, resultLatex: polyToLatex(p) };
+    return { op: 'factor', title: 'Factorisation', steps, resultLatex: polyToLatex(p, v) };
   }
   if (deg(p) === 2 && roots.length === 2) {
     const [r1, r2] = roots;
@@ -142,52 +142,52 @@ export function factorPolynomial(src: string): MathOutcome {
     const f1 = `${r1.isNegative() ? '+' : '-'} ${r1.isNegative() ? r1.neg().toLatex() : r1.toLatex()}`;
     const f2 = `${r2.isNegative() ? '+' : '-'} ${r2.isNegative() ? r2.neg().toLatex() : r2.toLatex()}`;
     const lead = a.equals(Frac.ONE) ? '' : a.toLatex();
-    const result = `${lead}\\left(x ${f1}\\right)\\left(x ${f2}\\right)`;
-    steps.push({ latex: `x = ${r1.toLatex()},\\; x = ${r2.toLatex()}`, note: 'roots' });
+    const result = `${lead}\\left(${v} ${f1}\\right)\\left(${v} ${f2}\\right)`;
+    steps.push({ latex: `${v} = ${r1.toLatex()},\\; ${v} = ${r2.toLatex()}`, note: 'roots' });
     steps.push({ latex: result, note: 'factored form' });
     return { op: 'factor', title: 'Factorisation', steps, resultLatex: result };
   }
-  steps.push({ latex: roots.map((r) => `x = ${r.toLatex()}`).join(',\\; '), note: 'rational roots found; only degree ≤ 2 is rendered as linear factors in this build' });
-  return { op: 'factor', title: 'Factorisation', steps, resultLatex: polyToLatex(p) };
+  steps.push({ latex: roots.map((r) => `${v} = ${r.toLatex()}`).join(',\\; '), note: 'rational roots found; only degree ≤ 2 is rendered as linear factors in this build' });
+  return { op: 'factor', title: 'Factorisation', steps, resultLatex: polyToLatex(p, v) };
 }
 
-export function simplifyExpression(src: string): MathOutcome {
+export function simplifyExpression(src: string, v = 'x'): MathOutcome {
   const p = parseExpression(src);
   return {
     op: 'simplify',
     title: 'Simplification',
     steps: [
       { latex: src.trim(), note: 'given expression' },
-      { latex: polyToLatex(p), note: 'collected like terms' },
+      { latex: polyToLatex(p, v), note: 'collected like terms' },
     ],
-    resultLatex: polyToLatex(p),
+    resultLatex: polyToLatex(p, v),
   };
 }
 
-export function expandExpression(src: string): MathOutcome {
+export function expandExpression(src: string, v = 'x'): MathOutcome {
   const p = parseExpression(src);
   return {
     op: 'expand',
     title: 'Expansion',
     steps: [
       { latex: src.trim(), note: 'given expression' },
-      { latex: polyToLatex(p), note: 'expanded and collected' },
+      { latex: polyToLatex(p, v), note: 'expanded and collected' },
     ],
-    resultLatex: polyToLatex(p),
+    resultLatex: polyToLatex(p, v),
   };
 }
 
-export function evaluateExpression(src: string, xValue?: Frac): MathOutcome {
+export function evaluateExpression(src: string, xValue?: Frac, v = 'x'): MathOutcome {
   const p = parseExpression(src);
   if (deg(p) > 0) {
-    if (!xValue) throw new MathError('the expression contains x; give a value for x');
+    if (!xValue) throw new MathError(`the expression contains ${v}; give a value for ${v}`);
     let acc = Frac.ZERO;
     for (let i = p.length - 1; i >= 0; i--) acc = acc.mul(xValue).add(p[i]);
     return {
       op: 'evaluate',
       title: 'Evaluation',
       steps: [
-        { latex: `${polyToLatex(p)}\\;\\text{at}\\; x = ${xValue.toLatex()}`, note: 'substitute' },
+        { latex: `${polyToLatex(p, v)}\\;\\text{at}\\; ${v} = ${xValue.toLatex()}`, note: 'substitute' },
         { latex: acc.toLatex(), note: 'result' },
       ],
       resultLatex: acc.toLatex(),
@@ -257,7 +257,7 @@ function formatNumber(n: number): string {
   return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(6)));
 }
 
-export function multiplyBothSides(src: string, factor: Frac): MathOutcome {
+export function multiplyBothSides(src: string, factor: Frac, v = 'x'): MathOutcome {
   const { lhs, rhs } = parseEquation(src);
   const newLhs = scale(lhs, factor);
   const newRhs = scale(rhs, factor);
@@ -265,10 +265,10 @@ export function multiplyBothSides(src: string, factor: Frac): MathOutcome {
     op: 'multiply',
     title: 'Multiply both sides',
     steps: [
-      { latex: `${polyToLatex(lhs)} = ${polyToLatex(rhs)}`, note: 'given equation' },
+      { latex: `${polyToLatex(lhs, v)} = ${polyToLatex(rhs, v)}`, note: 'given equation' },
       { latex: `\\times ${factor.toLatex}\\ \\text{on both sides}`, note: 'allowed operation' },
-      { latex: `${polyToLatex(newLhs)} = ${polyToLatex(newRhs)}`, note: 'result' },
+      { latex: `${polyToLatex(newLhs, v)} = ${polyToLatex(newRhs, v)}`, note: 'result' },
     ],
-    resultLatex: `${polyToLatex(newLhs)} = ${polyToLatex(newRhs)}`,
+    resultLatex: `${polyToLatex(newLhs, v)} = ${polyToLatex(newRhs, v)}`,
   };
 }
