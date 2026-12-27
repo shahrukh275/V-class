@@ -1,5 +1,6 @@
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
+import { visibleObjects } from '../engine/board';
 import { formatTick, ticks, type PlotSpec } from '../engine/math/plot';
 import type { BoardObject, Lang } from '../engine/types';
 import { BOARD_HEIGHT, BOARD_WIDTH } from '../engine/types';
@@ -52,8 +53,9 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
       <rect width={BOARD_WIDTH} height={BOARD_HEIGHT} fill={surface} />
       <rect width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="url(#board-grid)" />
 
-      <g transform={scroll ? `translate(0 ${-scroll})` : undefined}>
-      {objects.map((obj) => {
+      {/* only what the window can see: on a long board this is a few dozen objects, not hundreds */}
+      <g transform={scroll ? `translate(0 ${-scroll})` : undefined} data-drawn={visibleObjects(objects, scroll).length}>
+      {visibleObjects(objects, scroll).map((obj) => {
         const { x, y, w, h, rotation, scale } = obj.geometry;
         const transform = `rotate(${rotation} ${x + w / 2} ${y + h / 2}) scale(${scale})`;
         const isSelected = interactive && selected.includes(obj.id);

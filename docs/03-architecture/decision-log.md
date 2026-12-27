@@ -465,3 +465,19 @@ Rules this encodes:
 
 Open work: the budgets are not yet enforced in the UI (the board does not refuse its 201st object), and no
 profile has been measured on real i3/i5 hardware. Both are listed in `KNOWN_LIMITATIONS.md`.
+
+## ADR-029 — Paint only the board a window can see
+
+**Context.** A full board scrolls: after forty dictated lines, every line above the window was still
+rendered on every paint. On the 8 GB target that is frames spent on pixels nobody can see.
+
+**Decision.** `visibleObjects()` in `engine/board.ts` keeps the objects whose box intersects the visible
+window plus a 120-unit margin, and `BoardLayer` maps over that list. The margin exists so a line never
+pops in at the edge; the function is pure, so the rule is tested without a browser.
+
+**Why not virtualise harder now** (split the SVG, or cache to a canvas bitmap): both add state that can
+go stale when the board is transformed, and nothing has been measured on the target hardware yet. The
+cull is the change that cannot be wrong: same content, fewer nodes.
+
+**Still open.** `Board.live()` and the activity log still walk every object per call, and no frame time
+has been measured. Both are in `KNOWN_LIMITATIONS.md`.

@@ -221,8 +221,24 @@ html[data-profile='low'] .board-object { transition: none; }
 .result.ok { background: #0f2b1e; border: 1px solid #1f6b45; color: #b8f0d2; }
 .result.bad { background: #2b1418; border: 1px solid #6b2030; color: #ffc2ca; }
 
-.sessions { display: flex; flex-direction: column; gap: 6px; }
+.sessions { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
 .session { text-align: left; font-size: 12.5px; }
+
+/* the lesson library: name it, find it, open it, or delete it */
+.lesson-name { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+.lesson-name span { font-size: 11px; letter-spacing: 0.06em; color: var(--muted); }
+.lesson-name input, .lesson-search { width: 100%; padding: 7px 9px; border-radius: 9px; }
+.lesson-tools { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+.lesson-tools .lesson-search { flex: 1; }
+.session-row { display: flex; gap: 4px; align-items: stretch; }
+.session-row .session { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.session-row .session strong { font-weight: 600; font-family: var(--bn-font); }
+.session-row .session span { font-size: 11px; color: var(--muted); }
+.session-delete {
+  width: 28px; border-radius: 9px; font-size: 16px; line-height: 1; color: #ffb4bd;
+  background: rgba(255, 120, 133, 0.10); border: 1px solid rgba(255, 120, 133, 0.25);
+}
+.session-delete:hover { background: rgba(255, 120, 133, 0.20); }
 
 .log .logline { font-size: 12px; padding: 6px 0; border-bottom: 1px dashed rgba(157,176,201,0.18); display: flex; flex-direction: column; gap: 2px; }
 .log .logline em { color: var(--muted); font-style: normal; font-family: var(--bn-font); }

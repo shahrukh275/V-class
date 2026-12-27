@@ -1,5 +1,6 @@
 import { describe, expect, it, test } from 'vitest';
-import { Board } from '../src/engine/board';
+import { Board, visibleObjects } from '../src/engine/board';
+import { BOARD_HEIGHT } from '../src/engine/types';
 import { Classroom } from '../src/engine/classroom';
 
 describe('object board', () => {
@@ -103,5 +104,40 @@ describe('the board budget from the hardware profile (ADR-028)', () => {
     c.say('y = 2');
     expect(c.log.some((entry) => entry.message.includes('board full'))).toBe(true);
     expect(c.board.live().length).toBe(1);
+  });
+});
+
+describe('painting only what the window can see (ADR-029)', () => {
+  const longBoard = (lines: number) => {
+    const b = new Board();
+    for (let i = 0; i < lines; i += 1) b.add({ type: 'text', text: `line ${i}` });
+    return b.live();
+  };
+
+  test('a long board paints a window of lines, not the whole history above it', () => {
+    const all = longBoard(40);
+    expect(all.length).toBe(40);
+
+    const firstScreen = visibleObjects(all, 0);
+    expect(firstScreen.length).toBeLessThan(all.length);
+    expect(firstScreen[0]).toBe(all[0]);
+
+    const last = all[all.length - 1];
+    const lastScreen = visibleObjects(all, last.geometry.y - 100);
+    expect(lastScreen.map((o) => o.id)).toContain(last.id);
+    expect(lastScreen.map((o) => o.id)).not.toContain(all[0].id);
+  });
+
+  test('a line just past the edge is still painted, so nothing pops in at the boundary', () => {
+    const [only] = longBoard(1);
+    const justBelow = only.geometry.y + only.geometry.h + 60; // inside the margin
+    expect(visibleObjects([only], justBelow - BOARD_HEIGHT).length).toBe(1);
+    expect(visibleObjects([only], only.geometry.y + BOARD_HEIGHT + 400).length).toBe(0);
+  });
+
+  test('the cull never changes the board itself', () => {
+    const before = longBoard(12).map((o) => o.id);
+    expect(visibleObjects(longBoard(12), 5000).length).toBeLessThanOrEqual(before.length);
+    expect(longBoard(12).map((o) => o.id)).toEqual(before);
   });
 });

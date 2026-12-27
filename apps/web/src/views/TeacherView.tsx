@@ -3,7 +3,8 @@ import type { Classroom } from '../engine/classroom';
 import { applyProfile, fetchSystemReport } from '../system';
 import { runMath } from '../engine/math';
 import type { ActionResult } from '../engine/types';
-import { listSessions, loadResume, loadSession, saveResume, saveSession, storeKind, type StoreKind } from '../persist';
+import { deleteSession, listSessions, loadResume, loadSession, saveResume, saveSession, storeKind, type StoreKind } from '../persist';
+import { filterLessons, lessonTitle, whenLabel } from '../lessons';
 import { createSyncChannel, type SyncChannel } from '../sync';
 import { createPublisher, onRelayConfigChange, onRelayStatus, readRelayConfig, relayStatus, type Publisher } from '../relay';
 import { CommandBook } from '../command-store';
@@ -89,6 +90,8 @@ export function TeacherView() {
   const [lastResult, setLastResult] = useState<{ text: string; ok: boolean; speech?: string } | null>(null);
   const [mathInput, setMathInput] = useState('');
   const [sessions, setSessions] = useState<{ id: string; title: string; updatedAt: number }[]>([]);
+  const [lessonName, setLessonName] = useState('');
+  const [lessonQuery, setLessonQuery] = useState('');
   const [store, setStore] = useState<StoreKind | null>(null);
   const [listening, setListening] = useState(false);
   const [avatarSelected, setAvatarSelected] = useState(false);
@@ -287,12 +290,13 @@ export function TeacherView() {
     try {
       await saveSession({
         id,
-        title: `Class ${new Date().toLocaleString()}`,
+        title: lessonTitle(lessonName),
         updatedAt: Date.now(),
         snapshot: classroom.snapshot(),
         tape: tape.current.frames(),
       });
       setSavingState(store === 'sqlite' ? 'Saved to this computer' : 'Saved in this browser');
+      setLessonName('');
       setSessions(await listSessions());
     } catch (e) {
       setSavingState(`Save failed: ${(e as Error).message}`);
@@ -305,6 +309,16 @@ export function TeacherView() {
     classroom.load(rec.snapshot);
     tape.current.reset(rec.tape ?? []);
     setSavingState(`Loaded ${rec.title}`);
+  };
+
+  const remove = async (id: string, title: string) => {
+    try {
+      await deleteSession(id);
+      setSessions(await listSessions());
+      setSavingState(`Deleted ${title}`);
+    } catch (e) {
+      setSavingState(`Delete failed: ${(e as Error).message}`);
+    }
   };
 
   const writing = classroom.writing.state;
@@ -487,12 +501,47 @@ export function TeacherView() {
                   ? 'Classes are saved in this browser. Start the launcher to keep them in SQLite on disk.'
                   : 'Checking where classes are saved…'}
             </small>
+            <label className="lesson-name">
+              <span>এই ক্লাসের নাম · lesson name</span>
+              <input
+                value={lessonName}
+                onChange={(e) => setLessonName(e.target.value)}
+                placeholder="যেমন: ত্রিকোণমিতি — অধ্যায় ৮"
+                maxLength={120}
+              />
+            </label>
+            <div className="lesson-tools">
+              <button className="primary" onClick={() => void save()}>
+                Save lesson
+              </button>
+              <input
+                className="lesson-search"
+                value={lessonQuery}
+                onChange={(e) => setLessonQuery(e.target.value)}
+                placeholder="খুঁজুন · find a lesson"
+                aria-label="find a saved lesson"
+              />
+            </div>
             <div className="sessions">
-              {sessions.length === 0 && <small>No saved sessions yet.</small>}
-              {sessions.slice(0, 5).map((s) => (
-                <button key={s.id} className="session" onClick={() => load(s.id)}>
-                  {s.title}
-                </button>
+              {sessions.length === 0 && <small>No saved lessons yet. Name this class and press Save lesson.</small>}
+              {sessions.length > 0 && filterLessons(sessions, lessonQuery).length === 0 && (
+                <small>Nothing matches “{lessonQuery}”.</small>
+              )}
+              {filterLessons(sessions, lessonQuery).map((s) => (
+                <div key={s.id} className="session-row">
+                  <button className="session" onClick={() => void load(s.id)} title="open this lesson">
+                    <strong>{s.title}</strong>
+                    <span>{whenLabel(s.updatedAt)}</span>
+                  </button>
+                  <button
+                    className="session-delete"
+                    onClick={() => void remove(s.id, s.title)}
+                    title="delete this lesson"
+                    aria-label={`delete ${s.title}`}
+                  >
+                    ×
+                  </button>
+                </div>
               ))}
             </div>
           </div>

@@ -405,6 +405,20 @@ is why the Tier-B avatar exists. Camera-based classes over the internet are the 
 - Tests: **6 readiness** (desktop), **3 profile-to-document** (web, one of which asserts the CSS rules
   really exist). Web **390 tests/24 files**, desktop **73**.
 
+## Milestone 21: the icon, the visible board, and a lesson library (2026-12-27)
+
+- **One icon, drawn from a source** (`assets/icon.svg`): chalkboard, the V, the amber assistant mark, the
+  classroom's teal. `scripts/make-icons.py` renders the window icon, `favicon.ico`, PWA icons (maskable
+  included) and a multi-resolution `assets/icon.ico`; the installer uses the `.ico` directly.
+- **The board paints only what a window can see** (ADR-029): `visibleObjects()` keeps the visible window
+  plus a 120-unit margin. On a 40-line board the painted set is a fraction of the stored objects; the
+  board itself is unchanged (tested).
+- **A lesson library**: the teacher types the lesson's name before saving (Bengali or English, 120 chars),
+  the panel lists every saved lesson with when it was saved, a search box filters them, and each row can
+  be opened or deleted. Names are bounded and whitespace-collapsed; an unnamed save falls back to the
+  date instead of a session id.
+- Tests: web **398/25 files** (up from 390), desktop **73**. `tsc` and `build` clean.
+
 ## Next task
 
 Milestone 18 — the virtual teacher speaks. Every classroom behaviour exists except the voice: the figure

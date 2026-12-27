@@ -24,6 +24,20 @@ const DEFAULT_STYLE: BoardStyle = {
   underline: false,
 };
 
+/**
+ * The objects a window can actually see. A full board scrolls, so painting the lines far above the
+ * visible window costs frames on a weak machine and shows nothing (ADR-029). `margin` keeps objects
+ * that are only just off-screen, so a line never pops in at its edge.
+ */
+export function visibleObjects(objects: BoardObject[], scroll = 0, height = BOARD_HEIGHT, margin = 120): BoardObject[] {
+  const top = scroll - margin;
+  const bottom = scroll + height + margin;
+  return objects.filter((obj) => {
+    const { y, h } = obj.geometry;
+    return y + h >= top && y <= bottom;
+  });
+}
+
 interface HistoryEntry {
   objects: BoardObject[];
   zCounter: number;

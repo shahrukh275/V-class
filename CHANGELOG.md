@@ -3,6 +3,10 @@
 ## Unreleased
 
 ### Added
+- **Lesson library.** Save a class under the teacher's own name (Bengali or English), see every saved
+  lesson with its time, search the list, open it, or delete it.
+- **The board paints only the visible window** (ADR-029): a long board no longer renders the lines
+  scrolled past.
 - **A real application icon** (`assets/icon.svg` is the source): a classroom board with the V, the
   amber assistant mark and the room's teal. `scripts/make-icons.py` renders every size the app needs —
   window icon, `favicon.ico`, PWA icons including a maskable one, and a multi-resolution
