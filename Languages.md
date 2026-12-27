@@ -1,631 +1,1218 @@
-V-Class-এর জন্য আমি এমন একটি Technology Stack নির্বাচন করার পরামর্শ দেব, যাতে সফটওয়্যারটি শক্তিশালী, দ্রুত, নিরাপদ, Offline-First এবং ভবিষ্যতে বড় পরিসরে ব্যবহারযোগ্য হয়।
+V-Class এমনভাবে তৈরি করা উচিত, যাতে **৮ GB, ১৬ GB, ৩২ GB বা তার বেশি RAM এবং Intel Core i3, i5, i7, i9 অথবা সমমানের AMD Ryzen প্রসেসরযুক্ত Laptop ও Desktop-এ চলতে পারে।**
 
-আপনার মূল শর্ত হলো: একজন শিক্ষক Windows Laptop বা Desktop-এ V-Class ইনস্টল করবেন, তারপর কোনো আলাদা Programming Language, Database, Browser, AI Runtime বা Developer Tool ইনস্টল না করেই ক্লাস নিতে পারবেন।
+এক্ষেত্রে শুধু Programming Language বা Database নির্বাচন করলেই হবে না। Software Architecture, AI Model Management, Memory Management, Hardware Detection, Graphics Rendering এবং Installer—সবকিছু Hardware অনুযায়ী পরিবর্তনশীল হতে হবে।
 
-এই শর্ত বিবেচনা করে আমার সুপারিশ হলো:
-Recommended Architecture
-V-Class Technology Stack
-Frontend
+আমার সুপারিশ হলো V-Class-এর জন্য একটি **Modular, Hybrid, Offline-First, Hardware-Adaptive Architecture** তৈরি করা।
 
-TypeScript + React
+# **১. V-Class-এর জন্য চূড়ান্ত Programming Language**
 
-Desktop
+আমার মতে ৫টি Language যথেষ্ট। তবে সবগুলোকে মূল Application-এর মধ্যে সমানভাবে ব্যবহার করার প্রয়োজন নেই।
 
-Tauri 2
+| Language   | প্রধান দায়িত্ব                                     | অগ্রাধিকার                |
+| ---------- | -------------------------------------------------- | ------------------------- |
+| TypeScript | Frontend, Dashboard, Student View, UI              | অপরিহার্য                 |
+| Rust       | Desktop Core, Backend, Security, Database          | অপরিহার্য                 |
+| C++        | High-performance Audio, Video, AI Native Libraries | নির্দিষ্ট কাজে            |
+| Python     | AI, Machine Learning, Scientific Computing         | নির্দিষ্ট কাজে            |
+| Go         | Remote Server, Cloud, Realtime Infrastructure      | ভবিষ্যৎ ও প্রয়োজন অনুযায়ী |
 
-Core Backend
+## **১.১ TypeScript — Frontend Development**
 
-Rust
+অপরিহার্য
 
-Local Database
+V-Class-এর সব User Interface তৈরির জন্য TypeScript ব্যবহার করবেন।
 
-SQLite
+**যেসব Module TypeScript দিয়ে তৈরি হবে:**
 
-Remote Database
-
-PostgreSQL
-
-Realtime
-
-WebSocket + WebRTC
-
-AI Runtime
-
-ONNX Runtime
-
-Speech Engine
-
-Whisper.cpp / Sherpa-ONNX
-
-Whiteboard
-
-Canvas + SVG + Konva
-
-3D Avatar
-
-Three.js
-
-Math Engine
-
-Rust + SymPy (যেখানে প্রয়োজন)
-
-Installer
-
-Windows x64 Installer
-
-
-
-১. কোন কোন Programming Language ব্যবহার করবেন?
-আমার পরামর্শ, V-Class-এর জন্য ৫–৬টি Programming Language একসঙ্গে ব্যবহার করার প্রয়োজন নেই। প্রতিটি Language-এর আলাদা দায়িত্ব থাকবে।
-
-
-১. TypeScript — Frontend ও Classroom UI
-অত্যন্ত প্রয়োজনীয়
 - Teacher Dashboard
+- Student Dashboard
 - Classroom Interface
-- Whiteboard Controls
-- Student View
+- Virtual Classroom Controls
+- Whiteboard Interface
 - Avatar Controls
 - Lesson Manager
-- Settings
-- Quiz ও Assessment UI
-- Custom Command Editor
-React-এর সঙ্গে TypeScript ব্যবহার করবেন। JavaScript-এর তুলনায় বড় সফটওয়্যারে TypeScript-এর Type Safety ও Maintainability বেশি উপকারী।
+- Course Manager
+- Subject Manager
+- Question Bank
+- Quiz System
+- Assignment System
+- Student Management
+- Voice Command Settings
+- Custom Command Registry
+- AI Model Manager
+- Device Settings
+- Performance Monitor
+- Classroom Sharing Interface
+- Reports and Analytics
 
+**TypeScript-এর সঙ্গে ব্যবহার করবেন:**
 
+- React — UI Framework
+- Vite — Build Tool
+- Zustand — State Management
+- TanStack Query — Server/Data State
+- React Hook Form — Forms
+- Zod — Data Validation
+- Tailwind CSS — Styling
+- shadcn/ui — UI Components
+- Radix UI — Accessible Components
+- Framer Motion — UI Animation
 
+React ও TypeScript দিয়ে Desktop-এর Teacher Interface এবং Browser-based Student Interface তৈরি করতে পারবেন।
 
-২. Rust — Core Backend ও Desktop System
-অত্যন্ত প্রয়োজনীয়
-- Desktop Application Core
-- Local Database Management
-- File Management
-- Hardware Detection
-- Classroom State Management
-- Voice Command Validation
-- Whiteboard Event Processing
-- Local Network Server
-- Security
-- Background Tasks
-Rust ব্যবহার করলে কম মেমোরিতে দ্রুত ও নির্ভরযোগ্য Core System তৈরি করা সম্ভব।
+## **১.২ Rust — Main Backend ও Core Engine**
 
+অপরিহার্য
 
+Rust হবে V-Class-এর প্রধান Core Programming Language।
 
+**Rust দিয়ে তৈরি করবেন:**
 
-৩. C++ — High-Performance AI ও Media Components
-নির্দিষ্ট কাজে প্রয়োজন
-- Speech Recognition Runtime
+1. Desktop Application Core
+2. Local Backend
+3. Classroom Management Engine
+4. Whiteboard State Engine
+5. Voice Command Validation
+6. Database Management
+7. Hardware Detection
+8. Local Network Server
+9. File Management
+10. Authentication
+11. Authorization
+12. Background Task Manager
+13. Offline Synchronization
+14. Event Processing
+15. Security System
+16. Backup and Recovery
+17. Application Update Manager
+18. AI Runtime Integration
+
+**Rust Technology:**
+
+| Technology | ব্যবহার                  |
+| ---------- | ------------------------ |
+| Tauri 2    | Desktop Application      |
+| Tokio      | Asynchronous Runtime     |
+| Axum       | Local/Remote HTTP Server |
+| Serde      | Data Serialization       |
+| SQLx       | Database Access          |
+| rusqlite   | SQLite Integration       |
+| Tower      | Middleware               |
+| Tracing    | Logging                  |
+| Rayon      | CPU Parallel Processing  |
+| Crossbeam  | Concurrency              |
+| Reqwest    | HTTP Client              |
+| Rustls     | TLS                      |
+| Argon2     | Password Hashing         |
+
+সব Technology একসঙ্গে ব্যবহার করার দরকার নেই। প্রয়োজন অনুযায়ী বেছে নিতে হবে। উদাহরণস্বরূপ, SQLite-এর জন্য SQLx অথবা rusqlite—একটি প্রধান Database Access Layer নির্বাচন করুন।
+
+## **১.৩ C++ — High-Performance Native Processing**
+
+নির্দিষ্ট কাজে অপরিহার্য
+
+C++ ব্যবহার করবেন যেখানে Native Performance গুরুত্বপূর্ণ।
+
 - Audio Processing
-- Noise Reduction
-- কিছু AI Inference Engine
-- High-performance Media Processing
-Whisper.cpp বা অন্যান্য C/C++ ভিত্তিক লাইব্রেরি ব্যবহার করলে আলাদা C++ Application লিখতে হবে না। প্রয়োজনীয় Native Library-গুলো V-Class-এর সঙ্গে Bundle করবেন।
+- Noise Cancellation
+- Speech Processing
+- Video Processing
+- AI Model Inference-এর কিছু অংশ
+- Computer Vision
+- High-performance Mathematical Processing
+- Native Graphics Libraries
 
+প্রয়োজনীয় C++ Library-গুলো Rust-এর সঙ্গে FFI বা Native Interface দিয়ে যুক্ত করবেন।
 
+শিক্ষককে আলাদা C++ Compiler বা Runtime ইনস্টল করতে হবে না।
 
+## **১.৪ Python — AI এবং Scientific Computing**
 
-৪. Python — AI Research ও Optional AI Modules
-সীমিতভাবে ব্যবহার করুন
+নির্দিষ্ট কাজে
+
+Python ব্যবহার করবেন:
+
 - AI Model Evaluation
-- Mathematical Symbolic Processing
-- Scientific Simulation
-- Data Processing
+- Machine Learning
 - Model Conversion
-- Training ও Testing Tools
-Python মূল Desktop Application-এর বাধ্যতামূলক Runtime হওয়া উচিত নয়। প্রয়োজনে নির্বাচিত Python AI Module-কে packaged sidecar হিসেবে অন্তর্ভুক্ত করবেন।
+- Mathematical Symbolic Processing
+- Scientific Computing
+- Data Analysis
+- Physics Simulation
+- Chemistry Computation
+- Biology Data Processing
+- AI Research
 
+প্রস্তাবিত Technology:
 
+- PyTorch
+- ONNX
+- NumPy
+- SciPy
+- SymPy
+- Pandas
+- Scikit-learn
+- Transformers
+- FastAPI — প্রয়োজন হলে AI Sidecar-এর জন্য
 
+**গুরুত্বপূর্ণ:** Python-কে শিক্ষক কম্পিউটারে আলাদাভাবে ইনস্টল করতে হবে না। Python প্রয়োজন এমন Module ব্যবহার করলে সেটি Packaged Runtime হিসেবে দিতে হবে। সম্ভব হলে Runtime-কে নির্বাচিত Native/ONNX Engine দিয়ে প্রতিস্থাপন করবেন।
 
-৫. Go — ভবিষ্যৎ Cloud ও Remote Infrastructure
-পরবর্তী পর্যায়ে
-- Remote Classroom Gateway
+## **১.৫ Go — Remote Cloud Infrastructure**
+
+পরবর্তী পর্যায়
+
+Go ব্যবহার করবেন যখন V-Class-এর Remote Classroom ও Cloud Services বড় হবে।
+
+- Realtime Classroom Gateway
 - Signaling Server
-- Large-scale Realtime Services
-- Background Cloud Services
-- Institutional Backend
-প্রাথমিক Desktop Application-এ Go বাধ্যতামূলক নয়। ভবিষ্যতে Remote Classroom-এর চাপ বাড়লে ব্যবহার করতে পারেন।
+- Session Management
+- Distributed Services
+- Background Jobs
+- Cloud API
+- Institution Management
+- Remote Collaboration
 
+প্রাথমিক Local Desktop Application-এ Go বাধ্যতামূলক নয়।
 
+# **২. Database Architecture**
 
-আমার চূড়ান্ত Language নির্বাচন
-Language	ব্যবহার
-TypeScript	UI, Dashboard, Student View
-Rust	Desktop, Core Backend, Database
-C++	Native AI ও Media Libraries
-Python	Optional AI/Scientific Modules
-Go	ভবিষ্যৎ Cloud Services
-গুরুত্বপূর্ণ: পাঁচটি Language থাকলেও পাঁচটি Runtime শিক্ষককে ইনস্টল করতে হবে না। Native Library, AI Runtime এবং প্রয়োজনীয় Sidecar-গুলো Installer-এর মধ্যে প্যাকেজ করতে হবে। যেখানে সম্ভব, একই কাজের জন্য একাধিক Runtime ব্যবহার করবেন না।
-২. কোন কোন Database ব্যবহার করবেন?
-V-Class-এ Database নির্বাচন খুব গুরুত্বপূর্ণ। কারণ শিক্ষক Offline-এ ক্লাস নেবেন, আবার শিক্ষার্থীরা Remote Classroom-এ যুক্ত হবেন।
+V-Class-এর জন্য একটি Database যথেষ্ট নয়, কারণ Local Offline Classroom এবং Remote Internet Classroom-এর প্রয়োজন আলাদা।
 
-আমি দুই স্তরের Database Architecture সুপারিশ করছি।
-Local Desktop Database
+আমি নিচের Database Architecture সুপারিশ করছি।
 
+## **২.১ SQLite — Local Primary Database**
 
-SQLite
-প্রধান Local Database
-শিক্ষক কম্পিউটারে সব প্রয়োজনীয় তথ্য সংরক্ষণ করবে।
+অপরিহার্য
 
+প্রতিটি শিক্ষকের Desktop-এ SQLite থাকবে।
 
-Remote / Cloud Database
+ব্যবহার করবেন:
 
-
-PostgreSQL
-Remote ও Future B2B
-Remote Classroom, User Accounts, Institution এবং Cloud Sync-এর জন্য।
-
-
-
-২.১ SQLite — Local Database
-devtoolsguide.com
-
-
-SQLite হবে প্রতিটি শিক্ষকের কম্পিউটারের Local Database।
-
-এটি ব্যবহার করবেন:
 - Teacher Profile
-- Classroom Information
+- Classroom
 - Course
 - Subject
+- Curriculum
 - Chapter
 - Lesson
 - Whiteboard Objects
 - Board History
-- Voice Command History
+- Voice Commands
 - Custom Commands
-- Student Session Metadata
+- Student Session Information
 - Quiz
 - Assignment
 - Attendance
-- Assessment Results
-- App Settings
+- Assessment
+- Application Settings
+- AI Model Metadata
 - Local Activity Logs
-- Model Metadata
-- Backup Metadata
-কেন SQLite?
-- আলাদা Database Server প্রয়োজন নেই।
-- Offline-এ কাজ করে।
-- কম RAM ব্যবহার করে।
-- Desktop Application-এর জন্য উপযোগী।
-- Backup ও Restore করা সহজ।
-- Windows Installer-এর সঙ্গে Bundle করা যায়।
-প্রস্তাবিত প্রযুক্তি:
+- Sync Metadata
+
+প্রযুক্তি:
+
 - SQLite
-- Rust rusqlite অথবা SQLx-এর SQLite Driver
-- SQLite FTS5 — Lesson ও Document Search
-- WAL Mode — উপযুক্ত Concurrent Read/Write পরিস্থিতিতে
-- Versioned Database Migrations
-একই Database Layer-এর জন্য প্রথমে rusqlite বা SQLx-এর মধ্যে একটি বেছে নেবেন; দুটো অকারণে একসঙ্গে ব্যবহার করবেন না।
-২.২ PostgreSQL — Remote Database
-cloud.google.com
+- WAL Mode
+- Foreign Keys
+- Database Migrations
+- FTS5
+- SQLx অথবা rusqlite
+- Database Backup
+- Integrity Checking
 
+SQLite ব্যবহার করার সুবিধা:
 
-PostgreSQL ব্যবহার করবেন ভবিষ্যতের Online System-এর জন্য।
+- আলাদা Database Server লাগবে না।
+- Internet ছাড়াই কাজ করবে।
+- RAM কম ব্যবহার করবে।
+- Desktop Installer-এর সঙ্গে অন্তর্ভুক্ত করা যাবে।
+- Backup ও Restore সহজ হবে।
 
-যেমন:
-- User Account Management
+**আমার সুপারিশ: SQLite হবে প্রতিটি শিক্ষকের Local Computer-এর Primary Database।**
+
+## **২.২ PostgreSQL — Remote Primary Database**
+
+Remote System-এর জন্য
+
+PostgreSQL থাকবে V-Class-এর Remote Server-এ।
+
+ব্যবহার করবেন:
+
+- User Accounts
+- Teacher Accounts
+- Student Accounts
+- Institution Accounts
 - Remote Classroom Metadata
-- Student Account
-- Institution
-- Teacher Account
-- Subscription
 - Course Sharing
-- Remote Assessment
 - Cloud Synchronization
+- Subscription Management
 - Institutional Reporting
-- Multi-Tenant B2B
-প্রাথমিকভাবে এটি শিক্ষকের Desktop-এ চালানোর প্রয়োজন নেই। এটি Remote Server-এ থাকবে।
-২.৩ Redis / Valkey — প্রয়োজন হলে
+- Remote Assessment
+- Organization Management
+- Access Control
+- Multi-Tenant Data
 
+প্রযুক্তি:
 
-ব্যবহার:
+- PostgreSQL
+- SQLx
+- Database Migrations
+- PostgreSQL Full-Text Search
+- pgvector (প্রয়োজন হলে)
+
+শিক্ষকের Desktop-এ PostgreSQL Server চালানোর প্রয়োজন নেই।
+
+## **২.৩ Redis অথবা Valkey — Cache ও Realtime**
+
+প্রয়োজন অনুযায়ী
+
+ব্যবহার করবেন:
+
 - Temporary Session
 - Realtime Presence
+- Distributed Cache
 - Rate Limiting
-- Short-lived Cache
-- Distributed Coordination
-তবে প্রাথমিক সংস্করণে Redis বা Valkey বাধ্যতামূলক নয়। Remote System-এ বাস্তব প্রয়োজন প্রমাণিত হলে যুক্ত করবেন।
-২.৪ Object Storage — ভবিষ্যৎ Cloud
-PDF, Image, Video, Audio, Lesson Attachment এবং Recording-এর জন্য:
-- S3-compatible object storage
-- Cloud storage provider
-- Future self-hosted object storage
-Local Desktop-এ এগুলো ফাইল হিসেবে সংরক্ষণ করবেন। সব বড় ফাইল SQLite Database-এর মধ্যে ঢোকাবেন না।
-২.৫ Vector Database কি প্রয়োজন?
-AI-কে শিক্ষক প্রদত্ত PDF, Notes, Lesson এবং Documents থেকে তথ্য খুঁজতে দিতে চাইলে Vector Search দরকার হতে পারে।
+- Temporary Classroom State
+- Job Coordination
 
-প্রস্তাব:
-- প্রথমে SQLite FTS5 দিয়ে Keyword Search।
-- পরে প্রয়োজন হলে sqlite-vec বা অন্য উপযুক্ত Local Vector Search।
-- Remote AI Knowledge Base বড় হলে PostgreSQL + pgvector বিবেচনা করবেন।
-প্রথম সংস্করণে আলাদা Milvus, Weaviate বা Qdrant Server চালানোর প্রয়োজন নেই।
-Database-এর চূড়ান্ত তালিকা
-Database	কোথায় ব্যবহার করবেন	অগ্রাধিকার
-SQLite	Teacher's Local Computer	প্রথমে
-PostgreSQL	Remote Cloud	পরবর্তী
-Redis/Valkey	Realtime Cache	প্রয়োজন হলে
-S3 Storage	Cloud Files	পরবর্তী
-SQLite FTS5	Local Search	প্রথমে
-pgvector	Remote AI Search	ভবিষ্যতে
-৩. Desktop Application Technology
-Tauri 2 + Rust + React
-jishuzhan.net
+প্রাথমিক সংস্করণে Redis বাধ্যতামূলক নয়। Remote Infrastructure-এ প্রয়োজন হলে যুক্ত করবেন।
 
+## **২.৪ Vector Database — AI Knowledge Search**
 
-আমি V-Class-এর মূল Desktop Framework হিসেবে Tauri 2 সুপারিশ করছি।
+V-Class-এর AI যদি শিক্ষক দেওয়া PDF, বই, Notes এবং Documents থেকে তথ্য খুঁজে বের করে উত্তর দিতে পারে, তখন Vector Search কাজে আসবে।
 
-এটি দিয়ে Windows Desktop Application তৈরি করতে পারবেন।
-Frontend
-- React
-- TypeScript
-- Vite
-- Tailwind CSS
-- shadcn/ui
-- Zustand
-Backend
-- Rust
-- Tauri 2
-- Tokio
-- Serde
-- SQLx অথবা rusqlite
+আমার সুপারিশ:
+
+- Local: SQLite FTS5 দিয়ে শুরু।
+- Local Semantic Search: প্রয়োজন হলে sqlite-vec বা উপযুক্ত Embedding Index।
+- Remote: PostgreSQL + pgvector।
+
+শুরুতেই আলাদা Vector Database Server চালাবেন না।
+
+## **২.৫ Object Storage**
+
+PDF, Video, Audio, Image, Lesson Attachment এবং Recording-এর জন্য:
+
+- Local filesystem — Desktop
+- S3-compatible Object Storage — Remote
+
+বড় Media File SQLite-এর মধ্যে সরাসরি সংরক্ষণ করবেন না।
+
+## **Database-এর চূড়ান্ত সিদ্ধান্ত**
+
+| Database              | ব্যবহার               | কোথায়         |
+| --------------------- | --------------------- | ------------- |
+| SQLite                | Local Classroom Data  | Teacher PC    |
+| PostgreSQL            | Accounts ও Cloud Data | Remote Server |
+| Redis/Valkey          | Cache ও Presence      | Remote Server |
+| SQLite FTS5           | Local Search          | Teacher PC    |
+| pgvector              | AI Semantic Search    | Remote Server |
+| S3-compatible Storage | Media Files           | Local/Cloud   |
+
+# **৩. Desktop Application Technology**
+
+প্রস্তাবিত: Tauri 2
+
+V-Class-এর Desktop Framework হিসেবে Tauri 2 + Rust + React + TypeScript ব্যবহার করুন।
+
+এতে থাকবে:
+
+- Desktop Window
+- Native File Access
+- Microphone Integration
+- Camera Integration
+- Local Database
+- Hardware Detection
+- Local Network Server
+- Application Notifications
+- Installer
+- Auto Update
+- System Tray
 - Secure IPC
-UI Design
-- Tailwind CSS
-- shadcn/ui
-- Radix UI
-- Lucide Icons
-- Framer Motion অথবা CSS Animations
-Zustand দিয়ে প্রয়োজনীয় UI State Management করবেন। প্রতিটি Component-এর জন্য Global State ব্যবহার করবেন না।
-গুরুত্বপূর্ণ Windows Packaging বিষয়
-Tauri Windows-এ WebView2 ব্যবহার করে। তাই আপনার Built-in শর্ত পূরণ করতে Installer-এ উপযুক্ত WebView2 Runtime Strategy রাখতে হবে:
-1. Supported Windows Environment-এ Runtime Availability যাচাই।
-2. প্রয়োজন হলে Offline Fixed Version Runtime Bundle অথবা উপযুক্ত Installer Bootstrapper।
-3. Internet ছাড়াই প্রথমবার ইনস্টল করার পরিস্থিতি পরীক্ষা।
-4. Application launch-এর সময় কোনো Developer Browser প্রয়োজন না হওয়া।
-5. Runtime Update ও Security Maintenance-এর ব্যবস্থা।
-Windows 11-এ WebView2 সাধারণত পাওয়া যায়, কিন্তু আপনার শর্ত অনুযায়ী শুধু আগে থেকে আছে ধরে নেওয়া যাবে না।
-৪. AI ও Machine Learning Technology
-V-Class-এর সবচেয়ে গুরুত্বপূর্ণ অংশগুলোর একটি হলো AI Engine।
+- Background Tasks
 
-আমি AI-কে কয়েকটি আলাদা Module-এ ভাগ করার পরামর্শ দেব।
-ringg.ai
+### **Frontend Stack**
 
+| Technology     | দায়িত্ব           |
+| -------------- | ----------------- |
+| React          | UI                |
+| TypeScript     | Application Logic |
+| Vite           | Build             |
+| Tailwind CSS   | Styling           |
+| shadcn/ui      | UI Components     |
+| Zustand        | UI State          |
+| TanStack Query | Remote Data       |
+| Zod            | Validation        |
 
-৪.১ AI Runtime
+### **Backend Stack**
+
+| Technology    | দায়িত্ব             |
+| ------------- | ------------------- |
+| Rust          | Main Core           |
+| Tauri 2       | Desktop Integration |
+| Tokio         | Async Tasks         |
+| Axum          | HTTP Services       |
+| SQLx/rusqlite | Database            |
+| Serde         | Serialization       |
+| Tracing       | Logs                |
+
+Tauri Windows-এ WebView2 ব্যবহার করে। আপনার Built-in Requirement পূরণ করতে Windows Installer-এ WebView2 Runtime-এর প্রয়োজনীয় ব্যবস্থা থাকতে হবে। আগে থেকে ইনস্টল আছে ধরে নেওয়া যাবে না।
+
+# **৪. AI, Machine Learning ও Speech Technology**
+
+V-Class-এর AI System-কে কয়েকটি পৃথক Engine-এ ভাগ করুন।
+
+## **৪.১ AI Runtime**
+
 প্রস্তাবিত:
+
 - ONNX Runtime
 - whisper.cpp
 - Sherpa-ONNX
-- OpenVINO — সমর্থিত Intel Hardware-এ
-- DirectML — সমর্থিত Windows GPU-তে
-সব Runtime একসঙ্গে Bundle করবেন না। প্রয়োজন অনুযায়ী নির্বাচিত Runtime রাখবেন।
-৪.২ Speech Recognition — ASR
-শিক্ষকের কথা শুনে লেখা ও Command বুঝবে।
+- OpenVINO
+- DirectML
+- PyTorch — Development/Optional AI Modules
 
-সম্ভাব্য Engine:
-Technology	ব্যবহার
-Whisper.cpp	Offline Speech Recognition
-Sherpa-ONNX	Offline Speech Processing
-IndicConformer	Indic Language Recognition মূল্যায়ন
-Silero VAD	Voice Activity Detection
-WebRTC Audio Processing	Noise/Echo Processing
-বাংলা Speech Recognition-এর ক্ষেত্রে মডেল নির্বাচন করার আগে অবশ্যই পরীক্ষা করবেন:
-- বাংলা উচ্চারণ।
-- বাংলা ও ইংরেজির মিশ্রণ।
-- গণিতের পরিভাষা।
-- শব্দের শেষে বিভক্তি।
-- শিক্ষক ও শিক্ষার্থীর আলাদা Audio।
-- Background Noise।
-- ৮ GB RAM-এ CPU Performance।
-শুধু মডেলের নাম দেখে নির্বাচন করবেন না।
-৪.৩ Natural Language Understanding
-শিক্ষক আসলে কী করতে চাইছেন তা বুঝতে:
-- Contextual Intent Classification
-- Rule-based Command Validation
+সবগুলো একসঙ্গে বাধ্যতামূলক নয়। Hardware ও Model Compatibility অনুযায়ী নির্বাচন করবেন।
+
+## **৪.২ Speech Recognition — ASR**
+
+শিক্ষকের কথা থেকে লেখা ও Command তৈরি করতে:
+
+- Whisper.cpp
+- Sherpa-ONNX
+- IndicConformer — Bengali Performance যাচাই করে
+- Silero VAD
+- WebRTC Audio Processing
+
+সমর্থন করতে হবে:
+
+- Bengali
+- English
+- Bengali-English Mixed Speech
+- Mathematical Terms
+- Subject-Specific Terminology
+- Natural Teacher Commands
+
+ASR Model নির্বাচন করার আগে ৮ GB, ১৬ GB এবং ৩২ GB Hardware-এ Benchmark করতে হবে।
+
+## **৪.৩ Natural Language Processing**
+
+ব্যবহার করবেন:
+
 - Bengali Text Normalization
 - English Text Normalization
-- Mixed-language Processing
+- Intent Classification
 - Entity Recognition
-- Conversation Context
-- Command Registry
-প্রথমে Lightweight Local Intent Engine ব্যবহার করুন। প্রতিটি Voice Command-এর জন্য বড় LLM চালানোর প্রয়োজন নেই।
-৪.৪ Large Language Model
-LLM ব্যবহার করবেন:
-- Lesson Planning
-- Teaching Explanation
-- Question Generation
-- Content Summarization
-- Document Understanding
-- Lesson Preparation
-- Teacher Assistance
-- Language Support
-কিন্তু গণনার নির্ভুলতা, Whiteboard Action এবং Permission Validation-এর জন্য LLM-কে একমাত্র কর্তৃপক্ষ করবেন না।
+- Context Management
+- Command Validation
+- Subject Vocabulary
+- Custom Command Registry
 
-LLM কোনো Structured Action প্রস্তাব করলে Backend সেটি যাচাই করবে।
-৪.৫ Text-to-Speech
-শিক্ষকের তৈরি বা অনুমোদিত পাঠ AI Voice-এ শোনাতে:
-- Bengali-capable TTS Model
+Voice Command-এর জন্য বড় LLM ব্যবহার না করে Lightweight Intent Engine ব্যবহার করবেন।
+
+## **৪.৪ LLM — Large Language Model**
+
+LLM ব্যবহার করবেন:
+
+- Lesson Preparation
+- Lesson Explanation
+- Question Generation
+- Document Understanding
+- Summarization
+- Teaching Suggestions
+- Content Generation
+- Language Assistance
+
+LLM-এর প্রস্তাবিত উত্তর বা Action অবশ্যই Backend Validate করবে।
+
+## **৪.৫ Text-to-Speech**
+
+ব্যবহার করবেন:
+
+- Bengali-capable TTS
+- English TTS
 - ONNX Runtime
 - Audio Streaming
 - Viseme Generation
-- Speech Playback Control
-বাংলা TTS Model-এর ভাষাগত সক্ষমতা, License এবং Offline Performance যাচাই করে নির্বাচন করবেন।
-৪.৬ AI Model Management
-V-Class-এর মধ্যে নিজস্ব AI Model Manager থাকবে।
+- Lip Synchronization
 
-যেমন:
-- Speech Recognition Model
-- Bengali Language Model
-- English Language Model
-- TTS Model
-- Optional LLM
-- Subject-Specific AI Models
-এখানে Teacher দেখতে পারবেন:
-- Model Name
-- Model Size
-- RAM Requirement
-- Supported Language
-- Download Status
-- Installation Status
-- License
-- Compatibility
-৫. Voice, Audio ও Video Technology
-designgurus.substack.com
+বাংলা TTS-এর Model Quality, License এবং Performance যাচাই করে নির্বাচন করতে হবে।
 
+# **৫. Whiteboard Technology**
 
-Technology	কাজ
-WebRTC	Live Audio/Video
-WebSocket	Realtime Board Events
-Opus	Audio Codec
-VP8 / H.264	Video Codec
-VAD	Speech Detection
-Echo Cancellation	Echo Removal
-Noise Suppression	Background Noise Reduction
-Audio Worklets	Browser-side Audio Processing
-Teacher Audio এবং Student Audio সম্পূর্ণ আলাদা Pipeline-এ রাখবেন।
+Whiteboard হবে V-Class-এর অন্যতম প্রধান Module।
 
-শিক্ষার্থীর Microphone থেকে আসা Audio কখনো Teacher Command Engine-এ যাবে না।
-৬. Whiteboard ও Graphics Technology
-itzhengshu.com
+| Technology      | কাজ                         |
+| --------------- | --------------------------- |
+| HTML Canvas     | Fast Drawing                |
+| SVG             | Vector Graphics             |
+| Konva.js        | Interactive Objects         |
+| KaTeX           | Math Formula                |
+| MathLive        | Math Input                  |
+| PDF.js          | PDF Viewing                 |
+| Plotly.js       | Charts                      |
+| Web Workers     | Background Processing       |
+| OffscreenCanvas | Supported Browser Rendering |
 
+Whiteboard-এ থাকবে:
 
-Whiteboard-এর জন্য:
-Technology	কাজ
-HTML Canvas	High Performance Drawing
-SVG	Vector Shapes ও Diagrams
-Konva.js	Interactive Canvas Objects
-KaTeX	Mathematical Formula Rendering
-MathLive	Editable Math Input
-Plotly.js	Graphs ও Charts
-PDF.js	PDF Rendering
-Fabric.js	Alternative Object Editing
-আমার সুপারিশ:
-
-Canvas + SVG + Konva + KaTeX + MathLive
-
-প্রতিটি Technology-এর কাজ নির্দিষ্ট রাখবেন। একই Whiteboard Object-এর জন্য অকারণে একাধিক Rendering Engine রাখবেন না।
-
-Whiteboard-এ অবশ্যই থাকতে হবে:
-- Bengali ও English Writing
-- Equation
-- Fraction
-- Root
-- Power
+- Handwriting
+- Text
+- Bengali/English
+- Mathematics
+- Equations
+- Shapes
 - Geometry
-- Graph
-- Shape
-- Table
-- Diagram
+- Diagrams
+- Graphs
+- Tables
+- Number Lines
+- Image Import
+- PDF Import
 - Undo/Redo
+- Object Editing
 - Object Selection
-- Erase
-- Save/Restore
 - Progressive Animation
-৭. Virtual Avatar ও 3D Technology
+- Save/Restore
+- History and Replay
 
+Whiteboard-এর জন্য Object-based Architecture তৈরি করবেন। প্রতিটি Object-এর Stable ID থাকবে।
 
+# **৬. Virtual Avatar ও Animation Technology**
 
+প্রথমে Lightweight 2D Avatar এবং পরে 3D Avatar তৈরি করবেন।
 
+| Technology        | ব্যবহার               |
+| ----------------- | --------------------- |
+| SVG               | 2D Avatar             |
+| CSS Animation     | Lightweight Animation |
+| Three.js          | 3D Rendering          |
+| React Three Fiber | React Integration     |
+| Blender           | 3D Asset Creation     |
+| GLTF/GLB          | 3D Model Format       |
+| Animation Mixer   | Character Animation   |
+| Morph Targets     | Facial Animation      |
+| Visemes           | Lip Sync              |
+| IK                | Character Movement    |
 
+Avatar Features:
 
+- Standing
+- Walking
+- Moving
+- Turning
+- Pointing
+- Writing
+- Speaking
+- Listening
+- Looking at Board
+- Looking at Students
+- Hand Gestures
+- Facial Expressions
+- Lip Sync
 
-12
+Integrated Graphics-এ স্বয়ংক্রিয়ভাবে Lightweight Rendering Mode চালু করতে হবে।
 
+# **৭. Mathematics ও Science Technology**
 
+V-Class সব বিষয়ের জন্য হলেও Mathematics এবং Science-এর জন্য আলাদা Engine থাকবে।
 
+| Technology | ব্যবহার                |
+| ---------- | ---------------------- |
+| Rust       | Core Calculation       |
+| SymPy      | Symbolic Mathematics   |
+| NumPy      | Numerical Computation  |
+| SciPy      | Scientific Computation |
+| KaTeX      | Formula Rendering      |
+| MathLive   | Math Input             |
+| Plotly     | Graph                  |
+| SVG        | Diagrams               |
+| Three.js   | 3D Visualization       |
 
-Recommended Technology
-- Three.js
-- React Three Fiber
-- Blender
-- GLTF / GLB
-- Animation Mixer
-- Morph Targets
-- Visemes
-- Inverse Kinematics (IK)
-Avatar Features
-- Standing.
-- Walking.
-- Moving Left/Right.
-- Moving Forward/Backward.
-- Turning.
-- Looking at the Board.
-- Looking at Students.
-- Pointing.
-- Writing.
-- Speaking.
-- Listening.
-- Lip Sync.
-- Hand Gestures.
-- Facial Expressions.
-আপনার ৮ GB RAM ও Integrated Graphics-এর জন্য প্রথমে Lightweight 2D Avatar তৈরি করবেন। পরে প্রয়োজনীয় 3D Avatar যুক্ত করবেন। 3D Avatar-এর কারণে Whiteboard বা মূল ক্লাস যেন ধীর না হয়ে যায়।
-৮. Mathematical ও Scientific Technology
-Technology	ব্যবহার
-Rust Math Engine	Deterministic Core Calculations
-SymPy	Symbolic Mathematics
-NumPy	Numerical Computing
-SciPy	Scientific Computing
-KaTeX	Formula Rendering
-MathLive	Equation Input
-Plotly	Graphs
-SVG	Geometry Diagrams
-Three.js	3D Scientific Visualization
-গণিতের জন্য আলাদা Deterministic Engine তৈরি করবেন।
+## **Subject-specific Modules**
+
+**Physics:**
+
+- Motion Simulation
+- Force Diagrams
+- Electricity
+- Waves
+- Optics
+- Mechanics
+
+**Chemistry:**
+
+- Chemical Equations
+- Molecular Structures
+- Periodic Table
+- Reaction Visualization
+
+**Biology:**
+
+- Cell Diagrams
+- Anatomy Models
+- Biological Processes
+- Interactive Labels
+
+**Engineering:**
+
+- Circuit Diagrams
+- CAD-style Drawings
+- Mechanical Components
+- Technical Diagrams
+
+**Computer Science:**
+
+- Code Editor
+- Code Execution Sandbox
+- Algorithm Visualization
+- Data Structure Visualization
+- Flowcharts
+
+এগুলো একসঙ্গে তৈরি না করে Subject Plugin Architecture-এর মাধ্যমে ধাপে ধাপে বাস্তবায়ন করবেন।
+
+# **৮. Networking ও Communication Technology**
+
+V-Class-এ দুই ধরনের Classroom Mode থাকবে।
+
+## **৮.১ Local Network Classroom**
+
+একই Wi-Fi বা LAN-এ শিক্ষক ও শিক্ষার্থী যুক্ত হলে:
+
+- Local HTTP Server
+- WebSocket
+- QR Code
+- Local IP Discovery
+- Student Browser View
+- Board Synchronization
+
+Internet ছাড়াই কাজ করবে, যদি Local Network সচল থাকে।
+
+## **৮.২ Remote Internet Classroom**
+
+শিক্ষক ও শিক্ষার্থী ভিন্ন নেটওয়ার্কে থাকলে:
+
+- WebRTC
+- WebSocket
+- STUN
+- TURN
+- Secure Signaling
+- Media Relay
+- Adaptive Streaming
+- Reconnection
+
+Remote Class-এর জন্য Internet ও প্রয়োজনীয় Network Infrastructure লাগবে।
+
+## **৮.৩ Communication Protocol**
+
+| Protocol      | ব্যবহার                              |
+| ------------- | ------------------------------------ |
+| HTTP/HTTPS    | API                                  |
+| WebSocket/WSS | Classroom Events                     |
+| WebRTC        | Audio/Video                          |
+| RTP/SRTP      | Media Transport                      |
+| STUN          | NAT Discovery                        |
+| TURN          | Media Relay                          |
+| gRPC          | প্রয়োজন হলে Internal/Remote Services |
+
+# **৯. Security Technology**
+
+V-Class-এ Teacher, Student এবং Institution Admin-এর Access আলাদা রাখতে হবে।
+
+| Technology           | দায়িত্ব                |
+| -------------------- | ---------------------- |
+| Argon2id             | Password Hashing       |
+| TLS 1.3              | Secure Communication   |
+| WSS                  | Secure WebSocket       |
+| DTLS-SRTP            | WebRTC Media Security  |
+| RBAC                 | Role Permissions       |
+| ABAC                 | Contextual Permissions |
+| OS Secure Storage    | Secret Management      |
+| SQL Parameterization | Database Protection    |
+| Audit Logging        | Activity Tracking      |
+
+আরও প্রয়োজন:
+
+- Secure Authentication
+- Session Expiry
+- Refresh Token Rotation
+- Secure File Handling
+- Permission Validation
+- Data Encryption
+- Backup Encryption
+- Dependency Scanning
+- Secret Scanning
+- Software Bill of Materials
+- Privacy and Consent Management
+
+# **১০. Hardware Compatibility: 8 GB, 16 GB, 32 GB ও তার বেশি**
+
+এটি আপনার প্রশ্নের সবচেয়ে গুরুত্বপূর্ণ অংশ।
+
+শুধু RAM বেশি হলেই Software দ্রুত চলবে না। CPU Generation, CPU Core, SSD, GPU, GPU Memory, Driver এবং Model Size-ও গুরুত্বপূর্ণ।
+
+সুতরাং V-Class-এ একটি **Automatic Hardware Detection & Adaptive Performance Engine** থাকতে হবে।
+
+## **১০.১ Hardware Profile**
+
+| Hardware                  | Performance Profile |
+| ------------------------- | ------------------- |
+| 8 GB RAM + Core i3        | Low Resource        |
+| 8 GB RAM + Core i5        | Low/Balanced        |
+| 16 GB RAM + Core i3       | Balanced            |
+| 16 GB RAM + Core i5/i7    | Balanced/High       |
+| 32 GB RAM + Core i5/i7/i9 | High Performance    |
+| 64 GB+ RAM + Powerful GPU | Advanced AI         |
+
+এগুলো প্রাথমিক প্রোফাইল। CPU Generation, GPU ও বাস্তব Benchmark অনুযায়ী চূড়ান্ত সিদ্ধান্ত নিতে হবে।
+
+## **১০.২ 8 GB RAM Profile**
+
+Minimum Target Profile
+
+সমর্থন করতে হবে:
+
+- Desktop Application
+- Teacher Dashboard
+- Local Database
+- Digital Whiteboard
+- Basic 2D Avatar
+- Basic Mathematics
+- Basic Diagrams
+- Local Classroom
+- Small Quantized Speech Model
+- Lightweight AI Assistance
+- Student Browser Sharing over LAN
+
+সীমাবদ্ধতা:
+
+- বড় LLM একসঙ্গে চালানো যাবে না।
+- Advanced 3D Rendering সীমিত থাকবে।
+- একাধিক বড় AI Model একসঙ্গে লোড করা যাবে না।
+- CPU-ভিত্তিক Speech Recognition-এর জন্য Lightweight Model নির্বাচন করতে হবে।
+
+## **১০.৩ 16 GB RAM Profile**
+
+Recommended Standard Profile
+
+সমর্থন:
+
+- সব 8 GB Profile Features
+- Better Bengali Speech Recognition
+- Better AI Model Options
+- More Whiteboard Objects
+- More Complex Diagrams
+- Improved Avatar
+- TTS + ASR Scheduling
+- More Concurrent Classroom Tasks
+- Medium AI Model, যদি CPU/GPU উপযুক্ত হয়
+- Advanced Teaching Tools
+
+## **১০.৪ 32 GB RAM Profile**
+
+Advanced Profile
+
+সমর্থন:
+
+- Larger Quantized LLMs
+- Advanced Speech Models
+- More AI Tasks
+- Complex Scientific Visualization
+- Advanced 3D Avatar
+- Multiple Background Tasks
+- Large Lesson Libraries
+- Larger Documents
+- More Complex Mathematical Processing
+
+তবে 32 GB RAM থাকলেই বড় Model দ্রুত চলবে না। CPU ও GPU-র ক্ষমতাও প্রয়োজন।
+
+## **১০.৫ 64 GB বা তার বেশি**
+
+Advanced Profile:
+
+- Larger Local AI Models
+- More Concurrent AI Tasks
+- Advanced 3D Simulation
+- Large Dataset Processing
+- Complex Engineering Visualization
+- More Intensive Scientific Computing
+
+এক্ষেত্রেও GPU VRAM এবং Model Compatibility যাচাই করতে হবে।
+
+# **১১. CPU ও GPU Compatibility**
+
+V-Class শুধু Core i3/i5-এর জন্য নয়, বরং সমর্থিত Windows x64 Laptop ও Desktop-এর জন্য তৈরি করতে হবে।
+
+## **CPU Support**
+
+- Intel Core i3
+- Intel Core i5
+- Intel Core i7
+- Intel Core i9
+- AMD Ryzen 3
+- AMD Ryzen 5
+- AMD Ryzen 7
+- AMD Ryzen 9
+- Supported Intel/AMD Mobile CPUs
+- Supported Desktop CPUs
+
+শুধু CPU নাম দেখে Compatibility নির্ধারণ করবেন না।
+
+প্রয়োজনীয় বিষয়:
+
+- CPU Architecture
+- Instruction Set
+- Core Count
+- Thread Count
+- Clock Performance
+- Thermal Throttling
+- Available RAM
+
+AVX2 বা অন্য কোনো CPU Instruction বাধ্যতামূলক করার আগে Compatibility Check করতে হবে। পুরোনো CPU-তে fallback implementation থাকতে হবে।
+
+## **GPU Support**
+
+- Intel Integrated Graphics
+- Intel Arc
+- AMD Radeon Integrated Graphics
+- AMD Radeon Dedicated GPU
+- NVIDIA GeForce
+- NVIDIA Professional GPUs
+
+GPU Acceleration-এর জন্য:
+
+- Direct3D 11/12
+- DirectML
+- Vulkan
+- OpenGL
+- OpenVINO
+- CUDA — NVIDIA সমর্থিত GPU-তে
+- ONNX Runtime Execution Providers
+
+**GPU না থাকলেও V-Class-এর মূল Classroom, Whiteboard, Local Database এবং Basic AI Features কাজ করতে হবে।**
+
+CUDA বাধ্যতামূলক করবেন না।
+
+# **১২. Automatic Hardware Detection Engine**
+
+V-Class প্রথমবার চালু হলে Hardware Detection করবে।
+
+নির্ণয় করবে:
+
+1. CPU Brand
+2. CPU Model
+3. CPU Generation
+4. CPU Cores
+5. CPU Threads
+6. RAM Total
+7. RAM Available
+8. GPU Model
+9. GPU Memory
+10. Graphics API Support
+11. Storage Capacity
+12. Free Disk Space
+13. Microphone
+14. Speaker
+15. Camera
+16. Operating System
+17. Runtime Compatibility
+18. Network Availability
+
+এরপর স্বয়ংক্রিয়ভাবে Performance Profile নির্বাচন করবে।
+
+### **Performance Profile-এর আচরণ**
+
+| Feature            | 8 GB              | 16 GB                | 32 GB+               |
+| ------------------ | ----------------- | -------------------- | -------------------- |
+| Whiteboard         | Full Basic        | Full                 | Full                 |
+| 2D Avatar          | Full              | Full                 | Full                 |
+| 3D Avatar          | Limited           | Medium               | Advanced             |
+| ASR                | Small Model       | Better Model Options | Larger Model Options |
+| TTS                | Lightweight       | Standard             | Advanced             |
+| Local Math         | Full Supported    | Full Supported       | Full Supported       |
+| Basic Graph        | Full              | Full                 | Full                 |
+| Complex Simulation | Limited           | Medium               | Advanced             |
+| Local Classroom    | Full              | Full                 | Full                 |
+| Remote Classroom   | Network-dependent | Network-dependent    | Network-dependent    |
+| LLM                | Small/Optional    | Medium/Optional      | Larger/Optional      |
+
+এখানে Full মানে ঐ Profile-এর জন্য সমর্থিত কাজ; সব AI Model সব Hardware-এ চলবে—এমন প্রতিশ্রুতি নয়।
+
+# **১৩. RAM Management ও AI Model Management**
+
+V-Class-এর মধ্যে নিজস্ব Resource Manager তৈরি করবেন।
+
+এর দায়িত্ব:
+
+- Available RAM Monitoring
+- Model Loading
+- Model Unloading
+- Model Quantization Selection
+- CPU/GPU Provider Selection
+- Background Task Scheduling
+- Memory Pressure Detection
+- Automatic Performance Adjustment
+- Low Memory Warning
+- Crash Recovery
 
 উদাহরণ:
 
-Teacher Voice → Bengali ASR → Math Expression Parser → Validation → Calculation Engine → Step-by-Step Solution → KaTeX → Whiteboard
+8 GB RAM কম্পিউটারে:
 
-LLM কোনো গণিতের উত্তর প্রস্তাব করলে Deterministic Engine দিয়ে যাচাই করবেন।
-৯. Networking ও Realtime Architecture
-V-Class-এর জন্য দুটি আলাদা Network Mode থাকবে।
-LAN Classroom
-শিক্ষক ও শিক্ষার্থী একই Wi-Fi/LAN-এ থাকলে:
-- Local Classroom Server
-- WebSocket
-- Local HTTP
-- QR Code
-- Local Student Browser View
-ইন্টারনেট ছাড়াই Local Class চালানো যাবে, যদি LAN/Wi-Fi কার্যকর থাকে।
-Remote Classroom
-শিক্ষক ও শিক্ষার্থী আলাদা নেটওয়ার্কে থাকলে:
-- WebRTC
-- WebSocket
-- Secure Signaling Server
-- STUN
-- TURN
-- Media Relay
-- Adaptive Streaming
-Remote Class-এর জন্য Internet প্রয়োজন হবে।
-১০. Security Technology
+- Whiteboard চালু।
+- Teacher UI চালু।
+- Local Database চালু।
+- Speech Model প্রয়োজন হলে লোড।
+- Speech Task শেষ হলে Model Unload বা Memory Release।
+- TTS চালু হলে অপ্রয়োজনীয় Model বন্ধ।
+- Heavy Avatar Rendering বন্ধ।
+
+এভাবে Application ব্যবহারকারীর Hardware অনুযায়ী নিজের Resource Usage নিয়ন্ত্রণ করবে।
+
+# **১৪. Installer ও Built-in Software Architecture**
+
+আপনার শর্ত পূরণ করার জন্য Installer-কে সম্পূর্ণ স্বয়ংসম্পূর্ণ করতে হবে।
+
 প্রস্তাবিত:
-Technology	কাজ
-Argon2id	Password Hashing
-TLS 1.3	Network Encryption
-WSS	Secure WebSocket
-DTLS-SRTP	WebRTC Media Security
-RBAC	Role-Based Access
-ABAC	Context-Based Permission
-SQL Parameterization	SQL Injection Prevention
-OS Secure Storage	Secret Storage
-Audit Logging	Security Events
-Teacher, Student এবং ভবিষ্যতের Institution Admin-এর Permissions আলাদা হবে।
 
-Teacher-এর অনুমতি ছাড়া Student Whiteboard বা Classroom Control পরিবর্তন করতে পারবে না।
-১১. Testing ও Development Technology
-Technology	কাজ
-Vitest	TypeScript Unit Tests
-Playwright	UI/E2E Tests
-Rust Test Framework	Rust Unit Tests
-Cargo	Rust Build/Test
-GitHub Actions	CI/CD
-Dependabot	Dependency Updates
-CodeQL	Security Analysis
-Clippy	Rust Lint
-ESLint	TypeScript Lint
-Prettier	Formatting
-প্রতিটি Milestone-এর জন্য Automated Test থাকতে হবে।
-১২. Installer ও Deployment Technology
-Windows-এর জন্য:
 - Tauri 2
-- WiX Toolset অথবা উপযুক্ত Windows Installer Packaging
-- Windows Code Signing
+- Rust
 - Bundled WebView2 Runtime Strategy
-- Automatic Update System
-- Offline Installer
+- SQLite
+- Native AI Libraries
+- ONNX Runtime
+- Bundled Fonts
+- Application Assets
+- Model Manager
+- Offline Installation Support
+- Windows x64 Installer
+- Code Signing
+- Automatic Update
 - Application Repair
-- Uninstaller
-- Versioned Data Migration
-Final Output:
 
-V-Class-Setup-x64.exe
+Final Installer:
 
-একজন শিক্ষক ইনস্টল করবেন এবং Start Menu বা Desktop থেকে V-Class চালু করবেন।
+`V-Class-Setup-x64.exe`
 
-Installer-এর মধ্যে থাকবে প্রয়োজনীয় Application Runtime, Database Engine, AI Runtime, Font, Asset ও নির্বাচিত AI Model।
+শিক্ষককে আলাদাভাবে ইনস্টল করতে হবে না:
 
-বড় Optional Model-এর জন্য V-Class-এর নিজস্ব Model Manager থাকবে।
-১৩. কোন Technology প্রথমে ব্যবহার করবেন, কোনটি পরে?
-প্রথম সংস্করণ
-বিভাগ	Technology
-Frontend	React + TypeScript
-Desktop	Tauri 2
-Core Backend	Rust
-Database	SQLite
-UI	Tailwind + shadcn/ui
-State	Zustand
-Whiteboard	Canvas + SVG + Konva
-Formula	KaTeX + MathLive
-PDF	PDF.js
-Local Realtime	WebSocket
-Speech	Whisper.cpp / Sherpa-ONNX benchmark
-AI Runtime	নির্বাচিত ONNX Runtime
-Installer	Windows x64 Installer
-দ্বিতীয় পর্যায়
-বিভাগ	Technology
-Remote Database	PostgreSQL
-Media	WebRTC
-Avatar	Three.js
-TTS	Verified Bengali TTS
-Math	SymPy + Rust
-Scientific Tools	NumPy + SciPy
-Remote Signaling	Rust অথবা Go
-ভবিষ্যৎ উন্নয়ন
-বিভাগ	Technology
-Cache	Redis / Valkey
-Vector Search	pgvector / sqlite-vec
-Object Storage	S3-compatible
-Cloud Services	Go / Rust
-Institutional Platform	PostgreSQL
-Advanced AI	Optional Local/Cloud LLM
-3D Simulation	Three.js / WebGPU যেখানে সমর্থিত
-১৪. সম্পূর্ণ V-Class Architecture
-নিচের Diagram-এ প্রস্তাবিত Architecture দেখানো হলো।
-#chatgpt-mermaid-_r_16m_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(13, 13, 13);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-_r_16m_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-_r_16m_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-_r_16m_ .error-icon{fill:rgb(243, 243, 243);}#chatgpt-mermaid-_r_16m_ .error-text{fill:rgb(13, 13, 13);stroke:rgb(13, 13, 13);}#chatgpt-mermaid-_r_16m_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-_r_16m_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-_r_16m_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-_r_16m_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-_r_16m_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-_r_16m_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-_r_16m_ .marker{fill:rgb(143, 143, 143);stroke:rgb(143, 143, 143);}#chatgpt-mermaid-_r_16m_ .marker.cross{stroke:rgb(143, 143, 143);}#chatgpt-mermaid-_r_16m_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-_r_16m_ p{margin:0;}#chatgpt-mermaid-_r_16m_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(13, 13, 13);}#chatgpt-mermaid-_r_16m_ .cluster-label text{fill:rgb(13, 13, 13);}#chatgpt-mermaid-_r_16m_ .cluster-label span{color:rgb(13, 13, 13);}#chatgpt-mermaid-_r_16m_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-_r_16m_ .label text,#chatgpt-mermaid-_r_16m_ span{fill:rgb(13, 13, 13);color:rgb(13, 13, 13);}#chatgpt-mermaid-_r_16m_ .node rect,#chatgpt-mermaid-_r_16m_ .node circle,#chatgpt-mermaid-_r_16m_ .node ellipse,#chatgpt-mermaid-_r_16m_ .node polygon,#chatgpt-mermaid-_r_16m_ .node path{fill:rgb(222, 234, 251);stroke:rgb(83, 154, 248);stroke-width:1px;}#chatgpt-mermaid-_r_16m_ .rough-node .label text,#chatgpt-mermaid-_r_16m_ .node .label text,#chatgpt-mermaid-_r_16m_ .image-shape .label,#chatgpt-mermaid-_r_16m_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-_r_16m_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-_r_16m_ .rough-node .label,#chatgpt-mermaid-_r_16m_ .node .label,#chatgpt-mermaid-_r_16m_ .image-shape .label,#chatgpt-mermaid-_r_16m_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-_r_16m_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-_r_16m_ .root .anchor path{fill:rgb(143, 143, 143)!important;stroke-width:0;stroke:rgb(143, 143, 143);}#chatgpt-mermaid-_r_16m_ .arrowheadPath{fill:rgb(143, 143, 143);}#chatgpt-mermaid-_r_16m_ .edgePath .path{stroke:rgb(143, 143, 143);stroke-width:1px;}#chatgpt-mermaid-_r_16m_ .flowchart-link{stroke:rgb(143, 143, 143);fill:none;}#chatgpt-mermaid-_r_16m_ .edgeLabel{background-color:rgb(252, 252, 252);text-align:center;}#chatgpt-mermaid-_r_16m_ .edgeLabel p{background-color:rgb(252, 252, 252);}#chatgpt-mermaid-_r_16m_ .edgeLabel rect{opacity:0.5;background-color:rgb(252, 252, 252);fill:rgb(252, 252, 252);}#chatgpt-mermaid-_r_16m_ .labelBkg{background-color:rgba(252, 252, 252, 0.5);}#chatgpt-mermaid-_r_16m_ .cluster rect{fill:rgb(243, 243, 243);stroke:rgba(0, 0, 0, 0.1);stroke-width:1px;}#chatgpt-mermaid-_r_16m_ .cluster text{fill:rgb(13, 13, 13);}#chatgpt-mermaid-_r_16m_ .cluster span{color:rgb(13, 13, 13);}#chatgpt-mermaid-_r_16m_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:12px;background:rgb(243, 243, 243);border:1px solid rgba(0, 0, 0, 0.1);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-_r_16m_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(13, 13, 13);}#chatgpt-mermaid-_r_16m_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-_r_16m_ .icon-shape,#chatgpt-mermaid-_r_16m_ .image-shape{background-color:rgb(252, 252, 252);text-align:center;}#chatgpt-mermaid-_r_16m_ .icon-shape p,#chatgpt-mermaid-_r_16m_ .image-shape p{background-color:rgb(252, 252, 252);padding:2px;}#chatgpt-mermaid-_r_16m_ .icon-shape .label rect,#chatgpt-mermaid-_r_16m_ .image-shape .label rect{opacity:0.5;background-color:rgb(252, 252, 252);fill:rgb(252, 252, 252);}#chatgpt-mermaid-_r_16m_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-_r_16m_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-_r_16m_ .node .neo-node{stroke:rgb(83, 154, 248);}#chatgpt-mermaid-_r_16m_ [data-look="neo"].node rect,#chatgpt-mermaid-_r_16m_ [data-look="neo"].cluster rect,#chatgpt-mermaid-_r_16m_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-_r_16m_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_16m_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-_r_16m_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-_r_16m_-gradient);stroke-width:1px;}#chatgpt-mermaid-_r_16m_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_16m_ [data-look="neo"].node .neo-line path{stroke:rgb(83, 154, 248);filter:none;}#chatgpt-mermaid-_r_16m_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-_r_16m_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_16m_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-_r_16m_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-_r_16m_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_16m_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-_r_16m_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_16m_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(0, 79, 153);}#chatgpt-mermaid-_r_16m_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(0, 79, 153);}#chatgpt-mermaid-_r_16m_ .node tspan[font-weight="normal"],#chatgpt-mermaid-_r_16m_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-_r_16m_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(245, 250, 255);stroke:rgb(206, 219, 229);stroke-width:1px;}#chatgpt-mermaid-_r_16m_ .node rect,#chatgpt-mermaid-_r_16m_ .node circle,#chatgpt-mermaid-_r_16m_ .node ellipse,#chatgpt-mermaid-_r_16m_ .node polygon,#chatgpt-mermaid-_r_16m_ .node path{fill:rgb(229, 243, 255);stroke:rgba(0, 0, 0, 0.1);stroke-width:1px;}#chatgpt-mermaid-_r_16m_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-_r_16m_ .mermaid-decision .label-container{fill:rgb(245, 250, 255);stroke:rgb(206, 219, 229);stroke-dasharray:2,2;}#chatgpt-mermaid-_r_16m_ .edgePaths .flowchart-link{stroke:rgb(143, 143, 143);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-_r_16m_ .marker{fill:rgb(143, 143, 143);stroke:rgb(143, 143, 143);}#chatgpt-mermaid-_r_16m_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}Teacher on WindowsLaptop/DesktopV-Class Windows InstallerV-Class Desktop ApplicationReact + TypeScript UITauri + Rust CoreSQLite Local DatabaseLocal AI RuntimeBengali/English ASRContext & Command EngineBengali/English TTSDeterministic Math EngineCanvas + SVG + KonvaWhiteboard2D/3D Virtual AvatarWebRTC Audio/VideoWebSocket Classroom EventsStudent Browser ViewOptional Remote ServicesPostgreSQLObject StorageOptional Internet
+- Node.js
+- npm
+- Python
+- Rust
+- C++
+- PostgreSQL
+- SQLite
+- Redis
+- Browser
+- AI Runtime
+- Speech Engine
+- Font
+- Whiteboard Software
 
+Optional বড় AI Model-এর জন্য V-Class-এর নিজস্ব Model Manager থাকবে। Internet না থাকলেও Core Classroom চালানো যাবে।
 
+**একটি বাস্তব সীমাবদ্ধতা:** সব মডেল ও সব Optional Asset একটি ছোট Installer-এর মধ্যে রাখা সম্ভব নাও হতে পারে। তাই Core Installer এবং Optional Model Packs—এই দুই স্তর ব্যবহার করুন। শিক্ষক কোনো মডেল ম্যানুয়ালি কনফিগার করবেন না।
 
+# **১৫. Development, Testing ও CI/CD Technology**
 
+| Technology     | ব্যবহার                                       |
+| -------------- | --------------------------------------------- |
+| Git            | Version Control                               |
+| GitHub         | Repository                                    |
+| GitHub Actions | CI/CD                                         |
+| Vitest         | Frontend Tests                                |
+| Playwright     | UI/E2E Tests                                  |
+| Cargo Test     | Rust Tests                                    |
+| Clippy         | Rust Lint                                     |
+| ESLint         | TypeScript Lint                               |
+| Prettier       | Formatting                                    |
+| CodeQL         | Security Analysis                             |
+| Dependabot     | Dependency Updates                            |
+| Trivy          | Container/Dependency Scanning যেখানে প্রযোজ্য |
+| SBOM Tools     | Software Inventory                            |
 
-১৫. ৮ GB RAM Computer-এর জন্য বিশেষ Configuration
-আপনার প্রথম Test Machine-এর জন্য আমার সুপারিশ:
-- CPU-first architecture।
-- Low Memory Mode default।
-- Lightweight 2D Avatar।
-- Whiteboard-first rendering.
-- Small quantized speech model।
-- ASR ও TTS একসঙ্গে লোড না করা, যদি RAM সীমিত হয়।
-- Background model loading বন্ধ রাখা।
-- Unused model unload করা।
-- Database local রাখা।
-- Cloud AI বাধ্যতামূলক না করা।
-- Student presentation view-কে lightweight রাখা।
-আপনার Intel Core i3-এর Generation ও Exact Model জানা গেলে CPU Performance অনুযায়ী আরও নির্দিষ্ট AI Model নির্বাচন করা যাবে।
-১৬. আমার চূড়ান্ত সুপারিশ
-V-Class-এর জন্য সবচেয়ে ভারসাম্যপূর্ণ Stack হবে:
-1. TypeScript — Frontend
-2. React — User Interface
-3. Tauri 2 — Desktop Framework
-4. Rust — Main Backend
-5. SQLite — Local Database
-6. PostgreSQL — Future Remote Database
-7. C++ Native Libraries — Speech ও High-performance Processing
-8. Python — Optional AI ও Scientific Modules
-9. ONNX Runtime — AI Inference
-10. Whisper.cpp / Sherpa-ONNX — Speech Recognition
-11. WebRTC — Remote Audio/Video
-12. WebSocket — Classroom Synchronization
-13. Canvas + SVG + Konva — Whiteboard
-14. KaTeX + MathLive — Mathematics
-15. Three.js — Virtual Avatar
-16. GitHub Actions — Automated Build & Testing
-যে বিষয়টি সবচেয়ে গুরুত্বপূর্ণ: V-Class হবে একটি Desktop Product, যার ভেতরে প্রয়োজনীয় সব Runtime ও Engine থাকবে। পাঁচটি আলাদা Server চালিয়ে শিক্ষককে ক্লাস নিতে হবে না। Desktop-এর Local Core নিজেই প্রয়োজনীয় কাজ পরিচালনা করবে। Remote Server শুধু Remote Classroom ও ভবিষ্যতের Cloud Features-এর জন্য থাকবে।
-১৭. AI Coding Agent-এর জন্য এই Technology Selection নির্দেশনা
-নিচের নির্দেশনাটি আপনার আগের Ultimate Master Coding Prompt-এর Technology Architecture অংশের সঙ্গে যুক্ত করবেন।
-আমার একটি গুরুত্বপূর্ণ পরামর্শ
-আপনার V-Class-এর জন্য সবচেয়ে ভালো সিদ্ধান্ত হবে Rust + TypeScript + React + Tauri + SQLite-কে মূল ভিত্তি করা। C++ ও Python থাকবে নির্দিষ্ট AI/Scientific কাজের জন্য; Go থাকবে ভবিষ্যতের Remote Infrastructure-এর জন্য।
+Automated Testing ছাড়া কোনো Feature Complete ঘোষণা করবেন না।
 
-শুরুতেই PostgreSQL, Redis, MongoDB, MySQL, Qdrant, Kafka, Kubernetes—সব একসঙ্গে বসাবেন না। এতে ৮ GB RAM কম্পিউটারে অপ্রয়োজনীয় জটিলতা ও Resource Consumption বাড়বে।
+# **১৬. সম্পূর্ণ Technology Stack-এর চূড়ান্ত তালিকা**
 
-পরবর্তী গুরুত্বপূর্ণ কাজ: আপনার shahrukh275/V-class Repository-র বর্তমান Technology Stack যাচাই করে এই প্রস্তাবের সঙ্গে তুলনা করা। এতে কোন Technology রাখা, পরিবর্তন করা বা নতুন করে যুক্ত করা উচিত তা বাস্তব কোডের ভিত্তিতে নির্ধারণ করা যাবে।
+এখানে আমার সুপারিশ করা সব Technology এক জায়গায় দেওয়া হলো।
+
+| বিভাগ                    | Technology                       |
+| ------------------------ | -------------------------------- |
+| Main Language            | TypeScript, Rust                 |
+| Native Performance       | C++                              |
+| AI/Scientific Modules    | Python                           |
+| Cloud Services           | Go                               |
+| Frontend                 | React                            |
+| Build Tool               | Vite                             |
+| Desktop                  | Tauri 2                          |
+| UI Styling               | Tailwind CSS                     |
+| UI Components            | shadcn/ui                        |
+| State Management         | Zustand                          |
+| Data Fetching            | TanStack Query                   |
+| Validation               | Zod                              |
+| Local Database           | SQLite                           |
+| Remote Database          | PostgreSQL                       |
+| Cache                    | Redis/Valkey                     |
+| Local Search             | SQLite FTS5                      |
+| Vector Search            | sqlite-vec / pgvector            |
+| Local Storage            | Filesystem                       |
+| Remote Storage           | S3-compatible                    |
+| Backend Runtime          | Rust + Tokio                     |
+| HTTP Server              | Axum                             |
+| API                      | REST                             |
+| Realtime Events          | WebSocket                        |
+| Media                    | WebRTC                           |
+| Audio Codec              | Opus                             |
+| Video Codec              | VP8/H.264                        |
+| Speech Recognition       | Whisper.cpp / Sherpa-ONNX        |
+| Indic Speech             | IndicConformer Evaluation        |
+| Voice Activity Detection | Silero VAD                       |
+| AI Runtime               | ONNX Runtime                     |
+| Intel AI Optimization    | OpenVINO                         |
+| Windows GPU AI           | DirectML                         |
+| NVIDIA AI                | CUDA                             |
+| Mathematical Engine      | Rust + SymPy                     |
+| Scientific Computing     | NumPy + SciPy                    |
+| Formula Rendering        | KaTeX                            |
+| Equation Input           | MathLive                         |
+| Whiteboard               | Canvas + SVG + Konva             |
+| PDF Rendering            | PDF.js                           |
+| Graph                    | Plotly                           |
+| 2D Avatar                | SVG + CSS                        |
+| 3D Avatar                | Three.js                         |
+| 3D Asset                 | Blender + GLB                    |
+| Animation                | Animation Mixer                  |
+| Authentication           | Argon2id + Secure Sessions       |
+| Testing                  | Vitest + Playwright + Cargo Test |
+| CI/CD                    | GitHub Actions                   |
+| Installer                | Windows x64 Installer            |
+| Logging                  | Tracing                          |
+| Monitoring               | OpenTelemetry where useful       |
+
+# **১৭. Hardware অনুযায়ী Architecture**
+
+একই V-Class Application সব Hardware-এ থাকবে। শুধু Runtime Configuration ও Model Selection বদলাবে।
+
+| Layer            | 8 GB           | 16 GB           | 32 GB+          |
+| ---------------- | -------------- | --------------- | --------------- |
+| Desktop Core     | একই            | একই             | একই             |
+| Frontend         | একই            | একই             | একই             |
+| Database         | SQLite         | SQLite          | SQLite          |
+| Whiteboard       | Lightweight    | Standard        | Advanced        |
+| Avatar           | 2D First       | 2D/3D           | Advanced 3D     |
+| Speech Model     | Small          | Medium Options  | Larger Options  |
+| LLM              | Optional Small | Optional Medium | Optional Larger |
+| GPU              | Optional       | Optional        | Optional        |
+| Background Tasks | Strict Limit   | Balanced        | More Concurrent |
+| Rendering        | Lightweight    | Balanced        | Advanced        |
+
+এতে আলাদা ৮ GB, ১৬ GB ও ৩২ GB Software তৈরি করতে হবে না। একটি Installer ও একটি Codebase দিয়েই সব সমর্থিত Hardware-এর জন্য Adaptive Mode তৈরি করবেন।
+
+# **১৮. Minimum System Requirements ও Compatibility Policy**
+
+আপনার লক্ষ্য সব i3/i5+ Desktop ও Laptop সমর্থন করা হলেও সব প্রজন্মের Core i3/i5 সমান নয়। পুরোনো CPU, 32-bit OS, কম Disk Space, অসমর্থিত Instruction Set বা পুরোনো Graphics Driver-এর কারণে সীমাবদ্ধতা হতে পারে।
+
+তাই নিম্নলিখিত Compatibility Policy রাখুন:
+
+| বিষয়            | নীতিমালা                             |
+| --------------- | ------------------------------------ |
+| OS              | Supported Windows 10/11 x64 versions |
+| RAM             | 8 GB minimum target                  |
+| RAM Recommended | 16 GB                                |
+| RAM Advanced    | 32 GB+                               |
+| CPU             | Supported Intel/AMD x64              |
+| GPU             | Integrated GPU-সহ GPU optional       |
+| Storage         | SSD recommended                      |
+| Internet        | Core Local Class-এর জন্য optional    |
+| Microphone      | Voice Features-এর জন্য প্রয়োজন       |
+| Camera          | Optional                             |
+| Dedicated GPU   | প্রয়োজন নেই                          |
+
+Windows 10-এর সাধারণ Microsoft Support ২০২৫ সালের অক্টোবরে শেষ হয়েছে। তাই নতুন Release-এ Windows 11-কে প্রধান Target করুন; Windows 10-এর ক্ষেত্রে নির্দিষ্ট Supported Version, Extended Security Updates এবং প্রয়োজনীয় Runtime Compatibility যাচাই করে সমর্থন নির্ধারণ করুন।
+
+**সব Core i3/i5-এ একই AI Performance নিশ্চিত করা সম্ভব নয়।** কিন্তু সমর্থিত Windows x64 Hardware-এ মূল Desktop Application, Whiteboard, Local Database এবং Basic Classroom চালানোর লক্ষ্য রাখতে হবে। পুরোনো Hardware-এ AI ও Graphics Features সীমিত হতে পারে।
+
+# **১৯. আমার Final Architecture Recommendation**
+
+এই Stack-টি নির্বাচন করুন
+
+**Core Application**
+
+- TypeScript
+- React
+- Tauri 2
+- Rust
+- SQLite
+
+**AI System**
+
+- ONNX Runtime
+- Whisper.cpp / Sherpa-ONNX
+- Bengali-capable Speech Models
+- Optional Local LLM
+- Python only where necessary
+
+**Whiteboard & Graphics**
+
+- Canvas
+- SVG
+- Konva
+- KaTeX
+- MathLive
+- Plotly
+
+**Avatar**
+
+- SVG + CSS for low-end
+- Three.js for advanced 3D
+
+**Realtime Classroom**
+
+- WebSocket
+- WebRTC
+- STUN/TURN
+
+**Cloud**
+
+- Go or Rust
+- PostgreSQL
+- Redis/Valkey if needed
+- S3-compatible Object Storage
+
+**Security**
+
+- Argon2id
+- TLS
+- RBAC
+- Secure Storage
+- Audit Logs
+
+**Deployment**
+
+- One self-contained Windows Installer
+- Built-in runtime
+- Built-in local database
+- Bundled native dependencies
+- Automatic hardware detection
+- Adaptive AI Model Manager
+
+# **২০. AI Coding Agent-কে দেওয়ার জন্য চূড়ান্ত নির্দেশনা**
+
+নিচের অংশটি আপনার V-Class Ultimate Master Prompt-এর সঙ্গে যুক্ত করুন।
+
+```plaintext
+TECHNOLOGY STACK AND UNIVERSAL HARDWARE COMPATIBILITY REQUIREMENTS
+
+Build V-Class using a modular, offline-first, hardware-adaptive
+architecture.
+
+Primary programming languages:
+- TypeScript for frontend and classroom interfaces.
+- Rust for desktop core, backend, security, local services,
+  database integration, and performance-critical logic.
+- C++ for selected native audio, speech, and media components.
+- Python only for AI/scientific modules that genuinely require it.
+- Go for future remote infrastructure where justified.
+
+Primary desktop stack:
+- Tauri 2
+- React
+- TypeScript
+- Vite
+- Rust
+- Tokio
+- Axum
+- Serde
+
+Database architecture:
+- SQLite as the local primary database.
+- PostgreSQL as the remote/cloud primary database.
+- Redis or Valkey only when remote caching and coordination
+  genuinely require it.
+- SQLite FTS5 for local search.
+- pgvector for remote semantic search when required.
+- S3-compatible storage for remote media.
+
+AI and speech:
+- Evaluate ONNX Runtime, Whisper.cpp, Sherpa-ONNX,
+  IndicConformer, OpenVINO and DirectML.
+- Verify Bengali speech recognition accuracy.
+- Provide CPU-only execution.
+- Support optional GPU acceleration.
+- Never require CUDA.
+- Use model quantization and lazy loading.
+- Never load unnecessary AI models simultaneously.
+
+Whiteboard:
+- Canvas
+- SVG
+- Konva
+- KaTeX
+- MathLive
+- PDF.js
+- Plotly
+
+Avatar:
+- Lightweight 2D avatar for low-resource systems.
+- Three.js and GLB/GLTF for optional advanced 3D.
+
+Networking:
+- WebSocket for classroom state and events.
+- WebRTC for realtime audio/video.
+- STUN/TURN for remote connectivity.
+- Local LAN mode must work without internet.
+
+Hardware targets:
+- 8 GB RAM.
+- 16 GB RAM.
+- 32 GB RAM.
+- 64 GB RAM and above.
+- Intel Core i3/i5/i7/i9.
+- AMD Ryzen 3/5/7/9.
+- Intel Integrated Graphics.
+- AMD Integrated/Dedicated Graphics.
+- NVIDIA GPUs.
+
+Implement automatic hardware detection and adaptive
+performance profiles.
+
+The same application and installer must adapt to different
+hardware configurations.
+
+Do not create separate application editions for different
+RAM sizes.
+
+The core classroom, whiteboard, local database, lesson
+management, and basic teaching features must remain usable
+without a dedicated GPU or cloud AI.
+
+Package all required runtimes, libraries, fonts, local
+database components, and selected model assets inside
+the V-Class installation.
+
+Teachers must not separately install Node.js, Python,
+Rust, C++, PostgreSQL, SQLite, Redis, browsers, AI
+runtimes, speech engines, or developer tools.
+
+Use a self-contained Windows installer and verify it on
+clean Windows test environments.
+
+Do not claim support for every Intel Core i3/i5 generation
+without compatibility testing.
+
+Test 8 GB, 16 GB and 32 GB+ hardware profiles separately.
+
+Record actual CPU, RAM, GPU, memory usage, startup time,
+frame rate, speech recognition latency and classroom
+stability.
+
+Never invent benchmark results.
+
+Prioritize reliability, low memory consumption, security,
+offline operation, maintainability and teacher usability.
+```
+
+**আমার শেষ পরামর্শ:** V-Class-এর জন্য সবচেয়ে গুরুত্বপূর্ণ সিদ্ধান্ত হচ্ছে একটি Codebase, একটি Desktop Application এবং একটি Installer রাখা; Hardware অনুযায়ী শুধু AI Model, Graphics Quality ও Background Processing পরিবর্তন করা। এতে ৮ GB RAM-এর সাধারণ Laptop থেকে ৩২ GB বা তার বেশি RAM-এর শক্তিশালী Desktop পর্যন্ত একই সফটওয়্যার ব্যবহার করা যাবে।
