@@ -185,6 +185,18 @@ input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194, 2
   .avatar, .avatar * { animation: none !important; transition: none !important; }
 }
 
+/*
+ * A machine on the low profile keeps the classroom but loses the decoration: blur, drop shadows and
+ * the long movement transitions are what cost frames on integrated graphics. Nothing a lesson
+ * depends on is removed, only the cost.
+ */
+html[data-profile='low'] .stage { box-shadow: none; }
+html[data-profile='low'] .panel { backdrop-filter: none; }
+html[data-profile='low'] .avatar { filter: none; transition: left 140ms linear, top 140ms linear, width 120ms linear, height 120ms linear; }
+html[data-profile='low'] .avatar.pose-walk .leg-left,
+html[data-profile='low'] .avatar.pose-walk .leg-right { animation-duration: 0.9s; }
+html[data-profile='low'] .board-object { transition: none; }
+
 .board-footer {
   display: flex; justify-content: space-between; gap: 12px;
   color: var(--muted); font-size: 12px; padding: 10px 4px 0;

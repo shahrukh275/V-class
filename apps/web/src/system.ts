@@ -70,3 +70,16 @@ export function summarise(report: SystemReport): string {
   if (report.gpu) parts.push(report.gpu);
   return parts.join(' · ');
 }
+
+/**
+ * Publish the profile to the document so the stylesheet can render more cheaply (ADR-028).
+ *
+ * `unknown` is deliberate: when the launcher is not there, nothing is assumed, so a plain browser
+ * keeps the full look and a low-profile laptop never gets the heavy one.
+ */
+export function applyProfile(root: Pick<HTMLElement, 'dataset'>, report: SystemReport | null): string {
+  const name = report?.profile.name ?? 'unknown';
+  root.dataset.profile = name;
+  root.dataset.avatar3d = String(report ? report.profile.avatar3d : true);
+  return name;
+}

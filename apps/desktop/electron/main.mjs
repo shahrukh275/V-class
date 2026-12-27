@@ -11,10 +11,11 @@
  * to be rewritten in Rust before a single lesson could open. ADR-027 records this choice.
  */
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, statfsSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { app, BrowserWindow, clipboard, dialog, Menu, net, shell } from 'electron';
 import { parseServerOutput, studentLinks } from './classroom-lines.mjs';
+import { assessReadiness, blockerText, firstRunText } from './readiness.mjs';
 
 const isDev = !app.isPackaged;
 
@@ -208,6 +209,26 @@ function createWindow() {
   if (startup.url) void windowRef.loadURL(startup.url);
 }
 
+/** Probes for the pre-flight check. Each one may fail; a failed probe reports "not measured". */
+function probeReadiness(dataDir) {
+  let dataWritable = true;
+  try {
+    mkdirSync(dataDir, { recursive: true });
+    const probe = join(dataDir, '.write-probe');
+    writeFileSync(probe, 'ok');
+  } catch {
+    dataWritable = false;
+  }
+  let freeDiskGB = null;
+  try {
+    const stats = statfsSync(dataDir);
+    freeDiskGB = (stats.bavail * stats.bsize) / 1024 ** 3;
+  } catch {
+    freeDiskGB = null;
+  }
+  return assessReadiness({ dataWritable, freeDiskGB });
+}
+
 app.on('second-instance', () => {
   if (windowRef) {
     if (windowRef.isMinimized()) windowRef.restore();
@@ -219,9 +240,29 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.whenReady().then(() => {
+    const dataDir = app.getPath('userData');
+    const readiness = probeReadiness(dataDir);
+    if (!readiness.ok) {
+      // nothing has been started yet, so quitting here leaves the machine exactly as it was
+      dialog.showErrorBox('V-Class cannot start', blockerText(readiness));
+      app.quit();
+      return;
+    }
+
     Menu.setApplicationMenu(buildMenu());
     startClassroomServer();
     createWindow();
+
+    // once: where the work lives, so a backup is possible before it is needed
+    const firstRunFlag = join(dataDir, 'first-run.json');
+    if (!existsSync(firstRunFlag)) {
+      try {
+        writeFileSync(firstRunFlag, JSON.stringify({ at: new Date().toISOString() }));
+        void dialog.showMessageBox({ title: 'Welcome to V-Class', message: 'Where your classes are saved', detail: firstRunText(dataDir) });
+      } catch {
+        /* the welcome note is a courtesy, never a requirement */
+      }
+    }
   });
 
   app.on('window-all-closed', () => app.quit());

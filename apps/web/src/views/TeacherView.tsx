@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Classroom } from '../engine/classroom';
-import { fetchSystemReport } from '../system';
+import { applyProfile, fetchSystemReport } from '../system';
 import { runMath } from '../engine/math';
 import type { ActionResult } from '../engine/types';
 import { listSessions, loadResume, loadSession, saveResume, saveSession, storeKind, type StoreKind } from '../persist';
@@ -104,7 +104,9 @@ export function TeacherView() {
   useEffect(() => {
     let alive = true;
     void fetchSystemReport().then((report) => {
-      if (alive && report) classroom.setObjectLimit(report.profile.boardObjects);
+      if (!alive) return;
+      applyProfile(document.documentElement, report);
+      if (report) classroom.setObjectLimit(report.profile.boardObjects);
     });
     return () => {
       alive = false;

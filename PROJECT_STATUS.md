@@ -389,6 +389,22 @@ is why the Tier-B avatar exists. Camera-based classes over the internet are the 
   `release-windows.yml` now builds on every push to `main` (plus `v*` tags), so no branch or pull
   request is ever needed.
 
+## Milestone 20: the app adapts where the teacher can see it (2026-12-27)
+
+- **Pre-flight check before the window opens** (`apps/desktop/electron/readiness.mjs`): is the lesson
+  folder writable, is there about 1 GB free? Those two can stop a class, so they are blockers and the
+  app refuses to start **before touching anything**, with text that says nothing was changed. A probe
+  that could not run reports "not measured" and never blocks. Missing symbolic maths and speech are
+  reported as optional, with what still works.
+- **First-run note** names the folder where classes live, once, so a backup is possible before it is
+  needed (a `first-run.json` flag, written only on success).
+- **The low profile now changes rendering, not just numbers**: `applyProfile()` publishes
+  `data-profile` on the document, and `styles.css` drops the stage shadow, the avatar's drop shadow,
+  the panel blur and the long 520 ms avatar transitions on `low`. Nothing a lesson depends on is
+  removed, only the cost. With no launcher the document says `unknown` and the full look stays.
+- Tests: **6 readiness** (desktop), **3 profile-to-document** (web, one of which asserts the CSS rules
+  really exist). Web **390 tests/24 files**, desktop **73**.
+
 ## Next task
 
 Milestone 18 — the virtual teacher speaks. Every classroom behaviour exists except the voice: the figure

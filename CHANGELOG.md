@@ -3,6 +3,15 @@
 ## Unreleased
 
 ### Added
+- **Pre-flight check in the desktop shell.** Before the window opens, V-Class verifies that the lesson
+  folder is writable and that about 1 GB is free; a failure stops startup with text stating that
+  nothing was changed. A probe that cannot run is "not measured", never a blocker. Missing maths/speech
+  engines are listed as optional, with what still works without them.
+- **First-run note** naming the folder where classes are saved, shown once, so a backup is possible
+  before it is needed.
+- **Profile-aware rendering.** The hardware profile is published on the document (`data-profile`) and
+  the `low` profile drops the stage shadow, the avatar drop shadow, the panel blur and the long avatar
+  transitions. No launcher means `unknown` and the full look.
 - **Windows installer pipeline.** Electron 33 shell (`apps/desktop/electron`) that runs the existing
   classroom server on Electron's bundled Node and loads it in a sandboxed window; `electron-builder` NSIS
   target; `release-windows.yml` builds and uploads `V-Class-Setup-<version>-x64.exe`.

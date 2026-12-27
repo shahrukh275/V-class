@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { describe, expect, it, test } from 'vitest';
+import { applyProfile, type SystemReport } from '../src/system';
 import { parseTwoVar, solvePair } from '../src/engine/math/system';
 import { Frac } from '../src/engine/math/fraction';
 
@@ -41,5 +43,39 @@ describe('solving a pair', () => {
   it('says so when the lines are parallel and when they are the same line', () => {
     expect(solvePair('x + y = 2', '2x + 2y = 4').resultLatex).toContain('infinitely many');
     expect(solvePair('x + y = 2', 'x + y = 5').resultLatex).toContain('no solution');
+  });
+});
+
+describe('the profile reaches the document (ADR-028)', () => {
+  const report = (name: 'low' | 'high', avatar3d: boolean): SystemReport =>
+    ({
+      os: { platform: 'win32', release: '10.0', arch: 'x64' },
+      cpu: { model: 'Intel Core i3', cores: 4 },
+      ramGB: 8,
+      gpu: 'Intel UHD',
+      node: '24',
+      verdicts: {} as SystemReport['verdicts'],
+      profile: { name, bn: name, boardObjects: 200, backgroundTasks: 1, avatar3d, speech: '', llm: '', reasons: [] },
+      notes: [],
+    }) as SystemReport;
+
+  test('a low-profile machine is marked on the document so the stylesheet can drop the decoration', () => {
+    const root = { dataset: {} as Record<string, string> };
+    expect(applyProfile(root, report('low', false))).toBe('low');
+    expect(root.dataset.profile).toBe('low');
+    expect(root.dataset.avatar3d).toBe('false');
+  });
+
+  test('without a launcher nothing is assumed', () => {
+    const root = { dataset: {} as Record<string, string> };
+    expect(applyProfile(root, null)).toBe('unknown');
+    expect(root.dataset.profile).toBe('unknown');
+    expect(root.dataset.avatar3d).toBe('true');
+  });
+
+  test('the stylesheet really carries the low-profile rules', () => {
+    const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+    expect(css).toContain("html[data-profile='low'] .avatar { filter: none;");
+    expect(css).toContain("html[data-profile='low'] .stage { box-shadow: none; }");
   });
 });
