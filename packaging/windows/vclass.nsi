@@ -17,7 +17,7 @@ Unicode true
 !define APP_REG "Software\Microsoft\Windows\CurrentVersion\Uninstall\V-Class"
 
 !ifndef SOURCE
-  !define SOURCE "../../dist/V-Class"
+  !define SOURCE "../../dist/V-Class/*.*"
 !endif
 !ifndef OUTFILE
   !define OUTFILE "../../dist/V-Class-Setup-x64.exe"
@@ -60,7 +60,7 @@ FunctionEnd
 Section "V-Class" SecMain
   SetShellVarContext current
   SetOutPath "$INSTDIR"
-  File /r "${SOURCE}/*.*"
+  File /r "${SOURCE}"
 
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "Software\V-Class" "InstallDir" "$INSTDIR"

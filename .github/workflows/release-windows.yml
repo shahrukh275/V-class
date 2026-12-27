@@ -75,7 +75,7 @@ jobs:
           choco install nsis -y --no-progress
           MAKENSIS="$(command -v makensis || true)"
           if [ -z "$MAKENSIS" ]; then MAKENSIS="/c/Program Files (x86)/NSIS/makensis.exe"; fi
-          SOURCE="$(cygpath -w "$PWD/dist/V-Class")"
+          SOURCE="$(cygpath -w "$PWD/dist/V-Class")\\*.*"
           OUTFILE="$(cygpath -w "$PWD/dist/V-Class-Setup-x64.exe")"
           MSYS_NO_PATHCONV=1 "$MAKENSIS" "/DSOURCE=$SOURCE" "/DOUTFILE=$OUTFILE" packaging/windows/vclass.nsi
           ls -la dist/V-Class-Setup-x64.exe
