@@ -6,6 +6,10 @@ on:
   workflow_dispatch:
   push:
     tags: ['v*']
+    # a pre-release branch builds the same installer without publishing a release; this exists
+    # because workflow_dispatch is unusable in the development sandbox: its git gateway reports
+    # translated commit ids, so actions/checkout is handed a ref GitHub cannot fetch
+    branches: ['ci/**']
 
 permissions:
   contents: write
