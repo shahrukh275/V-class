@@ -54,6 +54,7 @@ export const FREE_RUST = {
   tower: 'MIT',
   'http-body-util': 'MIT',
   'vclass-core': 'MIT',
+  cc: 'MIT OR Apache-2.0',
 };
 
 /** Hosts that mean a metered service. Keep this list about services, not licences. */
@@ -155,7 +156,7 @@ export function checkRepo(root) {
     }
   }
 
-  for (const dir of ['apps/web/src', 'apps/desktop', 'services/ai', 'crates/vclass-core/src', 'crates/vclass-server/src', 'scripts']) {
+  for (const dir of ['apps/web/src', 'apps/desktop', 'services/ai', 'crates/vclass-core/src', 'crates/vclass-server/src', 'crates/vclass-server/cpp', 'scripts']) {
     for (const file of walk(join(root, dir))) {
       if (file.endsWith('check-free.mjs')) continue;
       problems.push(...scanText(readFileSync(file, 'utf8'), file.slice(root.length + 1)));

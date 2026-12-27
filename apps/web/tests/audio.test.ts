@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AUDIO_RATE, decodeFrame, downsample, encodeFrame, floatToPcm16, pcm16ToFloat, rms } from '../src/engine/audio';
+import { AUDIO_RATE, decodeAdpcm, decodeAdpcmFrame, decodeFrame, downsample, encodeFrame, floatToPcm16, pcm16ToFloat, rms } from '../src/engine/audio';
 
 describe('classroom audio frames', () => {
   it('downsamples 48 kHz to the relay rate', () => {
@@ -39,6 +39,19 @@ describe('classroom audio frames', () => {
     expect(decodeFrame('not base64!')).toBeNull();
     expect(decodeFrame('AA==')).toBeNull(); // one byte is not a PCM16 sample
     expect(decodeFrame('')).toBeNull();
+  });
+
+  it('decodes the C++ ADPCM frame header and refuses malformed frames', () => {
+    const frame = new Uint8Array([0xe8, 0x03, 0, 0, 2, 0, 0]);
+    const samples = decodeAdpcm(frame);
+    expect(samples).not.toBeNull();
+    expect(samples!.length).toBe(2);
+    expect(samples![0]).toBeCloseTo(1000 / 0x8000, 6);
+    expect(samples![1]).toBeCloseTo(1000 / 0x8000, 6);
+    expect(decodeAdpcmFrame('6AMAAAIAAA==')).toEqual(samples);
+    expect(decodeAdpcm(new Uint8Array())).toBeNull();
+    expect(decodeAdpcm(new Uint8Array([0, 0, 0, 0, 2, 0]))).toBeNull(); // sample count 2, no nibble
+    expect(decodeAdpcm(new Uint8Array([0, 0, 99, 0, 1, 0, 0]))).toBeNull(); // bad step index
   });
 
   it('measures RMS: silence is zero and a constant keeps its level', () => {

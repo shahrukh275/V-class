@@ -12,12 +12,13 @@ use axum::extract::{ConnectInfo, Path, Query, State};
 use axum::http::{HeaderMap, Method, StatusCode};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::Response;
+use base64::Engine;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tokio::sync::mpsc;
 use tokio_stream::wrappers::UnboundedReceiverStream;
 
-use crate::{json_response, Ctx};
+use crate::{audio_codec, json_response, Ctx};
 
 const PUBLISHER_TTL: Duration = Duration::from_secs(10);
 const MAX_BODY: usize = 2_000_000;
@@ -29,7 +30,18 @@ const MAX_RTC_MESSAGES: usize = 200;
 const DEFAULT_MAX_ROOMS: usize = 4096;
 const DEFAULT_MAX_VIEWERS: usize = 1000;
 
-type Viewer = mpsc::UnboundedSender<Result<Event, Infallible>>;
+type ViewerSender = mpsc::UnboundedSender<Result<Event, Infallible>>;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AudioCodec {
+    Pcm,
+    Adpcm,
+}
+
+pub struct Viewer {
+    tx: ViewerSender,
+    audio: AudioCodec,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RtcMessage {
@@ -120,7 +132,18 @@ impl Relay {
     }
 
     fn broadcast(room: &mut Room, event: Event) {
-        room.viewers.retain(|viewer| viewer.send(Ok(event.clone())).is_ok());
+        room.viewers
+            .retain(|viewer| viewer.tx.send(Ok(event.clone())).is_ok());
+    }
+
+    fn broadcast_audio(room: &mut Room, pcm: Event, adpcm: Option<Event>) {
+        room.viewers.retain(|viewer| {
+            let event = match (viewer.audio, &adpcm) {
+                (AudioCodec::Adpcm, Some(event)) => event.clone(),
+                _ => pcm.clone(),
+            };
+            viewer.tx.send(Ok(event)).is_ok()
+        });
     }
 
     pub fn close_room(&mut self, id: &str) -> usize {
@@ -132,7 +155,7 @@ impl Relay {
             .event("closed")
             .data(json!({"error": "the teacher stopped sharing this class"}).to_string());
         for viewer in room.viewers.drain(..) {
-            let _ = viewer.send(Ok(frame.clone()));
+            let _ = viewer.tx.send(Ok(frame.clone()));
         }
         room.rtc.clear();
         closed
@@ -188,7 +211,7 @@ pub async fn relay_handler(
         }
         "audio" => audio_post(&ctx, &room_id, &method, &headers, &body),
         "rtc" => rtc(&ctx, &room_id, &method, &headers, &body, &query),
-        "stream" => stream(&ctx, &room_id, addr, &headers),
+        "stream" => stream(&ctx, &room_id, addr, &headers, &query),
         _ => error(StatusCode::NOT_FOUND, "unknown relay endpoint"),
     }
 }
@@ -288,6 +311,17 @@ fn audio_post(
     {
         return error(StatusCode::BAD_REQUEST, "the audio frame must be base64 PCM");
     }
+    let bytes = match base64::engine::general_purpose::STANDARD.decode(frame.as_bytes()) {
+        Ok(bytes) => bytes,
+        Err(_) => return error(StatusCode::BAD_REQUEST, "the audio frame must be base64 PCM"),
+    };
+    if bytes.is_empty() || bytes.len() % 2 != 0 {
+        return error(StatusCode::BAD_REQUEST, "the audio frame must be whole PCM16 samples");
+    }
+    let pcm: Vec<i16> = bytes
+        .chunks_exact(2)
+        .map(|pair| i16::from_le_bytes([pair[0], pair[1]]))
+        .collect();
     let mut relay = ctx.0.relay.lock().unwrap();
     let room = relay.room(room_id);
     let now = Instant::now();
@@ -303,12 +337,31 @@ fn audio_post(
     if room.audio_count > MAX_AUDIO_PER_SECOND {
         return error(StatusCode::TOO_MANY_REQUESTS, "too many audio frames; slow down");
     }
+    // Only pay the C++ encode when at least one student asked for the compact frame. Old clients
+    // (no `?codec=adpcm`) keep receiving the original PCM event.
+    let wants_adpcm = room.viewers.iter().any(|viewer| viewer.audio == AudioCodec::Adpcm);
+    let adpcm = if wants_adpcm {
+        audio_codec::encode(&pcm).map(|encoded| {
+            Event::default()
+                .event("audio")
+                .data(
+                    json!({
+                        "seq": room.audio_seq + 1,
+                        "codec": "adpcm",
+                        "frame": base64::engine::general_purpose::STANDARD.encode(encoded),
+                    })
+                    .to_string(),
+                )
+        })
+    } else {
+        None
+    };
     room.audio_seq += 1;
     let seq = room.audio_seq;
-    let event = Event::default()
+    let pcm_event = Event::default()
         .event("audio")
-        .data(json!({"seq": seq, "frame": frame}).to_string());
-    Relay::broadcast(room, event);
+        .data(json!({"seq": seq, "codec": "pcm", "frame": frame}).to_string());
+    Relay::broadcast_audio(room, pcm_event, adpcm);
     let viewers = room.viewers.len();
     json_response(
         StatusCode::OK,
@@ -487,7 +540,13 @@ fn rtc(
     )
 }
 
-fn stream(ctx: &Ctx, room_id: &str, addr: SocketAddr, headers: &HeaderMap) -> Response {
+fn stream(
+    ctx: &Ctx,
+    room_id: &str,
+    addr: SocketAddr,
+    headers: &HeaderMap,
+    query: &HashMap<String, String>,
+) -> Response {
     let verdict = ctx
         .0
         .shares
@@ -497,6 +556,10 @@ fn stream(ctx: &Ctx, room_id: &str, addr: SocketAddr, headers: &HeaderMap) -> Re
     if let Err((status, message)) = verdict {
         return error(status, &message);
     }
+    let audio = match query.get("codec").map(String::as_str) {
+        Some("adpcm") => AudioCodec::Adpcm,
+        _ => AudioCodec::Pcm,
+    };
     let (tx, rx) = mpsc::unbounded_channel();
     let mut relay = ctx.0.relay.lock().unwrap();
     let max_viewers = relay.max_viewers;
@@ -509,7 +572,7 @@ fn stream(ctx: &Ctx, room_id: &str, addr: SocketAddr, headers: &HeaderMap) -> Re
             .event("state")
             .data(json!({"seq": room.seq, "state": state}).to_string())));
     }
-    room.viewers.push(tx.clone());
+    room.viewers.push(Viewer { tx: tx.clone(), audio });
     drop(relay);
 
     // a revoked or expired ticket must end an open stream, not just the next request

@@ -30,12 +30,14 @@ services/ai             Python + SymPy: optional maths service, loopback only
 
 TypeScript is the browser UI and client engine because only the browser can run React/DOM/Web Audio/WebRTC.
 Rust is the local server, classroom file and security boundary because it must be memory-safe. Go is the
-internet gateway and distributed edge. Python is the optional SymPy sidecar. C++ is browser-native
-WebRTC/Opus/MediaRecorder today; a self-hosted SFU/TURN/ONNX kernel is the missing native-media tier.
+internet gateway and distributed edge. Python is the optional SymPy sidecar. C++ owns the relay's native
+IMA ADPCM sample loop and is browser-native WebRTC/Opus/MediaRecorder; a self-hosted SFU/TURN/ONNX kernel
+is the missing native-media tier.
 
-**No blind swap.** The measured C++→WASM audio trial was slower than TypeScript, so no C++ hot path was
-shipped. The audit and entry criteria are in `docs/03-architecture/language-boundaries.md` (ADR-049); the
-current component/scale matrix is `docs/03-architecture/language-and-stack-matrix.md`.
+**No blind swap.** The measured C++→WASM audio trial was slower than TypeScript, so no WASM hot path was
+shipped; the native C++ relay codec is a new kernel behind Rust validation (ADR-054). The audit and entry
+criteria are in `docs/03-architecture/language-boundaries.md` (ADR-049); the current component/scale matrix
+is `docs/03-architecture/language-and-stack-matrix.md`.
 
 ## Scale
 

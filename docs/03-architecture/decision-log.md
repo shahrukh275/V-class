@@ -1170,3 +1170,42 @@ boundary in C++ (loses memory safety); rewriting the Go edge in Rust/C++ (no mea
 routing); moving SymPy to Rust/C++ (loses exact symbolic coverage); deleting the working TypeScript/Rust/
 Python files to satisfy a language count (two sources of truth, broken tests); claiming the current mesh
 supports 100+ cameras or 1M students (unverified).
+
+## ADR-054 — C++ native ADPCM audio relay, with PCM fallback
+
+**Context.** The teacher's audio left the Rust server as base64 PCM16: about 256 kbit/s for every
+student. A 100-student class therefore cost ~25 Mbit/s of downstream and a lot of JSON/CPU, before the
+camera mesh was considered. `Languages.md` §1.3 gives C++ the native audio hot path; the browser's WebRTC/
+Opus stack is already native, but the relay's PCM encoding was TypeScript-free yet still uncompressed.
+
+**Decision.**
+
+1. **C++ owns one small audio kernel.** `crates/vclass-server/cpp/audio_codec.cpp` implements IMA ADPCM
+   (4-bit) with no allocation, no external library and no exceptions. `build.rs` compiles it with `cc`
+   into the Rust server. The frame is self-describing: predictor, step index, sample count and packed
+   nibbles, so a joining student can decode immediately without a shared encoder state.
+2. **Rust owns validation and routing.** `src/audio_codec.rs` is the only FFI boundary; `relay.rs`
+   validates base64/PCM16, limits the frame, decides whether any viewer asked for ADPCM, and only then
+   calls C++. A failed encode falls back to PCM for everyone.
+3. **TypeScript owns playback.** `decodeAdpcm` mirrors the decoder, rejects malformed headers, and feeds
+   the same audio clock/lip-sync path as PCM. The student view asks for `?codec=adpcm`; a client without
+   that query keeps receiving PCM, so old links and tests do not break.
+4. **No fake compression claim.** ADPCM is ~4× smaller (486 bytes for 960 samples instead of 1920) and
+   correlation on a 440 Hz speech-band test is >0.99; encode+decode measured ~7.1 µs per 960-sample frame on
+this machine. It is not Opus, not an SFU, and not a fix for 100+
+   camera streams. Opus/SFU/TURN remain the next media tier; this milestone removes the avoidable PCM
+   bandwidth from the existing relay.
+5. **Licence and build gate.** The kernel is MIT, `cc` is added to the reviewed free list, and the C++
+   directory is scanned by `scripts/check-free.mjs`. CI's existing `cc` toolchain builds it on Ubuntu and
+   Windows; a machine without a C++ compiler now fails the Rust build explicitly instead of silently
+   shipping without the codec.
+
+**Consequences.** A student on the updated page downloads roughly a quarter of the teacher audio. The
+server encodes once per published frame, not once per viewer. PCM remains the compatibility path and the
+fallback. The C++ surface is deliberately tiny (two functions), so a memory bug cannot reach the socket,
+share ticket or store.
+
+**Rejected.** Sending Opus without a browser decoder (breaks Firefox/Safari and old links); a custom
+C++→WASM encoder (measured slower than TypeScript in the earlier audio trial); a stateful codec shared
+across viewers (a late joiner would decode noise); deleting the PCM path (old links, fallback and tests
+still need it); claiming ADPCM replaces the SFU/TURN work for 100+ cameras (it does not).

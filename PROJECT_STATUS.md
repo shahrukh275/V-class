@@ -1,6 +1,6 @@
 # V-Class — Project Status
 
-Updated: 2026-12-27 (milestone 42)
+Updated: 2026-12-27 (milestone 43)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 Current code notes after the milestone log: browser speech recognition feeds finalized transcripts to the
@@ -8,8 +8,22 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 496 web tests in 36 files, 19 Go gateway tests and 38 Rust
+Latest local verification after these changes: 497 web tests in 36 files, 19 Go gateway tests and 41 Rust
 tests pass; Python tests need SymPy and run in CI.
+
+## Milestone 43 — C++ native ADPCM relay (2026-12-27)
+
+Teacher audio used to cross the SSE relay as base64 PCM16: about 256 kbit/s per student. The new C++
+kernel (`crates/vclass-server/cpp/audio_codec.cpp`) encodes each published frame to IMA ADPCM (~4× smaller)
+with no allocation and no external library; encode+decode measured ~7.1 µs per 960-sample frame here.
+Rust validates the frame, decides whether any viewer asked for the compact form, and falls back to PCM on
+any error; the TypeScript decoder mirrors the format and
+old links without `?codec=adpcm` keep receiving PCM.
+
+This is a real language-boundary change, not a label: the audio sample loop is C++, the socket/security/
+lifecycle stays Rust, the internet edge stays Go, the maths sidecar stays Python and the UI stays
+TypeScript. It does **not** replace the SFU/TURN tier needed for 100+ camera streams; it removes the
+avoidable PCM bandwidth from the existing relay. ADR-054 records the decision and rejected alternatives.
 
 ## Milestone 42 — language/scale review, no blind swap (2026-12-27)
 
@@ -17,8 +31,9 @@ The owner asked for the fastest possible stack and for 100+ students per class, 
 1,000,000 students, with separate rooms and boards. The audit against `Languages.md` found the shipped
 allocation already correct: TypeScript for the browser UI/client, Rust for the local server/store/security
 boundary, Go for the internet gateway/shard routing, Python for the optional SymPy sidecar. C++ already
-runs inside the browser (WebRTC/Opus/MediaRecorder); no custom C++ hot path ships because the measured
-C++→WASM audio trial was slower than TypeScript.
+runs inside the browser (WebRTC/Opus/MediaRecorder); at that point no custom C++ hot path shipped because
+the measured C++→WASM audio trial was slower than TypeScript (milestone 43 later added a native C++ relay
+codec, not a WASM rewrite).
 
 **Decision:** no blind swap and no old-language deletion. The missing pieces for the scale target are
 architectural: an SFU/TURN tier (LiveKit/mediasoup), persistent quiz/feed/session stores, many gateway
@@ -54,7 +69,7 @@ owns a room notice board and a private student inbox (`services/gateway/feed.go`
 **Verified here.** `go vet ./...`, `go test ./...` and `go build ./...` pass with 19 gateway tests; the
 live smoke run posted a teacher message, read it from the public feed, posted a student link, saw it only
 in the token-protected inbox, uploaded a PDF (public) and a PNG (private), downloaded both with the right
-headers, and got `401` for the private file without the token. 496 web tests in 36 files pass; `tsc
+headers, and got `401` for the private file without the token. 497 web tests in 36 files pass; `tsc
 --noEmit` and `npm run build` pass. Not verified: a real two-device exam-camera session, a full
 class-recording capture including students (there is no SFU), virus scanning/image re-encode, or
 100,000-teacher/1,000,000-student load. The feed is in memory and clears on restart.

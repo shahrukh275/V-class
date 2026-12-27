@@ -9,6 +9,26 @@ What was actually run, on what, and what it showed. Anything not in this file is
 Date: 2026-12-27. Environment: Chromium via the Agent Canvas browser, app served by `vite` on
 `localhost:12000` from `/workspace/project/V-class/apps/web`.
 
+## Milestone 43 — C++ ADPCM relay codec (2026-12-27)
+
+The teacher audio relay gained a C++ IMA ADPCM encoder behind a Rust FFI. These checks exercise the
+codec itself and the TypeScript decoder; a two-window listening test was **not** run.
+
+| Check | What was run | Result |
+|---|---|---|
+| C++ round trip | `cargo test -p vclass-server audio_codec` with a 440 Hz/960-sample frame | 486 bytes for 1920 PCM bytes; correlation >0.99; 3 tests green |
+| Malformed frame | empty, short and bad-index frames through the Rust wrapper | refused, no panic |
+| Declared count | encode 320 samples, read the header | `Some(320)` |
+| TypeScript decoder | `npx vitest run tests/audio.test.ts` with a hand-built header | 2 samples at the expected predictor; malformed frames null |
+| Live SSE, ADPCM viewer | share → cookie → `GET .../stream?codec=adpcm`, then `POST .../audio` with a 960-sample PCM frame | `event: audio` arrived with `"codec":"adpcm"`; 1 viewer; `seq` matched |
+| Live SSE, old PCM viewer | second stream without the query, same audio POST | `"codec":"pcm"` with the original base64 PCM; the two viewers did not share a codec |
+| Full gates | `npx tsc --noEmit`, `npm test`, `cargo test`, `go test ./...`, `node scripts/check-free.mjs .` | 497 web in 36 files, 41 Rust, 19 Go; all green |
+
+Not verified: a real two-window browser listening test with `?codec=adpcm`, perceived quality on a
+low-end phone, and whether the 4× reduction is enough for a 100-student class (it is not the SFU/TURN
+tier). The live check used curl against `target/release/vclass-server`, not a browser. Old links keep PCM,
+so they are not affected.
+
 ## Milestone 41 — class feed, private submissions, exam camera (2026-12-27)
 
 The Go gateway gained a room notice board and a private student inbox. A live smoke run used a fake
@@ -26,7 +46,7 @@ upstream was not involved in these checks.
 | Student photo | multipart PNG without token | `200`, private; file without token `401`, with teacher token `200` `image/png` |
 | Bad file | text upload | `415`; SVG is not in the allow-list |
 | Exam camera flag | publish `mode: "exam"`, answer without/with `camera` | `400 exam answers need the camera on` / `200` |
-| Tests | `go vet`, `go test -count=1 ./...`, `npx tsc --noEmit`, `npm test`, `npm run build` | 19 Go, 496 web in 36 files, 38 Rust; all green |
+| Tests | `go vet`, `go test -count=1 ./...`, `npx tsc --noEmit`, `npm test`, `npm run build` | 19 Go, 497 web in 36 files, 41 Rust; all green |
 
 Not verified: a real two-device exam camera, a full class recording including student video, virus scanning
 or image re-encode, and 100,000-teacher/1,000,000-student load. The exam camera gate is a UI rule, not

@@ -83,3 +83,58 @@ export function decodeFrame(frame: string): Float32Array | null {
   const pcm = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.length >> 1);
   return pcm16ToFloat(pcm);
 }
+
+// IMA ADPCM tables, mirrored from the C++ kernel in `crates/vclass-server/cpp/audio_codec.cpp`.
+const ADPCM_INDEX = [-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8];
+const ADPCM_STEP = [
+  7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45,
+  50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230,
+  253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963,
+  1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327,
+  3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442,
+  11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794,
+  32767,
+];
+
+/**
+ * Decode one C++ IMA ADPCM frame: 6-byte header (predictor, index, sample count) followed by
+ * packed nibbles. Every field is checked; a malformed frame returns null instead of noise.
+ */
+export function decodeAdpcm(bytes: Uint8Array): Float32Array | null {
+  if (bytes.length < 6) return null;
+  const predictor0 = (bytes[0] | (bytes[1] << 8)) << 16 >> 16;
+  const index0 = bytes[2];
+  const samples = bytes[4] | (bytes[5] << 8);
+  if (index0 > 88 || samples === 0) return null;
+  const needed = 6 + Math.ceil((samples - 1) / 2);
+  if (bytes.length < needed) return null;
+
+  const out = new Float32Array(samples);
+  let predictor = predictor0;
+  let index = index0;
+  out[0] = predictor / 0x8000;
+  let produced = 1;
+  for (let at = 6; at < needed && produced < samples; at += 1) {
+    const packed = bytes[at];
+    for (let half = 0; half < 2 && produced < samples; half += 1) {
+      const code = (packed >> (half * 4)) & 0x0f;
+      const step = ADPCM_STEP[index];
+      let delta = step >> 3;
+      if (code & 4) delta += step;
+      if (code & 2) delta += step >> 1;
+      if (code & 1) delta += step >> 2;
+      predictor += code & 8 ? -delta : delta;
+      predictor = Math.max(-32768, Math.min(32767, predictor));
+      index = Math.max(0, Math.min(88, index + ADPCM_INDEX[code]));
+      out[produced] = predictor / 0x8000;
+      produced += 1;
+    }
+  }
+  return produced === samples ? out : null;
+}
+
+/** Base64 ADPCM frame from the Rust relay → float samples for the browser audio clock. */
+export function decodeAdpcmFrame(frame: string): Float32Array | null {
+  const bytes = base64ToBytes(frame.trim());
+  return bytes ? decodeAdpcm(bytes) : null;
+}

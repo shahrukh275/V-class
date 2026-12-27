@@ -141,6 +141,7 @@ export function StudentView() {
         },
         (phase) => setSource(phase === 'live' ? 'relay' : 'reconnecting'),
         (reason) => setClosed(reason),
+        'adpcm',
       );
     })();
 

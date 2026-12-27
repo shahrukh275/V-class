@@ -19,7 +19,7 @@ records what is actually shipped and what is still a target. The detailed langua
 | **Rust** | `crates/vclass-server` (Axum/Tokio: static app, SSE relay, audio fan-out, WebRTC signalling mailbox, share tickets, store API, AI proxy, hardware report) and `crates/vclass-core` (SQLite classroom file, snapshots, integrity, command book) | the internet edge, AI models | `Languages.md` §1.2: local backend, database, authentication/authorization, security and offline sync; one memory-safe binary |
 | **Go** | `services/gateway`: public TLS edge, teacher-token → shard mapping, `s_<shard>_` room routing, HTTP/SSE proxy, quiz/exam API, room feed and bounded PDF/image uploads | local classroom file, board authority, media codec | `Languages.md` §1.5: remote/cloud/distributed services; one static binary per edge replica |
 | **Python** | `services/ai`: SymPy symbolic maths and a second opinion on speech the fast parser rejected; loopback-only, optional | UI, board writes, command execution | `Languages.md` §1.4: symbolic mathematics and AI/scientific work; SymPy has no equal Rust/C++ replacement for the current cases |
-| **C++** | Browser-native WebCodecs/WebRTC/Opus/MediaRecorder and the native codec stack inside Chromium; future SFU/ONNX/native media work | UI, local HTTP server, persistence, security boundary | `Languages.md` §1.3: selected native audio/video/speech components. **No custom C++ source ships today**; the browser already runs native C++ for WebRTC/Opus |
+| **C++** | Relay IMA ADPCM encoder (`crates/vclass-server/cpp/audio_codec.cpp`), plus browser-native WebCodecs/WebRTC/Opus/MediaRecorder; future SFU/ONNX/native media work | UI, local HTTP server, persistence, security boundary | `Languages.md` §1.3: selected native audio/video/speech components. The relay's PCM16→ADPCM sample loop is now custom C++ behind a tiny Rust FFI (ADR-054); the browser already runs native C++ for WebRTC/Opus |
 | **SQL** | `infrastructure/database/schema/*.sql`: PostgreSQL schema, idempotent events, session lease | business logic in triggers (avoided) | data integrity belongs to the database; SQLite is the local file format |
 | **Kotlin / Swift** | *not in the MVP* | — | responsive web + PWA first; two native apps multiply cost without an MVP benefit |
 
@@ -54,7 +54,8 @@ removed after the Rust server passed its tests (ADR-048).
 ## 3. Swap verdicts for the owner's request
 
 The owner asked for C++ on the hottest path, Rust for safety, Go for distributed work and Python for AI/ML.
-The shipped tree already matches that allocation except for a custom C++ media component. The verdicts:
+The shipped tree matches that allocation; the relay now has a custom C++ ADPCM kernel, while an SFU/TURN
+media tier is still missing. The verdicts:
 
 | Candidate swap | Verdict | Reason |
 |---|---|---|
@@ -64,7 +65,7 @@ The shipped tree already matches that allocation except for a custom C++ media c
 | Go gateway → Rust/C++ | **No** | Go is the distributed edge language in `Languages.md` §1.5; the gateway is stateless for routing and already shards rooms |
 | Python SymPy → Rust/C++ | **No** | loses exact symbolic coverage for cubics/calculus/pairs; the sidecar is optional and fails closed |
 | Browser audio DSP → C++ WASM | **No** | a measured trial showed C++→WASM slower than TypeScript at 1024 samples (`downsample` 2.26 µs vs 1.80 µs; `floatToPcm16` 3.99 µs vs 3.87 µs); the WASM copy dominates |
-| Add C++ native media (Opus/SFU/ONNX) | **Yes, as new work — not a rewrite** | the browser already runs native C++ WebRTC/Opus; a self-hosted SFU/TURN or native ONNX kernel is the missing performance tier for 100+ cameras. It must bring a benchmark, tests and a deployment |
+| Add C++ native media (ADPCM shipped; Opus/SFU/ONNX next) | **Yes, as new work — not a rewrite** | the relay's ADPCM kernel is shipped and cuts audio bandwidth ~4×; a self-hosted SFU/TURN or native ONNX kernel is still the missing performance tier for 100+ cameras. It must bring a benchmark, tests and a deployment |
 | Board engine/maths → Rust/WASM | **Not yet** | the board updates synchronously inside a React render; a Rust/WASM kernel needs a profile proving the TypeScript loop is the bottleneck, plus a fallback |
 | One teacher tab → multiple rooms with separate boards | **Not yet** | the board/quiz/feed/publisher lease is one room per tab; separate rooms need separate teacher windows/profiles until a room-scoped classroom state is built |
 
@@ -78,7 +79,7 @@ language label:
 
 | Target | What is needed | Current state |
 |---|---|---|
-| 100+ students in one class | SFU (LiveKit/mediasoup) + TURN, simulcast/adaptive layers, audio mixing/forwarding; SSE board is fine | browser WebRTC mesh + SSE; no TURN/SFU; PCM16 audio is bandwidth-heavy |
+| 100+ students in one class | SFU (LiveKit/mediasoup) + TURN, simulcast/adaptive layers, audio mixing/forwarding; SSE board is fine | browser WebRTC mesh + SSE; no TURN/SFU; ADPCM audio is ~4× smaller than PCM16 but still not an SFU |
 | 100,000 teachers | many Go gateway replicas + many Rust shards, sticky/room routing, external session/quiz/feed store | gateway route file and sharded rooms; quizzes/feed are in-memory; no multi-replica store |
 | 1,000,000 students | SFU/TURN fleet, CDN/edge for static, sharded board fan-out, Postgres/Valkey, object storage, load tests | not tested; docs treat this as a fleet target |
 | Separate rooms with different boards | room-scoped classroom state and publisher leases; one teacher window per room today | gateway shards rooms and feed/quiz are room-keyed; board/resume is per classroom file |

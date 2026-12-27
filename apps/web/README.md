@@ -44,7 +44,7 @@ npm run preview    # serve the build
 | Sliding writing surface (a full board scrolls, never overwrites) | works | `Board.reveal` |
 | Object model: id, version, z-order, label, geometry | works | `src/engine/board.ts` |
 | Stylised virtual teacher: idle / walk / write / erase / point, facing board or students | works; it never speaks (ADR-041) | `src/components/AvatarLayer.tsx` |
-| Students hear the real teacher over the LAN relay | works when the teacher's mic is on and a relay is configured; PCM16 over SSE, no WebRTC | `src/engine/audio.ts`, `VoicePanel`, `StudentAudio`, `crates/vclass-server/src/relay.rs` |
+| Students hear the real teacher over the LAN relay | works when the teacher's mic is on and a relay is configured; PCM16 by default, C++ ADPCM when the student asks for `?codec=adpcm`, no WebRTC | `src/engine/audio.ts`, `VoicePanel`, `StudentAudio`, `crates/vclass-server/src/relay.rs` |
 | Student window keeps up with the teacher | works, verified in two real windows | `src/sync.ts` |
 | Save / restore a class, plus automatic crash recovery after a reload | works (SQLite through vclass-server; IndexedDB without it) | `src/persist.ts`, `src/session-store.ts`, `TeacherView` |
 | Offline shell (installable, works with no network after first load) | production build only | `public/sw.js`, `public/manifest.webmanifest` |
@@ -73,6 +73,7 @@ Read this before trusting a demo.
    wrist or full-body IK.
 5. **Live media is relay + WebRTC, with no TURN/SFU.** Two windows on one machine share state through
    `BroadcastChannel` (board only, no voice). The relay carries the teacher's microphone as base64 PCM16
+   (or C++ ADPCM, ~4× smaller, when the student asks for it)
    `event: audio` frames over the same SSE stream as the board. WebRTC carries the teacher's camera to each
    student and, in the other direction, the student's camera and microphone back to the teacher; the teacher
    can mute either student track and can mute their own camera/voice. LAN peers use host candidates; a
@@ -140,7 +141,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-496 tests in 36 files:
+497 tests in 36 files:
 
 | File | Tests | Covers |
 |---|---|---|

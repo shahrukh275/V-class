@@ -35,6 +35,7 @@ avatar approach is gated by a dependency most teams never read.
 | SymPy / NumPy / SciPy | latest | BSD-3 | yes | doc |
 | Manim Community | 0.18+ | MIT | yes | doc |
 | Rust toolchain, Tokio, Axum | stable | MIT / Apache-2.0 | yes | doc |
+| C++ compiler (g++/clang/MSVC) and Rust `cc` build helper | build only | GPL-with-runtime-exception / MIT OR Apache-2.0 | yes | build tool; not shipped |
 
 ### Data & infrastructure
 

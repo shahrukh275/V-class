@@ -109,8 +109,11 @@ export function stateEndpoint(config: RelayConfig): string {
   return `${config.base}/api/classroom/${sanitiseRoom(config.room)}/state`;
 }
 
-export function streamEndpoint(config: RelayConfig): string {
-  return `${config.base}/api/classroom/${sanitiseRoom(config.room)}/stream`;
+export type AudioCodec = 'pcm' | 'adpcm';
+
+export function streamEndpoint(config: RelayConfig, codec: AudioCodec = 'pcm'): string {
+  const suffix = codec === 'adpcm' ? '?codec=adpcm' : '';
+  return `${config.base}/api/classroom/${sanitiseRoom(config.room)}/stream${suffix}`;
 }
 
 export function metaEndpoint(config: RelayConfig): string {
@@ -181,7 +184,7 @@ export function onRelayRtc(handler: RtcHandler): () => void {
   return () => rtcListeners.delete(handler);
 }
 
-type AudioHandler = (frame: string, seq: number) => void;
+type AudioHandler = (frame: string, seq: number, codec: AudioCodec) => void;
 const audioListeners = new Set<AudioHandler>();
 
 /** Students subscribe here to hear the real teacher; the board stream carries the frames. */
@@ -315,6 +318,8 @@ export function subscribeRelay(
   onPhase: (phase: 'live' | 'reconnecting') => void = () => {},
   /** the server ended this stream on purpose: revoked link, expired ticket, teacher left */
   onClosed: (reason: string) => void = () => {},
+  /** `adpcm` asks the Rust relay for the compact C++-encoded audio; old clients stay on PCM */
+  audioCodec: AudioCodec = 'pcm',
 ): () => void {
   if (typeof EventSource === 'undefined') {
     onPhase('reconnecting');
@@ -325,7 +330,7 @@ export function subscribeRelay(
 
   const connect = () => {
     if (closed) return;
-    source = new EventSource(streamEndpoint(config));
+    source = new EventSource(streamEndpoint(config, audioCodec));
     source.addEventListener('state', (event) => {
       try {
         const payload = JSON.parse((event as MessageEvent<string>).data) as { seq: number; state: ClassroomSnapshot };
@@ -357,8 +362,15 @@ export function subscribeRelay(
     });
     source.addEventListener('audio', (event) => {
       try {
-        const payload = JSON.parse((event as MessageEvent<string>).data) as { seq?: number; frame?: string };
-        if (payload.frame) for (const handler of audioListeners) handler(payload.frame, payload.seq ?? 0);
+        const payload = JSON.parse((event as MessageEvent<string>).data) as {
+          seq?: number;
+          frame?: string;
+          codec?: string;
+        };
+        if (payload.frame) {
+          const codec: AudioCodec = payload.codec === 'adpcm' ? 'adpcm' : 'pcm';
+          for (const handler of audioListeners) handler(payload.frame, payload.seq ?? 0, codec);
+        }
       } catch {
         /* a torn voice frame is skipped; the next one is independent */
       }

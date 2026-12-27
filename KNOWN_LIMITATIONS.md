@@ -23,8 +23,10 @@ Real limits of the code in this repository today, not roadmap wishes.
 4. **No accounts.** "Teacher only" is enforced by a publish token, the loopback rule and the Go gateway's
    teacher-token mapping, not by a signed-in person. A share link is a capability for a class, not for a
    named student. Quiz answers are link-scoped and names are self-declared.
-5. **Sharing is relay + WebRTC, with an optional internet gateway.** The relay carries base64 PCM16 frames
-   of the teacher's microphone (`event: audio`, ADR-041). WebRTC carries the teacher's camera to each student
+5. **Sharing is relay + WebRTC, with an optional internet gateway.** The relay carries the teacher's
+   microphone as base64 PCM16 by default and as C++-encoded IMA ADPCM when the student asks for
+   `?codec=adpcm` (`event: audio`, ADR-041/054); a failed encode falls back to PCM. ADPCM is ~4× smaller,
+   not Opus and not an SFU. WebRTC carries the teacher's camera to each student
    and the student's camera/microphone back to the teacher; the teacher can mute either student track and can
    mute their own camera/voice (ADR-050). The teacher can record their own camera and microphone locally
    (ADR-052); student video is not recorded. LAN peers use host candidates; a non-private

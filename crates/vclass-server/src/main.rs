@@ -4,6 +4,7 @@
 //! saved classes, the AI proxy and the hardware report. One binary, no Node runtime, no cloud.
 
 mod ai;
+mod audio_codec;
 mod relay;
 mod share;
 mod static_files;

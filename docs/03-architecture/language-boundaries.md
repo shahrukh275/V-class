@@ -13,8 +13,9 @@ for native audio/video/speech work, and Python only for AI/scientific modules.
 | `crates/vclass-core` — SQLite classroom file, checksums, revisions, command book | Rust | The same §1.2 assignment: database management, backup and recovery, offline synchronization. | **No** — moving the database layer to Go/C++ adds no measured speed and weakens the safety story. |
 | `services/ai` — SymPy maths, intent second opinion | Python | `Languages.md` §1.4 assigns symbolic mathematics and AI/ML to Python; SymPy has no equal Rust/C++ replacement for these cases. | **No** — a rewrite would lose SymPy's exactness and the optional sidecar already fails closed. |
 | Browser board state and exact maths (`apps/web/src/engine/classroom.ts`, `engine/math/*`) | TypeScript | The board must update synchronously inside a React render and the student view has no local server. `Languages.md` §1.2/§7 assigns the desktop core and Rust calculation to Rust, but that is a native/WASM boundary, not a reason to put an HTTP hop in front of every keystroke. | **No for the browser MVP** — a Rust/WASM kernel needs a measured board/maths bottleneck and a fallback; a network round-trip would be slower. |
-| Browser PCM16 audio (`apps/web/src/engine/audio.ts`) | TypeScript | The samples come from the browser's `AudioWorklet`/`MediaStream`; the hot path is the browser audio callback. | **No for now** — C++ enters only through a native Tauri boundary or a measured WASM kernel, and Tauri is not built (ADR-019). |
-| Opus codec, noise suppression, native VAD | browser-native | `Languages.md` §1.3 assigns native audio/speech processing to C++. | **C++ already runs inside the browser** — WebRTC/Opus/MediaRecorder and the browser's noise suppression are native C++ code, reached through TypeScript APIs. No custom C++ source is needed for that path. A self-hosted SFU/ONNX kernel is the remaining native-media work. |
+| Browser audio decode/playback (`apps/web/src/engine/audio.ts`) | TypeScript | The samples come from the browser's `AudioWorklet`/`MediaStream`; the hot path is the browser audio callback, and the compact ADPCM decoder is a pure loop over a small frame. | **No** — a C++→WASM decoder measured slower than TypeScript; the native C++ side sits on the relay instead (ADR-054). |
+| Relay audio encode (`crates/vclass-server/cpp/audio_codec.cpp`) | C++ | `Languages.md` §1.3 assigns native audio processing to C++. The PCM16→IMA ADPCM loop is allocation-free, stateless per frame and called once per published teacher frame. | **Shipped** — Rust validates and owns the socket; C++ only touches the sample loop (ADR-054). Opus/SFU/ONNX remain the next native-media work. |
+| Opus codec, noise suppression, native VAD | browser-native | `Languages.md` §1.3 assigns native audio/speech processing to C++. | **C++ already runs inside the browser** — WebRTC/Opus/MediaRecorder and the browser's noise suppression are native C++ code, reached through TypeScript APIs. |
 | `services/gateway` — public TLS listener, teacher-token mapping, shard routing, HTTP/SSE proxy, online quiz/exam API, room feed and file uploads | Go | `Languages.md` §1.5 assigns remote/cloud/distributed services to Go. The gateway now routes teacher tokens and `s_<shard>_` rooms to many Rust processes, so it is the distributed edge, not a single-upstream helper. | **Shipped (expanded)** — stdlib only; Rust stays the local core and security boundary. |
 | Internet media transport (STUN/TURN/SFU) | not shipped | C++/Go would own an SFU at scale; the browser already runs a native C++ WebRTC/Opus stack. | **Not yet** — a self-hosted TURN (coturn) or SFU is the next measured step. A custom C++ media engine is not justified without a native media boundary and a load test. |
 
@@ -48,8 +49,9 @@ the room-scoped quiz service. Rust still owns the local classroom file, share ti
 does not enter the Rust core. TypeScript renders the composer and list; the browser's `FormData` uploads
 the file; Go validates the magic bytes and stores it in memory with size/count caps.
 
-No new language swap follows from this. C++ remains absent because the browser's `MediaRecorder` and
-WebRTC/Opus path is already native C++ and a custom SFU/TURN has no measured boundary or load test. Python
+No new language swap follows from this. C++ now owns the relay's ADPCM sample loop (ADR-054); the
+browser's `MediaRecorder` and WebRTC/Opus path was already native C++, and a custom SFU/TURN still has no
+measured boundary or load test. Python
 stays the optional SymPy sidecar. The feed is an expansion of Go's existing remote-edge role, not a
 replacement for a working Rust/TypeScript module.
 
@@ -59,7 +61,7 @@ The owner's new scale target does not change the language verdicts; it exposes m
 
 | Target | Language answer | Missing component |
 |---|---|---|
-| 100+ students in one room | TypeScript stays the client; C++ stays the native codec/WebRTC layer; Go/Rust keep routing and board fan-out | an SFU (LiveKit/mediasoup) and TURN. The current browser mesh sends one peer connection per student and the SSE audio path is PCM16; neither is a 100-camera design |
+| 100+ students in one room | TypeScript stays the client; C++ stays the native codec/WebRTC layer; Go/Rust keep routing and board fan-out | an SFU (LiveKit/mediasoup) and TURN. The current browser mesh sends one peer connection per student; the SSE audio path is now 4-bit ADPCM (~4× smaller) but that is not a 100-camera design |
 | 100,000 teachers | Go gateway replicas plus many Rust shards | external session/quiz/feed store (Postgres/Valkey) and load tests; the gateway's quiz/feed are in memory |
 | 1,000,000 students | same, plus an edge/CDN and an SFU fleet | capacity, load tests and a real TURN/SFU deployment; this is a fleet target, not one binary |
 | Separate rooms with separate boards | Go routes `s_<shard>_` rooms; Rust owns each shard's classroom file | room-scoped classroom state in one teacher window; today one teacher tab publishes one room and the resume slot is per classroom file |
@@ -84,6 +86,10 @@ The copy into and out of WASM linear memory costs more than the arithmetic saves
 C++ becomes the right choice at a native boundary where the samples are already native (Tauri audio, Opus,
 noise suppression), not as an extra WASM hop around a JavaScript loop. The trial is why the TypeScript
 audio kernel stays; the source was not committed because it had no caller.
+
+The relay codec is that native boundary: `cpp/audio_codec.cpp` runs in the Rust process, not in a browser
+WASM sandbox, and measured ~7.1 µs encode+decode per 960-sample frame (ADR-054). It is a new kernel, not
+a rewrite of the measured TypeScript DSP.
 
 ## When a swap becomes justified
 

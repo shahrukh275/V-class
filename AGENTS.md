@@ -39,8 +39,9 @@ sees in sync.
   browser UI, Rust owns the local server/store/security boundary, **Go owns the online gateway, shard routing
   and quiz API** (`services/gateway`, stdlib only), and Python owns the optional SymPy sidecar. C++ is the
   browser's native WebRTC/Opus engine; a custom WASM audio kernel was benchmarked and was slower than
-  TypeScript, so no custom C++ hot path ships. The Node/Electron code was deleted in ADR-048. Do not "swap" a
-  working layer just to match a language label. The 100+/100,000/1,000,000 target needs an SFU/TURN tier,
+  TypeScript. The relay's PCM16→ADPCM sample loop is now custom C++ (`crates/vclass-server/cpp/audio_codec.cpp`,
+  ADR-054); it is the only C++ hot path and stays behind Rust validation. The Node/Electron code was deleted
+  in ADR-048. Do not "swap" a working layer just to match a language label. The 100+/100,000/1,000,000 target needs an SFU/TURN tier,
   persistent stores and more gateway/Rust shards, not a rewrite; see
   `docs/03-architecture/language-and-stack-matrix.md` §3–§4.
 - **Two-way media** (`engine/rtc.ts`, `TeacherCamera.tsx`, `StudentVideo.tsx`, relay `rtc` endpoint): the
@@ -57,7 +58,8 @@ sees in sync.
 - **Relay lease** (`crates/vclass-server/src/relay.rs`, `relay.ts`): one publisher per room via `x-vclass-publisher` + a 10-second
   TTL; a second window gets 409, stops publishing, and the teacher sees why in the activity list.
 - **Real-teacher voice, silent avatar** (ADR-041): with the mic on and a relay configured, the teacher's
-  voice is downsampled to 16 kHz PCM16 and fanned out as `event: audio` on the board's SSE stream; the
+  voice is downsampled to 16 kHz PCM16 and fanned out as `event: audio` on the board's SSE stream (PCM by
+  default, C++-encoded ADPCM for `?codec=adpcm`); the
   student view has a one-tap "hear the teacher" control. Automatic browser TTS was removed, so the
   virtual teacher never speaks — the only voice is the real teacher's. The mouth follows that voice by an
   energy envelope (ADR-042): RMS → smoothed openness, pushed by the microphone and by each decoded relay
@@ -68,8 +70,8 @@ sees in sync.
 - **3D avatar** (ADR-043; on by default where WebGL2 exists): `avatar3d/scene3d.ts` builds a low-poly humanoid from Three.js primitives
   (no mesh download; MIT only) driven by the pure `engine/rig3d.ts` rig. Three.js is a lazy chunk behind the
   teacher's `3D avatar` toggle; a missing WebGL2 context or a context loss falls back to the SVG figure.
-- **Verified**: 496 web tests in 36 files, 29 Pytest cases (`services/ai`), 19 Go gateway tests
-  (`go test ./...` in `services/gateway`) and 38 Rust workspace tests (`cargo test`, core + server); teacher→student
+- **Verified**: 497 web tests in 36 files, 29 Pytest cases (`services/ai`), 19 Go gateway tests
+  (`go test ./...` in `services/gateway`) and 41 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
   narration writing nothing while dictation writes; Bengali → English switch inside one lesson. Evidence,
@@ -94,7 +96,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 496 tests: engine, intent, maths (incl. two-unknown pairs), board, replay, share, relay, lipsync, rig3d, rtc, assessment, room feed, session store
+npm test         # vitest — 497 tests: engine, intent, maths (incl. two-unknown pairs), board, replay, share, relay, lipsync, rig3d, rtc, assessment, room feed, session store
 npm run build    # production build + sw.js/manifest offline shell
 ```
 

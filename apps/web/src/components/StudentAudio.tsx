@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AUDIO_RATE, decodeFrame, rms } from '../engine/audio';
+import { AUDIO_RATE, decodeAdpcmFrame, decodeFrame, rms } from '../engine/audio';
 import { pushMouthLevel, resetMouth, rmsToMouth } from '../engine/lipsync';
 import { onRelayAudio } from '../relay';
 
@@ -20,10 +20,10 @@ export function StudentAudio({ hasRelay }: { hasRelay: boolean }) {
   onRef.current = on;
 
   useEffect(() => {
-    const stop = onRelayAudio((frame) => {
+    const stop = onRelayAudio((frame, _seq, codec) => {
       const context = contextRef.current;
       if (!onRef.current || !context) return;
-      const samples = decodeFrame(frame);
+      const samples = codec === 'adpcm' ? decodeAdpcmFrame(frame) : decodeFrame(frame);
       if (!samples || samples.length === 0) return;
       pushMouthLevel(rmsToMouth(rms(samples)));
       if (silenceRef.current !== null) window.clearTimeout(silenceRef.current);

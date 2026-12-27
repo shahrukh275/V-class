@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.7 — 2026-12-27
+
+### Added
+- **C++ native ADPCM audio relay** (ADR-054): `crates/vclass-server/cpp/audio_codec.cpp` compresses the
+  teacher's PCM16 frames to 4-bit IMA ADPCM (~4× smaller) behind a tiny Rust FFI. The Rust relay validates
+  the frame and only encodes when a student asks for `?codec=adpcm`; TypeScript decodes it and old links
+  keep PCM. A failed encode falls back to PCM.
+- **Tests**: 3 Rust codec tests (round-trip correlation >0.99, malformed frames, declared sample count) and
+  a TypeScript decoder test; 497 web tests, 19 Go tests and 41 Rust tests pass.
+
+### Changed
+- `cc` is a build dependency on the reviewed free list; the C++ source is scanned by the free-only gate.
+
 ## 0.1.6 — 2026-12-27
 
 ### Changed
