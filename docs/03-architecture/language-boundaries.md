@@ -24,6 +24,23 @@ The old Node/Electron implementation was the only wrong-language code in the wor
 contains only a README that points at `crates/vclass-server`. No `.go` or `.cpp` source existed before this
 audit, so there is no old C++/Go file to delete.
 
+## Measured C++ trial — the browser audio path is not a win
+
+Before keeping the TypeScript DSP, a freestanding C++ kernel (no libc) was compiled to WebAssembly and
+benchmarked on this machine with Node 24 against the exact TypeScript functions it would replace. Input was
+1024 float samples at 48 kHz; 20,000 iterations after warm-up.
+
+| Operation | TypeScript | C++ → WASM | Result |
+|---|---:|---:|---|
+| `downsample` to 16 kHz | 1.80 µs | 2.26 µs | C++ slower |
+| `floatToPcm16` | 3.87 µs | 3.99 µs | C++ slower |
+| `rms` | 1.03 µs | 1.03 µs | equal |
+
+The copy into and out of WASM linear memory costs more than the arithmetic saves at browser frame sizes.
+C++ becomes the right choice at a native boundary where the samples are already native (Tauri audio, Opus,
+noise suppression), not as an extra WASM hop around a JavaScript loop. The trial is why the TypeScript
+audio kernel stays; the source was not committed because it had no caller.
+
 ## When a swap becomes justified
 
 The two browser-side deviations from the literal `Languages.md` table are deliberate: the board state
