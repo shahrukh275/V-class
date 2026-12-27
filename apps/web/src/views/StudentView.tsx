@@ -231,8 +231,12 @@ export function StudentView() {
   return (
     <div className="student-view">
       <Stage classroom={classroom} interactive={false} />
-      <div className="student-badge">
-        <span className="dot" /> AI-generated instructor
+      <div className="student-badge" role="note" aria-label="Virtual teacher disclosure">
+        <span className="dot" aria-hidden="true" />
+        <span className="student-badge-copy">
+          <strong>ভার্চুয়াল শিক্ষক · Virtual teacher</strong>
+          <small>এটি AI avatar; আপনার শিক্ষক পাঠ পরিচালনা করছেন। · This is an AI avatar; your teacher directs the lesson.</small>
+        </span>
       </div>
       <div className="student-hint">
         {source === 'reconnecting'
