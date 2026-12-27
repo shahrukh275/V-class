@@ -87,6 +87,18 @@ input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194, 2
 .sub { color: var(--muted); font-size: 12px; }
 .topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
+.speech-kind {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border: 1px solid currentColor;
+  opacity: 0.75;
+}
+
 .chip { padding: 5px 10px; border-radius: 999px; font-size: 12px; border: 1px solid var(--line); background: #0e1a2b; }
 .state-idle { color: var(--muted); }
 .state-writing { color: #9ef0c3; border-color: #1f6b45; background: #0e2a1d; }
@@ -155,6 +167,10 @@ input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194, 2
 .avatar.pose-write .marker { opacity: 1; }
 .avatar.pose-erase .arm-right { transform: rotate(-148deg); }
 .avatar.pose-point .arm-right { transform: rotate(-96deg); }
+.avatar.pose-talk .arm-right { animation: talkArm 1.6s ease-in-out infinite; }
+.avatar.pose-talk .head { animation: talkHead 2.4s ease-in-out infinite; }
+@keyframes talkArm { 0%, 100% { transform: rotate(-18deg); } 50% { transform: rotate(-34deg); } }
+@keyframes talkHead { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }
 .avatar.pose-walk .leg-left { animation: legSwing 0.62s ease-in-out infinite alternate; }
 .avatar.pose-walk .leg-right { animation: legSwing 0.62s ease-in-out infinite alternate-reverse; }
 .avatar .marker { opacity: 0; transition: opacity 200ms ease; }

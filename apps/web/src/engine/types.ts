@@ -43,7 +43,7 @@ export interface BoardObject {
 
 export type WritingState = 'IDLE' | 'WRITING' | 'PAUSED' | 'RESUMING' | 'COMPLETED';
 
-export type AvatarPose = 'idle' | 'walk' | 'write' | 'erase' | 'point';
+export type AvatarPose = 'idle' | 'walk' | 'write' | 'erase' | 'point' | 'talk';
 
 export interface AvatarState {
   /** board-space x (0..BOARD_WIDTH) */
@@ -76,6 +76,7 @@ export interface ClassroomSnapshot {
   updatedAt: number;
   problem?: string | null;
   scroll?: number;
+  dictation?: boolean;
 }
 
 export const BOARD_WIDTH = 1280;
@@ -105,6 +106,9 @@ export type Action =
       input: string | null;
     }
   | { kind: 'SET_LANG'; lang: Lang }
+  /** teacher talking to the class: acknowledged, never written to the board */
+  | { kind: 'TEACH'; text: string }
+  | { kind: 'SET_DICTATION'; on: boolean }
   | { kind: 'UNKNOWN'; text: string };
 
 export type ActionResult =

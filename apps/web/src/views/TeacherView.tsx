@@ -31,7 +31,7 @@ const MOVES: { label: string; dir: 'left' | 'right' | 'up' | 'down' | 'front' | 
 export function TeacherView() {
   const classroom = useClassroom();
   const [utterance, setUtterance] = useState('');
-  const [lastResult, setLastResult] = useState<{ text: string; ok: boolean } | null>(null);
+  const [lastResult, setLastResult] = useState<{ text: string; ok: boolean; speech?: string } | null>(null);
   const [mathInput, setMathInput] = useState('');
   const [sessions, setSessions] = useState<{ id: string; title: string; updatedAt: number }[]>([]);
   const [listening, setListening] = useState(false);
@@ -82,17 +82,20 @@ export function TeacherView() {
     return () => window.clearTimeout(timer);
   }, [revision, classroom]);
 
-  const report = (results: ActionResult[]) => {
+  const report = (results: ActionResult[], speech?: string) => {
     const r = results[0];
     if (!r) return;
-    setLastResult({ text: r.message, ok: r.ok });
+    setLastResult({ text: r.message, ok: r.ok, speech });
   };
 
   const send = () => {
     const text = utterance.trim();
     if (!text) return;
     const { results, parse } = classroom.say(text);
-    report(results.length ? results : [{ ok: false, action: { kind: 'UNKNOWN', text }, message: parse.reason }]);
+    report(
+      results.length ? results : [{ ok: false, action: { kind: 'UNKNOWN', text }, message: parse.reason }],
+      parse.speech,
+    );
     setUtterance('');
   };
 
@@ -217,11 +220,32 @@ export function TeacherView() {
               </button>
               <small>Mic uses the browser speech API (needs network). Offline: type the sentence.</small>
             </div>
-            {lastResult && <div className={lastResult.ok ? 'result ok' : 'result bad'}>{lastResult.text}</div>}
+            {lastResult && (
+              <div className={lastResult.ok ? 'result ok' : 'result bad'}>
+                {lastResult.speech && <span className="speech-kind">{lastResult.speech}</span>}
+                {lastResult.text}
+              </div>
+            )}
           </div>
 
           <div className="panel">
             <h3>Writing</h3>
+            <div className="row">
+              <button
+                className={classroom.dictationMode ? 'on' : ''}
+                onClick={() => classroom.setDictationMode(true)}
+                title="Everything said while writing goes on the board"
+              >
+                লিখছি / Dictation
+              </button>
+              <button
+                className={classroom.dictationMode ? '' : 'on'}
+                onClick={() => classroom.setDictationMode(false)}
+                title="Talking to the class is not written; say “বোর্ডে লেখো” to write"
+              >
+                বুঝাচ্ছি / Explain only
+              </button>
+            </div>
             <div className="grid2">
               {QUICK.map((q) => (
                 <button key={q.label} onClick={() => report([classroom.apply(q.action)])}>

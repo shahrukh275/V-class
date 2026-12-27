@@ -1,11 +1,21 @@
 import type { Action, Lang, WritingState } from './types';
 
+/**
+ * Teacher speech is classified before anything executes (spec Part 8):
+ *  - `action`      classroom operation (write start/pause/resume/stop, erase, move, maths …)
+ *  - `dictation`   content that belongs on the board
+ *  - `explanation` the teacher talking to the class — acknowledged, never written
+ */
+export type SpeechKind = 'action' | 'dictation' | 'explanation';
+
 export interface ParseContext {
   writingState: WritingState;
   lang: Lang;
   hasBoardContent: boolean;
   lastEquation: string | null;
   hasSelection: boolean;
+  /** when false the teacher is explaining and only explicit board markers write. Default true. */
+  dictation?: boolean;
 }
 
 export interface ParseResult {
@@ -13,6 +23,9 @@ export interface ParseResult {
   confidence: number;
   needsConfirmation: boolean;
   reason: string;
+  speech: SpeechKind;
+  /** the question put to the teacher when `needsConfirmation` is true */
+  question?: string;
 }
 
 const BN_DIGITS = '০১২৩৪৫৬৭৮৯';
@@ -35,20 +48,41 @@ export function normaliseUtterance(raw: string): string {
 
 const has = (text: string, ...patterns: RegExp[]) => patterns.some((p) => p.test(text));
 
-const STOP = /(লেখা শেষ|লেখা শেষ করলাম|শেষ করলাম|এখানেই লেখা শেষ|এই পর্যন্তই লিখলাম|অংশটুকু শেষ করলাম|done writing|finished writing|i(?:'m| am) done writing|writing is done|that(?:'s| is) all for (?:today|now))/u;
-const PAUSE = /(থামলাম|থামি|একটু থাম|বিরতি|একটু অপেক্ষা|আর লিখব না|এই পর্যন্ত থাক|let me pause|let me stop here|pause|hold on|stop here)/u;
-const RESUME = /(আবার শুরু|যেখান থেকে থেমেছিলাম|চালিয়ে যাই|আবার লিখতে|resume|pick up where|continue from|where (?:i|we) stopped)/u;
-const START = /(লিখছি|লিখে নিই|লিখি|লেখা শুরু|লিখতে থাকি|লেখা শুরু করি|let me write|i(?:'m| am) writing|let(?:'s| us) write|start writing|write this)/u;
+/* ------------------------------------------------------------------ phrase sets */
+
+const STOP =
+  /(লেখা শেষ|শেষ করলাম|এখানেই লেখা শেষ|এখানেই শেষ|এই পর্যন্তই লিখলাম|আজ এই পর্যন্ত|অংশটুকু শেষ করলাম|done writing|finished writing|i(?:'m| am) done writing|writing is done|that(?:'s| is) all for (?:today|now))/u;
+const PAUSE =
+  /(থামলাম|থামি(?!য়|য়ে)|একটু থামি|বিরতি নিই|বিরতি|একটু অপেক্ষা|অপেক্ষা করি|আর লিখব না|এই পর্যন্ত থাক|let me pause|লিখি না|লেখব না|আর লিখি না|let me stop here|pause here|take a pause|pause)/u;
+const RESUME =
+  /(আবার শুরু|সেখান থেকে শুরু|যেখান থেকে থেমেছিলাম|চালিয়ে যাই|আবার লিখতে|resume|let s continue|let us continue|lets continue|pick up where|continue from|start again from|where (?:i|we) stopped)/u;
+const START =
+  /(লিখছি|লিখে নিই|লিখি|লেখা শুরু|লিখতে থাকি|let me write|i(?:'m| am) writing|let s write|let us write|lets write|start writing|write this)/u;
 const CONTINUE = /(পরের ধাপ|পরের লাইন|পরের অংশ|এখান থেকে চালিয়ে|next step|next line|carry on)/u;
 const ERASE_VERB = /(মুছ|বাদ দিলাম|বাদ দি|কেটে দিলাম|কাটি|erase|remove|delete|wipe)/u;
 const LAST_MARK = /(শেষের|শেষ লাইন|আগের লাইন|last line|latest line|previous line)/u;
 const UNDO = /(আনডু|undo|ফিরিয়ে আন|ফিরিয়ে নিই|আগের অবস্থায়|revert)/u;
 const REDO = /(redo|রিডু)/u;
-const CORRECT = /(ভুল|ঠিক করে|সংশোধন|আবার লিখ|rewrite|correct (?:that|it|this)|mistake)/u;
-const MOVE_VERB = /(যাই|সরে|দাঁড়াই|এসো|move|stand|go |come |face|turn towards|walk)/u;
+const CORRECT = /(ভুল|ঠিক করে|সংশোধন|আবার লিখি|rewrite|correct (?:that|it|this)|mistake)/u;
+const MOVE_VERB = /(যাই|সরে|দাঁড়াই|এসো|আসি|ফিরি|তাকাই|move|stand|go |come |face|turn towards|walk)/u;
 const LANG_BN = /(বাংলায়|বাংলা ভাষায়|in bengali|in bangla|use bengali)/u;
 const LANG_EN = /(ইংরেজিতে|in english|use english)/u;
 const LANG_MIXED = /(মিশ্র|mixed language|both languages)/u;
+
+const DICTATION_OFF =
+  /(শুধু বুঝিয়ে|বুঝিয়ে দাও|এখন লিখবে না|লিখবে না এখন|dictation (?:off|বন্ধ)|explanation mode|only explain|just explain)/u;
+const DICTATION_ON = /(যা বলছি তাই লেখো|যা বলব তাই লেখো|dictation (?:on|চালু)|write whatever i say)/u;
+
+/** A teacher addressing the class: never board content. */
+const ADDRESSING_CLASS = /(তোমরা|আপনারা|ছাত্রছাত্রীরা|শিক্ষার্থীরা|students|everyone|did you all|can you all)/u;
+const QUESTION_TO_CLASS = /(বুঝেছ|বুঝেছো|পেরেছ|লক্ষ্য করেছ|understand|got it|clear\?)/u;
+const NARRATION =
+  /(আমরা|দেখতে পাচ্ছি|দেখছি|বুঝতে পারছি|মনে রাখো|লক্ষ্য কর|খেয়াল কর|as you can see|let me explain|remember that|notice that)/u;
+/** Explicit request to put something on the board, whatever mode is active. */
+const BOARD_MARKER = /(বোর্ডে লেখো|বোর্ডে লিখি|বোর্ডে লিখে রাখো|লিখে রাখো|write (?:this |that )?on the board|on the board\s*:)/u;
+
+const CONFIRM = /^(?:হ্যাঁ|হা|ঠিক আছে|আচ্ছা|করো|করে ফেলো|yes|yeah|yep|ok|okay|confirm|do it|go ahead)(?:\s|$)/u;
+const CANCEL = /^(?:না|নাহ|থাক|রাখো|no|nope|cancel|leave it|drop it)(?:\s|$)/u;
 
 const MATH = {
   solve: /(সমাধান|solve)/u,
@@ -72,6 +106,23 @@ export function extractExpression(text: string): string | null {
   return stripped;
 }
 
+/** Returns the content the teacher explicitly asked to be written, marker removed. */
+export function stripBoardMarker(raw: string): string | null {
+  if (!BOARD_MARKER.test(normaliseUtterance(raw))) return null;
+  const idx = raw.search(/(বোর্ডে লেখো|বোর্ডে লিখি|বোর্ডে লিখে রাখো|লিখে রাখো|write (?:this |that )?on the board|on the board\s*:)/iu);
+  const rest = idx >= 0 ? raw.slice(idx).replace(/^[^:]*:?/u, '') : raw;
+  const trimmed = rest.replace(/^[\s:,-]+/u, '').trim();
+  return trimmed || raw.trim();
+}
+
+export function isConfirm(raw: string): boolean {
+  return CONFIRM.test(normaliseUtterance(raw));
+}
+
+export function isCancel(raw: string): boolean {
+  return CANCEL.test(normaliseUtterance(raw));
+}
+
 function extractQuotedLabel(text: string): string | null {
   const quoted = /["“'‘]([^"”'’]{1,40})["”'’]/u.exec(text);
   if (quoted) return quoted[1].trim();
@@ -86,104 +137,130 @@ function extractQuotedLabel(text: string): string | null {
  */
 export function parseUtterance(raw: string, ctx: ParseContext): ParseResult {
   const text = normaliseUtterance(raw);
-  if (!text) return { actions: [{ kind: 'UNKNOWN', text: raw }], confidence: 0, needsConfirmation: false, reason: 'empty utterance' };
+  const dictationMode = ctx.dictation !== false;
+  if (!text) return unknown(raw, 'empty utterance');
 
-  // 1. language switching is unambiguous and cheap
-  if (has(text, LANG_MIXED)) return done([{ kind: 'SET_LANG', lang: 'mixed' }], 0.95, 'language switch (mixed)');
-  if (has(text, LANG_EN) && !has(text, LANG_BN)) return done([{ kind: 'SET_LANG', lang: 'en' }], 0.95, 'language switch (en)');
-  if (has(text, LANG_BN)) return done([{ kind: 'SET_LANG', lang: 'bn' }], 0.95, 'language switch (bn)');
+  // 1. language and dictation-mode switches are unambiguous and cheap
+  if (has(text, LANG_MIXED)) return done([{ kind: 'SET_LANG', lang: 'mixed' }], 0.95, 'language switch (mixed)', 'action');
+  if (has(text, LANG_EN) && !has(text, LANG_BN)) return done([{ kind: 'SET_LANG', lang: 'en' }], 0.95, 'language switch (en)', 'action');
+  if (has(text, LANG_BN)) return done([{ kind: 'SET_LANG', lang: 'bn' }], 0.95, 'language switch (bn)', 'action');
+  if (has(text, DICTATION_ON)) return done([{ kind: 'SET_DICTATION', on: true }], 0.9, 'dictation mode on', 'action');
+  if (has(text, DICTATION_OFF)) return done([{ kind: 'SET_DICTATION', on: false }], 0.9, 'dictation mode off', 'action');
 
   // 2. finishing a writing task beats pausing it
-  if (has(text, STOP)) return done([{ kind: 'WRITING_STOP' }], 0.95, 'teacher finished writing');
+  if (has(text, STOP)) return done([{ kind: 'WRITING_STOP' }], 0.95, 'teacher finished writing', 'action');
 
   // 3. "erase the last line" must win over the generic correction rule,
   //    otherwise "শেষের লাইনটা ভুল হয়েছে, বাদ দিলাম" turns into a rewrite.
-  if (has(text, ERASE_VERB) && has(text, LAST_MARK)) return done([{ kind: 'ERASE_LAST_LINE' }], 0.95, 'erase last line');
+  if (has(text, ERASE_VERB) && has(text, LAST_MARK)) return done([{ kind: 'ERASE_LAST_LINE' }], 0.95, 'erase last line', 'action');
 
   // 4. corrections and history
   if (has(text, CORRECT)) {
-    if (!ctx.hasBoardContent) {
-      return {
-        actions: [{ kind: 'CORRECT_LAST' }],
-        confidence: 0.4,
-        needsConfirmation: true,
-        reason: 'correction intent but the board is empty',
-      };
-    }
-    return done([{ kind: 'CORRECT_LAST' }], 0.9, 'teacher wants to correct the last content');
+    if (!ctx.hasBoardContent) return ask([{ kind: 'CORRECT_LAST' }], 'nothing is on the board yet — what should I correct?', 'correction intent but the board is empty');
+    return done([{ kind: 'CORRECT_LAST' }], 0.9, 'teacher wants to correct the last content', 'action');
   }
-  if (has(text, REDO)) return done([{ kind: 'REDO' }], 0.9, 'redo');
-  if (has(text, UNDO)) return done([{ kind: 'UNDO' }], 0.9, 'undo');
+  if (has(text, REDO)) return done([{ kind: 'REDO' }], 0.9, 'redo', 'action');
+  if (has(text, UNDO)) return done([{ kind: 'UNDO' }], 0.9, 'undo', 'action');
 
   // 5. pause before resume: "এখানে একটু থামি" must not resume anything
   if (has(text, PAUSE)) {
     const alsoExplaining = /(বুঝি|বুঝিয়ে|explain|দেখাই|দেখিয়ে)/u.test(text);
-    return done([{ kind: 'WRITING_PAUSE' }], alsoExplaining ? 0.8 : 0.95, alsoExplaining ? 'pause then explain' : 'teacher paused');
+    return done([{ kind: 'WRITING_PAUSE' }], alsoExplaining ? 0.8 : 0.95, alsoExplaining ? 'pause then explain' : 'teacher paused', 'action');
   }
 
   // 6. resume is context sensitive
   if (has(text, RESUME) || (has(text, CONTINUE) && ctx.writingState === 'PAUSED')) {
     const action: Action = ctx.writingState === 'PAUSED' ? { kind: 'WRITING_RESUME' } : { kind: 'WRITING_CONTINUE' };
-    return done([action], 0.92, `resume (state=${ctx.writingState})`);
+    return done([action], 0.92, `resume (state=${ctx.writingState})`, 'action');
   }
 
   // 7. mathematics verbs before generic writing verbs ("সমাধান শুরু করি" is a solve)
   for (const op of Object.keys(MATH) as (keyof typeof MATH)[]) {
     if (MATH[op].test(text)) {
       const input = extractExpression(text) ?? null;
-      return done([{ kind: 'MATH', op, input }], input ? 0.95 : 0.85, `math:${op}${input ? '' : ' (uses last equation)'}`);
+      return done([{ kind: 'MATH', op, input }], input ? 0.95 : 0.85, `math:${op}${input ? '' : ' (uses last equation)'}`, 'action');
     }
   }
 
-  // 8. erasing
+  // 8. erasing — a destructive action needs a target the parser can identify
   if (has(text, ERASE_VERB)) {
-    if (has(text, LAST_MARK)) return done([{ kind: 'ERASE_LAST_LINE' }], 0.95, 'erase last line');
+    if (has(text, LAST_MARK)) return done([{ kind: 'ERASE_LAST_LINE' }], 0.95, 'erase last line', 'action');
     const label = extractQuotedLabel(raw);
-    if (label) return done([{ kind: 'ERASE_REFERENCED', query: label }], 0.9, `erase "${label}"`);
-    if (ctx.hasSelection) return done([{ kind: 'ERASE_REFERENCED', query: '' }], 0.85, 'erase selection');
-    if (!ctx.hasBoardContent) {
-      return {
-        actions: [{ kind: 'ERASE_LAST_LINE' }],
-        confidence: 0.4,
-        needsConfirmation: true,
-        reason: 'erase intent but the board is empty',
-      };
-    }
-    return done([{ kind: 'ERASE_LAST_LINE' }], 0.75, 'erase judged to mean the last line');
+    if (label) return done([{ kind: 'ERASE_REFERENCED', query: label }], 0.9, `erase "${label}"`, 'action');
+    if (ctx.hasSelection) return done([{ kind: 'ERASE_REFERENCED', query: '' }], 0.85, 'erase selection', 'action');
+    if (!ctx.hasBoardContent) return ask([{ kind: 'ERASE_LAST_LINE' }], 'the board is empty — nothing to erase', 'erase intent but the board is empty');
+    return ask(
+      [{ kind: 'ERASE_LAST_LINE' }],
+      'কোন লাইনটা মুছব — শেষের লাইনটা? / which line should I erase: the last one?',
+      'erase intent without an identifiable target',
+    );
   }
 
   // 9. movement and rotation
-  if (has(text, MOVE_VERB) || /(বাম|ডান|মাঝখানে|তোমাদের দিকে|বোর্ডের দিকে|left|right|centre|center|forward|back)/u.test(text)) {
+  const directionish = /(বাম|ডান|মাঝখানে|পাশে|দিকে|left|right|centre|center|middle)/u.test(text);
+  if (has(text, MOVE_VERB) || (directionish && /(যাই|সরে|দাঁড়াই|আসি|ফিরি|তাকাই|move|stand|face)/u.test(text))) {
     const move = detectMove(text);
-    if (move) return done([{ kind: 'MOVE', direction: move }], 0.9, `move:${move}`);
+    if (move) return done([{ kind: 'MOVE', direction: move }], 0.9, `move:${move}`, 'action');
     if (/(ঘুরি|ঘোরো|rotate)/u.test(text)) {
       const dir = /(বাম|left)/u.test(text) ? 'left' : 'right';
-      return done([{ kind: 'ROTATE', direction: dir }], 0.85, `rotate:${dir}`);
+      return done([{ kind: 'ROTATE', direction: dir }], 0.85, `rotate:${dir}`, 'action');
     }
   }
 
   // 10. writing start / continue
   if (has(text, START)) {
     const action: Action = ctx.writingState === 'PAUSED' ? { kind: 'WRITING_RESUME' } : { kind: 'WRITING_START' };
-    return done([action], 0.9, `write (state=${ctx.writingState})`);
+    return done([action], 0.9, `write (state=${ctx.writingState})`, 'action');
   }
-  if (has(text, CONTINUE)) return done([{ kind: 'WRITING_CONTINUE' }], 0.9, 'continue writing');
+  if (has(text, CONTINUE)) return done([{ kind: 'WRITING_CONTINUE' }], 0.9, 'continue writing', 'action');
 
-  // 11. dictation only while a writing task is active
-  if (ctx.writingState === 'WRITING' || ctx.writingState === 'RESUMING') {
-    return done([{ kind: 'DICTATE', text: raw.trim() }], 0.8, 'dictation into the active writing task');
+  // 11. explicit board content wins over everything that is not an operation
+  const boardContent = stripBoardMarker(raw);
+  if (boardContent && (ctx.writingState === 'WRITING' || ctx.writingState === 'RESUMING' || ctx.writingState === 'PAUSED')) {
+    return done([{ kind: 'DICTATE', text: boardContent }], 0.9, 'explicit board dictation', 'dictation');
   }
 
-  return { actions: [{ kind: 'UNKNOWN', text: raw }], confidence: 0.3, needsConfirmation: false, reason: 'no intent matched and no writing task is active' };
+  // 12. the teacher talking to the class is never board content
+  const writingActive = ctx.writingState === 'WRITING' || ctx.writingState === 'RESUMING';
+  const askingClass = QUESTION_TO_CLASS.test(text);
+  const talkingToClass =
+    askingClass || ADDRESSING_CLASS.test(text) || (NARRATION.test(text) && countWords(text) > 6);
+  if (talkingToClass && (askingClass || !writingActive || !dictationMode)) {
+    return done(
+      [{ kind: 'TEACH', text: raw.trim() }],
+      askingClass ? 0.85 : 0.8,
+      askingClass ? 'question to the class: not written' : 'explanation: acknowledged, not written',
+      'explanation',
+    );
+  }
+
+  // 13. dictation only while a writing task is active
+  if (writingActive) {
+    return done([{ kind: 'DICTATE', text: raw.trim() }], 0.8, 'dictation into the active writing task', 'dictation');
+  }
+
+  return unknown(raw, 'no intent matched and no writing task is active');
 }
 
-function done(actions: Action[], confidence: number, reason: string): ParseResult {
-  return { actions, confidence, needsConfirmation: false, reason };
+function countWords(text: string): number {
+  return text.split(' ').filter(Boolean).length;
+}
+
+function done(actions: Action[], confidence: number, reason: string, speech: SpeechKind): ParseResult {
+  return { actions, confidence, needsConfirmation: false, reason, speech };
+}
+
+function ask(actions: Action[], question: string, reason: string): ParseResult {
+  return { actions, confidence: 0.5, needsConfirmation: true, reason, speech: 'action', question };
+}
+
+function unknown(raw: string, reason: string): ParseResult {
+  return { actions: [{ kind: 'UNKNOWN', text: raw }], confidence: 0.3, needsConfirmation: false, reason, speech: 'explanation' };
 }
 
 function detectMove(text: string): Extract<Action, { kind: 'MOVE' }>['direction'] | null {
   if (/(রিসেট|reset|আগের জায়গায়)/u.test(text)) return 'reset';
-  if (/(বোর্ডের দিকে|বোর্ডের পাশে|face the board|towards the board)/u.test(text)) return 'board';
+  if (/(বোর্ডের দিকে|বোর্ডের(?: \S+)? পাশে|face the board|towards the board)/u.test(text)) return 'board';
   if (/(তোমাদের দিকে|ছাত্রদের দিকে|শিক্ষার্থীদের দিকে|towards the students|face the students|to the class)/u.test(text)) return 'students';
   if (/(মাঝখানে|মাঝে|center|centre|middle)/u.test(text)) return 'center';
   if (/(পেছনে|পিছনে|back|further)/u.test(text)) return 'back';

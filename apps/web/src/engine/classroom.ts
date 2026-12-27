@@ -1,5 +1,5 @@
 import { Board } from './board';
-import { parseUtterance, type ParseResult } from './intent';
+import { isCancel, isConfirm, parseUtterance, type ParseResult } from './intent';
 import { looksMathematical, runMath } from './math';
 import { parseEquation, parseExpression } from './math/parser';
 import { polyToLatex } from './math/poly';
@@ -17,6 +17,11 @@ export function plainFromLatex(latex: string): string {
     .replace(/[{}]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+/** A confirmed destructive action becomes a normal parse result so callers see one shape. */
+function confirmedParse(action: Action, reason: string): ParseResult {
+  return { actions: [action], confidence: 1, needsConfirmation: false, reason, speech: 'action' };
 }
 
 export interface ClassroomEvent {
@@ -42,7 +47,11 @@ export class Classroom {
   readonly board = new Board();
   readonly writing = new WritingMachine();
   lang: Lang = 'bn';
+  /** true: everything said while writing goes to the board. false: only explicit board markers write. */
+  dictationMode = true;
   log: ClassroomEvent[] = [];
+  /** action waiting for a yes/no from the teacher (destructive actions only) */
+  private pending: Action | null = null;
 
   private avatar: AvatarState = { ...AVATAR_DEFAULT };
   private poseUntil = 0;
@@ -80,6 +89,7 @@ export class Classroom {
       updatedAt: Date.now(),
       problem: this.problem,
       scroll: this.board.scroll,
+      dictation: this.dictationMode,
     };
   }
 
@@ -89,6 +99,8 @@ export class Classroom {
     this.avatar = { ...s.avatar };
     this.writing.load(s.writing);
     this.problem = s.problem ?? null;
+    this.dictationMode = s.dictation ?? true;
+    this.pending = null;
     this.emit();
   }
 
@@ -104,8 +116,38 @@ export class Classroom {
 
   /* ------------------------------------------------------------------ speech */
 
+  /** UI switch for the same thing the teacher can say out loud. */
+  setDictationMode(on: boolean) {
+    this.dictationMode = on;
+    this.emit();
+  }
+
+  get pendingConfirmation(): Action | null {
+    return this.pending;
+  }
+
   /** Entry point for one teacher utterance. Returns the parse result and what actually happened. */
   say(raw: string): { parse: ParseResult; results: ActionResult[] } {
+    if (this.pending) {
+      const waiting = this.pending;
+      if (isConfirm(raw)) {
+        this.pending = null;
+        const result = this.apply(waiting, raw);
+        this.emit();
+        return { parse: confirmedParse(waiting, 'teacher confirmed'), results: [result] };
+      }
+      if (isCancel(raw)) {
+        this.pending = null;
+        this.log.push({ at: Date.now(), kind: 'confirm', message: 'cancelled; nothing changed', transcript: raw });
+        this.emit();
+        return {
+          parse: { actions: [], confidence: 1, needsConfirmation: false, reason: 'teacher cancelled', speech: 'action' },
+          results: [{ ok: false, action: waiting, message: 'cancelled — nothing was erased' }],
+        };
+      }
+      this.pending = null;
+    }
+
     const lastEq = this.lastEquationSource();
     const parse = parseUtterance(raw, {
       writingState: this.writing.state,
@@ -113,12 +155,15 @@ export class Classroom {
       hasBoardContent: this.board.live().length > 0,
       lastEquation: lastEq,
       hasSelection: this.selection.length > 0,
+      dictation: this.dictationMode,
     });
 
     if (parse.needsConfirmation) {
+      this.pending = parse.actions[0] ?? null;
+      const question = parse.question ?? parse.reason;
       this.log.push({ at: Date.now(), kind: 'confirm', message: `needs confirmation: ${parse.reason}`, transcript: raw });
       this.emit();
-      return { parse, results: [{ ok: false, action: parse.actions[0], message: parse.reason, needsConfirmation: true }] };
+      return { parse, results: [{ ok: false, action: parse.actions[0], message: question, needsConfirmation: true }] };
     }
 
     const results = parse.actions.map((a) => this.apply(a, raw));
@@ -164,6 +209,8 @@ export class Classroom {
         return { ok: t.effect === 'complete', action, message: t.message };
       }
       case 'DICTATE': {
+        // an explicit "বোর্ডে লেখো …" while paused opens the task again instead of being dropped
+        if (!this.writing.isActive()) this.writing.start();
         const obj = this.dictate(action.text);
         if (!obj) return { ok: false, action, message: 'dictation ignored: no active writing task' };
         return { ok: true, action, message: `written: ${obj.type === 'equation' ? obj.latex : obj.text}`, createdObjectId: obj.id };
@@ -225,6 +272,19 @@ export class Classroom {
       case 'SET_LANG': {
         this.lang = action.lang;
         return { ok: true, action, message: `language: ${action.lang}` };
+      }
+      case 'TEACH': {
+        this.avatar = { ...this.avatar, facing: 'students' };
+        this.setPose('talk', 2600);
+        return { ok: true, action, message: 'explanation to the class — nothing written' };
+      }
+      case 'SET_DICTATION': {
+        this.dictationMode = action.on;
+        return {
+          ok: true,
+          action,
+          message: action.on ? 'dictation on: what you say is written' : 'dictation off: explaining only, say "বোর্ডে লেখো" to write',
+        };
       }
       case 'UNKNOWN':
       default:

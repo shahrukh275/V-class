@@ -81,9 +81,32 @@ describe('acceptance Test F — teacher authority and safety', () => {
     c.say('লিখছি।');
     c.say('ABC');
     const { results } = c.say('সব মুছে ফেললাম।');
+    // an erase without an identifiable target is a question, not an action (spec Part 7.5)
+    expect(results[0]).toMatchObject({ ok: false, needsConfirmation: true });
+    expect(c.board.live().length).toBe(1);
+    expect(c.pendingConfirmation).not.toBeNull();
+  });
+
+  it('erases only after the teacher confirms', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    c.say('ABC');
+    c.say('সব মুছে ফেললাম।');
+    const { results } = c.say('হ্যাঁ।');
     expect(results[0].ok).toBe(true);
-    expect(c.board.live().length).toBeLessThanOrEqual(1);
-    expect(c.board.live().length).toBe(0); // erased the last line only, not "everything" silently
+    expect(c.board.live().length).toBe(0);
+    expect(c.pendingConfirmation).toBeNull();
+  });
+
+  it('drops a pending erase when the teacher says no', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    c.say('ABC');
+    c.say('সব মুছে ফেললাম।');
+    const { results } = c.say('না।');
+    expect(results[0].ok).toBe(false);
+    expect(c.board.live().length).toBe(1);
+    expect(c.pendingConfirmation).toBeNull();
   });
 
   it('refuses a maths request when there is nothing to solve', () => {
@@ -209,5 +232,118 @@ describe('board keeps every line (sliding surface, no overwrite)', () => {
     const again = c.say('এটার সমাধান করো।').results[0];
     expect(again.ok).toBe(true);
     expect(c.board.live().length).toBe(count);
+  });
+});
+
+describe('spec Part 9 — writing task rules in the real engine', () => {
+  it('pause preserves content and the cursor', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    c.say('প্রথম লাইন');
+    const objects = c.board.live().length;
+    const cursor = c.writing.cursorObjectId;
+    const { results } = c.say('এখানে একটু থামলাম।');
+    expect(results[0].ok).toBe(true);
+    expect(c.writing.state).toBe('PAUSED');
+    expect(c.board.live().length).toBe(objects);
+    expect(c.writing.cursorObjectId).toBe(cursor);
+    expect(c.board.live()[0].text).toBe('প্রথম লাইন');
+  });
+
+  it('resume continues the same block instead of starting a new one', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    c.say('প্রথম লাইন');
+    c.say('একটু থামি।');
+    c.say('আবার শুরু করি।');
+    expect(c.writing.state).toBe('WRITING');
+    c.say('দ্বিতীয় লাইন');
+    expect(c.board.live().length).toBe(1);
+    expect(c.board.live()[0].text).toBe('প্রথম লাইন\nদ্বিতীয় লাইন');
+  });
+
+  it('repeated "start" does not duplicate content', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    c.say('লাইন');
+    c.say('এখন লিখছি।');
+    c.say('এখন লিখছি।');
+    expect(c.board.live().length).toBe(1);
+  });
+
+  it('the teacher can finish from a paused task (manual override)', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    c.say('লাইন');
+    c.say('এখানে থামি।');
+    c.say('লেখা শেষ করলাম।');
+    expect(c.writing.state).toBe('COMPLETED');
+    expect(c.board.live().length).toBe(1);
+  });
+});
+
+describe('spec Part 8 — explanation is not written', () => {
+  it('acknowledges an explanation without touching the board', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    c.say('শুধু বুঝিয়ে দাও।');
+    expect(c.dictationMode).toBe(false);
+    const { parse, results } = c.say('এখন আমরা দেখতে পাচ্ছি দুই পাশে দুই যোগ করলে সমীকরণ ঠিক থাকে');
+    expect(parse.speech).toBe('explanation');
+    expect(results[0].ok).toBe(true);
+    expect(c.board.live().length).toBe(0);
+    const view = c.avatarView();
+    expect(view.facing).toBe('students');
+    expect(view.pose).toBe('talk');
+  });
+
+  it('acknowledges an explanation while paused instead of failing', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    c.say('লাইন');
+    c.say('এখানে থামি।');
+    c.say('শুধু বুঝিয়ে দাও।');
+    const { parse, results } = c.say('এখন আমরা দেখতে পাচ্ছি দুই পাশে দুই যোগ করলে সমীকরণ ঠিক থাকে');
+    expect(parse.speech).toBe('explanation');
+    expect(results[0].ok).toBe(true);
+    expect(c.board.live()[0].text).toBe('লাইন');
+  });
+
+  it('an explicit board marker reopens a paused task', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    c.say('লাইন');
+    c.say('এখানে থামি।');
+    c.say('শুধু বুঝিয়ে দাও।');
+    const { results } = c.say('বোর্ডে লেখো: x = 5');
+    expect(results[0].ok).toBe(true);
+    expect(c.writing.isActive()).toBe(true);
+    expect(c.board.live().length).toBe(2);
+  });
+
+  it('writes again when the teacher names the board', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    c.say('শুধু বুঝিয়ে দাও।');
+    c.say('বোর্ডে লেখো: x + 2 = 5');
+    expect(c.board.live().length).toBe(1);
+    expect(c.board.live()[0].type).toBe('equation');
+  });
+
+  it('keeps the dictation mode across a snapshot round-trip', () => {
+    const c = new Classroom();
+    c.say('শুধু বুঝিয়ে দাও।');
+    const snapshot = c.snapshot();
+    const other = new Classroom();
+    other.load(snapshot);
+    expect(other.dictationMode).toBe(false);
+  });
+
+  it('records what happened in the classroom log', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    c.say('মুছে দাও।');
+    expect(c.log.some((e) => e.kind === 'confirm')).toBe(true);
+    expect(c.log.some((e) => e.kind === 'action')).toBe(true);
   });
 });
