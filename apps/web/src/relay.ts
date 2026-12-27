@@ -117,26 +117,56 @@ export interface Publisher {
  * Publishes the newest snapshot at most every `interval` ms. Only the latest state matters, so a
  * slow network drops intermediate frames instead of queueing them.
  */
+/** Identifies this window to the relay, so a second teacher window is refused instead of clobbering. */
+function publisherId(): string {
+  const key = 'vclass.publisher';
+  try {
+    const existing = sessionStorage.getItem(key);
+    if (existing) return existing;
+    const fresh = (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`).slice(0, 64);
+    sessionStorage.setItem(key, fresh);
+    return fresh;
+  } catch {
+    return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  }
+}
+
 export function createPublisher(config: RelayConfig, interval = 300): Publisher {
   if (!config.token) {
     setStatus({ phase: 'error', message: 'relay token missing' });
     return { send() {}, stop() {} };
   }
+  const me = publisherId();
   let latest: string | null = null;
   let sent: string | null = null;
   let busy = false;
   let closed = false;
+  let replaced = false;
 
   const flush = async () => {
-    if (closed || busy || latest === null || latest === sent) return;
+    if (closed || replaced || busy || latest === null || latest === sent) return;
     const body = latest;
     busy = true;
     try {
       const res = await fetch(stateEndpoint(config), {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-vclass-token': config.token! },
+        headers: {
+          'content-type': 'application/json',
+          'x-vclass-token': config.token!,
+          'x-vclass-publisher': me,
+        },
         body,
       });
+      if (res.status === 409) {
+        // Another window owns this classroom. Stop publishing rather than overwrite the live board.
+        replaced = true;
+        window.clearInterval(timer);
+        setStatus({
+          phase: 'error',
+          message: 'another teacher window is live in this classroom — close it, or share a different room',
+        });
+        return;
+      }
       if (!res.ok) {
         const detail = await res.text().catch(() => '');
         setStatus({ phase: 'error', message: `relay refused the class (${res.status}) ${detail.slice(0, 80)}` });

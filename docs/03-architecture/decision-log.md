@@ -297,3 +297,23 @@ into `crates/vclass-core` is the named follow-up, which is why every read/write 
 storing commands inside the board snapshot (they belong to the teacher, not the lesson); a server-side
 registry now (no accounts yet, and offline is the product's core promise); fuzzy/prefix matching (fires on
 ordinary teaching speech — needs a Bengali ASR benchmark first).
+
+## ADR-022 — One publisher per classroom, with a visible refusal
+
+**Context.** Two teacher windows on one room both held the token and both published; the last writer won, so a
+stale tab could replace a live board with an empty one. Students saw the wrong class.
+
+**Decision.** The relay keeps a per-room publisher lease: the page sends `x-vclass-publisher` (a per-tab id in
+`sessionStorage`), and another id is refused with `409` while the lease is under 10 seconds old. The teacher's
+page stops publishing on a refusal and writes the reason into the activity list, because a silently stopped
+relay looks like a frozen class. Requests without the header keep working, so a manual or scripted publish is
+still possible for debugging.
+
+**Consequences.** The defect that produced a blank student board cannot recur between cooperating pages, and the
+teacher is told what happened instead of discovering it. The lease is *not* the authority boundary — the token
+is — because a client chooses its own id. A lesson continues locally after a refusal: losing the relay never
+stops teaching.
+
+**Rejected.** Last-write-wins with a warning only (the board is still corrupted); a lease tied to the socket
+(addresses change behind a NAT); server-side sessions with logins (no accounts yet, and the launcher must work
+with no configuration); refusing the *newest* window forever (a crashed tab would lock the classroom).

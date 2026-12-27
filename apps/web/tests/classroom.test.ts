@@ -647,3 +647,17 @@ describe('dictating a line with two unknowns', () => {
     expect(c.board.live().at(-1)?.latex).toBe('2y + 4 = 8');
   });
 });
+
+describe('notes the teacher must not miss', () => {
+  it('records a note in the activity list and notifies listeners', () => {
+    const c = new Classroom();
+    let notified = 0;
+    const off = c.subscribe(() => (notified += 1));
+    c.note('another teacher window is live in this classroom', 'error');
+    const entry = c.log.at(-1);
+    expect(entry?.message).toContain('another teacher window');
+    expect(entry?.kind).toBe('error');
+    expect(notified).toBe(1);
+    off();
+  });
+});

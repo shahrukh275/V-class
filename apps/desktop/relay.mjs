@@ -36,6 +36,9 @@ function readBody(req, limit) {
   });
 }
 
+/** A publisher that has not posted for this long is treated as gone. */
+const PUBLISHER_TTL = 10_000;
+
 export function attachRelay({ token, maxBody = 2_000_000, maxRooms = 64, maxViewers = 40, healthExtra } = {}) {
   if (!token) throw new Error('the relay needs a publish token');
   const rooms = new Map();
@@ -51,7 +54,7 @@ export function attachRelay({ token, maxBody = 2_000_000, maxRooms = 64, maxView
           rooms.delete(oldest[0]);
         }
       }
-      entry = { seq: 0, state: null, at: Date.now(), viewers: new Set() };
+      entry = { seq: 0, state: null, at: Date.now(), viewers: new Set(), publishers: new Map() };
       rooms.set(id, entry);
     }
     return entry;
@@ -124,6 +127,22 @@ export function attachRelay({ token, maxBody = 2_000_000, maxRooms = 64, maxView
         return true;
       }
       const entry = room(id);
+      // One writer per classroom. The token says "a teacher"; this header says *which* teacher window,
+      // so a second window is told to stop instead of silently overwriting the live board. It is a
+      // courtesy between cooperating pages, not the authority boundary — the token is that.
+      const publisher = typeof req.headers['x-vclass-publisher'] === 'string' ? req.headers['x-vclass-publisher'].slice(0, 64) : '';
+      if (publisher) {
+        const now = Date.now();
+        for (const [who, at] of entry.publishers) {
+          if (now - at > PUBLISHER_TTL) entry.publishers.delete(who);
+        }
+        const rival = [...entry.publishers.keys()].find((who) => who !== publisher);
+        if (rival) {
+          json(res, 409, { error: 'another teacher window is publishing to this classroom', holder: rival }, CORS);
+          return true;
+        }
+        entry.publishers.set(publisher, now);
+      }
       entry.seq += 1;
       entry.state = snapshot;
       entry.at = Date.now();

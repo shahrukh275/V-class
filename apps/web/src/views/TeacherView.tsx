@@ -4,7 +4,7 @@ import { runMath } from '../engine/math';
 import type { ActionResult } from '../engine/types';
 import { listSessions, loadResume, loadSession, saveResume, saveSession, storeKind, type StoreKind } from '../persist';
 import { createSyncChannel, type SyncChannel } from '../sync';
-import { createPublisher, readRelayConfig, type Publisher } from '../relay';
+import { createPublisher, onRelayStatus, readRelayConfig, relayStatus, type Publisher } from '../relay';
 import { CommandBook } from '../command-store';
 import { CommandsPanel } from '../components/CommandsPanel';
 import { useClassroom } from '../useClassroom';
@@ -80,6 +80,18 @@ export function TeacherView() {
       publisher.stop();
       relay.current = null;
     };
+  }, [classroom]);
+
+  // A refused publish must reach the teacher even when the share panel is closed: silently stopping
+  // would look like a frozen class.
+  useEffect(() => {
+    let last = '';
+    return onRelayStatus(() => {
+      const current = relayStatus();
+      if (current.phase !== 'error' || !current.message || current.message === last) return;
+      last = current.message;
+      classroom.note(current.message, 'error');
+    });
   }, [classroom]);
 
   useEffect(() => {

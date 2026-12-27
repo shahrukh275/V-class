@@ -243,6 +243,12 @@ export class Classroom {
     return { parse, results };
   }
 
+  /** A teacher-facing note in the activity list (relay refusals, recovered state, and the like). */
+  note(message: string, kind: 'info' | 'error' = 'info'): void {
+    this.log.push({ at: Date.now(), kind, message });
+    this.emit();
+  }
+
   /** The teacher's book, loaded once at start-up and after every edit. */
   setCommands(commands: CustomCommand[]): void {
     this.commands = commands;
