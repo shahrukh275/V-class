@@ -21,8 +21,8 @@ every student in the room.
 | **CI** | GitHub Actions `verify` — four jobs on every push to `main`: web (tsc, tests, build), launcher, Python service, Rust core. Green on run [`52071897653`](https://github.com/shahrukh275/V-class/actions/runs/52071897653) |
 | **Not verified** | anything audio-related (speech recognition ran through the browser API, not a self-hosted model), any network path (there is no backend yet), and every accuracy figure, latency target, price and capacity claim in `docs/` — those are **targets and assumptions** |
 
-It is genuinely usable software, with honest edges: no accounts, no self-hosted ASR, no TTS, no
-lip-sync, no video transport, at most two unknowns and only linear pairs in the maths engine, and a share link
+It is genuinely usable software, with honest edges: no accounts, no self-hosted ASR, no bundled offline TTS, no
+measured audio-envelope lip-sync, no video transport, at most two unknowns and only linear pairs in the maths engine, and a share link
 that cannot be revoked once copied. Each is listed with its plan in [`PROJECT_STATUS.md`](PROJECT_STATUS.md) and
 `apps/web/README.md`. Do not treat the documents as evidence that a missing feature works.
 
@@ -80,7 +80,7 @@ voice layer that does not exist yet. The same report appears in the teacher side
 cd apps/web
 npm install
 npm run dev      # http://localhost:12000  — teacher view
-npm test         # 378 tests
+npm test         # 457 tests
 npm run build    # production build + offline shell
 ```
 

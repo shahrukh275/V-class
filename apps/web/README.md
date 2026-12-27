@@ -11,7 +11,7 @@ on the same machine receives the board through `BroadcastChannel`; sessions pers
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test           # 241 unit tests, 13 files (engine, intent, maths, board, sync, replay)
+npm test         # 457 unit tests, 31 files (engine, intent, maths, board, sync, replay)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -53,8 +53,9 @@ Read this before trusting a demo.
    cloud-backed, so it needs a network). Offline, the teacher types into the same box; the intent and
    board paths are identical. A local Whisper/IndicConformer bridge is the next infrastructure step
    (`docs/03-architecture/ai-pipeline.md`).
-4. **The avatar does not speak and does not lip-sync.** There is no TTS: the teacher's own voice is the
-   only audio. The figure has no articulating mouth.
+4. **The avatar has no guaranteed offline voice.** When a browser or OS exposes `speechSynthesis`, the
+   teacher's explanation can be spoken and the 2D mouth animates. Electron hosts vary, no Bengali TTS
+   model ships, and lip-sync is pose-based until an audio envelope is measured.
 5. **No video/audio transport.** Two windows on one machine share state through `BroadcastChannel`.
    A remote student needs the realtime gateway (`services/rt`) and LiveKit — not built.
 6. **The maths engine is our own exact-rational implementation, not SymPy.** It is deterministic and
@@ -102,7 +103,7 @@ cannot diverge silently.
 npm test
 ```
 
-241 tests in 13 files:
+457 tests in 31 files:
 
 | File | Tests | Covers |
 |---|---|---|

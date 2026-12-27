@@ -11,7 +11,9 @@ Real limits of the code in this repository today, not roadmap wishes.
    audio, feeds it to the model-free detector and shows the level, the speech light and an utterance count.
    Words never appear: the browser Speech API still needs the vendor key Electron does not have, and no ASR
    model is bundled. Typing and the keyboard commands remain the working path.
-2. **No TTS and no lip-sync.** The avatar moves, points, writes and erases, but says nothing.
+2. **No bundled offline TTS or measured lip-sync.** Browser speech synthesis is now used when it is available
+   (and the avatar mouth animates during the talk pose), but Electron/browser voice packs differ by host and
+   no self-hosted Bengali TTS model or audio-envelope lip-sync ships.
 3. **The avatar is a stylised 2D SVG figure**, not a 3D model (ADR-026). It now stands as tall as the board
    and is drawn from human proportions (ADR-036), but it is a drawing: no photorealistic likeness, no
    scanned teacher, no moving face beyond the pose animations.

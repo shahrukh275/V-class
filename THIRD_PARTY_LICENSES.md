@@ -18,7 +18,7 @@ Everything shipped in `apps/web/dist` and in the installer, with the licence tha
 
 ## Deliberately absent
 
-- **No speech model, no TTS voice, no LLM weights.** ADR-011 rejects non-commercial voice weights; nothing
+- **No bundled speech recognizer, offline TTS voice, or LLM weights.** ADR-011 rejects non-commercial voice weights; nothing
   is bundled until a licence-clear model is measured on the target hardware.
 - **No textbook, image or avatar asset** from a third party.
 - **No WebView2 redistribution to reason about**, because the shell is Electron.

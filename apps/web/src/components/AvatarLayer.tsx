@@ -204,10 +204,13 @@ export function AvatarLayer({ avatar, scale, interactive, selected, onDragStart,
                     strokeLinecap="round"
                   />
                   <path
-                    d={`M ${cx - f.headRadius * 0.24} ${f.headCy + f.headRadius * 0.52} Q ${cx} ${f.headCy + f.headRadius * 0.68} ${cx + f.headRadius * 0.24} ${f.headCy + f.headRadius * 0.52}`}
+                    className="avatar-mouth"
+                    d={`M ${cx - f.headRadius * 0.24} ${f.headCy + f.headRadius * 0.52}
+                        Q ${cx} ${f.headCy + f.headRadius * 0.68} ${cx + f.headRadius * 0.24} ${f.headCy + f.headRadius * 0.52}
+                        Q ${cx} ${f.headCy + f.headRadius * 0.76} ${cx - f.headRadius * 0.24} ${f.headCy + f.headRadius * 0.52} Z`}
+                    fill="#7a3e34"
                     stroke="#8d4a3a"
-                    strokeWidth={f.headRadius * 0.09}
-                    fill="none"
+                    strokeWidth={f.headRadius * 0.04}
                     strokeLinecap="round"
                   />
                 </g>

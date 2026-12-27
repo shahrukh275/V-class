@@ -14,7 +14,7 @@ sees in sync.
 - **Phase 1 complete**: design documents in `docs/` + PostgreSQL schema.
 - **Phase 2 in progress**: a **running local classroom** in `apps/web` (TypeScript + React + Vite),
   teacher view at `/`, student view at `/?view=student`, plus a zero-dependency launcher/relay in
-  `apps/desktop`. No backend, no accounts, no self-hosted ASR, no TTS.
+  `apps/desktop`. No backend, no accounts, no self-hosted ASR, and no bundled TTS.
 - **Milestones delivered** (details and evidence in `PROJECT_STATUS.md`): classroom + speech control,
   sharing (link, QR, password, expiry), spoken mathematics, any single unknown, offline launcher, LAN
   relay, drawing and pointing, lesson replay, simultaneous equations in two unknowns, a saved class on
@@ -30,8 +30,8 @@ sees in sync.
   version rules. The book lives in this browser for now.
 - **Relay lease** (`relay.mjs`, `relay.ts`): one publisher per room via `x-vclass-publisher` + a 10-second
   TTL; a second window gets 409, stops publishing, and the teacher sees why in the activity list.
-- **Verified**: 330 unit tests in 18 files, 17 launcher tests (`npm test` in `apps/desktop`), 29 Pytest
-  cases (`services/ai`), plus 17 Rust tests (`cargo test --release`); teacher→student
+- **Verified**: 457 web tests in 31 files, 87 launcher tests (`node --test tests/*.test.mjs`), 29 Pytest
+  cases (`services/ai`) and 31 Rust tests (`cargo test`); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
   narration writing nothing while dictation writes; Bengali → English switch inside one lesson. Evidence,

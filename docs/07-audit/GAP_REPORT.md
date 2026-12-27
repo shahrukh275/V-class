@@ -3,6 +3,12 @@
 Date 2026-12-27, commit `6f99b9f`. Evidence column = a file, a grep or a test, not an opinion.
 Rule followed: a row says "done" only when code **and** a test exist; everything else is a gap.
 
+> **Current addendum (2026-12-27):** this audit is retained as a commit-era gap record. Since it was
+> written, Electron's microphone permission and a model-free VAD have shipped, and `speechSynthesis`
+> plus a 2D mouth animation now provide host/browser-dependent spoken explanations. This is **not**
+> bundled offline ASR/TTS: no recognizer or voice model ships, Bengali quality is unmeasured, and
+> Electron can expose the engine differently from a regular browser.
+
 Sources read for this report: `Instructions.md` (1915 lines), `Languages.md` (1218), `vclass.md` (985),
 `VClass_Complete_Bangla_Requirements.md` (771), `PROJECT_STATUS.md`, `KNOWN_LIMITATIONS.md`,
 `ARCHITECTURE.md`, `docs/00`–`docs/07` (PRD, roles, operating modes, acceptance criteria, system

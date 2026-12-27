@@ -169,6 +169,15 @@ input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194, 2
 .avatar.pose-point .arm-right { transform: rotate(-96deg); }
 .avatar.pose-talk .arm-right { animation: talkArm 1.6s ease-in-out infinite; }
 .avatar.pose-talk .head { animation: talkHead 2.4s ease-in-out infinite; }
+.avatar.pose-talk .avatar-mouth {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mouthTalk .32s ease-in-out infinite alternate;
+}
+@keyframes mouthTalk {
+  from { transform: scaleY(.35); }
+  to { transform: scaleY(1); }
+}
 @keyframes talkArm { 0%, 100% { transform: rotate(-18deg); } 50% { transform: rotate(-34deg); } }
 @keyframes talkHead { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }
 .avatar.pose-walk .leg-left { animation: legSwing 0.62s ease-in-out infinite alternate; }
