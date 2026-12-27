@@ -6,6 +6,7 @@ import { listSessions, loadResume, loadSession, saveResume, saveSession } from '
 import { createSyncChannel, type SyncChannel } from '../sync';
 import { useClassroom } from '../useClassroom';
 import { Stage } from '../components/Stage';
+import { SharePanel } from '../components/SharePanel';
 
 const QUICK: { label: string; action: Parameters<Classroom['apply']>[0] }[] = [
   { label: 'শুরু / Start', action: { kind: 'WRITING_START' } },
@@ -227,6 +228,8 @@ export function TeacherView() {
               </div>
             )}
           </div>
+
+          <SharePanel />
 
           <div className="panel">
             <h3>Writing</h3>

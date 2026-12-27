@@ -1,13 +1,13 @@
 # V-Class — Project Status
 
-Updated: 2026-12-27 (milestone 2)
+Updated: 2026-12-27 (milestone 3)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 ## Current milestone
 
-**Milestone 2 — teacher speech control that matches the product spec.**
-Milestone 1 (a working offline classroom in `apps/web`) is merged and running.
-Milestone 3 (share link + QR for student access) is next.
+**Milestone 3 — share a lesson: link, QR, password and expiry.**
+Milestones 1 (working classroom) and 2 (speech control, classification, safe erases) are merged.
+Milestone 4 (Bengali spoken mathematics) is next.
 
 ## Implemented and tested
 
@@ -41,7 +41,7 @@ Shell: installable PWA, offline app shell, bundled OFL Bengali font.
 |---|---|---|
 | Speech input | browser Speech API only | no self-hosted ASR (Whisper/Sherpa), so Bengali accuracy is unmeasured |
 | Student sync | `BroadcastChannel`, same machine | no LAN or internet transport |
-| Sharing | "Open student view" window | no link, no QR, no access control (milestone 3) |
+| Sharing | link + QR + password + expiry, all built locally | the token is unrevocable once copied, and viewing across devices still needs the relay |
 | Maths | polynomials, linear/quadratic | geometry, trigonometry, statistics, calculus |
 | Avatar | stylised 2D/SVG figure | no 3D model, no lip-sync, no TTS |
 | Accounts / roles | none | teacher-only control is a UI boundary, not a security boundary |
@@ -52,6 +52,9 @@ Shell: installable PWA, offline app shell, bundled OFL Bengali font.
 - Two teacher windows on the same origin both publish; the last writer wins. The desktop
   single-window shell removes this, a relay-based design would fix it properly.
 - The microphone path needs the browser speech service, i.e. network; typing is fully offline.
+- A share token is not revocable once it has left the device, and the student page reaches the
+  teacher only through same-origin `BroadcastChannel`, so a link works on this machine. Both
+  limits are removed by the relay milestone, not by the link format.
 
 ## Architecture decisions
 
@@ -73,19 +76,18 @@ No server, no external API, no CDN, no paid service.
 | Check | Result |
 |---|---|
 | `npx tsc --noEmit` | clean |
-| `npx vitest run` | **172 passing** in 8 files |
+| `npx vitest run` | **179 passing** in 9 files |
 | `npx vite build` | success, 462 kB JS (143 kB gzip) |
-| Browser verification | pause keeps the board, explanation is not written and poses the avatar as talking, student window mirrors the restored state |
+| Browser verification | pause keeps the board; an explanation is not written and poses the avatar as talking; a password share link gates the student page, rejects a wrong password, and then mirrors live board updates |
 
 Evidence: `docs/06-delivery/mvp-verification.md`, `apps/web/README.md`.
 
 ## Last verified commit
 
-`9537b43` — milestone 1 merged to `main` (verified through the GitHub API).
-Milestone 2 is the commit carrying this file; its SHA is recorded in the following status update.
+`3fca32c` — milestone 2 merged to `main`.
+Milestone 3 is the commit carrying this file; its SHA is recorded in the following status update.
 
 ## Next task
 
-Milestone 3 — share a lesson: link + QR code, access mode (public / password / expiry),
-student view gated by the link, and an honest statement of what a client-side link can and
-cannot enforce without a relay.
+Milestone 4 — Bengali spoken mathematics: turn "দুই এক্স যোগ পাঁচ সমান সাত" into `2x + 5 = 7`
+before it reaches the board, with tests for digits, operators, fractions and mixed speech.
