@@ -404,6 +404,13 @@ export function TeacherView() {
               </button>
             ))}
           </div>
+          <button
+            className="ghost"
+            onClick={() => classroom.setBoardTheme(classroom.boardTheme === 'white' ? 'black' : 'white')}
+            aria-label="Toggle smartboard theme"
+          >
+            {classroom.boardTheme === 'white' ? 'সাদা বোর্ড · Whiteboard' : 'কালো বোর্ড · Blackboard'}
+          </button>
           {/* a link, not window.open: when the popup is blocked the teacher's own view must survive */}
           <a className="ghost" href="?view=student" target="vclass-student" rel="noreferrer">
             Open student view

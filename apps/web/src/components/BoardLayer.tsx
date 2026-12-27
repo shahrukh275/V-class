@@ -110,7 +110,7 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
       className="board-svg"
       viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
       role="img"
-      aria-label="Whiteboard"
+      aria-label={theme === 'white' ? 'Whiteboard' : 'Blackboard'}
       onPointerDown={(e) => {
         if (!interactive || e.target !== e.currentTarget) return;
         onSelect?.(null);

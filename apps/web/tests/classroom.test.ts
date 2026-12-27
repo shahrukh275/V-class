@@ -124,14 +124,27 @@ describe('snapshot round-trip', () => {
     c.say('x^2 = 4');
     c.apply({ kind: 'SET_LANG', lang: 'en' });
     c.dragAvatarTo(300, 420);
+    c.setBoardTheme('black');
     const snap = c.snapshot();
 
     const restored = new Classroom();
     restored.load(snap);
     expect(restored.board.live()).toHaveLength(1);
     expect(restored.lang).toBe('en');
+    expect(restored.boardTheme).toBe('black');
     expect(restored.writing.state).toBe('WRITING');
     expect(Math.round(restored.avatarView().x)).toBe(300);
+  });
+
+  it('uses the whiteboard theme for snapshots made before themes were added', () => {
+    const c = new Classroom();
+    const snapshot = c.snapshot();
+    delete snapshot.boardTheme;
+
+    const restored = new Classroom();
+    restored.load(snapshot);
+
+    expect(restored.boardTheme).toBe('white');
   });
 });
 

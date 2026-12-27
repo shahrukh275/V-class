@@ -6,7 +6,7 @@ import { parseTwoVar, solvePair, twoVarLatex } from './math/system';
 import { parseEquationWithVar, parseExpressionWithVar } from './math/parser';
 import { polyToLatex } from './math/poly';
 import { plotFunction } from './math/plot';
-import type { Action, ActionResult, AvatarPose, AvatarState, BoardObject, ClassroomSnapshot, Lang } from './types';
+import type { Action, ActionResult, AvatarPose, AvatarState, BoardObject, BoardTheme, ClassroomSnapshot, Lang } from './types';
 import { BOARD_WIDTH, BOARD_HEIGHT } from './types';
 import { WritingMachine } from './writing';
 import { validateRemoteAction, type RemoteIntent, type RemoteMath } from './ai-client';
@@ -74,6 +74,7 @@ export class Classroom {
   readonly board = new Board();
   readonly writing = new WritingMachine();
   lang: Lang = 'bn';
+  boardTheme: BoardTheme = 'white';
   /** true: everything said while writing goes to the board. false: only explicit board markers write. */
   dictationMode = true;
   log: ClassroomEvent[] = [];
@@ -101,6 +102,12 @@ export class Classroom {
 
   get objectLimit(): number | null {
     return this.board.limit;
+  }
+
+  setBoardTheme(theme: BoardTheme): void {
+    if (this.boardTheme === theme) return;
+    this.boardTheme = theme;
+    this.emit();
   }
 
   /** Null when there is room; a refusal message when the budget is spent. */
@@ -206,6 +213,7 @@ export class Classroom {
       problem: this.problem,
       scroll: this.board.scroll,
       dictation: this.dictationMode,
+      boardTheme: this.boardTheme,
     };
   }
 
@@ -216,6 +224,7 @@ export class Classroom {
     this.writing.load(s.writing);
     this.problem = s.problem ?? null;
     this.dictationMode = s.dictation ?? true;
+    this.boardTheme = s.boardTheme === 'black' ? 'black' : 'white';
     this.pending = null;
     this.emit();
   }

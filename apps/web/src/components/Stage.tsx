@@ -25,6 +25,7 @@ export function Stage({ classroom, interactive, avatarSelected, onSelectObject, 
         scroll={classroom.board.scroll}
         selected={classroom.selected}
         interactive={interactive}
+        theme={classroom.boardTheme}
         lang={classroom.lang}
         onSelect={onSelectObject}
         onSelectRect={onSelectRect}

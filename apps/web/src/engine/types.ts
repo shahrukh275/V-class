@@ -2,6 +2,7 @@
 import type { PlotSpec } from './math/plot';
 
 export type Lang = 'bn' | 'en' | 'mixed';
+export type BoardTheme = 'white' | 'black';
 
 export type BoardObjectType = 'text' | 'equation' | 'shape' | 'plot';
 
@@ -80,6 +81,7 @@ export interface ClassroomSnapshot {
   problem?: string | null;
   scroll?: number;
   dictation?: boolean;
+  boardTheme?: BoardTheme;
 }
 
 export const BOARD_WIDTH = 1280;
