@@ -22,10 +22,11 @@ ignoring `--app` on Windows.
 | Browser candidates | `cargo test -p vclass-server app_launch_asks_for_a_chromium_app_window` | app launch passes `--app=URL`; non-app launch does not |
 | Full gates | `cargo test -p vclass-server`, `cargo test -p vclass-core`, `go test ./...` | 11 server + 31 core Rust, 23 Go; green |
 | Web | `npx tsc --noEmit`, `npx vitest run` | 497 tests in 36 files; green |
+| Windows CI | `release-windows` run 52190419375 on `7214bc9` | `V-Class-Setup-x64.exe` 4,371,422 bytes (PE, NSIS marker) and the portable zip with 77 entries uploaded |
 
 Not verified: running `V-Class-Setup-x64.exe` on real Windows, launching it after install, uninstalling it,
-SmartScreen behaviour, code signing, and the actual installer built by `windows-latest` (the check above
-used a dummy payload and NSIS on Linux). The installer does not bundle Python/SymPy or speech/TTS models.
+SmartScreen behaviour and code signing. The local check used a dummy payload and NSIS on Linux; the real
+artifact came from `windows-latest`. The installer does not bundle Python/SymPy or speech/TTS models.
 
 ## Milestone 44 — gateway quiz and class-feed snapshots (2026-12-27)
 

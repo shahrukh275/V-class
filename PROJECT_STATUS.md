@@ -24,9 +24,10 @@ The new `packaging/windows/vclass.nsi` builds `V-Class-Setup-x64.exe` from the a
 creates Desktop and Start Menu shortcuts, registers an uninstaller, and deliberately preserves
 `%USERPROFILE%\.vclass` (classroom SQLite + share definitions) on uninstall. The Windows workflow installs
 NSIS with Chocolatey, compiles the script, and uploads both the installer and the portable zip. The NSIS
-script compiles with NSIS 3.11 here against a dummy payload; the real installer is built on
-`windows-latest`. It is still unsigned and has not been launched on a real Windows machine, and it does
-not bundle Python/SymPy or speech/TTS models.
+script compiles with NSIS 3.11 here against a dummy payload, and `windows-latest` run 52190419375 built the
+real 4.2 MB `V-Class-Setup-x64.exe` (PE, NSIS marker) beside the 5.2 MB portable zip. It is still unsigned
+and has not been launched on a real Windows machine, and it does not bundle Python/SymPy or speech/TTS
+models.
 
 ## Milestone 44 — quiz, exam and class-feed snapshots in the Go gateway (2026-12-27)
 
