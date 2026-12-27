@@ -15,10 +15,16 @@ Unicode true
 !define APP_NAME "V-Class"
 !define APP_EXE "vclass-server.exe"
 !define APP_REG "Software\Microsoft\Windows\CurrentVersion\Uninstall\V-Class"
-!define SOURCE "../../dist/V-Class"
+
+!ifndef SOURCE
+  !define SOURCE "../../dist/V-Class"
+!endif
+!ifndef OUTFILE
+  !define OUTFILE "../../dist/V-Class-Setup-x64.exe"
+!endif
 
 Name "${APP_NAME}"
-OutFile "../../dist/V-Class-Setup-x64.exe"
+OutFile "${OUTFILE}"
 InstallDir "$LOCALAPPDATA\V-Class"
 InstallDirRegKey HKCU "Software\V-Class" "InstallDir"
 RequestExecutionLevel user
