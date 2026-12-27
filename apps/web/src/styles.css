@@ -483,3 +483,11 @@ html[data-profile='low'] .board-object { transition: none; }
   background: #13202e;
   color: #f6f8fb;
 }
+
+.voice-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; }
+.voice-dot { width: 10px; height: 10px; border-radius: 50%; background: #b9c3cf; }
+.voice-dot.on { background: #0a7d43; box-shadow: 0 0 0 4px rgba(10, 125, 67, 0.15); }
+.voice-count { color: #5b6875; }
+.voice-meter { height: 8px; border-radius: 999px; background: #e6ebf1; overflow: hidden; margin-top: 8px; }
+.voice-meter-fill { height: 100%; background: #1d7dfa; transition: width 80ms linear; }
+.voice-error { color: #c2261f; font-size: 12px; }

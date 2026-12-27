@@ -1,7 +1,7 @@
 {
   "name": "v-class",
   "productName": "V-Class",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Offline AI virtual classroom: a real teacher speaks, a virtual teacher teaches the board",
   "author": "shahrukh275",
   "license": "MIT",
@@ -30,7 +30,8 @@
       "classroom-lines.mjs",
       "readiness.mjs",
       "run-log.mjs",
-      "package.json"
+      "package.json",
+      "permissions.mjs"
     ],
     "extraResources": [
       {

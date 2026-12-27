@@ -649,3 +649,30 @@ machine *may* run and the app still hears nothing. The panel says that in the sa
 
 **Tests.** 13 cases: the 8/16/32 GB table, budget arithmetic, never exceeding the budget at ten RAM sizes,
 a 3 GB machine still getting detection, the unload order, and VAD behaviour on synthetic 16 kHz frames.
+
+## ADR-039 — Hearing the room, without pretending to understand it
+
+**Context.** The installed app had no microphone path at all: the only speech code was the browser Speech
+API, and the Electron shell installed no permission handler, so `getUserMedia` would have been refused even
+if something had asked for it.
+
+**Decision.**
+
+1. `electron/permissions.mjs` is a **pure decision** — media only, audio only, and only for a page on
+   loopback that this launcher serves (`file://`, `127.0.0.1`, `localhost`, `[::1]`). The camera is refused
+   because the classroom does not use it; every other permission is refused rather than inherited.
+   `main.mjs` installs it as both the permission **request** and the permission **check** handler, so the
+   answer is the same whether the page asks explicitly or queries first.
+2. `engine/listen.ts` is the listening loop with the microphone **injected** as a `FrameSource`, so the
+   behaviour is tested with scripted frames and no device: level, speaking, utterances, last speech length.
+3. `VoicePanel` asks for the microphone, feeds the analyser's blocks to the listener, and shows the level,
+   the speech light and the utterance count — with the sentence that no recogniser is installed, so a working
+   meter can never be mistaken for a working transcriber.
+
+**A packaging bug this found.** The launcher's own test suite refuses a module that `main.mjs` imports but
+`build.files` does not package. `permissions.mjs` failed that test on the first run; without it the installed
+app would have crashed at start with `ERR_MODULE_NOT_FOUND`. The file is now listed, and the suite is green
+again (87 cases).
+
+**What this is not.** Still no words. Nothing typed by voice reaches the board until a model ships; the
+microphone work makes the front of that pipeline real and testable.

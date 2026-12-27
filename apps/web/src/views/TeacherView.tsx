@@ -16,6 +16,7 @@ import { SharePanel } from '../components/SharePanel';
 import { ReplayPanel } from '../components/ReplayPanel';
 import { SystemCard } from '../components/SystemCard';
 import { ModelsCard } from '../components/ModelsCard';
+import { VoicePanel } from '../components/VoicePanel';
 import { ObjectTools } from '../components/ObjectTools';
 import { createTape } from '../replay';
 
@@ -552,6 +553,7 @@ export function TeacherView() {
 
           <SystemCard />
             <ModelsCard />
+          <VoicePanel />
 
           <div className="panel">
             <h3>Session</h3>

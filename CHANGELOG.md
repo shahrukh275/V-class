@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.4 — 2026-12-27
+
+### Added
+- **The microphone opens**: Electron now grants audio capture to the classroom page and refuses everything
+  else, including the camera. A new panel shows the room's level, a speech light and an utterance count.
+- Board: turn by handle, turn/colour/highlight/size/copy a whole selection, rubber-band selection.
+- The teacher avatar stands at the board's full height with human proportions.
+- Model-free voice activity detection; a free-model plan that states what this computer may run together.
+
 ## Unreleased
 
 ### Fixed

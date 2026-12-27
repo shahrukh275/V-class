@@ -13,9 +13,10 @@
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, statfsSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { app, BrowserWindow, clipboard, dialog, Menu, net, shell } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, Menu, net, session, shell } from 'electron';
 import { parseServerOutput, studentLinks } from './classroom-lines.mjs';
 import { assessReadiness, blockerText, firstRunText } from './readiness.mjs';
+import { decidePermission } from './permissions.mjs';
 import { createLogger } from './run-log.mjs';
 
 const isDev = !app.isPackaged;
@@ -281,6 +282,30 @@ if (!app.requestSingleInstanceLock()) {
     }
 
     Menu.setApplicationMenu(buildMenu());
+
+    // The microphone is the one permission the classroom needs, and it is granted only to a loopback
+    // page this launcher serves — never to a remote page, and never for the camera (ADR-039).
+    session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
+      const verdict = decidePermission({
+        permission,
+        mediaTypes: details?.mediaTypes ?? [],
+        requestingUrl: details?.requestingUrl ?? contents?.getURL?.() ?? '',
+        loopback: true,
+      });
+      log('PERMISSION', `${permission} from ${details?.requestingUrl ?? contents?.getURL?.() ?? '?'} -> ${verdict}`);
+      callback(verdict === 'allow');
+    });
+    session.defaultSession.setPermissionCheckHandler((_contents, permission, requestingOrigin, details) => {
+      return (
+        decidePermission({
+          permission,
+          mediaTypes: details?.mediaType ? [details.mediaType] : [],
+          requestingUrl: requestingOrigin ?? '',
+          loopback: true,
+        }) === 'allow'
+      );
+    });
+
     startClassroomServer();
     createWindow();
 

@@ -578,6 +578,19 @@ CI is green on every recent commit, including HEAD `465ea9f` (verify `5211028298
 CI but not in an installer. `docs/07-audit/GAP_REPORT.md` §6 lists what cannot work at all, with the
 reason and the evidence for each item (§7 records the CI ids, §8 the documented-but-unbuilt technologies).
 
+## Milestone 31 — 0.1.4: the microphone opens, the plan is shown (2026-12-27)
+
+- **Electron microphone permission** (ADR-039): `electron/permissions.mjs` decides — audio only, loopback
+  pages only, camera and everything else refused — and `main.mjs` installs it as request **and** check
+  handler. Before this the installed app could not obtain a microphone at all.
+- **`engine/listen.ts` + `VoicePanel`**: the room's level, a speech light and an utterance count from the
+  real microphone, with the honest line that no recogniser is installed.
+- **A release blocker caught by the packaging tests**: `permissions.mjs` was imported but not in
+  `build.files`; the suite failed and the file was added (launcher 87 cases).
+- **Version 0.1.4** — everything since v0.1.3 (turning, colour, copy, multi-select, rubber band, board-height
+  avatar, VAD, free-model plan, microphone) is in this installer.
+- Tests: web **454/30 files**, launcher **87**, rust **31**, python **29**.
+
 ## Next task
 
 Milestone 18 — the virtual teacher speaks. Every classroom behaviour exists except the voice: the figure
