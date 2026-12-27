@@ -153,12 +153,10 @@ Evidence: `docs/06-delivery/mvp-verification.md`, `apps/web/README.md`.
 
 ## Last verified commit
 
-`41d8638` — milestone 10 merged to `main`: 241 tests passing, typecheck and production build clean, and
-a spoken Bengali pair solved and mirrored to a student window in two live browser windows.
-
-Milestone 9 sits at `91a5658` and its status commit at `2c19cd4`; milestone 10's engine commit before the
-UI fix is `26ed392`. `5a0e014` refreshed every other document (READMEs, docs index, verification log,
-Bengali summary, AGENTS.md) to match; it changed no code.
+`cafb7a4` — milestone 15 on `main`: graphs by voice. GitHub Actions `verify.yml` run `52076760497` is green in
+all four jobs (AI service, Rust core, web types/tests/build, launcher relay/store/AI proxy) with **366 web
+tests in 22 files**, 25 launcher tests, 29 AI-service tests and 28 Rust tests. The browser evidence above was
+taken against this build. Milestone 14 sits at `4073e70` (run `52073847825`, green).
 
 ## Desktop launcher (milestone 6)
 
