@@ -83,3 +83,51 @@ test('rooms are independent: the same window may publish to two classrooms', asy
   await relay.handle(request({ path: '/api/classroom/class9/state', token: 'teacher', publisher: 'window-a' }), other);
   assert.equal(other.status, 200);
 });
+
+test('the stream fails closed when nobody is authorised to watch', async () => {
+  // the default is deny: a relay attached without a viewer check serves no board at all
+  const relay = attachRelay({ token: 'teacher' });
+  const res = response();
+  await relay.handle(request({ method: 'GET', path: '/api/classroom/class8/stream' }), res);
+  assert.equal(res.status, 403);
+  assert.match(res.body, /viewing is closed/);
+});
+
+test('an authoriser is asked for every stream and its verdict is honoured', async () => {
+  const seen = [];
+  const relay = attachRelay({
+    token: 'teacher',
+    authorizeViewer: (req, room) => {
+      seen.push(room);
+      return room === 'open-room' ? { ok: true } : { ok: false, status: 401, error: 'no ticket' };
+    },
+  });
+  const refused = response();
+  await relay.handle(request({ method: 'GET', path: '/api/classroom/closed-room/stream' }), refused);
+  assert.equal(refused.status, 401);
+  assert.match(refused.body, /no ticket/);
+  assert.deepEqual(seen, ['closed-room']);
+});
+
+test('closing a room ends its viewers', async () => {
+  const relay = attachRelay({ token: 'teacher', requireViewerAuth: false });
+  const frames = [];
+  const res = response();
+  res.write = (chunk) => frames.push(String(chunk ?? ''));
+  res.end = (chunk) => frames.push(String(chunk ?? ''));
+  const req = request({ method: 'GET', path: '/api/classroom/class8/stream' });
+  // the relay clears its heartbeat when the request closes; the fake must be able to say so,
+  // otherwise the interval keeps the test process alive
+  const onClose = [];
+  req.on = (event, handler) => {
+    if (event === 'close') onClose.push(handler);
+  };
+  await relay.handle(req, res);
+  assert.equal(relay.roomStats('class8').viewers, 1);
+
+  assert.equal(relay.closeRoom('class8'), 1);
+  onClose.forEach((handler) => handler());
+  assert.equal(relay.roomStats('class8').viewers, 0);
+  assert.match(frames.join(''), /event: closed/);
+  assert.equal(relay.closeRoom('class8'), 0);
+});

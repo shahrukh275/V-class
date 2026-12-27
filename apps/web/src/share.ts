@@ -127,3 +127,133 @@ export async function checkShare(settings: ShareSettings, password?: string, now
     remaining: settings.expiresAt ? Math.max(0, settings.expiresAt - now) : undefined,
   };
 }
+
+/**
+ * Launcher-enforced share sessions (milestone 16).
+ *
+ * When the classroom launcher is running it keeps the share itself: the teacher issues a session,
+ * the student trades the link (and password) for a short-lived ticket cookie, and the board stream
+ * asks the launcher for that ticket. Revoking ends the link *and* the streams already open.
+ *
+ * The payload functions above stay for the honest offline case: no launcher, no revocation.
+ */
+export interface ServerShare {
+  id: string;
+  room: string;
+  mode: AccessMode;
+  title?: string;
+  createdAt: number;
+  expiresAt: number | null;
+  hasPassword: boolean;
+  revoked: boolean;
+  state: 'live' | 'revoked' | 'expired';
+  viewers: number;
+  /** present on /info: does this browser already hold a valid ticket? */
+  authorized?: boolean;
+}
+
+export class ShareRequestError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ShareRequestError';
+    this.status = status;
+  }
+}
+
+/** A launcher share id: 16 lowercase hex characters. */
+export function isShareId(value: string | null | undefined): boolean {
+  return typeof value === 'string' && /^[a-f0-9]{16}$/.test(value);
+}
+
+export function readShareIdFromHash(hash: string): string | null {
+  const match = /[#&]s=([a-f0-9]{16})(?:&|$)/.exec(hash);
+  return match ? match[1] : null;
+}
+
+/** The link a student opens: the room travels in the query, the share id stays in the fragment. */
+export function serverShareLink(id: string, room: string, base?: string): string {
+  const root = base ?? (typeof location === 'undefined' ? '' : `${location.origin}${location.pathname}`);
+  const query = new URLSearchParams({ view: 'student', room }).toString();
+  return `${root}?${query}#s=${id}`;
+}
+
+type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
+
+async function ask<T>(url: string, init: RequestInit = {}, fetchImpl: FetchLike = fetch): Promise<T> {
+  const res = await fetchImpl(url, { credentials: 'same-origin', ...init });
+  const text = await res.text();
+  let body: unknown = null;
+  try {
+    body = text ? JSON.parse(text) : null;
+  } catch {
+    body = null;
+  }
+  if (!res.ok) {
+    const message = (body as { error?: string } | null)?.error ?? `the classroom launcher answered ${res.status}`;
+    throw new ShareRequestError(message, res.status);
+  }
+  return body as T;
+}
+
+const teacherHeaders = (token?: string): Record<string, string> =>
+  token ? { 'x-vclass-token': token } : {};
+
+/** Does this launcher enforce share tickets, and is it answering at all? */
+export async function launcherShareSupport(fetchImpl: FetchLike = fetch): Promise<'ticket' | 'none' | 'unreachable'> {
+  try {
+    const res = await fetchImpl('/api/health', { credentials: 'same-origin' });
+    if (!res.ok) return 'unreachable';
+    const body = (await res.json()) as { share?: string };
+    return body?.share === 'ticket' ? 'ticket' : 'none';
+  } catch {
+    return 'unreachable';
+  }
+}
+
+export async function createServerShare(
+  input: { mode: AccessMode; password?: string; expiresInMinutes?: number; title?: string },
+  token?: string,
+  fetchImpl?: FetchLike,
+): Promise<ServerShare> {
+  const body: Record<string, unknown> = { mode: input.mode, title: input.title ?? 'V-Class lesson' };
+  if (input.mode === 'password') body.password = input.password ?? '';
+  if (input.expiresInMinutes && input.expiresInMinutes > 0) body.expiresInMinutes = input.expiresInMinutes;
+  const reply = await ask<{ share: ServerShare }>(
+    '/api/share',
+    { method: 'POST', headers: { 'content-type': 'application/json', ...teacherHeaders(token) }, body: JSON.stringify(body) },
+    fetchImpl,
+  );
+  return reply.share;
+}
+
+export async function listServerShares(token?: string, fetchImpl?: FetchLike): Promise<ServerShare[]> {
+  const reply = await ask<{ shares: ServerShare[] }>('/api/share', { headers: teacherHeaders(token) }, fetchImpl);
+  return reply.shares ?? [];
+}
+
+export async function revokeServerShare(id: string, token?: string, fetchImpl?: FetchLike): Promise<{ closed: number }> {
+  return ask<{ closed: number }>(`/api/share/${id}`, { method: 'DELETE', headers: teacherHeaders(token) }, fetchImpl);
+}
+
+/** Public: the gate in front of the class, never its content. */
+export async function serverShareInfo(id: string, fetchImpl?: FetchLike): Promise<ServerShare> {
+  return ask<ServerShare>(`/api/share/${id}/info`, {}, fetchImpl);
+}
+
+/** Trades the link (and password) for the ticket cookie the stream needs. */
+export async function openServerShare(
+  id: string,
+  password?: string,
+  fetchImpl?: FetchLike,
+): Promise<{ room: string; mode: AccessMode; expiresAt: number | null }> {
+  return ask<{ room: string; mode: AccessMode; expiresAt: number | null }>(
+    `/api/share/${id}/open`,
+    { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(password === undefined ? {} : { password }) },
+    fetchImpl,
+  );
+}
+
+export async function leaveServerShare(id: string, fetchImpl?: FetchLike): Promise<void> {
+  await ask<{ ok: boolean }>(`/api/share/${id}/close`, { method: 'POST' }, fetchImpl);
+}

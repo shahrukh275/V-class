@@ -82,6 +82,14 @@ export function readStored(): RelayConfig | null {
   }
 }
 
+const configListeners = new Set<() => void>();
+
+/** Called after the relay settings change, so the teacher window can (re)start publishing at once. */
+export function onRelayConfigChange(handler: () => void): () => void {
+  configListeners.add(handler);
+  return () => configListeners.delete(handler);
+}
+
 export function saveRelayConfig(config: RelayConfig | null) {
   try {
     if (!config) localStorage.removeItem(STORE_KEY);
@@ -89,6 +97,7 @@ export function saveRelayConfig(config: RelayConfig | null) {
   } catch {
     /* storage can be unavailable in private windows; the relay simply stays unset */
   }
+  for (const listener of configListeners) listener();
 }
 
 export function sanitiseRoom(raw: string): string {
@@ -205,6 +214,8 @@ export function subscribeRelay(
   config: RelayConfig,
   onSnapshot: (snapshot: ClassroomSnapshot, seq: number) => void,
   onPhase: (phase: 'live' | 'reconnecting') => void = () => {},
+  /** the launcher ended this stream on purpose: revoked link, expired ticket, teacher left */
+  onClosed: (reason: string) => void = () => {},
 ): () => void {
   if (typeof EventSource === 'undefined') {
     onPhase('reconnecting');
@@ -224,6 +235,18 @@ export function subscribeRelay(
       } catch {
         /* a half-received frame is not worth acting on; the next publish carries the whole state */
       }
+    });
+    source.addEventListener('closed', (event) => {
+      let reason = 'this class was closed by the teacher';
+      try {
+        reason = (JSON.parse((event as MessageEvent<string>).data) as { error?: string })?.error ?? reason;
+      } catch {
+        /* the frame was a plain message; keep the default reason */
+      }
+      closed = true;
+      source?.close();
+      source = null;
+      onClosed(reason);
     });
     source.onerror = () => {
       onPhase('reconnecting');

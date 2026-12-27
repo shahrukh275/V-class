@@ -55,6 +55,12 @@ teacher's laptop (mitigated only by device binding), and side-channel attacks on
 - Object-level checks are written as `assert_can(user, action, object)` in one module; no route does
   its own ad-hoc SQL scoping.
 - Fail closed: unknown action → deny; missing `org_id` context → deny (never "no rows means allow").
+- The **local classroom** (no accounts, ADR-001) uses three concrete boundaries, all fail-closed:
+  publishing needs the teacher token; reading the board needs a share **ticket** (an HMAC over share id and
+  expiry, delivered as an `HttpOnly; SameSite=Lax` cookie and checked on every stream *and* every heartbeat,
+  so a revocation or expiry ends an open stream within one heartbeat); and the share sessions themselves
+  are teacher-only (token, or loopback + same origin). A room name is not a credential — a ticket is bound
+  to one room, and tickets are named per room so one classroom's ticket cannot open another.
 
 ## 4. Transport & session security
 
@@ -65,7 +71,7 @@ teacher's laptop (mitigated only by device binding), and side-channel attacks on
 | WebSocket | token in first frame (never query string), origin allow-list, per-message authorisation, 5 s auth timeout, max frame size |
 | Media | LiveKit tokens scoped per participant (students `canPublish=false` by default), TURN over TLS, room name unguessable + token-bound |
 | CORS | explicit origin allow-list, credentials only for the app origin |
-| Cookies | `HttpOnly`, `Secure`, `SameSite=Lax`, `__Host-` prefix for refresh |
+| Cookies | `HttpOnly`, `Secure`, `SameSite=Lax`, `__Host-` prefix for refresh; the launcher's share ticket is `HttpOnly; SameSite=Lax; Path=/api` (`Secure` when served over TLS — a LAN classroom on plain HTTP cannot use it, which is documented, not hidden) |
 
 ## 5. Data protection
 

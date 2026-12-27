@@ -20,6 +20,7 @@ import { attachRelay } from './relay.mjs';
 import { createCoreClient, findCore } from './core.mjs';
 import { startAiService } from './ai-service.mjs';
 import { createAiProxy } from './ai-proxy.mjs';
+import { createShareApi } from './share-api.mjs';
 import { createStoreApi } from './store-api.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -54,10 +55,20 @@ const ai = args.includes('--no-ai')
   : await startAiService({ port: aiPort, repoRoot: join(here, '..', '..') });
 const relay = attachRelay({
   token,
+  // a room name alone never opens a lesson: the visitor needs a share ticket (share-api.mjs)
+  authorizeViewer: (req, room) => shares.authorizeViewer(req, room),
   healthExtra: () => ({
     ...(core ? { store: 'sqlite', dataPath } : { store: 'unavailable' }),
     ai: ai?.ok ? 'sympy' : 'offline engine',
+    share: 'ticket',
   }),
+});
+
+const shares = createShareApi({
+  token,
+  // revoking a link ends the streams that are already open, not only the next one
+  closeRoom: (room) => relay.closeRoom(room),
+  viewerCount: (room) => relay.roomStats(room).viewers,
 });
 
 const storeApi = createStoreApi({ core, token });
@@ -122,6 +133,7 @@ const server = createServer(async (req, res) => {
   try {
     if (await aiProxy.handle(req, res)) return;
     if (await storeApi.handle(req, res)) return;
+    if (await shares.handle(req, res)) return;
     if (await relay.handle(req, res)) return;
   } catch (e) {
     // a broken request must never take the classroom down mid-lesson

@@ -253,3 +253,52 @@ Defects this found and fixed:
 Not verified in this milestone, and not claimed: non-polynomial functions (the parser owns polynomials only),
 a spoken x-range or zoom, tangents/asymptotes/shading, and any recognition accuracy for the microphone path —
 this run used the typed path, which is the same intent engine.
+
+## Milestone 16 — a share link the teacher can actually end (verified 2026-12-27)
+
+Run against the built app served by the launcher (`node apps/desktop/server.mjs --root apps/web/dist`,
+fresh SQLite file, port 12009), one Chromium over the DevTools protocol: a teacher tab and a student tab.
+
+Before the change, on a separate fresh launcher (port 12005):
+
+```
+$ curl -o /dev/null -w '%{http_code}' -X POST .../api/classroom/secret-room/state   → 401   (publishing was protected)
+$ curl -N .../api/classroom/secret-room/stream                                     → 200, ": v-class classroom stream"
+```
+
+| Step | What was done | What was observed |
+|---|---|---|
+| 1 | `GET /api/health` | `{"ok":true,…,"share":"ticket"}` — the launcher advertises enforced shares |
+| 2 | Opened the teacher page, typed the printed token into the share panel, *Save relay* | relay address was prefilled with the launcher's own origin; panel showed `relay live · #1` **without a reload** (the publisher follows the saved settings) |
+| 3 | Chose *পাসওয়ার্ড*, set `ক্লাস২০২৬`, *Create share link* | link `http://127.0.0.1:12009/?view=student&room=s_b701931a4c1c8c3e#s=664dcc13842b947c` — room in the query, id only in the fragment; session list showed `s_b701931a4c1c8c3e · live · 0 watching · password` |
+| 4 | Said `লিখছি।` then `দুই এক্স যোগ পাঁচ সমান সাত` | teacher board: 1 object, 1 KaTeX node |
+| 5 | Opened the link in a second tab | password gate (`পাসওয়ার্ড দিন / class password`), *no* board |
+| 6 | Typed a wrong password | `wrong classroom password` — the launcher's own message, not a client guess |
+| 7 | Typed the right password | gate closed; hint `ক্লাস চলছে — Live · LAN` |
+| 8 | The student board | 1 object, 1 KaTeX node mirrored; `controls: 0`; badge `AI-generated instructor`; tag `shared link · 664dcc… · s_b7019…` |
+| 9 | `fetch(room + '/stream')` **from the student page** (has the ticket) | `200`, first frame `event: state {"seq":3,…}` |
+| 10 | `fetch` a different room's stream from the same page | `401 {"error":"this classroom needs a share link from the teacher"}` |
+| 11 | Teacher clicked *Stop sharing — revoke this link* | teacher panel: `শেয়ার বন্ধ · 1 জনের স্ক্রিন থেকেও বন্ধ হয়েছে / stopped · 1 viewer(s) disconnected` |
+| 12 | Student page, no reload | `শেয়ার বন্ধ / sharing ended` — `the teacher stopped sharing this class` (the relay's `event: closed`, not a hung reconnect) |
+| 13 | Student page reloaded | still `sharing ended`; the stream answered `403 {"error":"the teacher stopped sharing this class"}` |
+| 14 | Teacher kept teaching (`তিন এক্স বিয়োগ এক সমান শূন্য`) | board went from 1 to 2 objects — the local lesson never depended on the share |
+
+```
+$ curl .../api/classroom/s_9988776655443322/stream                → 401 this classroom needs a share link
+$ curl .../api/share/<id>/info                                    → mode/hasPassword/authorized, no hash, no salt
+$ curl -X POST .../api/share/<id>/open -d '{"password":"ভুল"}'    → 401 (8 tries/5 min → 429)
+```
+
+Defects found and fixed while verifying:
+
+- **The publisher ignored a share created after page load.** `TeacherView` read the relay config once on mount,
+  so the first launcher run mirrored an empty board to the new room. `saveRelayConfig` now notifies, and the
+  publisher restarts with the new room (step 2 proved it).
+- **The room was `s_` + the share id**, so the capability was printed in the query string of every student
+  link. Room and id are now independent randoms (test: the query must not contain the id).
+- **A refused publish was invisible when the panel was closed by scroll** — the panel now prints the
+  launcher's reason (`relay refused the class (401) …`) instead of only freezing.
+
+Not verified in this milestone, and not claimed: accounts or per-student identity, revocation surviving a
+launcher restart (the registry is in memory), a cross-origin student page using the ticket cookie, an audit
+log of joins, and any WebRTC media path.

@@ -366,3 +366,31 @@ at all, and the payload is the curve (4.3 KB per graph, 241 points). Refusals ar
 cost is that a plot does not re-render at another scale: zooming, a spoken x-range, and non-polynomial
 functions are separate milestones, not silent approximations. `extractQuotedLabel` and `Board.findByLabel`
 grew id support (`WB-000003`) so the ambiguity message ("say the object ID") is true.
+
+## ADR-025 — A share link is a session the launcher can end, and the stream asks for a ticket
+
+**Context.** Sharing was a payload the browser checked: mode, password hash and expiry travelled inside the
+link, and "Stop sharing" only forgot the link locally. Worse, the classroom stream was unauthenticated — any
+device that could reach the launcher could read `/api/classroom/<room>/stream`, and the room name was printed
+in the student's address bar. Measured before the change: `curl http://127.0.0.1:12005/api/classroom/<room>/stream`
+answered `200 text/event-stream` with no credential at all.
+
+**Decision.** The launcher owns the share. `POST /api/share` (teacher-only) creates a session with an id, an
+**independent random room**, mode, optional scrypt-hashed password and optional expiry. The student link
+carries the room in the query and the id in the fragment — so the id never appears in `Referer`, server logs
+or history. `POST /api/share/:id/open` trades the link (plus password) for a ticket:
+`<share id>.<expiry>.<HMAC-SHA256(secret, id.expiry)>` in an `HttpOnly; SameSite=Lax; Path=/api` cookie named
+per room. The relay's stream **fails closed**: with no `authorizeViewer` it refuses everything, and the
+launcher always passes one. Every heartbeat re-checks the ticket, so revocation and expiry end open streams;
+`DELETE /api/share/:id` also writes an `event: closed` frame and closes viewers immediately (`closed: n` back
+to the teacher). Passwords are compared with `timingSafeEqual` over scrypt output, wrong attempts are counted
+per share and peer (8 in 5 minutes → 429), and the whole registry is in memory: a restart invalidates every
+ticket, which is the safe default for a desktop app. The portable payload link remains for the no-launcher
+case, labelled as unrevocable in the UI.
+
+**Consequences.** "Stop sharing" is now true: the student's screen shows *শেয়ার বন্ধ / sharing ended* and a
+reload gets `403`, while the teacher's own lesson continues (verified in Chromium). Nothing needs the
+internet. The cost is that a launcher restart ends every open class share — a deliberate trade for an offline
+app with no persistent identity — and a cross-origin student page cannot use the cookie (the LAN page served
+by the launcher is same-origin, which is the documented path). Accounts, per-student identity and revocable
+links across restarts belong to the remote backend phase.

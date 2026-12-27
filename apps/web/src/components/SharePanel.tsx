@@ -1,6 +1,19 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { createShare, encodeShare, shareUrl, type AccessMode, type ShareSettings } from '../share';
+import {
+  ShareRequestError,
+  createServerShare,
+  createShare,
+  encodeShare,
+  launcherShareSupport,
+  listServerShares,
+  revokeServerShare,
+  serverShareLink,
+  shareUrl,
+  type AccessMode,
+  type ServerShare,
+  type ShareSettings,
+} from '../share';
 import {
   parseRelayBase,
   relayStatus,
@@ -12,14 +25,23 @@ import {
 } from '../relay';
 
 /**
- * Teacher-side sharing. Everything here runs locally: the link is built on the device and the QR
- * code is rendered in the browser, so sharing works with no internet connection.
+ * Teacher-side sharing.
+ *
+ * With the classroom launcher running the link is a **launcher share**: the launcher holds the
+ * session, the student trades the link (and password) for a ticket, and the teacher can stop any link
+ * here — including the ones already open on a student's screen. Without a launcher the panel falls
+ * back to a portable link, which works offline and says plainly that it cannot be recalled.
+ *
+ * Either way nothing leaves the machine: the QR code and the links are made in the browser.
  */
 export function SharePanel() {
   const [mode, setMode] = useState<AccessMode>('public');
   const [password, setPassword] = useState('');
   const [minutes, setMinutes] = useState(60);
-  const [link, setLink] = useState<{ url: string; settings: ShareSettings } | null>(null);
+  const [link, setLink] = useState<{ url: string; settings: ShareSettings | ServerShare; server: boolean } | null>(null);
+  const [support, setSupport] = useState<'ticket' | 'none' | 'unreachable'>('unreachable');
+  const [sessions, setSessions] = useState<ServerShare[]>([]);
+  const [busy, setBusy] = useState(false);
   const [qr, setQr] = useState('');
   const [note, setNote] = useState('');
   const [relayBase, setRelayBase] = useState(() => readStored()?.base ?? '');
@@ -28,6 +50,29 @@ export function SharePanel() {
   const [relay, setRelay] = useState<RelayStatus>(relayStatus);
 
   useEffect(() => onRelayStatus(() => setRelay(relayStatus())), []);
+
+  const refreshSessions = async (token = relayToken) => {
+    try {
+      setSessions(await listServerShares(token));
+    } catch {
+      setSessions([]);
+    }
+  };
+
+  useEffect(() => {
+    void (async () => {
+      const state = await launcherShareSupport();
+      setSupport(state);
+      if (state !== 'ticket') return;
+      // the page came from the launcher: that address is the relay, no typing needed
+      if (!readStored()?.base) {
+        setRelayBase(location.origin);
+        setRelayUse(true);
+      }
+      await refreshSessions(readStored()?.token ?? '');
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const relayReady = relayUse && parseRelayBase(relayBase) !== null && relayToken.trim().length > 0;
 
@@ -52,6 +97,35 @@ export function SharePanel() {
       setNote('পাসওয়ার্ড অন্তত ৪ অক্ষর দিন / use at least 4 characters');
       return;
     }
+
+    if (support === 'ticket') {
+      setBusy(true);
+      try {
+        const share = await createServerShare(
+          { mode: mode === 'expiring' ? 'public' : mode, password: password.trim(), expiresInMinutes: mode === 'expiring' ? minutes : undefined },
+          relayToken.trim() || undefined,
+        );
+        // publish into the classroom the launcher just made; the room is not the teacher's to choose
+        saveRelayConfig({ base: location.origin, room: share.room, token: relayToken.trim() });
+        setRelayBase(location.origin);
+        setRelayUse(true);
+        const url = serverShareLink(share.id, share.room);
+        setLink({ url, settings: share, server: true });
+        setQr(await QRCode.toDataURL(url, { margin: 1, width: 200, errorCorrectionLevel: 'M' }));
+        setNote('লঞ্চার এই শেয়ার রাখছে — যেকোনো সময় বন্ধ করা যাবে / the launcher holds this share; you can stop it any time');
+        await refreshSessions();
+      } catch (e) {
+        const err = e as ShareRequestError;
+        setNote(
+          err.status === 403
+            ? 'শিক্ষকের টোকেন দরকার / the launcher needs the teacher token to create a share'
+            : `শেয়ার তৈরি হয়নি / could not create the share: ${err.message}`,
+        );
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     const settings = await createShare({ mode, password: password.trim(), expiresInMinutes: minutes, title: 'V-Class lesson' });
     const base = relayReady ? parseRelayBase(relayBase) : null;
     if (base) {
@@ -60,7 +134,7 @@ export function SharePanel() {
     }
     const params = base ? { relay: base, room: sanitiseRoom(settings.id) } : undefined;
     const url = shareUrl(encodeShare(settings), undefined, params);
-    setLink({ url, settings });
+    setLink({ url, settings, server: false });
     setQr(await QRCode.toDataURL(url, { margin: 1, width: 200, errorCorrectionLevel: 'M' }));
   };
 
@@ -74,10 +148,37 @@ export function SharePanel() {
     }
   };
 
-  const stop = () => {
+  const stop = async () => {
+    if (link?.server) {
+      const id = (link.settings as ServerShare).id;
+      setBusy(true);
+      try {
+        const outcome = await revokeServerShare(id, relayToken.trim() || undefined);
+        setNote(`শেয়ার বন্ধ · ${outcome.closed} জনের স্ক্রিন থেকেও বন্ধ হয়েছে / stopped · ${outcome.closed} viewer(s) disconnected`);
+      } catch (e) {
+        setNote(`বন্ধ করা যায়নি / could not stop it: ${(e as ShareRequestError).message}`);
+      } finally {
+        setBusy(false);
+        await refreshSessions();
+      }
+    } else {
+      setNote('শেয়ার বন্ধ। আগে কপি করা লিংক কেউ রাখলে সেটি তখনো খুলবে — লঞ্চার চালু থাকলে লিংক সত্যিই বাতিল করা যায়।');
+    }
     setLink(null);
     setQr('');
-    setNote('শেয়ার বন্ধ। আগে কপি করা লিংক কেউ রাখলে সেটি তখনো খুলবে — পূর্ণ বাতিলের জন্য relay milestone দরকার।');
+  };
+
+  const stopSession = async (session: ServerShare) => {
+    setBusy(true);
+    try {
+      const outcome = await revokeServerShare(session.id, relayToken.trim() || undefined);
+      setNote(`বন্ধ · ${outcome.closed} জনের স্ক্রিন থেকেও বন্ধ / stopped · ${outcome.closed} viewer(s) disconnected`);
+      await refreshSessions();
+    } catch (e) {
+      setNote(`বন্ধ করা যায়নি / could not stop it: ${(e as ShareRequestError).message}`);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const text = link ? encodeURIComponent(`V-Class live class: ${link.url}`) : '';
@@ -119,9 +220,16 @@ export function SharePanel() {
             </div>
           )}
           <div className="row">
-            <button className="primary" onClick={() => void create()}>
-              Create share link
+            <button className="primary" disabled={busy} onClick={() => void create()}>
+              {busy ? '…' : 'Create share link'}
             </button>
+            <small>
+              {support === 'ticket'
+                ? 'লঞ্চার-নিয়ন্ত্রিত · বাতিলযোগ্য / launcher-enforced · revocable'
+                : support === 'none'
+                  ? 'এই লঞ্চার শেয়ার চালায় না / this launcher does not enforce shares'
+                  : 'লঞ্চার নেই · পোর্টেবল লিংক / no launcher · portable link'}
+            </small>
           </div>
         </>
       )}
@@ -175,11 +283,13 @@ export function SharePanel() {
             <div className="share-side">
               <code className="link">{link.url}</code>
               <small>
-                {link.settings.mode === 'expiring'
-                  ? `expires ${new Date(link.settings.expiresAt ?? 0).toLocaleTimeString()}`
-                  : link.settings.mode === 'password'
-                    ? 'password protected'
-                    : 'public link'}
+                {link.server
+                  ? `launcher share · ${(link.settings as ServerShare).room} · password or public, revocable`
+                  : (link.settings as ShareSettings).mode === 'expiring'
+                    ? `expires ${new Date((link.settings as ShareSettings).expiresAt ?? 0).toLocaleTimeString()}`
+                    : (link.settings as ShareSettings).mode === 'password'
+                      ? 'password protected · portable link'
+                      : 'public link · portable'}
               </small>
               <div className="row">
                 <button onClick={() => void copy()}>Copy link</button>
@@ -195,7 +305,9 @@ export function SharePanel() {
                 )}
               </div>
               <div className="row">
-                <button className="ghost" onClick={stop}>Stop sharing</button>
+                <button className="ghost" disabled={busy} onClick={() => void stop()}>
+                  {link.server ? 'Stop sharing — revoke this link' : 'Stop sharing'}
+                </button>
               </div>
             </div>
           </div>
@@ -204,6 +316,27 @@ export function SharePanel() {
             ক্লাস ব্রাউজারে খোলে। / Social apps carry the link; the class itself opens in a browser.
           </small>
         </>
+      )}
+      {support === 'ticket' && sessions.length > 0 && (
+        <div className="share-sessions">
+          <h4>Live share links</h4>
+          {sessions.map((session) => (
+            <div key={session.id} className="row share-session">
+              <code>{session.room}</code>
+              <small>
+                {session.state === 'live' ? 'live' : session.state} · {session.viewers} watching
+                {session.hasPassword ? ' · password' : ''}
+              </small>
+              {session.state === 'live' ? (
+                <button className="ghost" disabled={busy} onClick={() => void stopSession(session)}>
+                  Stop
+                </button>
+              ) : (
+                <small>revoked</small>
+              )}
+            </div>
+          ))}
+        </div>
       )}
       {note && <div className="result ok">{note}</div>}
     </div>

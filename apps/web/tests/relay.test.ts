@@ -93,10 +93,36 @@ describe('the classroom relay', () => {
     expect(meta.viewers).toBe(0);
   });
 
-  it('streams the current state to a student and then every update', async () => {
+  it('refuses a student who has no share link', async () => {
     await publish('room2', { objects: [{ id: 'WB-1', text: 'first' }] });
+    const res = await fetch(`${base}/api/classroom/room2/stream`);
+    expect(res.status).toBe(401);
+    expect(await res.text()).toContain('share link');
+  });
+
+  it('streams the current state to a ticket holder, and stops when the teacher revokes', async () => {
+    await publish('room2', { objects: [{ id: 'WB-1', text: 'first' }] });
+
+    const created = (await (
+      await fetch(`${base}/api/share`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-vclass-token': TOKEN },
+        body: JSON.stringify({ mode: 'public' }),
+      })
+    ).json()) as { share: { id: string; room: string } };
+
+    const opened = await fetch(`${base}/api/share/${created.share.id}/open`, { method: 'POST' });
+    expect(opened.status).toBe(200);
+    const cookie = opened.headers.getSetCookie().map((line) => line.split(';')[0]).join('; ');
+    expect(cookie).toContain(`vclass_share_${created.share.room}`);
+
+    await publish(created.share.room, { objects: [{ id: 'WB-1', text: 'first' }] });
+
     const controller = new AbortController();
-    const res = await fetch(`${base}/api/classroom/room2/stream`, { signal: controller.signal });
+    const res = await fetch(`${base}/api/classroom/${created.share.room}/stream`, {
+      headers: { cookie },
+      signal: controller.signal,
+    });
     expect(res.headers.get('content-type')).toContain('text/event-stream');
 
     const reader = res.body!.getReader();
@@ -115,13 +141,22 @@ describe('the classroom relay', () => {
     await readUntil('"text":"first"');
     expect(seen).toContain('event: state');
 
-    await publish('room2', { objects: [{ id: 'WB-2', text: 'second' }] });
+    await publish(created.share.room, { objects: [{ id: 'WB-2', text: 'second' }] });
     await readUntil('"text":"second"');
     expect(seen).toContain('"text":"second"');
 
+    // revoking is not advice: the open stream is told, and then ends
+    const revoked = await fetch(`${base}/api/share/${created.share.id}`, {
+      method: 'DELETE',
+      headers: { 'x-vclass-token': TOKEN },
+    });
+    expect((await revoked.json()) as { closed: number }).toMatchObject({ closed: 1 });
+    await readUntil('event: closed');
+    expect(seen).toContain('the teacher stopped sharing this class');
+
     controller.abort();
     await reader.cancel().catch(() => {});
-  }, 15000);
+  }, 20000);
 
   it('rejects a body that is not a classroom state', async () => {
     const res = await fetch(`${base}/api/classroom/room3/state`, {

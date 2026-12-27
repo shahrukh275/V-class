@@ -4,7 +4,7 @@ import { runMath } from '../engine/math';
 import type { ActionResult } from '../engine/types';
 import { listSessions, loadResume, loadSession, saveResume, saveSession, storeKind, type StoreKind } from '../persist';
 import { createSyncChannel, type SyncChannel } from '../sync';
-import { createPublisher, onRelayStatus, readRelayConfig, relayStatus, type Publisher } from '../relay';
+import { createPublisher, onRelayConfigChange, onRelayStatus, readRelayConfig, relayStatus, type Publisher } from '../relay';
 import { CommandBook } from '../command-store';
 import { launcherPort, syncBook, type SyncReport } from '../command-sync';
 import { CommandsPanel } from '../components/CommandsPanel';
@@ -110,7 +110,12 @@ export function TeacherView() {
     }, 50);
   }, [revision, classroom]);
 
-  // a relay on the classroom network mirrors the same snapshot to students on their own devices
+  // a relay on the classroom network mirrors the same snapshot to students on their own devices.
+  // The share panel can point the classroom at a new room after this window has opened, so the
+  // publisher follows the saved settings instead of the ones that existed at load.
+  const [relayRevision, setRelayRevision] = useState(0);
+  useEffect(() => onRelayConfigChange(() => setRelayRevision((n) => n + 1)), []);
+
   useEffect(() => {
     const config = readRelayConfig();
     if (!config?.token) return;
@@ -121,7 +126,7 @@ export function TeacherView() {
       publisher.stop();
       relay.current = null;
     };
-  }, [classroom]);
+  }, [classroom, relayRevision]);
 
   // A refused publish must reach the teacher even when the share panel is closed: silently stopping
   // would look like a frozen class.

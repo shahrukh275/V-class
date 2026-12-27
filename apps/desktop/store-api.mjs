@@ -9,6 +9,8 @@
  * the board can reopen the class that board came from. No CORS headers are sent, so another website
  * cannot read or write through the teacher's browser.
  */
+import { mayWrite as mayWriteAsTeacher, readBody as readGuardBody } from './http-guards.mjs';
+
 const MAX_BODY = 8 * 1024 * 1024;
 
 function json(res, status, body) {
@@ -22,47 +24,11 @@ function json(res, status, body) {
   res.end(payload);
 }
 
-function isLoopback(req) {
-  const address = req.socket.remoteAddress ?? '';
-  return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
-}
-
-/** Same-origin means the request's Origin names the host it was sent to — our own page, not another site. */
-function sameOrigin(req) {
-  const origin = req.headers.origin;
-  if (!origin) return true;
-  try {
-    return new URL(origin).host === (req.headers.host ?? '');
-  } catch {
-    return false;
-  }
-}
-
-function readBody(req) {
-  return new Promise((resolve, reject) => {
-    let size = 0;
-    const chunks = [];
-    req.on('data', (chunk) => {
-      size += chunk.length;
-      if (size > MAX_BODY) {
-        reject(Object.assign(new Error('that class is too large to save'), { status: 413 }));
-        req.destroy();
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
-    req.on('error', reject);
-  });
-}
+const readBody = (req) => readGuardBody(req, MAX_BODY, 'that class is too large to save');
 
 export function createStoreApi({ core, token }) {
   /** May this request change a saved class? */
-  const mayWrite = (req) => {
-    const offered = req.headers['x-vclass-token'];
-    if (typeof offered === 'string' && offered === token) return true;
-    return isLoopback(req) && sameOrigin(req);
-  };
+  const mayWrite = (req) => mayWriteAsTeacher(req, token);
 
   async function handle(req, res) {
     const url = new URL(req.url ?? '/', 'http://launcher');

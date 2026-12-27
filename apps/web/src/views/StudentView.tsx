@@ -1,38 +1,129 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createSyncChannel } from '../sync';
 import { readRelayConfig, subscribeRelay } from '../relay';
 import { useClassroom } from '../useClassroom';
 import { Stage } from '../components/Stage';
-import { checkShare, readShareFromHash, type ShareSettings } from '../share';
+import {
+  ShareRequestError,
+  checkShare,
+  openServerShare,
+  readShareFromHash,
+  readShareIdFromHash,
+  serverShareInfo,
+  type ShareSettings,
+} from '../share';
 
 /**
  * Student presentation view. No controls, no handles, no cursor — it only renders the classroom
  * state published by the teacher window.
  *
- * When the page was opened from a share link it enforces what the link allows: expiry and, for
- * password links, the password. Enforcement is client-side: a copy of a token that already left
- * the device cannot be recalled without a relay.
+ * Two kinds of link reach this page:
+ *
+ * - a **launcher share** (`#s=<16 hex>`): the launcher holds the session, so joining trades the link
+ *   (and password) for a ticket cookie and the board stream refuses everyone else. The teacher can
+ *   revoke it, and a revoked stream ends here instead of reconnecting forever.
+ * - a **portable link** (the older payload in the fragment): workable with no launcher at all, and
+ *   honest about it — expiry is enforced, revocation is not possible once a copy has left.
  */
 export function StudentView() {
   const { classroom } = useClassroom();
   const [linked, setLinked] = useState(false);
-  const share = useMemo(() => readShareFromHash(window.location.hash), []);
+  const legacyShare = useMemo(() => readShareFromHash(window.location.hash), []);
+  const serverShareId = useMemo(() => {
+    const fromHash = readShareIdFromHash(window.location.hash);
+    // a launcher link carries only the id; a portable link carries the payload
+    return legacyShare ? null : fromHash;
+  }, [legacyShare]);
+  const room = useMemo(() => new URLSearchParams(window.location.search).get('room') ?? '', []);
+
   const [gate, setGate] = useState<ShareSettings | null>(null);
+  const [needsJoin, setNeedsJoin] = useState(false);
+  const [joining, setJoining] = useState(false);
+  const [joined, setJoined] = useState(!serverShareId);
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [closed, setClosed] = useState('');
   const [expired, setExpired] = useState(false);
   const [source, setSource] = useState<'local' | 'relay' | 'reconnecting'>('local');
 
+  // portable link: what the payload itself can enforce
   useEffect(() => {
-    if (!share) return;
-    void checkShare(share).then((r) => {
+    if (!legacyShare) return;
+    void checkShare(legacyShare).then((r) => {
       if (r.reason === 'expired') setExpired(true);
-      else if (r.reason === 'password-required') setGate(share);
+      else if (r.reason === 'password-required') setGate(legacyShare);
     });
-  }, [share]);
+  }, [legacyShare]);
+
+  // launcher share: ask the launcher, not the link, what this visitor may see
+  const join = useCallback(
+    async (withPassword?: string) => {
+      if (!serverShareId) return;
+      setJoining(true);
+      setError('');
+      try {
+        await openServerShare(serverShareId, withPassword);
+        setJoined(true);
+        setNeedsJoin(false);
+        setGate(null);
+      } catch (e) {
+        const err = e as ShareRequestError;
+        if (err.status === 404) setClosed('এই লিংকটি এই ক্লাসরুমের নয় / this link does not belong to this classroom');
+        else if (err.status === 410) setExpired(true);
+        else if (err.status === 403) setClosed(err.message);
+        else if (err.status === 429) setError('অনেকবার চেষ্টা হয়েছে / too many attempts — ask the teacher for a new link');
+        else setError(err.message);
+      } finally {
+        setJoining(false);
+      }
+    },
+    [serverShareId],
+  );
+
+  useEffect(() => {
+    if (!serverShareId) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const info = await serverShareInfo(serverShareId);
+        if (cancelled) return;
+        if (info.revoked || info.state === 'revoked') {
+          setClosed('শিক্ষক শেয়ার বন্ধ করেছেন / the teacher stopped sharing this class');
+          return;
+        }
+        if (info.state === 'expired') {
+          setExpired(true);
+          return;
+        }
+        if (info.authorized) {
+          setJoined(true);
+          return;
+        }
+        if (info.hasPassword) {
+          setNeedsJoin(true);
+          return;
+        }
+        // a public class still needs its ticket; asking for it straight away keeps the page silent
+        await join();
+      } catch (e) {
+        if (cancelled) return;
+        const err = e as ShareRequestError;
+        setClosed(
+          err.status === 404
+            ? 'এই লিংকটি এই ক্লাসরুমের নয় / this link does not belong to this classroom'
+            : 'ক্লাসরুম লঞ্চার পাওয়া যায়নি / the classroom launcher is not answering — ask the teacher for the address',
+        );
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [serverShareId, join]);
 
   useEffect(() => {
     if (gate) return;
+    if (serverShareId && !joined) return;
+    if (closed || expired) return;
     const stopRelay = (() => {
       const config = readRelayConfig();
       if (!config) return () => {};
@@ -44,6 +135,7 @@ export function StudentView() {
           setSource('relay');
         },
         (phase) => setSource(phase === 'live' ? 'relay' : 'reconnecting'),
+        (reason) => setClosed(reason),
       );
     })();
 
@@ -62,20 +154,24 @@ export function StudentView() {
       window.clearInterval(retry);
       sync.close();
     };
-  }, [classroom, gate]);
+  }, [classroom, gate, joined, serverShareId, closed, expired]);
 
   useEffect(() => {
-    if (!share?.expiresAt) return;
-    const left = share.expiresAt - Date.now();
+    if (!legacyShare?.expiresAt) return;
+    const left = legacyShare.expiresAt - Date.now();
     if (left <= 0) {
       setExpired(true);
       return;
     }
     const timer = window.setTimeout(() => setExpired(true), left);
     return () => window.clearTimeout(timer);
-  }, [share]);
+  }, [legacyShare]);
 
   const unlock = async () => {
+    if (serverShareId) {
+      await join(password);
+      return;
+    }
     if (!gate) return;
     const r = await checkShare(gate, password);
     if (r.ok) {
@@ -85,6 +181,18 @@ export function StudentView() {
     }
     setError(r.reason === 'wrong-password' ? 'ভুল পাসওয়ার্ড / wrong password' : 'লিংকটি ব্যবহার করা যাচ্ছে না / link cannot be used');
   };
+
+  if (closed) {
+    return (
+      <div className="student-view gate">
+        <div className="gate-card">
+          <h2>শেয়ার বন্ধ / sharing ended</h2>
+          <p>{closed}</p>
+          <p>শিক্ষকের কাছে নতুন লিংক চান। / ask the teacher for a fresh link.</p>
+        </div>
+      </div>
+    );
+  }
 
   if (expired) {
     return (
@@ -97,7 +205,7 @@ export function StudentView() {
     );
   }
 
-  if (gate) {
+  if (gate || needsJoin) {
     return (
       <div className="student-view gate">
         <div className="gate-card">
@@ -110,7 +218,9 @@ export function StudentView() {
               onKeyDown={(e) => e.key === 'Enter' && void unlock()}
               aria-label="Class password"
             />
-            <button className="primary" onClick={() => void unlock()}>Join</button>
+            <button className="primary" disabled={joining} onClick={() => void unlock()}>
+              {joining ? '…' : 'Join'}
+            </button>
           </div>
           {error && <div className="result bad">{error}</div>}
         </div>
@@ -134,7 +244,12 @@ export function StudentView() {
             : 'শিক্ষকের জন্য অপেক্ষা… / waiting for the teacher'}
         {source === 'relay' && <span className="relay-tag"> · LAN</span>}
       </div>
-      {share && <div className="student-share-tag">shared link · {share.id}</div>}
+      {(legacyShare || serverShareId) && (
+        <div className="student-share-tag">
+          shared link · {legacyShare ? legacyShare.id : serverShareId}
+          {room && serverShareId ? ` · ${room}` : ''}
+        </div>
+      )}
     </div>
   );
 }

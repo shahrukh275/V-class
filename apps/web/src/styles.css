@@ -327,3 +327,8 @@ input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194, 2
 .alias-box { flex: 1; display: grid; gap: 4px; font-size: 11px; color: var(--muted); }
 .mode-box { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); }
 .panel select { background: #0f1a2b; color: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 6px; font: inherit; }
+
+.share-sessions { margin-top: 10px; display: grid; gap: 6px; }
+.share-sessions h4 { margin: 0; font-size: 13px; opacity: 0.8; }
+.share-session { align-items: center; gap: 8px; }
+.share-session code { font-size: 12px; }

@@ -6,13 +6,11 @@
  * answers the page, so it forwards these two calls itself, and only for a peer on this machine:
  * a student's browser never gets to ask the AI service anything.
  */
+import { isLoopback } from './http-guards.mjs';
+
 const ROUTES = new Set(['/api/ai/health', '/api/ai/math', '/api/ai/intent']);
 const MAX_BODY = 64 * 1024;
 
-function isLoopback(req) {
-  const address = req.socket.remoteAddress ?? '';
-  return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
-}
 
 export function createAiProxy({ base, fetchImpl = fetch, timeoutMs = 5000 } = {}) {
   if (!base) return { handle: () => false };

@@ -3,13 +3,17 @@
  *
  * Students on the same network open the classroom page served by this process and receive the
  * teacher's board through Server-Sent Events. No cloud, no accounts, no extra dependencies.
- * The teacher publishes with a token; students only read.
+ * The teacher publishes with a token; students only read — and only with a share ticket: the stream
+ * fails closed unless the caller passes `authorizeViewer` (see share-api.mjs), so a room name alone
+ * no longer opens a lesson.
  */
 
 const json = (res, status, body, extra = {}) => {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...extra });
   res.end(JSON.stringify(body));
 };
+
+const HEARTBEAT_MS = 20_000;
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -40,7 +44,17 @@ function readBody(req, limit) {
 /** A publisher that has not posted for this long is treated as gone. */
 const PUBLISHER_TTL = 10_000;
 
-export function attachRelay({ token, maxBody = 2_000_000, maxRooms = 64, maxViewers = 40, healthExtra } = {}) {
+export function attachRelay({
+  token,
+  maxBody = 2_000_000,
+  maxRooms = 64,
+  maxViewers = 40,
+  healthExtra,
+  /** (req, room) => {ok} | {ok:false, status, error}; the only way into a stream */
+  authorizeViewer = null,
+  /** false only for a caller that is not a classroom (tests of the transport alone) */
+  requireViewerAuth = true,
+} = {}) {
   if (!token) throw new Error('the relay needs a publish token');
   const rooms = new Map();
 
@@ -159,6 +173,13 @@ export function attachRelay({ token, maxBody = 2_000_000, maxRooms = 64, maxView
     }
 
     // stream: students subscribe here
+    if (requireViewerAuth) {
+      const verdict = authorizeViewer ? authorizeViewer(req, id) : { ok: false, status: 403, error: 'viewing is closed' };
+      if (!verdict.ok) {
+        json(res, verdict.status ?? 403, { error: verdict.error ?? 'not allowed to watch this classroom' }, CORS);
+        return true;
+      }
+    }
     const entry = room(id);
     if (entry.viewers.size >= maxViewers) {
       json(res, 429, { error: 'this classroom has reached its viewer limit' }, CORS);
@@ -178,12 +199,27 @@ export function attachRelay({ token, maxBody = 2_000_000, maxRooms = 64, maxView
     entry.viewers.add(res);
 
     const heartbeat = setInterval(() => {
+      // a revoked or expired ticket must stop the stream, not just fail the next connection
+      if (requireViewerAuth && authorizeViewer) {
+        const verdict = authorizeViewer(req, id);
+        if (!verdict.ok) {
+          try {
+            res.write(`event: closed\ndata: ${JSON.stringify({ error: verdict.error ?? 'access ended' })}\n\n`);
+          } catch {
+            /* the viewer is already gone */
+          }
+          clearInterval(heartbeat);
+          entry.viewers.delete(res);
+          res.end();
+          return;
+        }
+      }
       try {
         res.write(': ping\n\n');
       } catch {
         /* the viewer is gone; cleanup below handles it */
       }
-    }, 20_000);
+    }, HEARTBEAT_MS);
 
     const drop = () => {
       clearInterval(heartbeat);
@@ -194,5 +230,28 @@ export function attachRelay({ token, maxBody = 2_000_000, maxRooms = 64, maxView
     return true;
   }
 
-  return { handle, rooms };
+  /** Ends every viewer of a room. Returns how many streams were closed. */
+  function closeRoom(id) {
+    const entry = rooms.get(id);
+    if (!entry) return 0;
+    let closed = 0;
+    for (const res of entry.viewers) {
+      try {
+        res.write(`event: closed\ndata: ${JSON.stringify({ error: 'the teacher stopped sharing this class' })}\n\n`);
+        res.end();
+        closed += 1;
+      } catch {
+        /* already closed */
+      }
+    }
+    entry.viewers.clear();
+    return closed;
+  }
+
+  function roomStats(id) {
+    const entry = rooms.get(id);
+    return { seq: entry?.seq ?? 0, viewers: entry?.viewers.size ?? 0, updatedAt: entry?.at ?? null };
+  }
+
+  return { handle, rooms, closeRoom, roomStats };
 }

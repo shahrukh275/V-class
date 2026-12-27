@@ -156,6 +156,18 @@ npm run build    # production build + sw.js/manifest offline shell
 - **The service worker must never cache `/api/`.** Its cache-first rule for build assets applies to every
   same-origin GET, so a cached `/api/commands` or `/api/sessions` can never change again. `Cache-Control:
   no-store` on the server does not help: `caches.match()` ignores HTTP headers.
+- **The classroom stream is a credential, not a room name.** `attachRelay` now refuses every viewer unless it is
+  given `authorizeViewer` (`requireViewerAuth` defaults to true). Any new transport that serves board content
+  must pass the share check too; a test pins the deny-by-default path. The share registry is in memory, so a
+  launcher restart ends every share — say so in the UI rather than letting students see "reconnecting".
+- **A share id and its room are independent randoms.** The student link carries the room in the query and the
+  id in the fragment, because Referer headers, proxy logs and browser history remember query strings. Do not
+  "simplify" this by deriving one from the other: a test asserts the query never contains the id.
+- **The publisher follows the saved relay config** (`onRelayConfigChange`); the share panel changes it after the
+  teacher page has loaded. Reading `readRelayConfig()` once on mount silently published to the old room.
+- **A fake response in a launcher test must be closable.** The relay clears its heartbeat on `req.on('close')`;
+  a stub whose `on()` ignores events keeps the interval alive and the whole `node --test` run hangs (no output,
+  exit 124). Record the handler and call it, or the suite looks broken for the wrong reason.
 - **A plot stores its points; the renderer never evaluates mathematics.** `engine/math/plot.ts` samples at
   rational positions (241 points, step 1/20) so `Frac` values are exact, and `BoardObject.plot` carries the
   window and the curve. Anything that needs a different window (zoom, spoken range) must resample in the

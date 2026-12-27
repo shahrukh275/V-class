@@ -1,9 +1,22 @@
 # V-Class — Project Status
 
-Updated: 2026-12-27 (milestone 15)
+Updated: 2026-12-27 (milestone 16)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 ## Current milestone
+
+**Milestone 16 — a share link the teacher can end.**
+The audit found the worst hole in the product: `GET /api/classroom/<room>/stream` served the live board to
+anyone who could reach the launcher — measured on a fresh process, `200 text/event-stream` with no credential
+— and a share link was a payload the *browser* checked, so “Stop sharing” could not recall a copy. Now the
+launcher owns the share: it creates a session with an independent random room, an optional scrypt password,
+an optional expiry, and hands the student a short-lived **ticket** (HMAC over share id + expiry) in a
+per-room `HttpOnly` cookie. The relay's stream fails closed, checks the ticket on every connection *and* every
+heartbeat, and `DELETE /api/share/<id>` writes `event: closed` and ends the viewers already watching. The
+student link keeps the share id in the fragment and only the room in the query, so the capability never
+reaches Referer headers, logs or history. Verified in Chromium: a password share gates the student, mirrors
+the teacher's equation, and after *Stop sharing* the student page says *শেয়ার বন্ধ / sharing ended* while a
+reload gets `403` — and the teacher keeps teaching (docs/06-delivery/mvp-verification.md, ADR-025).
 
 **Milestone 15 — a spoken sentence becomes a graph.**
 “এক্স স্কোয়ার বিয়োগ চার এর গ্রাফ আঁকো” now places a real plot on the board: axes, ticks labelled in the
@@ -85,7 +98,7 @@ Shell: installable PWA, offline app shell, bundled OFL Bengali font.
 |---|---|---|
 | Speech input | browser Speech API only | no self-hosted ASR (Whisper/Sherpa), so Bengali accuracy is unmeasured |
 | Student sync | `BroadcastChannel`, same machine | no LAN or internet transport |
-| Sharing | link + QR + password + expiry, all built locally | the token is unrevocable once copied, and viewing across devices still needs the relay |
+| Sharing | launcher share sessions: independent room, scrypt password, expiry, revocable, ticket-gated stream (11 launcher + 11 web tests, browser run) | no accounts or per-student identity; a launcher restart ends every share; a cross-origin student page cannot use the ticket cookie (same-origin LAN page is the documented path); the portable payload link remains for the no-launcher case and is still unrevocable |
 | Maths | offline engine: single unknown of any letter, linear/quadratic solving, factoring, statistics, exact polynomial plots to degree 6; with the optional AI service: cubics, calculus, equation pairs, substitution | non-polynomial functions, spoken x-ranges/zoom, trigonometry, numerical methods |
 | AI service | `services/ai` (Python + SymPy) — calculus, cubics, pairs, and an intent second opinion; started by the launcher, proxied same-origin, loopback only (ADR-018/020) | not bundled into an installer yet; no ASR/TTS/LLM in it |
 | Avatar | stylised 2D/SVG figure | no 3D model, no lip-sync, no TTS |
@@ -100,9 +113,10 @@ Shell: installable PWA, offline app shell, bundled OFL Bengali font.
 - A command deleted in the editor on one device is not deleted in the file, so it reappears on the next pull
   from another device. Deletions need tombstones and a compaction story before they can replicate.
 - The microphone path needs the browser speech service, i.e. network; typing is fully offline.
-- A share token is not revocable once it has left the device, and the student page reaches the
-  teacher only through same-origin `BroadcastChannel`, so a link works on this machine. Both
-  limits are removed by the relay milestone, not by the link format.
+- A **portable** share link (no launcher running) still cannot be recalled once copied — the panel says so.
+  With the launcher running the link is a revocable session, but the registry lives in memory, so restarting
+  the launcher ends every share; there is no per-student identity, so a link is a capability for the class,
+  not for a named person.
 
 ## Architecture decisions
 
@@ -119,14 +133,14 @@ Shell: installable PWA, offline app shell, bundled OFL Bengali font.
 React 18, Vite 5, TypeScript 5, KaTeX, Vitest, `@fontsource/noto-sans-bengali`.
 No server, no external API, no CDN, no paid service.
 
-## Test and build results (milestone 15)
+## Test and build results (milestone 16)
 
 | Check | Result |
 |---|---|
 | `npx tsc --noEmit` | clean |
-| `npx vitest run` | **366 passing** in 22 test files |
+| `npx vitest run` | **378 passing** in 23 test files |
 | `npx vite build` | success |
-| `npm test` in `apps/desktop` | **25 passing** (`node --test`) |
+| `npm test` in `apps/desktop` | **39 passing** (`node --test`) |
 | `cargo test` in `crates/vclass-core` | **28 passing** (10 commands, 3 sidecar, 15 store) |
 | `pytest` in `services/ai` | **29 passing** |
 | GitHub Actions `verify.yml` | four jobs, all green |
@@ -281,9 +295,29 @@ is why the Tier-B avatar exists. Camera-based classes over the internet are the 
   stale `target/release` core binary hung every new op for 5 s, and the relay's CORS list would have blocked a
   cross-origin teacher page.
 
+## Share sessions (milestone 16, verified 2026-12-27)
+
+- `apps/desktop/share-api.mjs` (new): share registry — `POST/GET /api/share`, `DELETE /api/share/:id`,
+  `GET /api/share/:id/info`, `POST /api/share/:id/open`, `POST /api/share/:id/close`. scrypt + `timingSafeEqual`
+  passwords, 8 attempts / 5 minutes per share+peer, optional expiry (max 24 h), 32 live shares, in-memory by
+  design. Ticket = `id.exp.HMAC-SHA256(per-run secret)`, cookie `vclass_share_<room>`, `HttpOnly; SameSite=Lax;
+  Path=/api`. `authorizeViewer(req, room)` is the only way into a stream.
+- `apps/desktop/http-guards.mjs` (new): `isLoopback`, `sameOrigin`, `mayWrite`, `peerKey`, `json`, `readBody`,
+  `cookieValue`, `cookie` — the four copies of the teacher rule in store/relay/AI-proxy became one.
+- `apps/desktop/relay.mjs`: `requireViewerAuth` defaults to **true** (deny by default), `authorizeViewer` verdicts
+  honoured, heartbeat re-checks the ticket and emits `event: closed`, plus `closeRoom()` and `roomStats()`.
+- Web: `share.ts` gained the launcher client (`createServerShare`, `listServerShares`, `revokeServerShare`,
+  `serverShareInfo`, `openServerShare`, `leaveServerShare`, `launcherShareSupport`, `readShareIdFromHash`,
+  `serverShareLink`, typed `ShareRequestError`); `StudentView` gates on the launcher's answer and reacts to a
+  closed stream; `SharePanel` creates/list/revokes launcher shares and falls back to the portable link with an
+  honest label; `relay.ts` publishes config changes so a share created after load starts mirroring at once.
+- Defects found while verifying: the stream was open to the network; the room was derived from the share id
+  (printed the capability in the query); the publisher ignored a share created after page load; password
+  attempts were unlimited.
+
 ## Next task
 
-Milestone 16 — the virtual teacher speaks. Every classroom behaviour exists except the voice: the figure
+Milestone 17 — the virtual teacher speaks. Every classroom behaviour exists except the voice: the figure
 moves, points, writes and lip-syncs from a pose state machine, but there is no audio, so a student watching
 alone reads the board instead of hearing the lesson. The target is a self-hosted voice path: a local TTS
 (likely Piper/ONNX Bengali + English weights, benchmarked for intelligibility before it is adopted), the
@@ -292,4 +326,6 @@ the actual audio envelope rather than a guess — with the honest constraint tha
 of megabytes to the installer and must be measured, not assumed, on the target classroom hardware.
 
 Also open from milestone 15: a spoken x-range (“মাইনাস পাঁচ থেকে পাঁচ পর্যন্ত গ্রাফ আঁকো”), zooming an
-existing plot, and tangents/asymptotes — all of which the stored window already makes possible.
+existing plot, and tangents/asymptotes — all of which the stored window already makes possible. And from
+milestone 16: a join log per share (who joined, when) so an institution can audit attendance; that needs
+accounts.
