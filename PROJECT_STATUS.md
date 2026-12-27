@@ -1,6 +1,6 @@
 # V-Class — Project Status
 
-Updated: 2026-12-27 (milestone 32)
+Updated: 2026-12-27 (milestone 34)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 Current code notes after the milestone log: browser speech recognition feeds finalized transcripts to the
@@ -9,8 +9,20 @@ Neither is an offline model or verified in packaged Electron. Launcher share def
 classroom database; restarting still closes active streams and invalidates their tickets, but valid links can
 rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 485 web tests in 35 files, 94 launcher tests and 31 Rust
+Latest local verification after these changes: 488 web tests in 35 files, 94 launcher tests and 31 Rust
 tests pass; Python tests were not run in this environment.
+
+## Milestone 34 — the arm follows the lesson (2026-12-27)
+
+`AvatarState.gesture` carries the board point the teacher is working at: `avatarView()` recomputes it from the
+last text/equation line while writing or erasing, and the POINT action stores the pointed object's centre.
+`gestureArm()` in `engine/rig3d.ts` is a pure planar two-bone solve (shoulder and elbow rotation about Z) that
+picks the near-side arm, scales the box with depth and clamps to the arm's reach. Two marker meshes exist, and
+only the aiming hand's is visible, so the pen is never in the idle hand. It aims rather than reaches: a line
+farther than an arm's length stops the hand short, and there is no wrist or full-body IK. Watched in Chromium:
+the arm turns to the left-hand line and the marker follows (ADR-044). The **number line is now a real object**:
+`SYSTEM.DRAW.NUMBER_LINE` draws an axis with a tick and a Bengali/English numeral at every integer from -5 to
+5, instead of the old plain line. 488 web tests in 35 files; 94 launcher tests.
 
 ## Milestone 33 — a free 3D teacher (2026-12-27)
 
@@ -23,7 +35,7 @@ at 30 fps, DPR at 2, has no shadows, pauses in a hidden tab and disposes all GPU
 renderer was watched in this container's Chromium (head, face, torso, hands, marker, shadow, writing pose), so
 it is on by default; Windows/macOS, low-end GPUs and student devices are still unverified (ADR-043). The avatar
 box is 80% of the board height and stands on its floor, so the head is no longer clipped (ADR-036 amendment).
-485 web tests in 35 files; 94 launcher tests.
+488 web tests in 35 files; 94 launcher tests.
 
 ## Milestone 32 — the mouth follows the real voice (2026-12-27)
 

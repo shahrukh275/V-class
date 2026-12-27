@@ -362,6 +362,18 @@ describe('spec Part 8 — explanation is not written', () => {
 });
 
 describe('Bengali spoken mathematics on the board', () => {
+  it('aims the writing arm at the line it just wrote', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    c.say('বোর্ডে ৫ লিখো');
+    const line = c.board.lastLine();
+    const view = c.avatarView();
+    expect(line).not.toBeNull();
+    expect(view.pose).toBe('write');
+    expect(view.gesture).not.toBeNull();
+    expect(view.gesture?.x).toBe((line as { geometry: { x: number } }).geometry.x + 4);
+  });
+
   it('writes a dictated Bengali equation as a real equation object', () => {
     const c = new Classroom();
     c.say('লিখছি।');

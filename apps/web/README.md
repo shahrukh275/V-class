@@ -11,7 +11,7 @@ on the same machine receives the board through `BroadcastChannel`; sessions pers
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 485 unit tests, 35 files (engine, intent, maths, board, sync, replay, lipsync, rig3d)
+npm test         # 488 unit tests, 35 files (engine, intent, maths, board, sync, replay, lipsync, rig3d)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -59,7 +59,9 @@ Read this before trusting a demo.
    (ADR-041). The class hears the real teacher's own microphone, not a computer voice. No bundled Bengali
    TTS model ships. The mouth follows that voice through an energy envelope (ADR-042: RMS → smoothed
    openness), so the silent figure mimes the teacher the student hears; there are no phoneme visemes and no
-   on-device measurement.
+   on-device measurement. The arm now aims at the line just written or the pointed object with a planar
+   two-bone solve and puts the marker in that hand (ADR-044); it does not reach a distant line and has no
+   wrist or full-body IK.
 5. **No video transport, and audio is LAN-relay only.** Two windows on one machine share state through
    `BroadcastChannel` (board only, no voice). The LAN relay now carries the teacher's microphone as
    base64 PCM16 `event: audio` frames over the same SSE stream as the board, but there is no WebRTC, no
@@ -118,7 +120,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-485 tests in 35 files:
+488 tests in 35 files:
 
 | File | Tests | Covers |
 |---|---|---|
@@ -136,7 +138,7 @@ npm test
 | `relay.test.ts` | 12 | relay publish/subscribe against a real socket |
 | `desktop-launcher.test.ts` | 7 | the launcher: MIME types, path escape, method guard, headers |
 | `lipsync.test.ts` | 5 | RMS → mouth openness, attack vs release, clamping, store subscribe/reset |
-| `rig3d.test.ts` | 8 | 3D pose: yaw/turn, mouth clamp, blink window, opposite legs, write arm, hostile input |
+| `rig3d.test.ts` | 10 | 3D pose: yaw/turn, mouth clamp, blink window, opposite legs, write arm, arm aim, hostile input |
 
 Unit tests do not cover audio, rendering, or the two-window link; those were verified by hand — see
 `docs/06-delivery/mvp-verification.md`.

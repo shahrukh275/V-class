@@ -55,7 +55,7 @@ export interface CustomCommand {
   schema_version: number;
 }
 
-export const SHAPES: ShapeKind[] = ['line', 'arrow', 'rect', 'circle', 'triangle'];
+export const SHAPES: ShapeKind[] = ['line', 'arrow', 'rect', 'circle', 'triangle', 'numberline'];
 export const DIRECTIONS: MoveDirection[] = [
   'left',
   'right',
@@ -485,7 +485,7 @@ export const DEFAULT_COMMANDS: CustomCommand[] = [
       mixed: ['number line টা আঁকো'],
     },
     // the label matters: this is the handle the teacher can point at or erase later
-    action: { kind: 'DRAW', shape: 'line', label: 'number line' },
+    action: { kind: 'DRAW', shape: 'numberline', label: 'number line' },
     modes: ['COMMAND', 'DEMONSTRATION'],
     required_role: 'teacher',
     destructive: false,

@@ -153,8 +153,11 @@ export function createAvatarScene(canvas: HTMLCanvasElement, onFail?: () => void
   };
   const left = arm(-1);
   const right = arm(1);
-  const marker = add(right.elbow, markerGeo, markerMat, 0, -0.3, 0.07);
-  marker.rotation.x = -0.55;
+  const markerR = add(right.elbow, markerGeo, markerMat, 0, -0.3, 0.07);
+  markerR.rotation.x = -0.55;
+  const markerL = add(left.elbow, markerGeo, markerMat, 0, -0.3, 0.07);
+  markerL.rotation.x = -0.55;
+  markerL.visible = false;
 
   const leg = (side: -1 | 1) => {
     const hip = new THREE.Group();
@@ -201,6 +204,8 @@ export function createAvatarScene(canvas: HTMLCanvasElement, onFail?: () => void
       const [x, y, z] = pose.joints[name];
       joints[name].rotation.set(x, y, z);
     }
+    markerL.visible = pose.arm === 'L';
+    markerR.visible = pose.arm !== 'L';
     mouthMesh.scale.y = 0.35 + pose.mouth * 2.4;
     const eye = Math.max(0.08, 1 - pose.blink * 0.95);
     eyeL.scale.y = eye;

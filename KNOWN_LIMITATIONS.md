@@ -17,7 +17,9 @@ Real limits of the code in this repository today, not roadmap wishes.
 3. **The avatar is a stylised human**, not a photorealistic model (ADR-026). The default is a 2D SVG figure
    with human proportions and a face (ADR-036); a low-poly 3D figure (ADR-043, Three.js, lazy chunk) replaces
    it by default where WebGL2 exists, and is not photoreal either. Neither is a scanned teacher or a likeness.
-   The 3D figure has been watched in Chromium here, not on Windows/macOS or student devices.
+   The 3D figure has been watched in Chromium here, not on Windows/macOS or student devices. The arm now aims
+   at the last written line or the pointed object (planar two-bone, near-side arm, ADR-044); it aims rather
+   than reaches, and there is no wrist or full-body IK.
 4. **No accounts.** "Teacher only" is enforced by the interface, the loopback rule and the publish token,
    not by a signed-in person. A share link is a capability for a class, not for a named student.
 5. **Sharing is SSE: board + real-teacher audio only.** The same LAN relay that carries the board now also
@@ -34,8 +36,8 @@ Real limits of the code in this repository today, not roadmap wishes.
    (±15° / 90°), copy, copy/paste, ink colour, highlight and text size, over one object or a shift-clicked
    selection, one object has a **rotate handle** to drag (ADR-037), and a multi-selection can be **aligned**
    (left / centre / right / top / middle / bottom) or **distributed** with even gaps (ADR-040). What is still
-   absent: rotating a multi-selection by handle (buttons only), group/ungroup, tables, matrices, number lines,
-   and PDF or image import. Dragging still moves one object at a time and a rubber band cannot add to a
+   absent: rotating a multi-selection by handle (buttons only), group/ungroup, tables, matrices, and PDF or
+   image import. A real number line (`shape: numberline`, ticks -5..5) is drawn by the default command. Dragging still moves one object at a time and a rubber band cannot add to a
    selection.
 8. **Deletions of custom commands do not replicate** between devices (no tombstones).
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blinkAt, poseAt, type Joint } from '../src/engine/rig3d';
+import { blinkAt, gestureArm, poseAt, type Joint } from '../src/engine/rig3d';
 import type { AvatarState } from '../src/engine/types';
 
 const base: AvatarState = { x: 0, y: 0, depth: 0, rotation: 0, facing: 'students', pose: 'idle' };
@@ -48,6 +48,30 @@ describe('the 3D rig pose is pure and deterministic', () => {
     expect(Math.abs(pose.joints.shoulderR[2] as number)).toBeGreaterThan(0.5);
     expect(Math.abs(pose.joints.elbowR[2] as number)).toBeGreaterThan(0.1);
     expect(Math.abs(pose.joints.elbowL[0] as number)).toBeLessThan(0.3);
+  });
+
+  it('aims the writing arm at the target, and flips when the body faces the board', () => {
+    const right = gestureArm(at({ x: 320, y: 720, pose: 'write', facing: 'students', gesture: { x: 900, y: 400 } }));
+    const left = gestureArm(at({ x: 320, y: 720, pose: 'write', facing: 'students', gesture: { x: 40, y: 400 } }));
+    const behind = gestureArm(at({ x: 320, y: 720, pose: 'write', facing: 'board', gesture: { x: 900, y: 400 } }));
+    expect(right).not.toBeNull();
+    expect(left).not.toBeNull();
+    expect(behind).not.toBeNull();
+    expect(right!.side).toBe('R');
+    expect(right!.shoulderZ).toBeGreaterThan(0.2);
+    expect(left!.side).toBe('L');
+    expect(left!.shoulderZ).toBeLessThan(0);
+    // facing the board mirrors the screen direction, so the near arm changes side
+    expect(behind!.side).toBe('L');
+    expect(poseAt(at({ pose: 'point', facing: 'students', gesture: { x: 900, y: 400 } }), 0, 0).arm).toBe('R');
+    expect(poseAt(at({ pose: 'idle' }), 0, 0).arm).toBeNull();
+    expect(gestureArm(at({ pose: 'write' }))).toBeNull();
+  });
+
+  it('bends the elbow for a target the arm cannot reach straight', () => {
+    const near = gestureArm(at({ x: 320, y: 720, pose: 'write', facing: 'students', gesture: { x: 360, y: 253 } }));
+    expect(near).not.toBeNull();
+    expect(near!.elbowZ).toBeGreaterThan(1);
   });
 
   it('returns finite numbers for hostile input', () => {

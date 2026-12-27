@@ -29,7 +29,7 @@ describe('a teacher’s own command runs inside the classroom', () => {
     expect(results[0].ok).toBe(true);
     const drawn = classroom.board.live().find((object) => object.label === 'number line');
     expect(drawn).toBeDefined();
-    expect(drawn?.shape).toBe('line');
+    expect(drawn?.shape).toBe('numberline');
   });
 
   it('says in the activity log which command ran', () => {

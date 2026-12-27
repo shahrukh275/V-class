@@ -812,3 +812,31 @@ unverified and the SVG figure remains the fallback.
 MetaHuman pixel streaming (paid GPU per viewer); loading Three.js in the main bundle (every classroom pays
 for an avatar it may not use); shipping default-on without any visual check (it is now watched in Chromium,
 not merely built).
+
+## ADR-044 — The arm aims at the target, not at a fixed pose
+
+**Context.** ADR-043's 3D teacher held a fixed writing pose. When the teacher wrote at the far left of the
+board, the arm stayed raised to the right; pointing at an object did not move the arm towards it. The gestural
+part of "the teacher is writing this" was therefore wrong precisely when a student watched the board.
+
+**Decision.**
+
+1. **A target, not a pose.** `AvatarState.gesture` is an optional board-space point. `Classroom.avatarView()`
+   recomputes it from the last text/equation line for write/erase, and the POINT action stores the pointed
+   object's centre. It is view state; the board is unchanged.
+2. **Planar two-bone solve.** `gestureArm()` returns shoulder and elbow rotations about Z from the target
+   vector, chooses the near-side arm (L/R) so the arm never crosses the chest, scales the box by the avatar's
+   depth, and clamps to the arm's reach. A wrist twist and full-body IK are deliberately absent.
+3. **The marker follows the hand.** The scene has a marker on each elbow and shows only the aiming one; the
+   idle arm is neutral.
+4. **Pure and tested.** The solve is a pure function in `engine/rig3d.ts`, unit-tested for side, mirroring,
+   elbow bend and null target; the renderer only applies rotations.
+
+**Consequences.** The teacher's arm now turns towards the line it writes and the object it points at, and the
+pen is in that hand. It aims rather than reaches: a line farther than an arm's length leaves the hand short,
+and there is no collision. The 2D SVG figure keeps its CSS poses. Watched in Chromium, not on Windows/macOS or
+student devices.
+
+**Rejected.** Rotating the whole body to every target (it would move the teacher away from where the teacher
+placed them); always using the right arm (it crosses the chest); solving IK in the renderer (untestable and
+against the pure-rig rule); shipping full-body IK now (needs a glTF rig, which ADR-043 deferred).

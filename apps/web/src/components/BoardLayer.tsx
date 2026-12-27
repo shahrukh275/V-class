@@ -209,7 +209,7 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
             className="board-object"
           >
             {obj.type === 'shape' && obj.shape && (
-              <ShapeBody shape={obj.shape} x={x} y={y} w={w} h={h} ink={obj.style.ink || ink} width={obj.style.width} />
+              <ShapeBody shape={obj.shape} x={x} y={y} w={w} h={h} ink={obj.style.ink || ink} width={obj.style.width} lang={lang} />
             )}
 
             {obj.type === 'plot' && obj.plot && (
@@ -288,7 +288,7 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
   );
 }
 
-function ShapeBody({ shape, x, y, w, h, ink, width }: { shape: string; x: number; y: number; w: number; h: number; ink: string; width: number }) {
+function ShapeBody({ shape, x, y, w, h, ink, width, lang }: { shape: string; x: number; y: number; w: number; h: number; ink: string; width: number; lang?: Lang }) {
   const stroke = { stroke: ink, strokeWidth: width, fill: 'none', strokeLinecap: 'round' as const };
   switch (shape) {
     case 'line':
@@ -306,6 +306,27 @@ function ShapeBody({ shape, x, y, w, h, ink, width }: { shape: string; x: number
       return <ellipse cx={x + w / 2} cy={y + h / 2} rx={w / 2} ry={h / 2} {...stroke} />;
     case 'triangle':
       return <polygon points={`${x + w / 2},${y} ${x + w},${y + h} ${x},${y + h}`} {...stroke} />;
+    case 'numberline': {
+      const mid = y + h / 2;
+      const ticks: JSX.Element[] = [];
+      for (let n = -5; n <= 5; n++) {
+        const tx = x + ((n + 5) / 10) * w;
+        const tall = n === 0 ? 13 : 7;
+        ticks.push(<line key={`t${n}`} x1={tx} y1={mid - tall} x2={tx} y2={mid + tall} stroke={ink} strokeWidth={width} />);
+        ticks.push(
+          <text key={`n${n}`} x={tx} y={mid + 29} textAnchor="middle" fontSize={16} fill={ink} stroke="none">
+            {formatTick(n, lang ?? 'en')}
+          </text>,
+        );
+      }
+      return (
+        <g>
+          <line x1={x} y1={mid} x2={x + w} y2={mid} {...stroke} />
+          <polyline points={`${x + w - 12},${mid - 7} ${x + w},${mid} ${x + w - 12},${mid + 7}`} {...stroke} strokeLinejoin="round" />
+          {ticks}
+        </g>
+      );
+    }
     default:
       return null;
   }

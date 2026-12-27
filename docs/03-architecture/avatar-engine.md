@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Date | 2026-12-26 |
-| Status | Design + tier analysis. **Tier B procedural 3D exists** (`apps/web/src/avatar3d`, ADR-043): low-poly, not photoreal, no model benchmarked. |
+| Status | Design + tier analysis. **Tier B procedural 3D exists** (`apps/web/src/avatar3d`, ADR-043): low-poly, not photoreal, no model benchmarked. The arm aims at the last written line or pointed object (planar two-bone, ADR-044), not full-body IK. |
 | Core decision | MVP ships **Tier B: stylized 3D avatar, rendered in the browser**. Photoreal tiers are gated. See ADR-002. |
 
 ---

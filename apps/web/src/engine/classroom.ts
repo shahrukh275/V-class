@@ -555,8 +555,8 @@ export class Classroom {
           label: action.label,
           x: 140 + (drawn % 3) * 70,
           y: 220 + drawn * 30,
-          w: action.shape === 'line' || action.shape === 'arrow' ? 320 : 260,
-          h: action.shape === 'line' || action.shape === 'arrow' ? 60 : 220,
+          w: action.shape === 'numberline' ? 520 : action.shape === 'line' || action.shape === 'arrow' ? 320 : 260,
+          h: action.shape === 'numberline' ? 90 : action.shape === 'line' || action.shape === 'arrow' ? 60 : 220,
         });
         this.avatar = { ...this.avatar, facing: 'board' };
         this.setPose('write', 900);
@@ -588,7 +588,13 @@ export class Classroom {
         if (targets.length === 0) return { ok: false, action, message: `nothing on the board matches "${action.query}"`, needsConfirmation: true };
         const target = targets[targets.length - 1];
         const beside = Math.max(40, Math.min(BOARD_WIDTH - 200, target.geometry.x - 60));
-        this.avatar = { ...this.avatar, x: beside, y: BOARD_HEIGHT, facing: 'board' };
+        this.avatar = {
+          ...this.avatar,
+          x: beside,
+          y: BOARD_HEIGHT,
+          facing: 'board',
+          gesture: { x: target.geometry.x + target.geometry.w / 2, y: target.geometry.y + target.geometry.h / 2 },
+        };
         this.setPose('point', 2600);
         return { ok: true, action, message: `pointing at ${target.id}` };
       }
@@ -906,6 +912,12 @@ export class Classroom {
 
   avatarView(now = Date.now()): AvatarView {
     const pose: AvatarPose = now < this.poseUntil ? this.pose : this.writing.isActive() ? 'write' : 'idle';
-    return { ...this.avatar, pose, scale: 1 + this.avatar.depth * 0.12 };
+    let gesture = this.avatar.gesture ?? null;
+    if (pose === 'write' || pose === 'erase') {
+      const line = this.board.lastLine() ?? this.board.live().at(-1) ?? null;
+      gesture = line ? { x: line.geometry.x + 4, y: line.geometry.y + Math.min(40, Math.max(20, line.geometry.h)) / 2 } : null;
+    }
+    if (pose !== 'write' && pose !== 'erase' && pose !== 'point') gesture = null;
+    return { ...this.avatar, pose, gesture, scale: 1 + this.avatar.depth * 0.12 };
   }
 }

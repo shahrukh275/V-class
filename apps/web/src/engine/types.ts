@@ -6,7 +6,7 @@ export type BoardTheme = 'white' | 'black';
 
 export type BoardObjectType = 'text' | 'equation' | 'shape' | 'plot';
 
-export type ShapeKind = 'line' | 'arrow' | 'rect' | 'circle' | 'triangle';
+export type ShapeKind = 'line' | 'arrow' | 'rect' | 'circle' | 'triangle' | 'numberline';
 
 export interface Geometry {
   x: number;
@@ -60,6 +60,8 @@ export interface AvatarState {
   rotation: number;
   facing: 'board' | 'students';
   pose: AvatarPose;
+  /** board-space point the writing/pointing arm should aim at, when known */
+  gesture?: { x: number; y: number } | null;
 }
 
 export interface WritingContext {

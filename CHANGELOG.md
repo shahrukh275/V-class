@@ -18,6 +18,11 @@
 - Teachers can switch between whiteboard and blackboard themes; the chosen theme follows the student view and saved lessons.
 
 ### Added
+- **The arm follows the lesson** (ADR-044): the 3D teacher's writing/pointing arm aims at the last text or
+  equation line (or the pointed object) with a planar two-bone solve, uses the near-side arm, and carries the
+  marker in that hand. It aims rather than reaches; no wrist or full-body IK.
+- **A real number line**: `সংখ্যারেখা আঁকো` / `draw a number line` now draws an axis with ticks and numerals
+  from -5 to 5 instead of a plain line.
 - **Real-teacher audio to students**: when the teacher's microphone is on and a LAN relay is configured,
   the teacher's voice is downsampled to 16 kHz PCM16 and fanned out over the same SSE stream as the board;
   the student view has a one-tap "hear the teacher" control (ADR-041).
