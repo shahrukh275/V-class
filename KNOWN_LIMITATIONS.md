@@ -27,11 +27,14 @@ Real limits of the code in this repository today, not roadmap wishes.
     verified on a Core i3 / 8 GB laptop. Performance numbers in the docs come from a container.
 11. **Python is not bundled.** The SymPy sidecar needs a system `python3` with `sympy`; without it the
     offline maths engine still answers, but cubics, calculus and equation pairs do not.
-12. **No speech or TTS model packs**, no model manager UI, no automatic updates, no crash reporting.
-13. **No installer for macOS or Linux.** A `.app` bundle and a `.desktop` entry exist through `install.mjs`,
+12. **The board budget counts objects, not pixels or cost.** It is a ceiling, not a measurement: on a
+    slow machine a heavy board can still feel slow long before the ceiling, and the rendering quality
+    itself is not yet adapted per profile.
+13. **No speech or TTS model packs**, no model manager UI, no automatic updates, no crash reporting.
+14. **No installer for macOS or Linux.** A `.app` bundle and a `.desktop` entry exist through `install.mjs`,
     but they are launchers, not signed installers.
 
 ## Verification gaps
 
-14. Remote classrooms, real LAN latency, load beyond two windows, penetration testing and accessibility
+15. Remote classrooms, real LAN latency, load beyond two windows, penetration testing and accessibility
     audits are **not** done. `TESTING.md` lists exactly what is and is not covered.

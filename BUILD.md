@@ -7,7 +7,7 @@
 | Optional maths service | `pip install sympy` (the launcher starts it) | `services/ai` on 127.0.0.1:8790 |
 | Zero-dependency launcher | `cd apps/desktop && npm start` | serves `apps/web/dist` on the LAN |
 | Desktop shell (Electron) | `cd apps/desktop/electron && npm ci && npm start` | a window; needs a display |
-| **Windows installer** | push a `ci/**` branch (or `gh workflow run release-windows.yml` where dispatch works) | artifact `v-class-windows-installer` |
+| **Windows installer** | push to `main` (or a `v*` tag) | artifact `v-class-windows-installer` |
 
 ## The installer build, step by step
 
@@ -26,8 +26,9 @@ Two constraints this repository imposes on every workflow, both learned from rea
   must fetch refs (`fetch-depth: 0`); fetching a bare commit id fails.
 - **Line endings.** `.gitattributes` pins LF. A source-shape test failed on Windows until it normalised CRLF.
 
-`workflow_dispatch` does not work from the development sandbox (its git gateway rewrites commit ids, so
-`actions/checkout` is handed a ref GitHub cannot fetch). Push to a `ci/**` branch instead.
+The installer is built from `main` on every push, so no branch or pull request is needed. Note that
+`workflow_dispatch` is unusable from the development sandbox (its git gateway rewrites commit ids, so
+`actions/checkout` is handed a ref GitHub cannot fetch); a push to `main` is the reliable trigger.
 
 ## What the installer contains
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Classroom } from '../engine/classroom';
+import { fetchSystemReport } from '../system';
 import { runMath } from '../engine/math';
 import type { ActionResult } from '../engine/types';
 import { listSessions, loadResume, loadSession, saveResume, saveSession, storeKind, type StoreKind } from '../persist';
@@ -97,6 +98,18 @@ export function TeacherView() {
   const relay = useRef<Publisher | null>(null);
   const tape = useRef(createTape(300));
   const recognition = useRef<{ stop: () => void } | null>(null);
+
+  // the hardware profile sets the board's budget (ADR-028): fetch it once, and lift the limit when
+  // no launcher answers (a plain browser tab on a strong machine must not be capped by a guess)
+  useEffect(() => {
+    let alive = true;
+    void fetchSystemReport().then((report) => {
+      if (alive && report) classroom.setObjectLimit(report.profile.boardObjects);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [classroom]);
 
   const revision = classroom.getRevision();
 

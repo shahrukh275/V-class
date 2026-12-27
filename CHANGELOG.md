@@ -14,6 +14,12 @@
 - The documents a product needs to stay honest: `INSTALLATION.md`, `BUILD.md`, `KNOWN_LIMITATIONS.md`,
   `TESTING.md`, `SECURITY.md`, `THIRD_PARTY_LICENSES.md`, `ARCHITECTURE.md`, this file.
 
+### Added
+- **The board budget is enforced, not just reported.** `Classroom.setObjectLimit()` applies the
+  hardware profile's `boardObjects`; every write path refuses past it with a bilingual message in the
+  activity log, erasing gives the room back, and maths stops before overflowing. No launcher means no
+  limit.
+
 ### Verified
 - First real Windows installer artifact: run `52091215888`, `V-Class-Setup-0.1.0-x64.exe`, 83,248,637 bytes
   (79.4 MiB). Built on `windows-latest`; not yet launched on Windows by this project.

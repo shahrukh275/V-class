@@ -88,6 +88,25 @@ export class Classroom {
   /** monotonic counter used by React's useSyncExternalStore */
   private revisionCounter = 0;
 
+  /**
+   * The hardware profile decides how many board objects this machine should carry (ADR-028). The
+   * refusal is explicit rather than silent: a teacher who loses a line must know why.
+   */
+  setObjectLimit(limit: number | null) {
+    this.board.setLimit(limit);
+    this.emit();
+  }
+
+  get objectLimit(): number | null {
+    return this.board.limit;
+  }
+
+  /** Null when there is room; a refusal message when the budget is spent. */
+  private budgetRefusal(): string | null {
+    if (!this.board.full) return null;
+    return `বোর্ড পূর্ণ (${this.board.limit} objects) · board full: ${this.board.limit} objects on this machine`;
+  }
+
   subscribe(fn: () => void): () => void {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
@@ -357,6 +376,8 @@ export class Classroom {
         return { ok: true, action, message: `rotated ${action.direction}` };
       }
       case 'DRAW': {
+        const full = this.budgetRefusal();
+        if (full) return { ok: false, action, message: full };
         const drawn = this.board.live().filter((o) => o.type === 'shape').length;
         const obj = this.board.add({
           type: 'shape',
@@ -374,6 +395,8 @@ export class Classroom {
       case 'PLOT': {
         const result = plotFunction(action.input);
         if (!result.ok) return { ok: false, action, message: `cannot plot "${action.input}": ${result.error}` };
+        const full = this.budgetRefusal();
+        if (full) return { ok: false, action, message: full };
         const drawn = this.board.live().filter((o) => o.type === 'plot').length;
         const obj = this.board.add({
           type: 'plot',
@@ -432,6 +455,11 @@ export class Classroom {
     const equation = this.toEquation(raw);
     if (equation) {
       if ((raw.match(/=/g) ?? []).length === 1) this.problem = raw.trim();
+      const full = this.budgetRefusal();
+      if (full) {
+        this.log.push({ at: Date.now(), kind: 'confirm', message: full, transcript: raw });
+        return null;
+      }
       const obj = this.board.add({ type: 'equation', text: raw.trim(), latex: equation, label: raw.trim().slice(0, 40) });
       this.writing.setCursor(obj.id);
       this.setPose('write', 1200);
@@ -445,6 +473,11 @@ export class Classroom {
       this.board.update(cursor.id, { geometry: { ...updated.geometry, h: Math.max(52, updated.text.split('\n').length * 40 + 12) } });
       this.setPose('write', 1200);
       return updated;
+    }
+    const full = this.budgetRefusal();
+    if (full) {
+      this.log.push({ at: Date.now(), kind: 'confirm', message: full, transcript: raw });
+      return null;
     }
     const obj = this.board.add({ type: 'text', text: raw.trim() });
     this.writing.setCursor(obj.id);
@@ -554,6 +587,8 @@ export class Classroom {
 
   /** Writes the steps of a finished outcome to the board, skipping lines the class already sees. */
   writeOutcome(outcome: MathOutcome, action: Action): ActionResult {
+    const full = this.budgetRefusal();
+    if (full) return { ok: false, action, message: full };
     const onBoard = new Set(
       this.board
         .live()
@@ -576,6 +611,10 @@ export class Classroom {
         style: { ink: step.note === 'result' || step.note === 'roots' ? '#0b6b3a' : '#12263a', fontSize: 28 },
       });
       lastId = obj.id;
+      if (this.board.full) break;
+    }
+    if (this.board.full) {
+      return { ok: false, action, message: this.budgetRefusal() ?? 'board full; solution stopped part-way' };
     }
     const answer = this.board.add({
       type: 'equation',

@@ -373,6 +373,22 @@ is why the Tier-B avatar exists. Camera-based classes over the internet are the 
 - Not done: nobody has launched the installer on a real Windows machine, no profile has been measured on real
   i3/i5 hardware, the budgets are reported but not enforced, the installer is unsigned.
 
+## The profile now enforces a budget (milestone 19, 2026-12-27)
+
+- `Board` carries a `limit`; `Classroom.setObjectLimit()` sets it and `budgetRefusal()` returns a
+  bilingual message when the board may not grow. Every write path is guarded (draw, plot, dictated
+  equation, dictated text, maths steps, answer): the teacher is told `বোর্ড পূর্ণ (500 objects) · board
+  full: 500 objects on this machine` instead of losing a line silently.
+- `TeacherView` asks the launcher once (`GET /api/system`, loopback only) and applies
+  `report.profile.boardObjects`. No launcher, no limit: a plain browser tab is not capped by a guess.
+- Erasing frees the budget again; a maths solution stops before it would overflow rather than leaving a
+  partial derivation on the board.
+- 4 new engine tests (refusal, reclaim after erase, no-profile, dictated overflow visible in the log).
+  Web suite: **387 tests in 24 files**.
+- Everything lands on `main` only: the `ci/windows-installer` branch is deleted and
+  `release-windows.yml` now builds on every push to `main` (plus `v*` tags), so no branch or pull
+  request is ever needed.
+
 ## Next task
 
 Milestone 18 — the virtual teacher speaks. Every classroom behaviour exists except the voice: the figure

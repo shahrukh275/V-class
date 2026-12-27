@@ -40,8 +40,19 @@ export class Board {
   idCounter = 0;
   /** Vertical slide of the writing surface: content moves up when the bottom of the board fills. */
   scroll = 0;
+  /** How many live objects this machine was judged able to render; null means no limit known. */
+  limit: number | null = null;
   private undoStack: HistoryEntry[] = [];
   private redoStack: HistoryEntry[] = [];
+
+  /** True when the board may not grow: the profile's budget is spent. */
+  get full(): boolean {
+    return this.limit !== null && this.live().length >= this.limit;
+  }
+
+  setLimit(limit: number | null) {
+    this.limit = limit ?? null;
+  }
 
   add(input: NewObjectInput): BoardObject {
     this.pushHistory('add');
