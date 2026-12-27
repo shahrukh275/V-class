@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -149,5 +151,81 @@ func TestExamAnswersNeedTheCameraFlag(t *testing.T) {
 	answer["camera"] = true
 	if rec := assessmentRequest(t, h, http.MethodPost, "/api/gateway/assessment/room-exam/answer", answer, false); rec.Code != http.StatusOK {
 		t.Fatalf("exam answer with camera: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestAssessmentSurvivesGatewayRestart(t *testing.T) {
+	dir := t.TempDir()
+	first, err := NewAssessmentAt(dir)
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	authorized := func(*http.Request) bool { return true }
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { first.ServeHTTP(w, r, authorized) })
+	quiz := map[string]any{
+		"title": "restart",
+		"mode":  "quiz",
+		"questions": []map[string]any{{
+			"prompt":  "2 + 2?",
+			"options": []string{"4", "5"},
+			"answer":  0,
+		}},
+	}
+	if rec := assessmentRequest(t, h, http.MethodPost, "/api/gateway/assessment/room-persist", quiz, true); rec.Code != http.StatusOK {
+		t.Fatalf("publish: %d %s", rec.Code, rec.Body.String())
+	}
+	active := assessmentRequest(t, h, http.MethodGet, "/api/gateway/assessment/room-persist", nil, false)
+	var public struct {
+		Quiz struct {
+			Questions []struct {
+				ID string `json:"id"`
+			} `json:"questions"`
+		} `json:"quiz"`
+	}
+	if err := json.Unmarshal(active.Body.Bytes(), &public); err != nil || len(public.Quiz.Questions) != 1 {
+		t.Fatalf("active: %v %s", err, active.Body.String())
+	}
+	answer := map[string]any{"student": "Rahim", "question": public.Quiz.Questions[0].ID, "choice": 0}
+	if rec := assessmentRequest(t, h, http.MethodPost, "/api/gateway/assessment/room-persist/answer", answer, false); rec.Code != http.StatusOK {
+		t.Fatalf("answer: %d %s", rec.Code, rec.Body.String())
+	}
+
+	second, err := NewAssessmentAt(dir)
+	if err != nil {
+		t.Fatalf("reload store: %v", err)
+	}
+	h2 := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { second.ServeHTTP(w, r, authorized) })
+	results := assessmentRequest(t, h2, http.MethodGet, "/api/gateway/assessment/room-persist/results", nil, true)
+	var report struct {
+		Correct int `json:"correct"`
+		Total   int `json:"total"`
+	}
+	if err := json.Unmarshal(results.Body.Bytes(), &report); err != nil {
+		t.Fatalf("results json: %v", err)
+	}
+	if results.Code != http.StatusOK || report.Correct != 1 || report.Total != 1 {
+		t.Fatalf("after restart: %d %+v %s", results.Code, report, results.Body.String())
+	}
+
+	if rec := assessmentRequest(t, h2, http.MethodDelete, "/api/gateway/assessment/room-persist", nil, true); rec.Code != http.StatusOK {
+		t.Fatalf("close: %d", rec.Code)
+	}
+	third, err := NewAssessmentAt(dir)
+	if err != nil {
+		t.Fatalf("reload after close: %v", err)
+	}
+	h3 := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { third.ServeHTTP(w, r, authorized) })
+	if rec := assessmentRequest(t, h3, http.MethodGet, "/api/gateway/assessment/room-persist", nil, false); rec.Code != http.StatusNotFound {
+		t.Fatalf("closed quiz came back after restart: %d", rec.Code)
+	}
+}
+
+func TestAssessmentRejectsCorruptSnapshot(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "assessment.json"), []byte(`{"schema":2,"rooms":{}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewAssessmentAt(dir); err == nil {
+		t.Fatal("an unsupported snapshot was accepted")
 	}
 }

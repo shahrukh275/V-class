@@ -1,6 +1,6 @@
 # V-Class — Project Status
 
-Updated: 2026-12-27 (milestone 43)
+Updated: 2026-12-27 (milestone 44)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 Current code notes after the milestone log: browser speech recognition feeds finalized transcripts to the
@@ -8,8 +8,21 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 497 web tests in 36 files, 19 Go gateway tests and 41 Rust
+Latest local verification after these changes: 497 web tests in 36 files, 21 Go gateway tests and 41 Rust
 tests pass; Python tests need SymPy and run in CI.
+
+## Milestone 44 — quiz/exam snapshots in the Go gateway (2026-12-27)
+
+The gateway's quiz/exam API was memory-only: a gateway restart erased the active paper and every answer.
+`--data <dir>` (or `VCLASS_GATEWAY_DATA`) now loads `assessment.json` at startup and writes an atomic
+snapshot after publish, answer and close. An empty flag keeps the old in-memory behaviour, so tests and
+single-shot demos are unchanged. A corrupt or unsupported snapshot fails startup instead of silently
+starting empty.
+
+This is a Go distributed-state improvement, not a language swap: the gateway stays the Go edge, the
+classroom file stays Rust, the UI stays TypeScript, the maths sidecar stays Python and the audio codec
+stays C++. The class feed/private uploads are still in memory; a shared multi-replica store is the next
+step, not something this snapshot claims to solve.
 
 ## Milestone 43 — C++ native ADPCM relay (2026-12-27)
 
@@ -36,7 +49,8 @@ the measured C++→WASM audio trial was slower than TypeScript (milestone 43 lat
 codec, not a WASM rewrite).
 
 **Decision:** no blind swap and no old-language deletion. The missing pieces for the scale target are
-architectural: an SFU/TURN tier (LiveKit/mediasoup), persistent quiz/feed/session stores, many gateway
+architectural: an SFU/TURN tier (LiveKit/mediasoup), persistent feed/session stores (quiz snapshots now
+optional), many gateway
 replicas and many Rust shards, plus load tests. A language rewrite does not remove those limits. The
 verdict table and scale matrix are in `docs/03-architecture/language-and-stack-matrix.md`; the audit is
 `docs/03-architecture/language-boundaries.md` §Scale review.

@@ -6,6 +6,9 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -47,16 +50,139 @@ type roomAssessment struct {
 	answers map[string]Answer
 }
 
-// Assessment is the small in-memory quiz/exam service that runs beside the gateway. It is not a
-// gradebook: it keeps the active paper and the answers for the current room, and the teacher sees
-// them live. A later persistence layer can replace the map without changing the HTTP shape.
+// Assessment is the small quiz/exam service that runs beside the gateway. It is not a gradebook:
+// it keeps the active paper and the answers for the current room, and the teacher sees them live.
+// With a data directory it writes a snapshot after every publish/answer/close, so a gateway restart
+// does not lose the paper or the answers.
 type Assessment struct {
 	mu    sync.Mutex
 	rooms map[string]*roomAssessment
+	dir   string
 }
 
 func NewAssessment() *Assessment {
 	return &Assessment{rooms: map[string]*roomAssessment{}}
+}
+
+// NewAssessmentAt loads the quiz/exam state saved beside the gateway. An empty directory keeps
+// the service in memory, which is what tests and single-process deployments use.
+func NewAssessmentAt(dir string) (*Assessment, error) {
+	a := NewAssessment()
+	a.dir = dir
+	if dir == "" {
+		return a, nil
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, err
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "assessment.json"))
+	if os.IsNotExist(err) {
+		return a, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var disk persistedAssessment
+	if err := json.Unmarshal(data, &disk); err != nil {
+		return nil, err
+	}
+	if disk.Schema != 1 || len(disk.Rooms) > maxAssessmentRooms {
+		return nil, errInvalidAssessmentFile
+	}
+	for room, saved := range disk.Rooms {
+		if len(room) == 0 || len(room) > 64 || !validRoom(room) || !validSavedQuiz(saved.Quiz) {
+			return nil, errInvalidAssessmentFile
+		}
+		entry := &roomAssessment{quiz: saved.Quiz, answers: map[string]Answer{}}
+		for _, answer := range saved.Answers {
+			if answer.Student == "" || len(answer.Student) > 64 || answer.Question == "" || len(entry.answers) >= maxAnswersPerRoom {
+				return nil, errInvalidAssessmentFile
+			}
+			entry.answers[answer.Student+"\x00"+answer.Question] = answer
+		}
+		a.rooms[room] = entry
+	}
+	return a, nil
+}
+
+var errInvalidAssessmentFile = &assessmentFileError{"assessment.json is not a valid V-Class quiz store"}
+
+type assessmentFileError struct{ message string }
+
+func (e *assessmentFileError) Error() string { return e.message }
+
+func validSavedQuiz(quiz *Quiz) bool {
+	if quiz == nil || quiz.ID == "" || quiz.Title == "" || len(quiz.Title) > 160 {
+		return false
+	}
+	if quiz.Mode != "quiz" && quiz.Mode != "exam" {
+		return false
+	}
+	if len(quiz.Questions) == 0 || len(quiz.Questions) > maxQuestions {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, q := range quiz.Questions {
+		if q.ID == "" || seen[q.ID] || q.Prompt == "" || len(q.Prompt) > 500 || len(q.Options) < 2 || len(q.Options) > maxOptions {
+			return false
+		}
+		if q.Answer < 0 || q.Answer >= len(q.Options) {
+			return false
+		}
+		for _, option := range q.Options {
+			if option == "" || len(option) > 240 {
+				return false
+			}
+		}
+		seen[q.ID] = true
+	}
+	return true
+}
+
+type persistedAssessment struct {
+	Schema int                      `json:"schema"`
+	Rooms  map[string]persistedRoom `json:"rooms"`
+}
+
+type persistedRoom struct {
+	Quiz    *Quiz    `json:"quiz"`
+	Answers []Answer `json:"answers"`
+}
+
+// saveLocked writes a complete snapshot. Callers hold a.mu, so a quiz and its answers cannot
+// change between the copy and the rename.
+func (a *Assessment) saveLocked() error {
+	if a.dir == "" {
+		return nil
+	}
+	disk := persistedAssessment{Schema: 1, Rooms: map[string]persistedRoom{}}
+	for room, entry := range a.rooms {
+		answers := make([]Answer, 0, len(entry.answers))
+		for _, answer := range entry.answers {
+			answers = append(answers, answer)
+		}
+		disk.Rooms[room] = persistedRoom{Quiz: entry.quiz, Answers: answers}
+	}
+	data, err := json.Marshal(disk)
+	if err != nil {
+		return err
+	}
+	tmp := filepath.Join(a.dir, "assessment.json.tmp")
+	target := filepath.Join(a.dir, "assessment.json")
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, target); err != nil {
+		// Windows refuses to replace an existing file with Rename on some versions.
+		if runtime.GOOS != "windows" {
+			return err
+		}
+		if removeErr := os.Remove(target); removeErr != nil && !os.IsNotExist(removeErr) {
+			return err
+		}
+		return os.Rename(tmp, target)
+	}
+	return nil
 }
 
 func (a *Assessment) ServeHTTP(w http.ResponseWriter, r *http.Request, authorized func(*http.Request) bool) {
@@ -208,7 +334,18 @@ func (a *Assessment) publish(w http.ResponseWriter, r *http.Request, room string
 		http.Error(w, "too many assessment rooms; close one first", http.StatusTooManyRequests)
 		return
 	}
+	previous, hadPrevious := a.rooms[room]
 	a.rooms[room] = &roomAssessment{quiz: quiz, answers: map[string]Answer{}}
+	if err := a.saveLocked(); err != nil {
+		if hadPrevious {
+			a.rooms[room] = previous
+		} else {
+			delete(a.rooms, room)
+		}
+		a.mu.Unlock()
+		http.Error(w, "could not save the quiz", http.StatusInternalServerError)
+		return
+	}
 	a.mu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "quiz": publicQuiz(quiz)})
 }
@@ -245,28 +382,43 @@ func (a *Assessment) answer(w http.ResponseWriter, r *http.Request, room string)
 		return
 	}
 	a.mu.Lock()
-	defer a.mu.Unlock()
 	entry := a.rooms[room]
 	if entry == nil || entry.quiz == nil {
+		a.mu.Unlock()
 		http.Error(w, "no active quiz", http.StatusNotFound)
 		return
 	}
 	if entry.quiz.Mode == "exam" && !incoming.Camera {
+		a.mu.Unlock()
 		http.Error(w, "exam answers need the camera on", http.StatusBadRequest)
 		return
 	}
 	question := findQuestion(entry.quiz, incoming.Question)
 	if question == nil || incoming.Choice < 0 || incoming.Choice >= len(question.Options) {
+		a.mu.Unlock()
 		http.Error(w, "unknown question or choice", http.StatusBadRequest)
 		return
 	}
 	key := incoming.Student + "\x00" + incoming.Question
-	if _, exists := entry.answers[key]; !exists && len(entry.answers) >= maxAnswersPerRoom {
+	previous, existed := entry.answers[key]
+	if !existed && len(entry.answers) >= maxAnswersPerRoom {
+		a.mu.Unlock()
 		http.Error(w, "too many answers for this paper", http.StatusTooManyRequests)
 		return
 	}
 	incoming.At = time.Now().UnixMilli()
 	entry.answers[key] = incoming
+	if err := a.saveLocked(); err != nil {
+		if existed {
+			entry.answers[key] = previous
+		} else {
+			delete(entry.answers, key)
+		}
+		a.mu.Unlock()
+		http.Error(w, "could not save the answer", http.StatusInternalServerError)
+		return
+	}
+	a.mu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
@@ -309,7 +461,16 @@ func (a *Assessment) results(w http.ResponseWriter, room string) {
 
 func (a *Assessment) close(w http.ResponseWriter, room string) {
 	a.mu.Lock()
+	previous, existed := a.rooms[room]
 	delete(a.rooms, room)
+	if err := a.saveLocked(); err != nil {
+		if existed {
+			a.rooms[room] = previous
+		}
+		a.mu.Unlock()
+		http.Error(w, "could not close the quiz", http.StatusInternalServerError)
+		return
+	}
 	a.mu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }

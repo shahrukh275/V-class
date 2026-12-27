@@ -35,7 +35,8 @@ Real limits of the code in this repository today, not roadmap wishes.
    classroom database; a restart ends live streams and invalidates tickets, but the teacher can reopen an
    unexpired share from its existing link (password is still required where configured). The Go gateway
    routes rooms across Rust shards, but each shard is one process (default caps 4096 rooms and 1000 viewers);
-   the 100,000-teacher/1,000,000-student target is a fleet, not one binary. Quiz/exam papers and the class feed live in gateway
+   the 100,000-teacher/1,000,000-student target is a fleet, not one binary. Quiz/exam papers survive a
+   restart only when the gateway runs with `--data`; the class feed and private uploads are still in
    memory and are cleared on restart.
 6. **Quizzes/exams are classroom tools, not proctoring.** The online gateway keeps one active MCQ paper per
    room, hides answers from the student read, and reports named answers to the teacher. It has no identity

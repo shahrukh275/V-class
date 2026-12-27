@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.8 — 2026-12-27
+
+### Added
+- **Gateway quiz/exam snapshots**: `--data <dir>` / `VCLASS_GATEWAY_DATA` loads `assessment.json` at
+  startup and writes an atomic snapshot after publish, answer and close. A restart keeps the paper and
+  answers; an empty flag keeps the in-memory default. Corrupt snapshots fail startup.
+- **Go test**: publish → answer → reload → results → close → reload, 21 gateway tests green.
+
+### Changed
+- Gateway README and limitations now separate quiz persistence (opt-in) from the still in-memory class
+  feed and private uploads.
+
 ## 0.1.7 — 2026-12-27
 
 ### Added

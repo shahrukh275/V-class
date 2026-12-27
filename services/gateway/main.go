@@ -34,6 +34,7 @@ type Config struct {
 	RoutesFile    string
 	Shards        []ShardConfig
 	Teachers      map[string]string
+	DataDir       string
 }
 
 type shard struct {
@@ -59,9 +60,10 @@ func main() {
 	upstreamToken := flag.String("upstream-token", env("VCLASS_TOKEN", ""), "token the legacy classroom server expects")
 	cert := flag.String("cert", env("VCLASS_GATEWAY_CERT", ""), "TLS certificate (optional)")
 	key := flag.String("key", env("VCLASS_GATEWAY_KEY", ""), "TLS private key (optional)")
+	data := flag.String("data", env("VCLASS_GATEWAY_DATA", ""), "directory for quiz/exam snapshots (optional)")
 	flag.Parse()
 
-	cfg := Config{CertFile: *cert, KeyFile: *key}
+	cfg := Config{CertFile: *cert, KeyFile: *key, DataDir: *data}
 	if *routes != "" {
 		cfg.RoutesFile = *routes
 	} else {
@@ -114,7 +116,11 @@ func New(cfg Config) (*gateway, error) {
 		return nil, errInvalidUpstream
 	}
 
-	g := &gateway{shards: map[string]*shard{}, teacherShards: map[string]string{}, assessment: NewAssessment(), feed: NewFeed()}
+	assessment, err := NewAssessmentAt(cfg.DataDir)
+	if err != nil {
+		return nil, err
+	}
+	g := &gateway{shards: map[string]*shard{}, teacherShards: map[string]string{}, assessment: assessment, feed: NewFeed()}
 	for _, config := range shardConfigs {
 		if err := validShard(config); err != nil {
 			return nil, err

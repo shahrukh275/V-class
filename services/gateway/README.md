@@ -19,8 +19,13 @@ Start the gateway with one or more teacher tokens:
 cd services/gateway
 VCLASS_TOKEN='change-me' \
 VCLASS_GATEWAY_TEACHERS='teacher-1,teacher-2' \
-go run . --listen :8080 --upstream http://127.0.0.1:7777
+go run . --listen :8080 --upstream http://127.0.0.1:7777 \
+  --data "$HOME/.vclass-gateway"
 ```
+
+`--data` (or `VCLASS_GATEWAY_DATA`) is optional; without it the quiz/exam API keeps its old in-memory
+behaviour. With it the gateway loads `assessment.json` at startup and writes a snapshot after every
+publish, answer and close. The directory is created with owner-only permissions.
 
 Open `https://your-host:8080/?token=teacher-1` as the teacher. The token is stored in that tab and every
 teacher request is mapped to the Rust server's token. A second teacher opens the same URL with
@@ -65,8 +70,8 @@ go run . --listen :8080 --routes /etc/vclass/routes.json --cert cert.pem --key k
 ```
 
 Each shard owns its own SQLite classroom file, share list and SSE relay. Add shards for capacity; the
-gateway is stateless for routing, but the quiz and class-feed stores are in memory, so use sticky sessions
-for those endpoints before running several gateway replicas. This scales the board, audio relay and quiz
+gateway is stateless for routing, but the class-feed store is in memory and `--data` snapshots are local to
+one gateway, so use sticky sessions for those endpoints before running several gateway replicas. This scales the board, audio relay and quiz
 control plane; it does not by itself scale camera video (see the limits below).
 
 ## What it protects
@@ -81,7 +86,7 @@ control plane; it does not by itself scale camera video (see the limits below).
 
 ## Quiz/exam API
 
-The in-memory assessment service lives beside the proxy:
+The assessment service lives beside the proxy:
 
 | Method | Path | Who |
 |---|---|---|
@@ -91,8 +96,9 @@ The in-memory assessment service lives beside the proxy:
 | `GET` | `/api/gateway/assessment/{room}/results` | teacher |
 | `DELETE` | `/api/gateway/assessment/{room}` | teacher |
 
-It keeps one active paper per room (at most 4096 rooms) and at most 2000 answers per room, and it is
-cleared on restart. An `exam` paper requires `camera: true` on each answer; that flag is client-asserted,
+It keeps one active paper per room (at most 4096 rooms) and at most 2000 answers per room. It is in
+memory by default and survives a restart when the gateway runs with `--data`; the snapshot is one file
+for the whole gateway, not a shared multi-replica store. An `exam` paper requires `camera: true` on each answer; that flag is client-asserted,
 not proof that a camera was on. The teacher panel polls the results every three seconds; the student card appears
 when a paper is published.
 

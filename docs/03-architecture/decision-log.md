@@ -1209,3 +1209,23 @@ share ticket or store.
 C++→WASM encoder (measured slower than TypeScript in the earlier audio trial); a stateful codec shared
 across viewers (a late joiner would decode noise); deleting the PCM path (old links, fallback and tests
 still need it); claiming ADPCM replaces the SFU/TURN work for 100+ cameras (it does not).
+
+## ADR-055 — Gateway quiz/exam snapshots are opt-in and local
+
+**Context.** The Go gateway kept the active paper and every answer in a map. A restart during a class
+erased both. A full shared store (PostgreSQL/Valkey) is the 100,000-teacher design, but it is not needed to
+stop a single gateway from losing a quiz.
+
+**Decision.** `--data <dir>` / `VCLASS_GATEWAY_DATA` loads `assessment.json` at startup and writes a
+complete snapshot after publish, answer and close. The write goes to a temporary file and is renamed into
+place; on Windows, where rename cannot always replace, the old file is removed and the rename retried. A
+corrupt or unsupported file fails startup. An empty flag keeps the in-memory default. The snapshot is one
+file per gateway, not a shared multi-replica store; the class feed and private uploads remain in memory.
+
+**Consequences.** A single gateway survives a restart with the quiz intact. The file grows with rooms and
+answers (bounded by the existing 4096/2000 caps), so this is not the 1M-student store. Multiple gateway
+replicas need sticky sessions or the external store described in ADR-053.
+
+**Rejected.** Writing on every HTTP request (too much I/O); a SQLite dependency in the gateway (adds a
+second database engine to the edge and a migration burden); claiming the feed is persistent (it is not);
+silently starting empty on a corrupt file (hides data loss).

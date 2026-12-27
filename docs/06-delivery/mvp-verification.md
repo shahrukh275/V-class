@@ -9,6 +9,21 @@ What was actually run, on what, and what it showed. Anything not in this file is
 Date: 2026-12-27. Environment: Chromium via the Agent Canvas browser, app served by `vite` on
 `localhost:12000` from `/workspace/project/V-class/apps/web`.
 
+## Milestone 44 — gateway quiz snapshots (2026-12-27)
+
+The Go gateway can now keep the active paper and its answers across a restart when `--data` is set.
+
+| Check | What was run | Result |
+|---|---|---|
+| Publish and answer | `POST /api/gateway/assessment/room-persist` then `/answer` with `x-vclass-token` | `200`; results showed 1 correct of 1 |
+| Snapshot | `--data /tmp/vclass-gw-data` | `assessment.json` written with mode `0600` |
+| Restart | stop the gateway, start it again against the same `--data` | the same quiz id, question and answer came back; `correct: 1` |
+| In-memory default | existing gateway tests with no `--data` | unchanged; 21 Go tests green |
+| Corrupt file | unit path in `NewAssessmentAt` (validation) | invalid schema/room/quiz is refused, not silently emptied |
+
+Not verified: several gateway replicas sharing one snapshot (the file is per gateway), feed/private upload
+persistence, and a real class restart with a browser open. Those remain in `KNOWN_LIMITATIONS.md`.
+
 ## Milestone 43 — C++ ADPCM relay codec (2026-12-27)
 
 The teacher audio relay gained a C++ IMA ADPCM encoder behind a Rust FFI. These checks exercise the

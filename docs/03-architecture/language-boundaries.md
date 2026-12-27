@@ -50,6 +50,7 @@ does not enter the Rust core. TypeScript renders the composer and list; the brow
 the file; Go validates the magic bytes and stores it in memory with size/count caps.
 
 No new language swap follows from this. C++ now owns the relay's ADPCM sample loop (ADR-054); the
+gateway quiz/exam snapshot is a Go persistence improvement (ADR-055), not a swap; the
 browser's `MediaRecorder` and WebRTC/Opus path was already native C++, and a custom SFU/TURN still has no
 measured boundary or load test. Python
 stays the optional SymPy sidecar. The feed is an expansion of Go's existing remote-edge role, not a
@@ -62,7 +63,7 @@ The owner's new scale target does not change the language verdicts; it exposes m
 | Target | Language answer | Missing component |
 |---|---|---|
 | 100+ students in one room | TypeScript stays the client; C++ stays the native codec/WebRTC layer; Go/Rust keep routing and board fan-out | an SFU (LiveKit/mediasoup) and TURN. The current browser mesh sends one peer connection per student; the SSE audio path is now 4-bit ADPCM (~4× smaller) but that is not a 100-camera design |
-| 100,000 teachers | Go gateway replicas plus many Rust shards | external session/quiz/feed store (Postgres/Valkey) and load tests; the gateway's quiz/feed are in memory |
+| 100,000 teachers | Go gateway replicas plus many Rust shards | external session/quiz/feed store (Postgres/Valkey) and load tests; quiz snapshots are per-gateway files and the feed is in memory |
 | 1,000,000 students | same, plus an edge/CDN and an SFU fleet | capacity, load tests and a real TURN/SFU deployment; this is a fleet target, not one binary |
 | Separate rooms with separate boards | Go routes `s_<shard>_` rooms; Rust owns each shard's classroom file | room-scoped classroom state in one teacher window; today one teacher tab publishes one room and the resume slot is per classroom file |
 
