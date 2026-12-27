@@ -364,8 +364,8 @@ is why the Tier-B avatar exists. Camera-based classes over the internet are the 
   teacher's **This computer** card (`profileLine()`).
 - Documents added because the product needs them: `INSTALLATION.md`, `BUILD.md`, `KNOWN_LIMITATIONS.md`,
   `TESTING.md`, `SECURITY.md`, `THIRD_PARTY_LICENSES.md`, `ARCHITECTURE.md`, `CHANGELOG.md`.
-- **Verified:** GitHub Actions run **`52092871435` on `main`** is green in 2m58s and produced
-  **`V-Class-Setup-0.1.0-x64.exe`, 83,249,718 bytes (79.4 MiB)**, plus its `.blockmap`. The file was downloaded
+- **Verified:** GitHub Actions run **`52094670976` on `main`** (commit `dbe058d`) is green in 2m53s and produced
+  **`V-Class-Setup-0.1.0-x64.exe`, 83,250,631 bytes (79.4 MiB)**, plus its `.blockmap`. The file was downloaded
   from the run and measured here. What that does *not* prove: nobody has run it on Windows yet.
 - Three real defects were found by that Windows job, all fixed: CRLF text in a source-shape test, the SHA-256
   object format breaking `actions/checkout`, and install plans using the host's path separator instead of the

@@ -30,8 +30,8 @@
   limit.
 
 ### Verified
-- First real Windows installer artifact, now built from `main` on every push: run `52092871435`,
-  `V-Class-Setup-0.1.0-x64.exe`, 83,249,718 bytes (79.4 MiB). Not yet launched on Windows by this project.
+- Windows installer, built from `main` on every push: run `52094670976` (commit `dbe058d`),
+  `V-Class-Setup-0.1.0-x64.exe`, 83,250,631 bytes (79.4 MiB). Not yet launched on Windows by this project.
 
 ### Fixed
 - **Windows CI found a real bug:** the service-worker test asserted against CRLF text and failed on a
