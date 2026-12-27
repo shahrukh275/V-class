@@ -1,6 +1,6 @@
 # V-Class — Project Status
 
-Updated: 2026-12-27 (milestone 34)
+Updated: 2026-12-27 (milestone 35)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 Current code notes after the milestone log: browser speech recognition feeds finalized transcripts to the
@@ -9,8 +9,19 @@ Neither is an offline model or verified in packaged Electron. Launcher share def
 classroom database; restarting still closes active streams and invalidates their tickets, but valid links can
 rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 488 web tests in 35 files, 94 launcher tests and 31 Rust
+Latest local verification after these changes: 494 web tests in 35 files, 94 launcher tests and 31 Rust
 tests pass; Python tests were not run in this environment.
+
+## Milestone 35 — a diagram moves as one (2026-12-27)
+
+`BoardObject.group` binds two or more objects; `Board.group/ungroup` writes the binding in one undo step.
+`moveBy` moves every member by the same delta, clamped by the group's bounding box, so a member at the edge
+stops the group instead of tearing it apart; clicking one member selects the group and shift-click toggles it.
+`BoardObject.locked` makes pointer moves, resizes and turns refuse while colour and highlight still work, and a
+group with a locked member refuses the move. `raise/lower` paint the selection above or below everything else,
+keeping its internal order, in one undo step. All three are buttons in the object toolbar with bn/en titles;
+the fields persist in saved lessons because they live on the object (ADR-045). 494 web tests in 35 files; 94
+launcher tests.
 
 ## Milestone 34 — the arm follows the lesson (2026-12-27)
 
@@ -22,7 +33,7 @@ only the aiming hand's is visible, so the pen is never in the idle hand. It aims
 farther than an arm's length stops the hand short, and there is no wrist or full-body IK. Watched in Chromium:
 the arm turns to the left-hand line and the marker follows (ADR-044). The **number line is now a real object**:
 `SYSTEM.DRAW.NUMBER_LINE` draws an axis with a tick and a Bengali/English numeral at every integer from -5 to
-5, instead of the old plain line. 488 web tests in 35 files; 94 launcher tests.
+5, instead of the old plain line. 494 web tests in 35 files; 94 launcher tests.
 
 ## Milestone 33 — a free 3D teacher (2026-12-27)
 
@@ -35,7 +46,7 @@ at 30 fps, DPR at 2, has no shadows, pauses in a hidden tab and disposes all GPU
 renderer was watched in this container's Chromium (head, face, torso, hands, marker, shadow, writing pose), so
 it is on by default; Windows/macOS, low-end GPUs and student devices are still unverified (ADR-043). The avatar
 box is 80% of the board height and stands on its floor, so the head is no longer clipped (ADR-036 amendment).
-488 web tests in 35 files; 94 launcher tests.
+494 web tests in 35 files; 94 launcher tests.
 
 ## Milestone 32 — the mouth follows the real voice (2026-12-27)
 

@@ -42,7 +42,7 @@ sees in sync.
 - **3D avatar** (ADR-043; on by default where WebGL2 exists): `avatar3d/scene3d.ts` builds a low-poly humanoid from Three.js primitives
   (no mesh download; MIT only) driven by the pure `engine/rig3d.ts` rig. Three.js is a lazy chunk behind the
   teacher's `3D avatar` toggle; a missing WebGL2 context or a context loss falls back to the SVG figure.
-- **Verified**: 488 web tests in 35 files, 94 launcher tests (`node --test tests/*.test.mjs`), 29 Pytest
+- **Verified**: 494 web tests in 35 files, 94 launcher tests (`node --test tests/*.test.mjs`), 29 Pytest
   cases (`services/ai`) and 31 Rust tests (`cargo test`); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
@@ -70,7 +70,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 488 tests: engine, intent, maths (incl. two-unknown pairs), board, replay, share, relay, lipsync, rig3d, launcher, session store
+npm test         # vitest — 494 tests: engine, intent, maths (incl. two-unknown pairs), board, replay, share, relay, lipsync, rig3d, launcher, session store
 npm run build    # production build + sw.js/manifest offline shell
 ```
 
@@ -82,6 +82,9 @@ npm run build    # production build + sw.js/manifest offline shell
 - The writing/pointing arm is aimed by `gestureArm()` (planar two-bone, near-side arm); a target beyond arm
   reach is aimed at, not reached, and there is no wrist IK. Do not "fix" it by rotating the whole body.
 - A number line is a real `shape: 'numberline'` object (ticks -5..5); do not map the command back to a plain line.
+- Grouping, locking and stacking are fields on `BoardObject` (`group`, `locked`, `z`), not a separate group
+  entity. `Board.moveBy` clamps a group by its bounding box; a group with any locked member refuses the move.
+  Clicking a grouped object selects the whole group.
 - The avatar box is **80% of `BOARD_HEIGHT`**, anchored at `y = BOARD_HEIGHT` (feet on the floor). At
   100% the head leaves the board whenever the avatar stands above the floor; the 3D canvas is wider than
   the box (260%) so a raised writing arm is not clipped. ADR-036 has the amendment.

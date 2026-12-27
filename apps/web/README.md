@@ -11,7 +11,7 @@ on the same machine receives the board through `BroadcastChannel`; sessions pers
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 488 unit tests, 35 files (engine, intent, maths, board, sync, replay, lipsync, rig3d)
+npm test         # 494 unit tests, 35 files (engine, intent, maths, board, sync, replay, lipsync, rig3d)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -120,7 +120,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-488 tests in 35 files:
+494 tests in 35 files:
 
 | File | Tests | Covers |
 |---|---|---|
@@ -131,7 +131,7 @@ npm test
 | `math.test.ts` | 20 | parser and solver: signs, fractions, no duplicated steps |
 | `spoken.test.ts` | 13 | spoken Bengali maths ("দুই এক্স যোগ পাঁচ সমান সাত"), prose around a maths run |
 | `system.test.ts` | 5 | two-unknown pairs: coefficients, fractions, parallel and coincident lines |
-| `board.test.ts` | 6 | object model, history, label lookup |
+| `board.test.ts` | 52 | object model, history, labels, move/resize, groups, lock, stacking, align/distribute |
 | `writing.test.ts` | 6 | cursor across pause and resume |
 | `replay.test.ts` | 5 | tape capture, thinning, first and last frame kept exactly |
 | `share.test.ts` | 7 | link encoding, password, expiry |

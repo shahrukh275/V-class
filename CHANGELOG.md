@@ -23,6 +23,9 @@
   marker in that hand. It aims rather than reaches; no wrist or full-body IK.
 - **A real number line**: `সংখ্যারেখা আঁকো` / `draw a number line` now draws an axis with ticks and numerals
   from -5 to 5 instead of a plain line.
+- **Group, lock and stack** (ADR-045): select two or more objects to group them into one diagram that moves
+  and selects together (clamped by its bounding box); lock an object against drags, resizes and turns; bring a
+  selection to the front or send it to the back. Each is one undo step and persists in saved lessons.
 - **Real-teacher audio to students**: when the teacher's microphone is on and a LAN relay is configured,
   the teacher's voice is downsampled to 16 kHz PCM16 and fanned out over the same SSE stream as the board;
   the student view has a one-tap "hear the teacher" control (ADR-041).

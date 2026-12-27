@@ -595,3 +595,84 @@ describe('the rotate handle (ADR-037)', () => {
     c.endRotate();
   });
 });
+
+describe('grouping, locking and stacking a diagram (ADR-045)', () => {
+  it('moves a group as one and undoes the whole move in one step', () => {
+    const b = new Board();
+    const a = b.add({ type: 'text', text: 'A', x: 100, y: 100, w: 100, h: 40 });
+    const c = b.add({ type: 'text', text: 'B', x: 400, y: 300, w: 100, h: 40 });
+    expect(b.group([a.id, c.id])).toHaveLength(2);
+    b.moveBy(a.id, 40, 20);
+    expect(b.live().find((o) => o.id === a.id)?.geometry.x).toBe(140);
+    expect(b.live().find((o) => o.id === c.id)?.geometry.x).toBe(440);
+    b.undo();
+    expect(b.live().find((o) => o.id === c.id)?.geometry.x).toBe(400);
+  });
+
+  it('stops a group at the edge instead of tearing it apart', () => {
+    const b = new Board();
+    const a = b.add({ type: 'text', text: 'A', x: 40, y: 100, w: 100, h: 40 });
+    const c = b.add({ type: 'text', text: 'B', x: 400, y: 100, w: 100, h: 40 });
+    b.group([a.id, c.id]);
+    b.moveBy(a.id, -100, 0);
+    expect(b.live().find((o) => o.id === a.id)?.geometry.x).toBe(0);
+    expect(b.live().find((o) => o.id === c.id)?.geometry.x).toBe(360);
+    expect(b.moveBy(a.id, -10, 0)).toBeNull();
+    expect(b.live().find((o) => o.id === c.id)?.geometry.x).toBe(360);
+  });
+
+  it('ungroups so each object moves alone again', () => {
+    const b = new Board();
+    const a = b.add({ type: 'text', text: 'A', x: 100, y: 100 });
+    const c = b.add({ type: 'text', text: 'B', x: 400, y: 100 });
+    b.group([a.id, c.id]);
+    b.ungroup([a.id, c.id]);
+    b.moveBy(a.id, 30, 0);
+    expect(b.live().find((o) => o.id === a.id)?.geometry.x).toBe(130);
+    expect(b.live().find((o) => o.id === c.id)?.geometry.x).toBe(400);
+  });
+
+  it('a locked object refuses pointer moves, resizes and turns but can be recoloured', () => {
+    const b = new Board();
+    const a = b.add({ type: 'text', text: 'A', x: 100, y: 100, w: 120, h: 40 });
+    b.update(a.id, { locked: true });
+    expect(b.moveBy(a.id, 30, 0)).toBeNull();
+    expect(b.resize(a.id, 200, 80)).toBeNull();
+    expect(b.rotate(a.id, 15)).toBeNull();
+    expect(b.update(a.id, { style: { ink: '#c2261f' } })?.style.ink).toBe('#c2261f');
+    b.update(a.id, { locked: false });
+    expect(b.moveBy(a.id, 30, 0)?.geometry.x).toBe(130);
+  });
+
+  it('raises and lowers a selection without losing its own order', () => {
+    const b = new Board();
+    const a = b.add({ type: 'text', text: 'A' });
+    const c = b.add({ type: 'text', text: 'B' });
+    b.raise([a.id]);
+    expect(b.live().at(-1)?.id).toBe(a.id);
+    b.lower([a.id]);
+    expect(b.live()[0]?.id).toBe(a.id);
+    expect(b.live().at(-1)?.id).toBe(c.id);
+  });
+
+  it('keeps groups through a snapshot and through a click', () => {
+    const b = new Board();
+    const a = b.add({ type: 'text', text: 'A', x: 100, y: 100 });
+    const c = b.add({ type: 'text', text: 'B', x: 400, y: 100 });
+    b.group([a.id, c.id]);
+    const copy = new Board();
+    copy.load({ objects: JSON.parse(JSON.stringify(b.objects)), zCounter: b.zCounter, idCounter: b.idCounter });
+    copy.moveBy(a.id, 20, 0);
+    expect(copy.live().find((o) => o.id === c.id)?.geometry.x).toBe(420);
+
+    const classroom = new Classroom();
+    const one = classroom.board.add({ type: 'text', text: 'one', x: 100, y: 100 });
+    const two = classroom.board.add({ type: 'text', text: 'two', x: 400, y: 100 });
+    classroom.select([one.id, two.id]);
+    expect(classroom.groupSelection()).toBe(2);
+    classroom.select([two.id]);
+    expect(classroom.selected.sort()).toEqual([one.id, two.id].sort());
+    classroom.moveObject(two.id, 10, 0);
+    expect(classroom.board.live().find((o) => o.id === one.id)?.geometry.x).toBe(110);
+  });
+});

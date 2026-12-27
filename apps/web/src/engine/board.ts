@@ -18,6 +18,7 @@ export interface NewObjectInput {
   w?: number;
   h?: number;
   style?: Partial<BoardStyle>;
+  group?: string | null;
 }
 
 /** A size below this is unreadable across a room; above it, one word fills the board. */
@@ -117,6 +118,7 @@ export class Board {
   objects: BoardObject[] = [];
   zCounter = 0;
   idCounter = 0;
+  groupCounter = 0;
   /** Vertical slide of the writing surface: content moves up when the bottom of the board fills. */
   scroll = 0;
   /** How many live objects this machine was judged able to render; null means no limit known. */
@@ -153,6 +155,8 @@ export class Board {
       },
       style: { ...DEFAULT_STYLE, ...input.style },
       z: ++this.zCounter,
+      group: input.group ?? null,
+      locked: false,
       version: 1,
       createdAt: Date.now(),
       deleted: false,
@@ -178,12 +182,31 @@ export class Board {
     return obj;
   }
 
+  /**
+   * Move one object, or its whole group, by a delta. A group is clamped by its bounding box, so a
+   * member touching an edge stops the group instead of tearing it apart; a locked object or group
+   * refuses the move. Returns the dragged object's new state, or null when nothing moved.
+   */
   moveBy(id: string, dx: number, dy: number): BoardObject | null {
     const obj = this.live().find((o) => o.id === id);
-    if (!obj) return null;
-    return this.update(id, {
-      geometry: { ...obj.geometry, x: clamp(obj.geometry.x + dx, 0, BOARD_WIDTH - obj.geometry.w), y: clamp(obj.geometry.y + dy, 0, BOARD_HEIGHT - obj.geometry.h) } as Geometry,
-    });
+    if (!obj || obj.locked) return null;
+    const members = obj.group
+      ? this.live().filter((o) => o.group === obj.group)
+      : [obj];
+    if (members.some((o) => o.locked)) return null;
+    const left = Math.min(...members.map((o) => o.geometry.x));
+    const right = Math.max(...members.map((o) => o.geometry.x + o.geometry.w));
+    const top = Math.min(...members.map((o) => o.geometry.y));
+    const bottom = Math.max(...members.map((o) => o.geometry.y + o.geometry.h));
+    const ax = clamp(dx, -left, BOARD_WIDTH - right);
+    const ay = clamp(dy, -top, BOARD_HEIGHT - bottom);
+    if (ax === 0 && ay === 0) return null;
+    const changed = this.updateMany(
+      members.map((o) => o.id),
+      (o) => ({ geometry: { ...o.geometry, x: o.geometry.x + ax, y: o.geometry.y + ay } as Geometry }),
+      'move',
+    );
+    return changed.find((o) => o.id === id) ?? null;
   }
 
   /**
@@ -211,7 +234,7 @@ export class Board {
   /** Turn an object. The angle is kept in 0–359 so a long session cannot produce 7200 degrees. */
   rotate(id: string, degrees: number): BoardObject | null {
     const obj = this.live().find((o) => o.id === id);
-    if (!obj) return null;
+    if (!obj || obj.locked) return null;
     const next = ((Math.round(obj.geometry.rotation + degrees) % 360) + 360) % 360;
     return this.update(id, { geometry: { ...obj.geometry, rotation: next } as Geometry });
   }
@@ -275,7 +298,7 @@ export class Board {
   /** Drag a corner or an edge: the object keeps its top-left and grows from there. */
   resize(id: string, w: number, h: number): BoardObject | null {
     const obj = this.live().find((o) => o.id === id);
-    if (!obj) return null;
+    if (!obj || obj.locked) return null;
     const nextW = clamp(Math.round(w), 40, BOARD_WIDTH - obj.geometry.x);
     const nextH = clamp(Math.round(h), 24, BOARD_HEIGHT - obj.geometry.y);
     return this.update(id, { geometry: { ...obj.geometry, w: nextW, h: nextH } as Geometry });
@@ -340,6 +363,35 @@ export class Board {
           : { geometry: { ...o.geometry, y: position.get(o.id)! } as Geometry },
       'distribute',
     );
+  }
+
+  /** Bind two or more objects into one group; one undo takes the grouping back. */
+  group(ids: string[]): BoardObject[] {
+    const targets = this.live().filter((o) => ids.includes(o.id));
+    if (targets.length < 2) return [];
+    const group = `g${++this.groupCounter}`;
+    return this.updateMany(ids, () => ({ group }), 'group');
+  }
+
+  ungroup(ids: string[]): BoardObject[] {
+    return this.updateMany(ids, () => ({ group: null }), 'ungroup');
+  }
+
+  /** Paint the selection above everything else, keeping the selection's own order. */
+  raise(ids: string[]): BoardObject[] {
+    const targets = this.live().filter((o) => ids.includes(o.id)).sort((a, b) => a.z - b.z);
+    if (targets.length === 0) return [];
+    const order = new Map(targets.map((o) => [o.id, ++this.zCounter]));
+    return this.updateMany(ids, (o) => ({ z: order.get(o.id) ?? o.z }), 'front');
+  }
+
+  /** Paint the selection under everything else, keeping the selection's own order. */
+  lower(ids: string[]): BoardObject[] {
+    const targets = this.live().filter((o) => ids.includes(o.id)).sort((a, b) => a.z - b.z);
+    if (targets.length === 0) return [];
+    const base = Math.min(...this.live().map((o) => o.z)) - 1;
+    const order = new Map(targets.map((o, i) => [o.id, base + i]));
+    return this.updateMany(ids, (o) => ({ z: order.get(o.id) ?? o.z }), 'back');
   }
 
   eraseIds(ids: string[]): BoardObject[] {

@@ -232,8 +232,15 @@ export class Classroom {
   /* ------------------------------------------------------------------ selection */
 
   select(ids: string[]) {
-    this.selection = ids;
+    this.selection = ids.length === 1 ? this.membersOf(ids[0]) : ids;
     this.emit();
+  }
+
+  /** A grouped object is selected with its whole group, so one click means the diagram. */
+  private membersOf(id: string): string[] {
+    const obj = this.board.live().find((o) => o.id === id);
+    if (!obj?.group) return [id];
+    return this.board.live().filter((o) => o.group === obj.group).map((o) => o.id);
   }
 
   /** A rotate-handle drag: the first frame records history, the rest ride on it. */
@@ -269,11 +276,13 @@ export class Classroom {
     return this.selection.length;
   }
 
-  /** Shift-click: add an object to the selection, or take it out again. */
+  /** Shift-click: add an object (and its group) to the selection, or take them out again. */
   toggleSelection(id: string) {
-    this.selection = this.selection.includes(id)
-      ? this.selection.filter((other) => other !== id)
-      : [...this.selection, id];
+    const members = this.membersOf(id);
+    const all = members.every((m) => this.selection.includes(m));
+    this.selection = all
+      ? this.selection.filter((other) => !members.includes(other))
+      : [...new Set([...this.selection, ...members])];
     this.emit();
   }
 
@@ -322,6 +331,41 @@ export class Classroom {
   /** Even gaps across the selection (three or more objects), in one undo step. */
   distributeSelection(axis: DistributeAxis): number {
     const changed = this.board.distribute(this.selection, axis);
+    if (changed.length) this.emit();
+    return changed.length;
+  }
+
+  /** Bind the selection (two or more) into one group; one undo takes it back. */
+  groupSelection(): number {
+    const changed = this.board.group(this.selection);
+    if (changed.length) this.emit();
+    return changed.length;
+  }
+
+  /** Break the selection's groups; each object can move on its own again. */
+  ungroupSelection(): number {
+    const changed = this.board.ungroup(this.selection);
+    if (changed.length) this.emit();
+    return changed.length;
+  }
+
+  /** Paint the selection above everything else, in one undo step. */
+  bringSelectionToFront(): number {
+    const changed = this.board.raise(this.selection);
+    if (changed.length) this.emit();
+    return changed.length;
+  }
+
+  /** Paint the selection under everything else, in one undo step. */
+  sendSelectionToBack(): number {
+    const changed = this.board.lower(this.selection);
+    if (changed.length) this.emit();
+    return changed.length;
+  }
+
+  /** Lock or unlock the selection against pointer moves, resizes and turns. */
+  toggleLockSelection(): number {
+    const changed = this.board.updateMany(this.selection, (o) => ({ locked: !o.locked }), 'lock');
     if (changed.length) this.emit();
     return changed.length;
   }

@@ -840,3 +840,32 @@ student devices.
 **Rejected.** Rotating the whole body to every target (it would move the teacher away from where the teacher
 placed them); always using the right arm (it crosses the chest); solving IK in the renderer (untestable and
 against the pure-rig rule); shipping full-body IK now (needs a glTF rig, which ADR-043 deferred).
+
+## ADR-045 — Groups, locks and stacking are fields on the object
+
+**Context.** ADR-040 aligned and distributed a multi-selection, but a diagram of several objects still had to
+be dragged one piece at a time, overlapping objects could not be re-ordered, and a finished diagram was easy to
+knock out of place while writing. Every fix had to survive undo, save/load and the student view.
+
+**Decision.**
+
+1. **A group is a string on each object.** `BoardObject.group` holds one id; `Board.group/ungroup` writes it
+   through `updateMany`, so grouping is one undo step. There is no separate group entity and no nesting.
+2. **A group moves rigidly.** `Board.moveBy` moves every member by the same delta and clamps the delta by the
+   group's bounding box, so a member at an edge stops the group rather than distorting it. Clicking one member
+   selects the whole group; shift-click adds or removes the whole group.
+3. **Lock is enforced in the engine.** `BoardObject.locked` makes pointer moves, resizes and turns refuse; colour,
+   highlight and text size still work (they are not geometry). A group containing a locked member refuses to move.
+4. **Stacking is `z`.** `Board.raise/lower` assigns fresh `z` values to the selection, keeping its internal order,
+   in one undo step. Painting already sorts by `z`, so nothing else changes.
+5. **Buttons, not hidden gestures.** The object toolbar exposes group, ungroup, lock/unlock, front and back with
+   bn/en titles; the fields persist in saved lessons because they live on the object.
+
+**Consequences.** A diagram moves as one, a finished drawing can be protected, and overlaps can be ordered. The
+model stays small: one string and one boolean, no new table, no migration. Groups do not nest; a locked member
+blocks its group; alignment and distribution still ignore lock because they are explicit commands.
+
+**Rejected.** A separate group object/table (serialization, undo and selection would all need a second code
+path); nested groups (needs a tree and a parent/child invariant); lock enforced only in the UI (a spoken or
+toolbar move would bypass it); a rubber band that groups automatically (selection and grouping are different
+teacher intentions).

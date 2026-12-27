@@ -23,9 +23,10 @@ export function ObjectTools({ classroom }: { classroom: Classroom }) {
   const first = classroom.board.live().find((o) => o.id === selected[0]);
   const rotation = first?.geometry.rotation ?? 0;
   const fontSize = first?.style.fontSize ?? 30;
-  const allHighlighted = selected.every(
-    (id) => classroom.board.live().find((o) => o.id === id)?.style.highlight ?? false,
-  );
+  const objects = selected.map((id) => classroom.board.live().find((o) => o.id === id)).filter(Boolean);
+  const allHighlighted = objects.every((o) => o?.style.highlight);
+  const allLocked = objects.length > 0 && objects.every((o) => o?.locked);
+  const anyGrouped = objects.some((o) => o?.group);
 
   return (
     <div className="object-tools">
@@ -54,6 +55,26 @@ export function ObjectTools({ classroom }: { classroom: Classroom }) {
       <button onClick={() => selected.forEach((id) => classroom.duplicateObject(id))} title="copy these here">
         copy
       </button>
+      <span className="object-tools-sep" />
+      <button onClick={() => classroom.toggleLockSelection()} title="lock · তালা" aria-pressed={allLocked}>
+        {allLocked ? 'unlock' : 'lock'}
+      </button>
+      <button onClick={() => classroom.bringSelectionToFront()} title="bring to front · সামনে">
+        front
+      </button>
+      <button onClick={() => classroom.sendSelectionToBack()} title="send to back · পিছনে">
+        back
+      </button>
+      {selected.length > 1 && (
+        <button onClick={() => classroom.groupSelection()} title="group · গ্রুপ">
+          group
+        </button>
+      )}
+      {anyGrouped && (
+        <button onClick={() => classroom.ungroupSelection()} title="ungroup · গ্রুপ ভাঙো">
+          ungroup
+        </button>
+      )}
       <span className="object-tools-sep" />
       {INKS.map((ink) => (
         <button

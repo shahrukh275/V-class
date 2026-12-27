@@ -40,6 +40,10 @@ export interface BoardObject {
   geometry: Geometry;
   style: BoardStyle;
   z: number;
+  /** objects sharing a group move as one until ungrouped */
+  group?: string | null;
+  /** a locked object refuses pointer moves, resizes and turns; it can still be recoloured */
+  locked?: boolean;
   version: number;
   createdAt: number;
   deleted: boolean;
