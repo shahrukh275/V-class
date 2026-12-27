@@ -18,6 +18,8 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { attachRelay } from './relay.mjs';
 import { createCoreClient, findCore } from './core.mjs';
+import { startAiService } from './ai-service.mjs';
+import { createAiProxy } from './ai-proxy.mjs';
 import { createStoreApi } from './store-api.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -43,12 +45,24 @@ const coreBinary = args.includes('--no-store')
   ? null
   : findCore({ flag: arg('--core', process.env.VCLASS_CORE), repoRoot: join(here, '..', '..') });
 const core = coreBinary ? createCoreClient({ binary: coreBinary, database: dataPath }) : null;
+
+// Optional: the local AI service (Python + SymPy). Offline by construction, loopback only, and the
+// classroom works exactly the same when it is absent.
+const aiPort = Number(arg('--ai-port', process.env.VCLASS_AI_PORT ?? '8790'));
+const ai = args.includes('--no-ai')
+  ? { ok: false, reason: 'disabled with --no-ai' }
+  : await startAiService({ port: aiPort, repoRoot: join(here, '..', '..') });
 const relay = attachRelay({
   token,
-  healthExtra: () => (core ? { store: 'sqlite', dataPath } : { store: 'unavailable' }),
+  healthExtra: () => ({
+    ...(core ? { store: 'sqlite', dataPath } : { store: 'unavailable' }),
+    ai: ai?.ok ? 'sympy' : 'offline engine',
+  }),
 });
 
 const storeApi = createStoreApi({ core, token });
+// same-origin door to the AI service: a student's browser cannot open it (loopback peers only)
+const aiProxy = createAiProxy({ base: ai?.ok ? ai.base : null });
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -96,7 +110,9 @@ function headersFor(file) {
 async function shellHtml() {
   // read per request: a rebuilt app must never be shadowed by an earlier copy of the shell
   const raw = await readFile(shellPath, 'utf8');
-  const meta = `<meta name="vclass-store" content="${core ? 'sqlite' : 'unavailable'}" />`;
+  const meta =
+    `<meta name="vclass-store" content="${core ? 'sqlite' : 'unavailable'}" />` +
+    (ai?.ok ? '<meta name="vclass-ai" content="/api/ai" />' : '');
   const marked = raw.includes('</title>') ? raw.replace('</title>', `</title>${meta}`) : raw.replace('</head>', `${meta}</head>`);
   return Buffer.from(marked);
 }
@@ -104,6 +120,7 @@ async function shellHtml() {
 const server = createServer(async (req, res) => {
   if (process.env.VCLASS_DEBUG) console.log(`req ${req.method} ${req.url}`);
   try {
+    if (await aiProxy.handle(req, res)) return;
     if (await storeApi.handle(req, res)) return;
     if (await relay.handle(req, res)) return;
   } catch (e) {
@@ -196,6 +213,8 @@ server.listen(port, host, () => {
   console.log(`Teacher publish token: ${token}`);
   if (core) console.log(`Classes are stored in ${dataPath}`);
   else console.log('No classroom store found: classes stay in the browser (build crates/vclass-core).');
+  if (ai?.ok) console.log(`AI service: SymPy at ${ai.base} (mathematics, unclear speech)`);
+  else console.log(`AI service: not started — ${ai?.reason ?? 'unknown'} (the offline engine still answers).`);
   console.log('Offline classroom. Press Ctrl+C to stop.');
   if (open) {
     const { cmd, args: cmdArgs } = launcher(url);
@@ -209,6 +228,7 @@ server.listen(port, host, () => {
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
+    ai?.ok && ai.stop();
     core?.close();
     server.close(() => process.exit(0));
   });
