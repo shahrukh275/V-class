@@ -64,6 +64,7 @@ Shell: installable PWA, offline app shell, bundled OFL Bengali font.
 | Avatar | stylised 2D/SVG figure | no 3D model, no lip-sync, no TTS |
 | Accounts / roles | none | teacher-only control is a UI boundary, not a security boundary |
 | Custom commands | registry, editor, packs, offline book, 48 tests | the book is browser-local (not yet in `vclass-core`); no multi-step macros; no partial-prefix matching |
+| One writer per room | publisher lease (`x-vclass-publisher`, 10 s), a second window gets `409` and a visible warning | the lease trusts the id a client sends: it protects cooperating pages, not an attacker — the token is the authority boundary |
 
 ## Known bugs and limits
 

@@ -179,6 +179,9 @@ DevTools protocol in a real Chromium page. Every line below is an observed resul
 | 10 | Student window opened on the same room | no command panel, no teacher speech box, no *Send* button, no storage-mutating path; the `AI-generated instructor` notice remains |
 | 11 | `npm test` in `apps/desktop` | 11 tests: the 5 AI-proxy cases and 6 teacher-authority cases (LAN student refused, cross-origin refused, wrong token refused, teacher token accepted, loopback accepted, reads open) |
 
+| 12 | Two teacher windows on one room (the stale-tab defect from the audit) | while the owner was active the relay answered the second window `409 {"error":"another teacher window is publishing…"}`; after the 10-second lease expired the rival took the room; the old tab's next publish left `seq` frozen, and the teacher saw *"another teacher window is live in this classroom — close it, or share a different room"* in the activity list while the local lesson kept running |
+
 Not verified in this milestone, and not claimed: partial-prefix matching (a truncated alias does not fire),
 multi-step macros, institutional packs over a network, and any latency figure for command resolution beyond
-the unit-test scale.
+the unit-test scale. The publisher lease is a courtesy between cooperating pages — the token, not the lease,
+remains the authority boundary.

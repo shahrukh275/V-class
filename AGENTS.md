@@ -28,7 +28,9 @@ sees in sync.
   ADR-021): aliases in bn/en/mixed bound to one allow-listed action, validated before storage, matched
   before the built-in phrases, ambiguous ties ask, destructive commands confirm, packs import/export with
   version rules. The book lives in this browser for now.
-- **Verified**: 329 unit tests in 18 files, 11 launcher tests (`npm test` in `apps/desktop`), 29 Pytest
+- **Relay lease** (`relay.mjs`, `relay.ts`): one publisher per room via `x-vclass-publisher` + a 10-second
+  TTL; a second window gets 409, stops publishing, and the teacher sees why in the activity list.
+- **Verified**: 330 unit tests in 18 files, 17 launcher tests (`npm test` in `apps/desktop`), 29 Pytest
   cases (`services/ai`), plus 17 Rust tests (`cargo test --release`); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
