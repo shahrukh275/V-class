@@ -113,3 +113,56 @@ Python 29.
 | 8 | Accounts + per-student identity + audit | Unblocks E2E steps 1, 7, and AC-SEC-3 | negative tests |
 | 9 | WebRTC audio, then video, then TURN | Remote classes | two-network test |
 | 10 | Code signing, auto-update, CodeQL/SBOM | Release readiness | CI gates |
+
+---
+
+## 6. What does not work at all in the installed app (verified 2026-12-27)
+
+These are not "partial" — with the current code they cannot work, and each has the reason next to it.
+
+| Feature | Why it cannot work | Evidence |
+|---|---|---|
+| Voice input / voice commands | The only speech path is the browser Speech API (`TeacherView.tsx:307`). Electron ships Chromium without Google's speech key, and the Electron main process installs **no microphone permission handler** (`main.mjs` has no `setPermissionRequestHandler`), so the app has neither a working recogniser nor a mic grant. Nothing else reads audio: `getUserMedia` appears nowhere. | grep: 1 hit, browser API only; `engine/vad.ts` exists but is not wired to any stream |
+| The teacher speaking | No TTS (`speechSynthesis` = 0) and no viseme data, so the avatar's mouth never moves with sound. | grep |
+| Teacher's own face/voice as the avatar | No photo/video upload, no consent record, no embedding store; the avatar is a fixed drawing. | `planResident`/ADR-036 |
+| Audio/video in class | No WebRTC, no LiveKit, no TURN. The student receives board snapshots over SSE only. | code=0 hits for WebRTC/LiveKit |
+| Accounts, MFA, per-student identity | `mfa` exists only in an unused SQL schema file. | `infrastructure/database/schema/0001_init.sql` |
+| Quiz, attendance, assignments, reports | No table, no screen, no test: `quiz|attendance|assignment` = 0 files. | grep |
+| PDF or image on the board | No PDF.js, no image object, no upload path. | grep |
+| Remote classrooms | LAN only; a restart ends every share. | `KNOWN_LIMITATIONS.md` #5 |
+| Auto-update, crash report, repair | No `autoUpdater`, no crash reporter, no repair step in the installer. | grep |
+| Code signing | Installer unsigned; SmartScreen warns. | release notes |
+| Linux/macOS installers | `install.mjs` launchers only, not installers. | `KNOWN_LIMITATIONS.md` #14 |
+| Anything at 100 students in one class | Not tested; the relay was never loaded beyond two windows. | `TESTING.md` |
+
+## 7. Verification of this report (CI, checked 2026-12-27 with the maintainer's token)
+
+| Commit | Workflow | Result |
+|---|---|---|
+| `465ea9f` (HEAD) | verify `52110282980` | **success** |
+| `465ea9f` | release-windows `52110282883` | **success** |
+| `c5cc066` | verify `52109789593` | success |
+| `c5cc066` | release-windows `52109789519` | success |
+| `6f99b9f` | verify `52109571840` | success |
+
+Releases on GitHub: `v0.1.3` (Latest), `v0.1.2`, `v0.1.1`, `v0.1.0` (broken, labelled). **Everything built
+after v0.1.3 — turning, colour, copy, multi-select, rubber band, the board-height avatar, the VAD and the
+free-model planner — is in `main` and in CI, but not in any installer the teacher can download.**
+
+## 8. Documentation that describes software which does not exist
+
+| Claimed in docs | Files mentioning it | Code |
+|---|---|---|
+| LiveKit | 20 | 0 |
+| PostgreSQL | 20 | 0 |
+| WebRTC | 13 | 0 |
+| Tauri 2 | 10 | 3 (only in prose/comments) |
+| pgvector | 9 | 0 |
+| Redis/Valkey | 8 | 0 |
+| `docker compose` | 6 | 0 |
+| OpenTelemetry | 5 | 0 |
+| Playwright | 4 | 0 |
+
+Those documents are design proposals, not descriptions of this build; `README.md` and `ARCHITECTURE.md` say
+so, but `Languages.md` and `vclass.md` do not, which is why a reader can come away believing the app is
+Tauri + Postgres + LiveKit when it is Node + Electron + SQLite + SSE.

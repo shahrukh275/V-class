@@ -571,6 +571,13 @@ packaged at all (wrong target path for a cargo workspace). Added: the run log an
   bundled: `vad-energy + asr-tiny-q5 + tts-bn — 648 of 2764 MB`.
 - Tests: web **449/29 files** (13 new: 8 resource cases, 5 VAD cases), tsc and build clean.
 
+## Verification, 2026-12-27 (with the maintainer's token)
+
+CI is green on every recent commit, including HEAD `465ea9f` (verify `52110282980`, release-windows
+`52110282883`). Releases available to the teacher: `v0.1.3` only — everything after it is in `main` and in
+CI but not in an installer. `docs/07-audit/GAP_REPORT.md` §6 lists what cannot work at all, with the
+reason and the evidence for each item (§7 records the CI ids, §8 the documented-but-unbuilt technologies).
+
 ## Next task
 
 Milestone 18 — the virtual teacher speaks. Every classroom behaviour exists except the voice: the figure
