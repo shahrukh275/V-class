@@ -38,8 +38,12 @@ No internet in the classroom? Run it from the built folder:
 ```bash
 cd apps/desktop
 npm run build    # builds the web app
-npm start        # serves it on 127.0.0.1:7777 and opens the classroom
+npm start        # serves it on the LAN and prints a teacher token
 ```
+
+Students on the same Wi-Fi open the address it prints (`http://192.168.x.x:7777/`) and watch the live
+board on their own phones — the teacher's window publishes to the relay with the printed token, students
+only read. Nothing leaves the room.
 
 Open the teacher view, press **শুরু / Start**, then type (or speak) into the box:
 

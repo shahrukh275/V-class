@@ -1,13 +1,13 @@
 # V-Class — Project Status
 
-Updated: 2026-12-27 (milestone 6)
+Updated: 2026-12-27 (milestone 7)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 ## Current milestone
 
-**Milestone 6 — a desktop launcher for a classroom with no internet.**
-Milestones 1-5 (classroom, speech control, sharing, spoken mathematics, any single unknown) are merged.
-Milestone 7 (diagram drawing and pointing on the board by voice) is next.
+**Milestone 7 — students on their own devices, over the classroom network.**
+Milestones 1-6 (classroom, speech control, sharing, spoken mathematics, any single unknown, offline
+launcher) are merged. Milestone 8 (diagram drawing and pointing by voice) is next.
 
 ## Implemented and tested
 
@@ -82,7 +82,7 @@ No server, no external API, no CDN, no paid service.
 | Check | Result |
 |---|---|
 | `npx tsc --noEmit` | clean |
-| `npx vitest run` | **210 passing** in 11 files |
+| `npx vitest run` | **222 passing** in 12 files |
 | `npx vite build` | success, 462 kB JS (143 kB gzip) |
 | Browser verification | pause keeps the board; an explanation is not written and poses the avatar as talking; a password share link gates the student page, rejects a wrong password, then mirrors live updates; a spoken Bengali quadratic is written as a rendered equation; a spoken equation in *y* is written and solved step by step to `y = 4` |
 
@@ -107,7 +107,27 @@ folder on `127.0.0.1` and opens it, so the class runs with no internet and no CD
 Native shells are **not** claimed: this container has no Rust toolchain, no GTK/WebKit development
 packages and no display, so Tauri and Electron cannot be built or verified here.
 
+## LAN classroom (milestone 7)
+
+`apps/desktop/relay.mjs` turns the launcher into a classroom relay, so students on the same Wi-Fi watch
+the live board on their own phones instead of crowding around one screen.
+
+- `POST /api/classroom/:room/state` with `x-vclass-token` — the teacher publishes the authoritative
+  snapshot; `GET .../stream` — students subscribe over SSE; `GET .../meta` — sequence and viewer count.
+- The publisher is throttled and coalesced: only the newest state matters, so a slow link drops frames
+  rather than queueing them. A relay failure never stops the lesson — the same-machine channel and the
+  local classroom keep running.
+- Students are read-only: the token is never sent to a student page, and the share link carries the relay
+  address and room but not the token.
+- Verified across two real hosts: the teacher app on `work-1` published to the relay on `work-2`, and the
+  student page there showed `4x + 2 = 18` with the `Live · LAN` badge and one viewer counted.
+- 12 tests cover address parsing, room-id sanitising, token rejection, sequence counting, SSE delivery of
+  the current state and of later updates, invalid bodies, and the shell still serving next to the API.
+
+Audio and video are **not** streamed: the avatar and voice are rendered in each student's browser, which
+is why the Tier-B avatar exists. Camera-based classes over the internet are the SFU milestone.
+
 ## Next task
 
-Milestone 7 — diagram drawing and pointing by voice: "একটা বৃত্ত আঁকো", "এই জায়গায় দেখাও" should
-add and point at board objects with named ids, so the teacher can build a figure while explaining.
+Milestone 8 — diagram drawing and pointing by voice: "একটা বৃত্ত আঁকো", "এই জায়গায় দেখাও" should add
+and point at board objects with named ids, so the teacher can build a figure while explaining.

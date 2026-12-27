@@ -1,6 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { createShare, encodeShare, shareUrl, type AccessMode, type ShareSettings } from '../share';
+import {
+  parseRelayBase,
+  relayStatus,
+  onRelayStatus,
+  readStored,
+  saveRelayConfig,
+  sanitiseRoom,
+  type RelayStatus,
+} from '../relay';
 
 /**
  * Teacher-side sharing. Everything here runs locally: the link is built on the device and the QR
@@ -13,6 +22,29 @@ export function SharePanel() {
   const [link, setLink] = useState<{ url: string; settings: ShareSettings } | null>(null);
   const [qr, setQr] = useState('');
   const [note, setNote] = useState('');
+  const [relayBase, setRelayBase] = useState(() => readStored()?.base ?? '');
+  const [relayToken, setRelayToken] = useState(() => readStored()?.token ?? '');
+  const [relayUse, setRelayUse] = useState(() => Boolean(readStored()?.base));
+  const [relay, setRelay] = useState<RelayStatus>(relayStatus);
+
+  useEffect(() => onRelayStatus(() => setRelay(relayStatus())), []);
+
+  const relayReady = relayUse && parseRelayBase(relayBase) !== null && relayToken.trim().length > 0;
+
+  const saveRelay = () => {
+    if (!relayUse) {
+      saveRelayConfig(null);
+      setNote('রিলে বন্ধ / relay off — one-machine classroom only');
+      return;
+    }
+    const base = parseRelayBase(relayBase);
+    if (!base) {
+      setNote('রিলে ঠিকানা ভুল / enter the relay address like 192.168.0.12:7777');
+      return;
+    }
+    saveRelayConfig({ base, room: readStored()?.room ?? 'classroom', token: relayToken.trim() });
+    setNote('রিলে সেট হয়েছে, পাঠানো শুরু হবে / relay saved');
+  };
 
   const create = async () => {
     setNote('');
@@ -21,7 +53,13 @@ export function SharePanel() {
       return;
     }
     const settings = await createShare({ mode, password: password.trim(), expiresInMinutes: minutes, title: 'V-Class lesson' });
-    const url = shareUrl(encodeShare(settings));
+    const base = relayReady ? parseRelayBase(relayBase) : null;
+    if (base) {
+      const room = sanitiseRoom(settings.id);
+      saveRelayConfig({ base, room, token: relayToken.trim() });
+    }
+    const params = base ? { relay: base, room: sanitiseRoom(settings.id) } : undefined;
+    const url = shareUrl(encodeShare(settings), undefined, params);
     setLink({ url, settings });
     setQr(await QRCode.toDataURL(url, { margin: 1, width: 200, errorCorrectionLevel: 'M' }));
   };
@@ -87,6 +125,48 @@ export function SharePanel() {
           </div>
         </>
       )}
+
+      <div className="relay-box">
+        <label className="relay-row">
+          <input type="checkbox" checked={relayUse} onChange={(e) => setRelayUse(e.target.checked)} />
+          <span>স্থানীয় নেটওয়ার্কে ছাত্রদের দেখাও / students on this network</span>
+        </label>
+        {relayUse && (
+          <>
+            <div className="row">
+              <input
+                value={relayBase}
+                onChange={(e) => setRelayBase(e.target.value)}
+                placeholder="192.168.0.12:7777"
+                aria-label="Relay address"
+              />
+              <input
+                type="password"
+                value={relayToken}
+                onChange={(e) => setRelayToken(e.target.value)}
+                placeholder="teacher token"
+                aria-label="Relay publish token"
+              />
+            </div>
+            <div className="row">
+              <button className="ghost" onClick={saveRelay}>
+                Save relay
+              </button>
+              <small>
+                {relay.phase === 'publishing'
+                  ? `relay live · #${relay.seq} · ${relay.viewers} watching`
+                  : relay.phase === 'error'
+                    ? relay.message
+                    : 'রিলে বন্ধ / not publishing'}
+              </small>
+            </div>
+            <small className="hint">
+              apps/desktop চালু করলে টার্মিনালে ঠিকানা আর টোকেন দেখাবে। স্টুডেন্টরা ওই ঠিকানা খুললে লাইভ বোর্ড দেখবে।
+              / Start the launcher to get the address and token; students open that address.
+            </small>
+          </>
+        )}
+      </div>
 
       {link && (
         <>

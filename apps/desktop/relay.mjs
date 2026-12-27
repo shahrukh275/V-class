@@ -1,0 +1,168 @@
+/**
+ * LAN classroom relay.
+ *
+ * Students on the same network open the classroom page served by this process and receive the
+ * teacher's board through Server-Sent Events. No cloud, no accounts, no extra dependencies.
+ * The teacher publishes with a token; students only read.
+ */
+
+const json = (res, status, body, extra = {}) => {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...extra });
+  res.end(JSON.stringify(body));
+};
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'content-type, x-vclass-token',
+  'Access-Control-Max-Age': '600',
+};
+
+function readBody(req, limit) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > limit) {
+        reject(Object.assign(new Error('classroom state is too large'), { status: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+export function attachRelay({ token, maxBody = 2_000_000, maxRooms = 64, maxViewers = 40 } = {}) {
+  if (!token) throw new Error('the relay needs a publish token');
+  const rooms = new Map();
+
+  const room = (id) => {
+    let entry = rooms.get(id);
+    if (!entry) {
+      if (rooms.size >= maxRooms) {
+        // drop the longest-idle classroom rather than growing without limit
+        const oldest = [...rooms.entries()].sort((a, b) => a[1].at - b[1].at)[0];
+        if (oldest) {
+          for (const res of oldest[1].viewers) res.end();
+          rooms.delete(oldest[0]);
+        }
+      }
+      entry = { seq: 0, state: null, at: Date.now(), viewers: new Set() };
+      rooms.set(id, entry);
+    }
+    return entry;
+  };
+
+  const broadcast = (entry, payload) => {
+    const frame = `event: state\ndata: ${JSON.stringify(payload)}\n\n`;
+    for (const res of entry.viewers) {
+      try {
+        res.write(frame);
+      } catch {
+        entry.viewers.delete(res);
+      }
+    }
+  };
+
+  /** Returns true when the request belonged to the relay. */
+  async function handle(req, res) {
+    const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+    if (!url.pathname.startsWith('/api/')) return false;
+
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, CORS);
+      res.end();
+      return true;
+    }
+
+    if (url.pathname === '/api/health') {
+      json(res, 200, { ok: true, rooms: rooms.size, viewers: [...rooms.values()].reduce((n, r) => n + r.viewers.size, 0) }, CORS);
+      return true;
+    }
+
+    const match = /^\/api\/classroom\/([A-Za-z0-9_-]{1,64})\/(state|stream|meta)$/.exec(url.pathname);
+    if (!match) {
+      json(res, 404, { error: 'unknown relay endpoint' }, CORS);
+      return true;
+    }
+    const [, id, action] = match;
+
+    if (action === 'state') {
+      if (req.method !== 'POST') {
+        json(res, 405, { error: 'publishing a classroom state needs POST' }, { ...CORS, Allow: 'POST, OPTIONS' });
+        return true;
+      }
+      if (req.headers['x-vclass-token'] !== token) {
+        json(res, 401, { error: 'the teacher token is wrong or missing' }, CORS);
+        return true;
+      }
+      let snapshot;
+      try {
+        const raw = await readBody(req, maxBody);
+        snapshot = JSON.parse(raw);
+      } catch (err) {
+        const status = err?.status ?? 400;
+        json(res, status, { error: status === 413 ? 'classroom state is too large' : 'the classroom state is not valid JSON' }, CORS);
+        return true;
+      }
+      if (!snapshot || typeof snapshot !== 'object') {
+        json(res, 400, { error: 'the classroom state must be an object' }, CORS);
+        return true;
+      }
+      const entry = room(id);
+      entry.seq += 1;
+      entry.state = snapshot;
+      entry.at = Date.now();
+      broadcast(entry, { seq: entry.seq, state: snapshot });
+      json(res, 200, { ok: true, seq: entry.seq, viewers: entry.viewers.size }, CORS);
+      return true;
+    }
+
+    if (action === 'meta') {
+      const entry = rooms.get(id);
+      json(res, 200, { seq: entry?.seq ?? 0, viewers: entry?.viewers.size ?? 0, updatedAt: entry?.at ?? null }, CORS);
+      return true;
+    }
+
+    // stream: students subscribe here
+    const entry = room(id);
+    if (entry.viewers.size >= maxViewers) {
+      json(res, 429, { error: 'this classroom has reached its viewer limit' }, CORS);
+      return true;
+    }
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
+      ...CORS,
+    });
+    res.write(': v-class classroom stream\n\n');
+    if (entry.state) {
+      res.write(`event: state\ndata: ${JSON.stringify({ seq: entry.seq, state: entry.state })}\n\n`);
+    }
+    entry.viewers.add(res);
+
+    const heartbeat = setInterval(() => {
+      try {
+        res.write(': ping\n\n');
+      } catch {
+        /* the viewer is gone; cleanup below handles it */
+      }
+    }, 20_000);
+
+    const drop = () => {
+      clearInterval(heartbeat);
+      entry.viewers.delete(res);
+    };
+    req.on('close', drop);
+    res.on('close', drop);
+    return true;
+  }
+
+  return { handle, rooms };
+}

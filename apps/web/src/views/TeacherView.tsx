@@ -4,6 +4,7 @@ import { runMath } from '../engine/math';
 import type { ActionResult } from '../engine/types';
 import { listSessions, loadResume, loadSession, saveResume, saveSession } from '../persist';
 import { createSyncChannel, type SyncChannel } from '../sync';
+import { createPublisher, readRelayConfig, type Publisher } from '../relay';
 import { useClassroom } from '../useClassroom';
 import { Stage } from '../components/Stage';
 import { SharePanel } from '../components/SharePanel';
@@ -40,6 +41,7 @@ export function TeacherView() {
   const [savingState, setSavingState] = useState<string>('');
   const sync = useRef<SyncChannel | null>(null);
   const publishTimer = useRef<number | null>(null);
+  const relay = useRef<Publisher | null>(null);
   const recognition = useRef<{ stop: () => void } | null>(null);
 
   const revision = classroom.getRevision();
@@ -47,8 +49,25 @@ export function TeacherView() {
   // publish the authoritative snapshot to any open student window (debounced)
   useEffect(() => {
     if (publishTimer.current) window.clearTimeout(publishTimer.current);
-    publishTimer.current = window.setTimeout(() => sync.current?.publish(classroom.snapshot()), 50);
+    publishTimer.current = window.setTimeout(() => {
+      const snapshot = classroom.snapshot();
+      sync.current?.publish(snapshot);
+      relay.current?.send(snapshot);
+    }, 50);
   }, [revision, classroom]);
+
+  // a relay on the classroom network mirrors the same snapshot to students on their own devices
+  useEffect(() => {
+    const config = readRelayConfig();
+    if (!config?.token) return;
+    const publisher = createPublisher(config);
+    relay.current = publisher;
+    publisher.send(classroom.snapshot());
+    return () => {
+      publisher.stop();
+      relay.current = null;
+    };
+  }, [classroom]);
 
   useEffect(() => {
     const channel = createSyncChannel('teacher');

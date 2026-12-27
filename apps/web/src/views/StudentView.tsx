@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createSyncChannel } from '../sync';
+import { readRelayConfig, subscribeRelay } from '../relay';
 import { useClassroom } from '../useClassroom';
 import { Stage } from '../components/Stage';
 import { checkShare, readShareFromHash, type ShareSettings } from '../share';
@@ -20,6 +21,7 @@ export function StudentView() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [expired, setExpired] = useState(false);
+  const [source, setSource] = useState<'local' | 'relay' | 'reconnecting'>('local');
 
   useEffect(() => {
     if (!share) return;
@@ -31,14 +33,31 @@ export function StudentView() {
 
   useEffect(() => {
     if (gate) return;
+    const stopRelay = (() => {
+      const config = readRelayConfig();
+      if (!config) return () => {};
+      return subscribeRelay(
+        config,
+        (snapshot) => {
+          classroom.load(snapshot);
+          setLinked(true);
+          setSource('relay');
+        },
+        (phase) => setSource(phase === 'live' ? 'relay' : 'reconnecting'),
+      );
+    })();
+
+    // same-machine students keep working even when no relay is running
     const sync = createSyncChannel('student');
     const off = sync.onSnapshot((snapshot) => {
       classroom.load(snapshot);
       setLinked(true);
+      setSource((current) => (current === 'relay' ? 'relay' : 'local'));
     });
     sync.requestSnapshot();
     const retry = window.setInterval(() => sync.requestSnapshot(), 2000);
     return () => {
+      stopRelay();
       off();
       window.clearInterval(retry);
       sync.close();
@@ -106,11 +125,14 @@ export function StudentView() {
         <span className="dot" /> AI-generated instructor
       </div>
       <div className="student-hint">
-        {linked
-          ? classroom.writing.state === 'PAUSED'
-            ? 'শিক্ষক বিরতিতে — Live'
-            : 'ক্লাস চলছে — Live'
-          : 'শিক্ষকের জন্য অপেক্ষা… / waiting for the teacher'}
+        {source === 'reconnecting'
+          ? 'সংযোগ আবার খোঁজা হচ্ছে — Reconnecting'
+          : linked
+            ? classroom.writing.state === 'PAUSED'
+              ? 'শিক্ষক বিরতিতে — Live'
+              : 'ক্লাস চলছে — Live'
+            : 'শিক্ষকের জন্য অপেক্ষা… / waiting for the teacher'}
+        {source === 'relay' && <span className="relay-tag"> · LAN</span>}
       </div>
       {share && <div className="student-share-tag">shared link · {share.id}</div>}
     </div>

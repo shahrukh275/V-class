@@ -134,3 +134,40 @@ for Bengali shaping (conjuncts, `।`, line height), not just translated at the 
 longer Bengali strings from day one.
 **Rejected.** English-first with a later translation pass (typography bugs and text overflow shipped as
 "design").
+
+## ADR-015 — Desktop shell: Tauri is the target, a local-server launcher is what ships today
+
+**Context.** The specification asks for a Tauri 2 desktop app with a Rust core and SQLite. The container
+used to build this repository has no Rust toolchain, no GTK/WebKit development packages, no `pkg-config`
+and no display, so Tauri (and Electron) cannot be compiled, launched or verified here.
+
+**Decision.** Keep the classroom as a pure-TypeScript web app that is fully functional offline, and ship
+`apps/desktop/server.mjs`: a zero-dependency Node server that serves the built app from a folder on the
+LAN, opens it in the browser, and relays the classroom state to students on the same network.
+
+**Consequences.** Teachers get an offline classroom today, verified end to end. The web app stays the
+single implementation of the UI, so a future Tauri wrapper reuses it unchanged instead of forking. What is
+missing versus the specification: a Windows installer, a Rust core, and SQLite on disk (the browser keeps
+sessions in IndexedDB).
+
+**Rejected.** Claiming a Tauri build that was never compiled; shipping Electron without a display to verify
+it; rewriting the UI for a shell that cannot be built here.
+
+**Follow-up.** When a machine with Rust + WebKitGTK is available: wrap `apps/web/dist` in Tauri 2, keep the
+relay in Rust or keep this Node launcher as the LAN option, and move session storage to SQLite.
+
+## ADR-016 — Classroom relay over Server-Sent Events, not WebRTC, for the first LAN release
+
+**Context.** Students must watch live from their own phones on the same network. The classroom state is a
+small JSON document (board objects, teacher pose) updated a few times per second, not video.
+
+**Decision.** The teacher window POSTs the authoritative snapshot to the relay with a token; students
+subscribe with SSE (`event: state`). Only the latest snapshot matters, so the publisher is throttled and
+coalesced, and a slow link drops intermediate frames instead of queueing them.
+
+**Consequences.** No media server, no dependencies, works through a school firewall that allows HTTP.
+Bandwidth is a few KB per update per student. There is no audio/video transport: lip-sync and voice are
+rendered client-side by each student's browser, which is what Tier-B avatars are for.
+
+**Rejected.** WebRTC + SFU now (a media server, TURN, and NAT work for a board that is JSON); WebSocket
+(SSE reconnects by itself and is one-directional, which matches a read-only student view).

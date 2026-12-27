@@ -98,9 +98,10 @@ export function readShare(token: string): ShareSettings | null {
   }
 }
 
-export function shareUrl(token: string, base?: string): string {
+export function shareUrl(token: string, base?: string, params?: Record<string, string>): string {
   const root = base ?? (typeof location === 'undefined' ? '' : `${location.origin}${location.pathname}`);
-  return `${root}?view=student#s=${token}`;
+  const query = new URLSearchParams({ view: 'student', ...(params ?? {}) }).toString();
+  return `${root}?${query}#s=${token}`;
 }
 
 export function readShareFromHash(hash: string): ShareSettings | null {

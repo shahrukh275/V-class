@@ -286,3 +286,22 @@ input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194, 2
   color: #7f93a8;
   letter-spacing: 0.03em;
 }
+
+/* ---- relay (LAN classroom) ---- */
+.relay-box {
+  border-top: 1px solid var(--line, #26384f);
+  margin-top: 10px;
+  padding-top: 10px;
+  display: grid;
+  gap: 6px;
+}
+.relay-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.relay-tag {
+  color: #7dd3fc;
+  font-weight: 600;
+}

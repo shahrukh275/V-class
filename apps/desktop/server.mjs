@@ -13,7 +13,10 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { extname, join, normalize, resolve, sep } from 'node:path';
+import { networkInterfaces } from 'node:os';
+import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { attachRelay } from './relay.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 
@@ -26,6 +29,10 @@ const arg = (name, fallback) => {
 const root = resolve(arg('--root', join(here, '..', 'web', 'dist')));
 const port = Number(arg('--port', process.env.VCLASS_PORT ?? '7777'));
 const open = !args.includes('--no-open');
+// 0.0.0.0 so students on the same Wi-Fi can join; pass --host 127.0.0.1 for a private session
+const host = arg('--host', process.env.VCLASS_HOST ?? '0.0.0.0');
+const token = arg('--token', process.env.VCLASS_TOKEN ?? randomUUID());
+const relay = attachRelay({ token });
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -66,6 +73,8 @@ function headersFor(file) {
 }
 
 const server = createServer(async (req, res) => {
+  if (await relay.handle(req, res)) return;
+
   const url = req.url ?? '/';
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405, { Allow: 'GET, HEAD' });
@@ -117,12 +126,26 @@ server.on('error', (err) => {
   throw err;
 });
 
-server.listen(port, '127.0.0.1', () => {
+/** Every address a student could type, so the teacher can read one out. */
+function lanAddresses(actual) {
+  const out = [];
+  for (const list of Object.values(networkInterfaces())) {
+    for (const net of list ?? []) {
+      if (net.family === 'IPv4' && !net.internal) out.push(`http://${net.address}:${actual}/`);
+    }
+  }
+  return out;
+}
+
+server.listen(port, host, () => {
   const address = server.address();
   const actual = typeof address === 'object' && address ? address.port : port;
   const url = `http://127.0.0.1:${actual}/`;
+  const others = lanAddresses(actual);
   console.log(`V-Class is running at ${url}`);
   console.log(`Serving ${root}`);
+  if (others.length) console.log(`Students on this network: ${others.join('  ')}`);
+  console.log(`Teacher publish token: ${token}`);
   console.log('Offline classroom. Press Ctrl+C to stop.');
   if (open) {
     const { cmd, args: cmdArgs } = launcher(url);

@@ -1,0 +1,211 @@
+import type { ClassroomSnapshot } from './engine/types';
+
+/**
+ * LAN classroom relay.
+ *
+ * The teacher publishes the authoritative snapshot to a relay running on the classroom network
+ * (apps/desktop); students subscribe and render it. Same-origin `BroadcastChannel` stays the
+ * fallback for one machine, so a relay failure never stops the local lesson.
+ */
+const STORE_KEY = 'vclass.relay';
+
+export interface RelayConfig {
+  /** base URL of the relay, e.g. http://192.168.0.12:7777 */
+  base: string;
+  /** classroom the teacher publishes to and students read from */
+  room: string;
+  /** publishing credential; only the teacher window ever holds it */
+  token?: string;
+}
+
+export type RelayPhase = 'off' | 'publishing' | 'error';
+
+export interface RelayStatus {
+  phase: RelayPhase;
+  seq: number;
+  viewers: number;
+  message: string;
+}
+
+let status: RelayStatus = { phase: 'off', seq: 0, viewers: 0, message: '' };
+const listeners = new Set<() => void>();
+
+export function relayStatus(): RelayStatus {
+  return status;
+}
+
+export function onRelayStatus(handler: () => void): () => void {
+  listeners.add(handler);
+  return () => listeners.delete(handler);
+}
+
+function setStatus(next: Partial<RelayStatus>) {
+  status = { ...status, ...next };
+  for (const listener of listeners) listener();
+}
+
+/** Accepts "192.168.0.5:7777", "http://host:7777/" and rejects anything that is not http(s). */
+export function parseRelayBase(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed) && !/^https?:\/\//i.test(trimmed)) return null;
+  const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
+  try {
+    const url = new URL(withScheme);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    return `${url.protocol}//${url.host}`;
+  } catch {
+    return null;
+  }
+}
+
+export function readRelayConfig(): RelayConfig | null {
+  if (typeof window === 'undefined') return null;
+  const params = new URLSearchParams(window.location.search);
+  const fromUrl = params.get('relay');
+  const fromStore = readStored();
+  const base = parseRelayBase(fromUrl ?? fromStore?.base ?? '');
+  if (!base) return null;
+  const room = sanitiseRoom(params.get('room') ?? fromStore?.room ?? 'classroom');
+  const token = params.get('token') ?? fromStore?.token ?? undefined;
+  return { base, room, token };
+}
+
+export function readStored(): RelayConfig | null {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as RelayConfig;
+    return parsed && typeof parsed.base === 'string' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveRelayConfig(config: RelayConfig | null) {
+  try {
+    if (!config) localStorage.removeItem(STORE_KEY);
+    else localStorage.setItem(STORE_KEY, JSON.stringify(config));
+  } catch {
+    /* storage can be unavailable in private windows; the relay simply stays unset */
+  }
+}
+
+export function sanitiseRoom(raw: string): string {
+  const clean = raw.trim().replace(/[^A-Za-z0-9_-]/g, '');
+  return clean.slice(0, 64) || 'classroom';
+}
+
+export function stateEndpoint(config: RelayConfig): string {
+  return `${config.base}/api/classroom/${sanitiseRoom(config.room)}/state`;
+}
+
+export function streamEndpoint(config: RelayConfig): string {
+  return `${config.base}/api/classroom/${sanitiseRoom(config.room)}/stream`;
+}
+
+export function metaEndpoint(config: RelayConfig): string {
+  return `${config.base}/api/classroom/${sanitiseRoom(config.room)}/meta`;
+}
+
+export interface Publisher {
+  send(snapshot: ClassroomSnapshot): void;
+  stop(): void;
+}
+
+/**
+ * Publishes the newest snapshot at most every `interval` ms. Only the latest state matters, so a
+ * slow network drops intermediate frames instead of queueing them.
+ */
+export function createPublisher(config: RelayConfig, interval = 300): Publisher {
+  if (!config.token) {
+    setStatus({ phase: 'error', message: 'relay token missing' });
+    return { send() {}, stop() {} };
+  }
+  let latest: string | null = null;
+  let sent: string | null = null;
+  let busy = false;
+  let closed = false;
+
+  const flush = async () => {
+    if (closed || busy || latest === null || latest === sent) return;
+    const body = latest;
+    busy = true;
+    try {
+      const res = await fetch(stateEndpoint(config), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-vclass-token': config.token! },
+        body,
+      });
+      if (!res.ok) {
+        const detail = await res.text().catch(() => '');
+        setStatus({ phase: 'error', message: `relay refused the class (${res.status}) ${detail.slice(0, 80)}` });
+        return;
+      }
+      const out = (await res.json()) as { seq?: number; viewers?: number };
+      sent = body;
+      setStatus({ phase: 'publishing', seq: out.seq ?? status.seq + 1, viewers: out.viewers ?? 0, message: '' });
+    } catch {
+      setStatus({ phase: 'error', message: 'relay unreachable — the local lesson continues' });
+    } finally {
+      busy = false;
+    }
+  };
+
+  const timer = window.setInterval(() => void flush(), interval);
+  return {
+    send(snapshot) {
+      try {
+        latest = JSON.stringify(snapshot);
+      } catch {
+        return;
+      }
+      void flush();
+    },
+    stop() {
+      closed = true;
+      window.clearInterval(timer);
+      setStatus({ phase: 'off', message: '' });
+    },
+  };
+}
+
+/** Subscribes a student window to the relay; returns a disconnect function. */
+export function subscribeRelay(
+  config: RelayConfig,
+  onSnapshot: (snapshot: ClassroomSnapshot, seq: number) => void,
+  onPhase: (phase: 'live' | 'reconnecting') => void = () => {},
+): () => void {
+  if (typeof EventSource === 'undefined') {
+    onPhase('reconnecting');
+    return () => {};
+  }
+  let source: EventSource | null = null;
+  let closed = false;
+
+  const connect = () => {
+    if (closed) return;
+    source = new EventSource(streamEndpoint(config));
+    source.addEventListener('state', (event) => {
+      try {
+        const payload = JSON.parse((event as MessageEvent<string>).data) as { seq: number; state: ClassroomSnapshot };
+        onPhase('live');
+        onSnapshot(payload.state, payload.seq);
+      } catch {
+        /* a half-received frame is not worth acting on; the next publish carries the whole state */
+      }
+    });
+    source.onerror = () => {
+      onPhase('reconnecting');
+      source?.close();
+      source = null;
+      if (!closed) window.setTimeout(connect, 1500);
+    };
+  };
+
+  connect();
+  return () => {
+    closed = true;
+    source?.close();
+  };
+}
