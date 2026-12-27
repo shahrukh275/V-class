@@ -1,0 +1,232 @@
+/**
+ * V-Class desktop application shell.
+ *
+ * Electron is the runtime that makes the product self-contained: the installer carries its own
+ * Chromium and its own Node, so a teacher never installs Node.js, a browser or a server. The
+ * classroom itself is unchanged — the same `server.mjs` that already runs on a laptop runs here as
+ * a child process, using Electron's bundled Node (`ELECTRON_RUN_AS_NODE=1`), and the window loads
+ * the page it serves.
+ *
+ * Why not Tauri: Tauri reuses the system WebView and has no Node, so the classroom server would have
+ * to be rewritten in Rust before a single lesson could open. ADR-027 records this choice.
+ */
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { app, BrowserWindow, clipboard, dialog, Menu, net, shell } from 'electron';
+import { parseServerOutput, studentLinks } from './classroom-lines.mjs';
+
+const isDev = !app.isPackaged;
+
+/** Where the classroom's own files live, packaged or straight from the repository. */
+function classroomPaths() {
+  if (isDev) {
+    const repo = resolve(app.getAppPath(), '..', '..');
+    return {
+      server: join(repo, 'apps', 'desktop', 'server.mjs'),
+      root: join(repo, 'apps', 'web', 'dist'),
+      core: null,
+    };
+  }
+  const base = join(process.resourcesPath, 'classroom');
+  return {
+    server: join(base, 'server.mjs'),
+    root: join(base, 'web'),
+    core: join(base, 'bin', 'vclass-core.exe'),
+  };
+}
+
+let serverProcess = null;
+let windowRef = null;
+let startup = parseServerOutput('');
+let printed = '';
+let loaded = false;
+let quitting = false;
+
+function startClassroomServer() {
+  const paths = classroomPaths();
+  const dataFile = join(app.getPath('userData'), 'classroom.sqlite');
+  const args = [paths.server, '--root', paths.root, '--port', '0', '--no-open', '--data', dataFile];
+  if (paths.core && existsSync(paths.core)) args.push('--core', paths.core);
+
+  serverProcess = spawn(process.execPath, args, {
+    // ELECTRON_RUN_AS_NODE turns the packaged Electron binary into plain Node: no extra runtime
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+    windowsHide: true,
+  });
+
+  const onData = (chunk) => {
+    printed += chunk.toString();
+    if (process.env.VCLASS_DEBUG) process.stdout.write(chunk);
+    startup = parseServerOutput(printed);
+    // the first line the server prints is its address: that is when the window can load
+    if (startup.url && windowRef && !loaded) {
+      loaded = true;
+      void windowRef.loadURL(startup.url);
+    }
+  };
+  serverProcess.stdout.on('data', onData);
+  serverProcess.stderr.on('data', (chunk) => {
+    if (process.env.VCLASS_DEBUG) process.stderr.write(chunk.toString());
+  });
+  serverProcess.on('exit', (code) => {
+    serverProcess = null;
+    if (quitting) return;
+    dialog.showErrorBox(
+      'V-Class stopped',
+      `The classroom server exited with code ${code}. Your saved classes are safe in:\n${app.getPath('userData')}`,
+    );
+    app.quit();
+  });
+}
+
+function stopClassroomServer() {
+  if (!serverProcess) return;
+  const child = serverProcess;
+  serverProcess = null;
+  try {
+    child.kill();
+  } catch {
+    /* already gone */
+  }
+}
+
+const hardwareText = (report) =>
+  [
+    `OS    ${report.os.platform} ${report.os.release} (${report.os.arch})`,
+    `CPU   ${report.cpu.model}, ${report.cpu.cores} cores`,
+    `RAM   ${report.ramGB} GB`,
+    `GPU   ${report.gpu ?? 'none detected'}`,
+    '',
+    'What this machine can do:',
+    ...Object.entries(report.verdicts).map(
+      ([area, verdict]) => `  ${area.padEnd(10)} ${verdict.status.padEnd(14)} ${verdict.wouldNeed ?? verdict.why}`,
+    ),
+    '',
+    ...report.notes.map((note) => `note: ${note}`),
+  ].join('\n');
+
+async function showHardware() {
+  if (!startup.url) {
+    dialog.showMessageBox({ message: 'The classroom is still starting. Try again in a moment.' });
+    return;
+  }
+  try {
+    const response = await net.fetch(`${startup.url}/api/system`);
+    const body = await response.json();
+    if (!body?.ok) throw new Error(body?.error ?? 'no report');
+    await dialog.showMessageBox({ title: 'This computer', message: 'Hardware report', detail: hardwareText(body.report) });
+  } catch (error) {
+    dialog.showMessageBox({ message: 'Could not read the hardware report.', detail: String(error?.message ?? error) });
+  }
+}
+
+function buildMenu() {
+  const links = () => studentLinks(startup);
+  return Menu.buildFromTemplate([
+    {
+      label: 'Class',
+      submenu: [
+        {
+          label: 'Copy student link',
+          accelerator: 'CmdOrCtrl+L',
+          click: () => {
+            const { lan } = links();
+            clipboard.writeText(lan ?? startup.url ?? '');
+          },
+        },
+        { label: 'Open student view in browser', click: () => shell.openExternal(links().local ?? startup.url ?? '') },
+        { type: 'separator' },
+        {
+          label: 'Copy teacher token',
+          click: () => clipboard.writeText(startup.token ?? ''),
+        },
+        { label: 'Open the classes folder', click: () => shell.openPath(app.getPath('userData')) },
+        { label: 'This computer…', click: () => void showHardware() },
+        { type: 'separator' },
+        { label: 'Reload', accelerator: 'CmdOrCtrl+R', click: () => windowRef?.reload() },
+        { label: 'Quit', accelerator: 'CmdOrCtrl+Q', role: 'quit' },
+      ],
+    },
+    {
+      label: 'Edit',
+      submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }],
+    },
+    {
+      label: 'View',
+      submenu: [
+        { role: 'resetZoom' },
+        { role: 'zoomIn' },
+        { role: 'zoomOut' },
+        { type: 'separator' },
+        { role: 'togglefullscreen' },
+        { role: 'toggleDevTools' },
+      ],
+    },
+  ]);
+}
+
+function createWindow() {
+  windowRef = new BrowserWindow({
+    width: 1360,
+    height: 860,
+    minWidth: 960,
+    minHeight: 640,
+    backgroundColor: '#101418',
+    title: 'V-Class',
+    show: false,
+    webPreferences: {
+      // the classroom is plain web code served from this machine: it needs no Node access at all
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+      webviewTag: false,
+    },
+  });
+
+  windowRef.once('ready-to-show', () => windowRef?.show());
+  windowRef.on('closed', () => {
+    windowRef = null;
+  });
+
+  // nothing in the classroom opens a second window; links go to the real browser instead
+  windowRef.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('http://127.0.0.1') || url.startsWith(`http://localhost`)) return { action: 'deny' };
+    void shell.openExternal(url);
+    return { action: 'deny' };
+  });
+
+  // and the window never leaves the classroom: an idle window must not become a browser
+  windowRef.webContents.on('will-navigate', (event, url) => {
+    if (!startup.url || !url.startsWith(startup.url)) {
+      event.preventDefault();
+      void shell.openExternal(url);
+    }
+  });
+
+  if (startup.url) void windowRef.loadURL(startup.url);
+}
+
+app.on('second-instance', () => {
+  if (windowRef) {
+    if (windowRef.isMinimized()) windowRef.restore();
+    windowRef.focus();
+  }
+});
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.whenReady().then(() => {
+    Menu.setApplicationMenu(buildMenu());
+    startClassroomServer();
+    createWindow();
+  });
+
+  app.on('window-all-closed', () => app.quit());
+  app.on('before-quit', () => {
+    quitting = true;
+    stopClassroomServer();
+  });
+}

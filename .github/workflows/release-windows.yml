@@ -1,0 +1,82 @@
+name: release-windows
+
+# Builds the real Windows installer a teacher double-clicks: V-Class-Setup-<version>-x64.exe.
+# Electron carries its own Chromium and Node, so the installed app needs no developer tools.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Classroom tests (the app that goes inside the installer)
+        working-directory: apps/web
+        run: |
+          npm ci --silent
+          npx tsc --noEmit
+          npx vitest run --reporter=dot
+
+      - name: Launcher and shell tests
+        working-directory: apps/desktop
+        run: node --test tests/*.test.mjs
+
+      - name: Build the classroom
+        working-directory: apps/web
+        run: npm run build
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build the classroom store (SQLite, Rust)
+        working-directory: crates/vclass-core
+        run: cargo build --release
+
+      - name: Install the desktop shell
+        working-directory: apps/desktop/electron
+        run: npm ci --silent
+
+      - name: Build the Windows installer
+        working-directory: apps/desktop/electron
+        run: npx electron-builder --win nsis --publish never
+        env:
+          # no paid signing certificate yet: the installer is unsigned and Windows will say so
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: What was produced
+        working-directory: apps/desktop/electron
+        run: |
+          ls -la dist/ || true
+          for f in dist/*.exe; do echo "$f  $(du -h "$f" | cut -f1)"; done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v-class-windows-installer
+          path: |
+            apps/desktop/electron/dist/*.exe
+            apps/desktop/electron/dist/*.blockmap
+          if-no-files-found: error
+
+      - name: Attach the installer to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: apps/desktop/electron/dist/*.exe
+          body: |
+            V-Class ${{ github.ref_name }} — Windows x64 installer.
+
+            The AI-generated virtual teacher is disclosed in the app. Installer is unsigned; Windows
+            SmartScreen will warn until a signing certificate is configured. Your classes are stored in
+            `%APPDATA%\V-Class` and are kept on uninstall unless you tick the box to remove them.
