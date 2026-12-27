@@ -5,7 +5,7 @@ assembled `vclass-server.exe`, `web/` and `start.bat`.
 
 ```powershell
 choco install nsis -y
-makensis /DAPP_VERSION=0.1.9 packaging\windows\vclass.nsi
+makensis packaging\windows\vclass.nsi
 ```
 
 Output: `dist\V-Class-Setup-x64.exe`.

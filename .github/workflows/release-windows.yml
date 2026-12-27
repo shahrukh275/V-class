@@ -75,7 +75,7 @@ jobs:
           choco install nsis -y --no-progress
           MAKENSIS="$(command -v makensis || true)"
           if [ -z "$MAKENSIS" ]; then MAKENSIS="/c/Program Files (x86)/NSIS/makensis.exe"; fi
-          "$MAKENSIS" /DAPP_VERSION=0.1.9 packaging/windows/vclass.nsi
+          "$MAKENSIS" packaging/windows/vclass.nsi
           ls -la dist/V-Class-Setup-x64.exe
 
       - uses: actions/upload-artifact@v4

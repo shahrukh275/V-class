@@ -18,7 +18,7 @@
 3. `cargo build --release -p vclass-server`.
 4. Assemble `V-Class/vclass-server.exe`, `V-Class/web/*`, `README.md` and `start.bat`.
 5. Zip it as `V-Class-windows-x64.zip`.
-6. Install NSIS with Chocolatey, run `makensis /DAPP_VERSION=0.1.9 packaging/windows/vclass.nsi`, and
+6. Install NSIS with Chocolatey, run `makensis packaging/windows/vclass.nsi`, and
    produce `V-Class-Setup-x64.exe` beside the zip.
 7. Upload both artifacts; a `v*` tag attaches both to a release.
 
