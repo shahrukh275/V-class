@@ -11,8 +11,9 @@ Real limits of the code in this repository today, not roadmap wishes.
    the reliable offline path.
 2. **The virtual teacher does not speak, and no TTS ships.** The automatic browser speech synthesis was
    removed from the teacher view (ADR-041): the class hears the **real** teacher's microphone, relayed over
-   the LAN (see item 5). No self-hosted or bundled Bengali TTS model and no measured audio-envelope lip-sync
-   ship, so the avatar never lip-syncs to the relayed voice.
+   the LAN (see item 5). No self-hosted or bundled Bengali TTS model ships. The avatar's mouth does follow
+   the relayed voice by an energy envelope (ADR-042: 16 kHz RMS → smoothed openness), but there are no
+   phoneme visemes and no measured audio-envelope accuracy on real devices.
 3. **The avatar is a stylised 2D SVG human**, not a photorealistic model (ADR-026). It has a face with eyes,
    brows, nose and mouth, ears, hair and hands, stands as tall as the board and is drawn from human
    proportions (ADR-036). It is still a drawing: no photoreal likeness, no scanned teacher, no 3D.

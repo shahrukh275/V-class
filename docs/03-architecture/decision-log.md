@@ -739,3 +739,34 @@ licensed weights and a GPU per viewer, which the licence matrix still forbids.
 **Not done.** No WebRTC/SFU, so audio crosses the LAN relay only (same-machine windows still share the board
 over `BroadcastChannel` but not voice). No student→teacher audio. No lip-sync to the relayed voice. Frames
 are plain PCM, not Opus, so a very busy network favours latency over bandwidth.
+
+## ADR-042 — The avatar's mouth follows the real teacher's voice, and audio is bounded
+
+**Context.** ADR-041 made the virtual teacher silent and put the real teacher's microphone on the relay, but
+the avatar's mouth still ran a fixed `mouthTalk` keyframe: it moved on a timer, not with the voice, and it
+moved even when nobody spoke. The relay also accepted any base64 string up to the 2 MB request cap and any
+number of frames, so one token holder could amplify arbitrary payloads to every student.
+
+**Decision.**
+
+1. **Energy lip-sync, not visemes.** `engine/lipsync.ts` turns each frame's RMS into a 0..1 mouth openness
+   through a `LipSync` smoother (attack faster than release, clamped, NaN-safe). It needs no TTS, model or
+   licence. `audio.ts` gains a pure `rms()`.
+2. **One shared mouth store.** `pushMouthLevel` / `mouthLevel` / `subscribeMouth` feed `AvatarLayer` through
+   `useSyncExternalStore`. `VoicePanel` pushes the microphone level, so the teacher's own window lip-syncs
+   too; `StudentAudio` pushes each decoded frame and closes the mouth after 420 ms of silence. The canned
+   `mouthTalk` keyframe is deleted; no voice means no movement.
+3. **Bounded fan-out.** `/audio` rejects a frame over `maxAudioFrameChars` (24 000 base64 chars, ~18 KB) with
+   413 and limits a room to `maxAudioPerSecond` (40, ~3× a real 4096-sample microphone) with 429, before
+   parsing. Both limits are configurable and tested.
+4. **A blink, cheaply.** Eyes get a CSS `blink` keyframe (transform only), disabled by
+   `prefers-reduced-motion` like every other avatar animation.
+
+**Consequences.** The student sees the mouth move with the voice they hear, which is the point of a silent
+mime; the teacher view does the same from its own microphone. Cost is one number per audio frame and one small
+React subtree re-render; no new dependency. The limits cap the relay's amplification factor. Not done:
+phoneme visemes, 3D, and per-student audio mixing.
+
+**Rejected.** A TTS-driven viseme track (it would put a synthetic voice back in the class, against ADR-041);
+driving the mouth from a random timer (that was the defect); Opus now (adds a codec path before the LAN PCM
+path has a real two-device test).

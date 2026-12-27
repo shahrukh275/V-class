@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { EMPTY_LISTEN, Listener, type FrameSource, type ListenState } from '../engine/listen';
 import { DEFAULT_VAD, SpeechDetector } from '../engine/vad';
 import { createRecognitionController } from '../engine/recognition';
-import { downsample, encodeFrame } from '../engine/audio';
+import { downsample, encodeFrame, rms } from '../engine/audio';
+import { pushMouthLevel, resetMouth, rmsToMouth } from '../engine/lipsync';
 import { publishAudio, readRelayConfig } from '../relay';
 
 /**
@@ -56,6 +57,7 @@ export function VoicePanel({
       voiceRef.current.sink.disconnect();
       voiceRef.current = null;
     }
+    resetMouth();
     void contextRef.current?.close().catch(() => {});
     contextRef.current = null;
     listenerRef.current?.stop();
@@ -75,22 +77,21 @@ export function VoicePanel({
       contextRef.current = context;
       const source = context.createMediaStreamSource(stream);
 
-      // The real teacher's voice, mirrored to the class. The virtual teacher never speaks; a
-      // student hears the person who is actually teaching, over the same LAN relay as the board.
+      // The real teacher's voice drives this window's avatar mouth, and (when a relay exists) the
+      // students' mouths and ears. Nothing is synthesized, so the virtual teacher never speaks.
       const relay = readRelayConfig();
-      if (relay?.token) {
-        const processor = context.createScriptProcessor(4096, 1, 1);
-        processor.onaudioprocess = (event) => {
-          const input = event.inputBuffer.getChannelData(0);
-          publishAudio(relay, encodeFrame(downsample(input, context.sampleRate)));
-        };
-        const sink = context.createGain();
-        sink.gain.value = 0;
-        source.connect(processor);
-        processor.connect(sink);
-        sink.connect(context.destination);
-        voiceRef.current = { processor, sink };
-      }
+      const processor = context.createScriptProcessor(4096, 1, 1);
+      processor.onaudioprocess = (event) => {
+        const input = event.inputBuffer.getChannelData(0);
+        pushMouthLevel(rmsToMouth(rms(input)));
+        if (relay?.token) publishAudio(relay, encodeFrame(downsample(input, context.sampleRate)));
+      };
+      const sink = context.createGain();
+      sink.gain.value = 0;
+      source.connect(processor);
+      processor.connect(sink);
+      sink.connect(context.destination);
+      voiceRef.current = { processor, sink };
 
       const analyser = context.createAnalyser();
       analyser.fftSize = 1024;

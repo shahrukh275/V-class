@@ -1,5 +1,6 @@
-import { useRef } from 'react';
+import { useRef, useSyncExternalStore } from 'react';
 import { teacherFigure } from '../engine/figure';
+import { mouthLevel, subscribeMouth } from '../engine/lipsync';
 import type { AvatarState } from '../engine/types';
 import { BOARD_HEIGHT, BOARD_WIDTH } from '../engine/types';
 
@@ -26,6 +27,8 @@ const FIGURE = teacherFigure(AVATAR_H, AVATAR_H);
 export function AvatarLayer({ avatar, scale, interactive, selected, onDragStart, onDrag, onDragEnd, onSelect }: Props) {
   const stage = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
+  // the mouth follows the real teacher's voice; no voice, no movement (the avatar stays silent)
+  const mouth = useSyncExternalStore(subscribeMouth, mouthLevel);
 
   const toBoard = (clientX: number, clientY: number) => {
     const rect = stage.current?.parentElement?.getBoundingClientRect();
@@ -86,6 +89,8 @@ export function AvatarLayer({ avatar, scale, interactive, selected, onDragStart,
           const cx = f.width / 2;
           const elbowY = (f.shoulderY + f.hipY) / 2;
           const handY = f.hipY + f.head * 0.12;
+          const mouthY = f.headCy + f.headRadius * 0.64;
+          const mouthScale = 1 + mouth * 2.2;
           return (
             <svg viewBox={`0 0 ${f.width} ${f.height}`} aria-label="Virtual teacher" role="img">
               <ellipse cx={cx} cy={f.footY - 2} rx={f.hipHalf * 1.5} ry={f.head * 0.12} fill="rgba(0,0,0,0.16)" />
@@ -181,8 +186,8 @@ export function AvatarLayer({ avatar, scale, interactive, selected, onDragStart,
                 <ellipse cx={cx - f.headRadius} cy={f.headCy + f.headRadius * 0.1} rx={f.headRadius * 0.16} ry={f.headRadius * 0.26} fill="#e8b48c" />
                 <ellipse cx={cx + f.headRadius} cy={f.headCy + f.headRadius * 0.1} rx={f.headRadius * 0.16} ry={f.headRadius * 0.26} fill="#e8b48c" />
                 <g className="face">
-                  <ellipse cx={cx - f.headRadius * 0.36} cy={f.headCy + f.headRadius * 0.02} rx={f.headRadius * 0.1} ry={f.headRadius * 0.12} fill="#20262e" />
-                  <ellipse cx={cx + f.headRadius * 0.36} cy={f.headCy + f.headRadius * 0.02} rx={f.headRadius * 0.1} ry={f.headRadius * 0.12} fill="#20262e" />
+                  <ellipse className="eye" cx={cx - f.headRadius * 0.36} cy={f.headCy + f.headRadius * 0.02} rx={f.headRadius * 0.1} ry={f.headRadius * 0.12} fill="#20262e" />
+                  <ellipse className="eye" cx={cx + f.headRadius * 0.36} cy={f.headCy + f.headRadius * 0.02} rx={f.headRadius * 0.1} ry={f.headRadius * 0.12} fill="#20262e" />
                   <path
                     d={`M ${cx - f.headRadius * 0.56} ${f.headCy - f.headRadius * 0.26} Q ${cx - f.headRadius * 0.36} ${f.headCy - f.headRadius * 0.4} ${cx - f.headRadius * 0.18} ${f.headCy - f.headRadius * 0.26}`}
                     stroke="#20262e"
@@ -203,16 +208,18 @@ export function AvatarLayer({ avatar, scale, interactive, selected, onDragStart,
                     strokeWidth={f.headRadius * 0.07}
                     strokeLinecap="round"
                   />
-                  <path
-                    className="avatar-mouth"
-                    d={`M ${cx - f.headRadius * 0.24} ${f.headCy + f.headRadius * 0.52}
-                        Q ${cx} ${f.headCy + f.headRadius * 0.68} ${cx + f.headRadius * 0.24} ${f.headCy + f.headRadius * 0.52}
-                        Q ${cx} ${f.headCy + f.headRadius * 0.76} ${cx - f.headRadius * 0.24} ${f.headCy + f.headRadius * 0.52} Z`}
-                    fill="#7a3e34"
-                    stroke="#8d4a3a"
-                    strokeWidth={f.headRadius * 0.04}
-                    strokeLinecap="round"
-                  />
+                  <g transform={`translate(0 ${mouthY}) scale(1 ${mouthScale}) translate(0 ${-mouthY})`}>
+                    <path
+                      className="avatar-mouth"
+                      d={`M ${cx - f.headRadius * 0.24} ${f.headCy + f.headRadius * 0.52}
+                          Q ${cx} ${f.headCy + f.headRadius * 0.68} ${cx + f.headRadius * 0.24} ${f.headCy + f.headRadius * 0.52}
+                          Q ${cx} ${f.headCy + f.headRadius * 0.76} ${cx - f.headRadius * 0.24} ${f.headCy + f.headRadius * 0.52} Z`}
+                      fill="#7a3e34"
+                      stroke="#8d4a3a"
+                      strokeWidth={f.headRadius * 0.04}
+                      strokeLinecap="round"
+                    />
+                  </g>
                 </g>
                 <path
                   className="hair-back"

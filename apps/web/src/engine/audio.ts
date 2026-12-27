@@ -41,6 +41,14 @@ export function pcm16ToFloat(pcm: Int16Array): Float32Array {
   return out;
 }
 
+/** Root-mean-square level of a frame; drives the mouth and is cheap enough per frame. */
+export function rms(samples: Float32Array): number {
+  if (samples.length === 0) return 0;
+  let sum = 0;
+  for (let i = 0; i < samples.length; i += 1) sum += samples[i] * samples[i];
+  return Math.sqrt(sum / samples.length);
+}
+
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = '';
   const chunk = 0x8000;

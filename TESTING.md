@@ -3,10 +3,10 @@
 ## Run everything
 
 ```bash
-# classroom (460 tests in 32 files, tsc, build)
+# classroom (477 tests in 34 files, tsc, build)
 cd apps/web && npm ci && npx tsc --noEmit && npx vitest run && npm run build
 
-# launcher, relay, share sessions, store, installer plan, hardware report (89 tests)
+# launcher, relay, share sessions, store, installer plan, hardware report (94 tests)
 cd apps/desktop && node --test tests/*.test.mjs
 
 # maths service (29 tests)
@@ -37,8 +37,9 @@ Windows — which is where a CRLF bug in the service-worker test was found.
 ## What is not tested
 
 - Anything on real Windows/macOS hardware (the installer is built in CI, never launched by this project).
-- Audio: no bundled ASR or offline TTS. The browser speech-synthesis adapter has unit tests, but no real
-  browser voice-pack, microphone, acoustic, Bengali WER or lip-sync measurement exists.
+- Audio: no bundled ASR or offline TTS. The energy-envelope lip-sync (`engine/lipsync.ts`) and the relay
+  frame limits have unit tests, but no real browser voice-pack, microphone, acoustic, Bengali WER or
+  on-device lip-sync accuracy has been measured.
 - Real network latency, many students, long 2-hour sessions, memory growth.
 - Electron window behaviour: no display in the development container.
 - Load, penetration, accessibility and licensing audits.

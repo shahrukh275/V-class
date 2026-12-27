@@ -22,7 +22,13 @@
   the teacher's voice is downsampled to 16 kHz PCM16 and fanned out over the same SSE stream as the board;
   the student view has a one-tap "hear the teacher" control (ADR-041).
 - **The virtual teacher is silent**: automatic browser speech synthesis was removed, so the only voice in
-  the class is the real teacher's. No bundled TTS and no lip-sync to the relayed voice.
+  the class is the real teacher's. No bundled TTS; the avatar's mouth follows the relayed voice by an energy
+  envelope (ADR-042).
+- **The mouth follows the real voice**: `engine/lipsync.ts` maps each frame's RMS to a smoothed mouth
+  openness (attack faster than release); the teacher's microphone and the student's decoded frames push it,
+  so the silent figure mimes the teacher the student hears. A CSS blink replaces the old canned mouth loop.
+- **Audio is bounded**: `/api/classroom/<room>/audio` refuses an oversized frame with `413` and a flooding
+  publisher with `429` before parsing, so one token holder cannot amplify arbitrary data to every student.
 - **Align and distribute a selection**: with two or more board objects selected, line them up on the left,
   centre, right, top, middle or bottom of their own bounding box; with three or more, spread even gaps across
   or down. One undo takes a whole alignment back (ADR-040).

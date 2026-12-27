@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AUDIO_RATE, decodeFrame, downsample, encodeFrame, floatToPcm16, pcm16ToFloat } from '../src/engine/audio';
+import { AUDIO_RATE, decodeFrame, downsample, encodeFrame, floatToPcm16, pcm16ToFloat, rms } from '../src/engine/audio';
 
 describe('classroom audio frames', () => {
   it('downsamples 48 kHz to the relay rate', () => {
@@ -39,5 +39,11 @@ describe('classroom audio frames', () => {
     expect(decodeFrame('not base64!')).toBeNull();
     expect(decodeFrame('AA==')).toBeNull(); // one byte is not a PCM16 sample
     expect(decodeFrame('')).toBeNull();
+  });
+
+  it('measures RMS: silence is zero and a constant keeps its level', () => {
+    expect(rms(new Float32Array(0))).toBe(0);
+    expect(rms(new Float32Array(64))).toBe(0);
+    expect(rms(new Float32Array(64).fill(0.5))).toBeCloseTo(0.5, 6);
   });
 });

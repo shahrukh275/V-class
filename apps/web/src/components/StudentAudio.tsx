@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { AUDIO_RATE, decodeFrame } from '../engine/audio';
+import { AUDIO_RATE, decodeFrame, rms } from '../engine/audio';
+import { pushMouthLevel, resetMouth, rmsToMouth } from '../engine/lipsync';
 import { onRelayAudio } from '../relay';
 
 type AudioWindow = { webkitAudioContext?: typeof AudioContext };
@@ -14,15 +15,22 @@ export function StudentAudio({ hasRelay }: { hasRelay: boolean }) {
   const [on, setOn] = useState(false);
   const contextRef = useRef<AudioContext | null>(null);
   const nextAtRef = useRef(0);
+  const silenceRef = useRef<number | null>(null);
   const onRef = useRef(on);
   onRef.current = on;
 
   useEffect(() => {
-    return onRelayAudio((frame) => {
+    const stop = onRelayAudio((frame) => {
       const context = contextRef.current;
       if (!onRef.current || !context) return;
       const samples = decodeFrame(frame);
       if (!samples || samples.length === 0) return;
+      pushMouthLevel(rmsToMouth(rms(samples)));
+      if (silenceRef.current !== null) window.clearTimeout(silenceRef.current);
+      silenceRef.current = window.setTimeout(() => {
+        silenceRef.current = null;
+        resetMouth();
+      }, 420);
       const buffer = context.createBuffer(1, samples.length, AUDIO_RATE);
       buffer.getChannelData(0).set(samples);
       const source = context.createBufferSource();
@@ -33,6 +41,11 @@ export function StudentAudio({ hasRelay }: { hasRelay: boolean }) {
       source.start(startAt);
       nextAtRef.current = startAt + buffer.duration;
     });
+    return () => {
+      stop();
+      if (silenceRef.current !== null) window.clearTimeout(silenceRef.current);
+      resetMouth();
+    };
   }, []);
 
   const toggle = async () => {
@@ -40,6 +53,8 @@ export function StudentAudio({ hasRelay }: { hasRelay: boolean }) {
       setOn(false);
       const context = contextRef.current;
       contextRef.current = null;
+      if (silenceRef.current !== null) window.clearTimeout(silenceRef.current);
+      resetMouth();
       await context?.close().catch(() => {});
       return;
     }

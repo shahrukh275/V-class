@@ -11,7 +11,7 @@ on the same machine receives the board through `BroadcastChannel`; sessions pers
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 471 unit tests, 33 files (engine, intent, maths, board, sync, replay)
+npm test         # 477 unit tests, 34 files (engine, intent, maths, board, sync, replay, lipsync)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -57,7 +57,9 @@ Read this before trusting a demo.
    (`docs/03-architecture/ai-pipeline.md`).
 4. **The virtual teacher is silent; there is no TTS.** Automatic browser speech synthesis was removed
    (ADR-041). The class hears the real teacher's own microphone, not a computer voice. No bundled Bengali
-   TTS model ships and nothing lip-syncs the avatar to the relayed voice.
+   TTS model ships. The mouth follows that voice through an energy envelope (ADR-042: RMS → smoothed
+   openness), so the silent figure mimes the teacher the student hears; there are no phoneme visemes and no
+   on-device measurement.
 5. **No video transport, and audio is LAN-relay only.** Two windows on one machine share state through
    `BroadcastChannel` (board only, no voice). The LAN relay now carries the teacher's microphone as
    base64 PCM16 `event: audio` frames over the same SSE stream as the board, but there is no WebRTC, no
@@ -108,7 +110,7 @@ cannot diverge silently.
 npm test
 ```
 
-471 tests in 33 files:
+477 tests in 34 files:
 
 | File | Tests | Covers |
 |---|---|---|
@@ -125,6 +127,7 @@ npm test
 | `share.test.ts` | 7 | link encoding, password, expiry |
 | `relay.test.ts` | 12 | relay publish/subscribe against a real socket |
 | `desktop-launcher.test.ts` | 7 | the launcher: MIME types, path escape, method guard, headers |
+| `lipsync.test.ts` | 5 | RMS → mouth openness, attack vs release, clamping, store subscribe/reset |
 
 Unit tests do not cover audio, rendering, or the two-window link; those were verified by hand — see
 `docs/06-delivery/mvp-verification.md`.

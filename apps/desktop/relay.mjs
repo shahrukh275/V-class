@@ -47,6 +47,8 @@ const PUBLISHER_TTL = 10_000;
 export function attachRelay({
   token,
   maxBody = 2_000_000,
+  maxAudioFrameChars = 24_000,
+  maxAudioPerSecond = 40,
   maxRooms = 64,
   maxViewers = 40,
   healthExtra,
@@ -182,6 +184,19 @@ export function attachRelay({
         json(res, 401, { error: 'the teacher token is wrong or missing' }, CORS);
         return true;
       }
+      const entry = room(id);
+      // One POST fans out to every watching student, so an unbounded sender is an amplifier. Count
+      // before parsing; a real microphone sends about 12 frames a second at 4096 samples.
+      const now = Date.now();
+      if (!entry.audioSince || now - entry.audioSince >= 1_000) {
+        entry.audioSince = now;
+        entry.audioCount = 0;
+      }
+      entry.audioCount = (entry.audioCount ?? 0) + 1;
+      if (entry.audioCount > maxAudioPerSecond) {
+        json(res, 429, { error: 'too many audio frames; slow down' }, CORS);
+        return true;
+      }
       let frame = '';
       try {
         const parsed = JSON.parse(await readBody(req, maxBody));
@@ -191,12 +206,15 @@ export function attachRelay({
         json(res, status, { error: status === 413 ? 'audio frame is too large' : 'the audio frame is not valid JSON' }, CORS);
         return true;
       }
+      if (frame.length > maxAudioFrameChars) {
+        json(res, 413, { error: 'audio frame is too large' }, CORS);
+        return true;
+      }
       // base64 PCM16 only: a bad frame must be refused, not decoded into noise on every student device
       if (!frame || !/^[A-Za-z0-9+/]+={0,2}$/.test(frame)) {
         json(res, 400, { error: 'the audio frame must be base64 PCM' }, CORS);
         return true;
       }
-      const entry = room(id);
       entry.audioSeq = (entry.audioSeq ?? 0) + 1;
       const frameText = `event: audio\ndata: ${JSON.stringify({ seq: entry.audioSeq, frame })}\n\n`;
       for (const viewer of entry.viewers) {

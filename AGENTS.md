@@ -33,8 +33,13 @@ sees in sync.
 - **Real-teacher voice, silent avatar** (ADR-041): with the mic on and a relay configured, the teacher's
   voice is downsampled to 16 kHz PCM16 and fanned out as `event: audio` on the board's SSE stream; the
   student view has a one-tap "hear the teacher" control. Automatic browser TTS was removed, so the
-  virtual teacher never speaks — the only voice is the real teacher's.
-- **Verified**: 471 web tests in 33 files, 92 launcher tests (`node --test tests/*.test.mjs`), 29 Pytest
+  virtual teacher never speaks — the only voice is the real teacher's. The mouth follows that voice by an
+  energy envelope (ADR-042): RMS → smoothed openness, pushed by the microphone and by each decoded relay
+  frame, so the silent figure mimes the teacher the student hears.
+- **Bounded audio fan-out** (ADR-042): `/audio` refuses a frame over 24 000 base64 chars with 413 and a
+  publisher over 40 frames/second with 429, before parsing — one POST fans out to every student, so an
+  unbounded sender would be an amplifier.
+- **Verified**: 477 web tests in 34 files, 94 launcher tests (`node --test tests/*.test.mjs`), 29 Pytest
   cases (`services/ai`) and 31 Rust tests (`cargo test`); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
@@ -46,7 +51,8 @@ sees in sync.
 - **Not verified**: all accuracy, latency, capacity, and price numbers. They are targets/assumptions.
 - **Honest gaps in `apps/web`**: classes reach a second device only through the LAN relay (same-browser
   windows also share a `BroadcastChannel`), teacher authority is a UI boundary (no auth), the microphone uses the
-  browser Speech API (not self-hosted), the virtual teacher stays silent and lip-syncs nothing while
+  browser Speech API (not self-hosted), the virtual teacher stays silent and lip-syncs only by energy
+  envelope (no phoneme visemes) while
   students hear the real teacher only over the LAN relay (no WebRTC, no video, no student audio),
   students on the same
   machine sync through `BroadcastChannel` (elsewhere only through the LAN relay), the offline maths engine
@@ -60,7 +66,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 262 tests: engine, intent, maths (incl. two-unknown pairs), board, replay, share, relay, launcher, session store
+npm test         # vitest — 477 tests: engine, intent, maths (incl. two-unknown pairs), board, replay, share, relay, lipsync, launcher, session store
 npm run build    # production build + sw.js/manifest offline shell
 ```
 

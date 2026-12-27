@@ -180,3 +180,25 @@ test('a malformed voice frame is refused, not broadcast', async () => {
   assert.equal(res.status, 400);
   assert.match(res.body, /base64 PCM/);
 });
+
+test('an oversized voice frame is refused before fan-out', async () => {
+  const relay = attachRelay({ token: 'teacher', maxAudioFrameChars: 32 });
+  const res = response();
+  await relay.handle(
+    request({ path: '/api/classroom/class8/audio', token: 'teacher', body: JSON.stringify({ frame: 'A'.repeat(40) }) }),
+    res,
+  );
+  assert.equal(res.status, 413);
+  assert.match(res.body, /too large/);
+});
+
+test('a flooding publisher is rate-limited instead of amplified to every student', async () => {
+  const relay = attachRelay({ token: 'teacher', maxAudioPerSecond: 0 });
+  const res = response();
+  await relay.handle(
+    request({ path: '/api/classroom/class8/audio', token: 'teacher', body: '{"frame":"AAAAAA=="}' }),
+    res,
+  );
+  assert.equal(res.status, 429);
+  assert.match(res.body, /too many audio frames/);
+});

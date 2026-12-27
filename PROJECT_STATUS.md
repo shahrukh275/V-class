@@ -1,6 +1,6 @@
 # V-Class — Project Status
 
-Updated: 2026-12-27 (milestone 16)
+Updated: 2026-12-27 (milestone 32)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 Current code notes after the milestone log: browser speech recognition feeds finalized transcripts to the
@@ -9,8 +9,19 @@ Neither is an offline model or verified in packaged Electron. Launcher share def
 classroom database; restarting still closes active streams and invalidates their tickets, but valid links can
 rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 460 web tests, 89 launcher tests and 31 Rust tests pass;
-Python tests were not run in this environment.
+Latest local verification after these changes: 477 web tests in 34 files, 94 launcher tests and 31 Rust
+tests pass; Python tests were not run in this environment.
+
+## Milestone 32 — the mouth follows the real voice (2026-12-27)
+
+`engine/lipsync.ts` maps each audio frame's RMS to a smoothed mouth openness (attack faster than release,
+clamped, NaN-safe); `VoicePanel` pushes the microphone level so the teacher's own window lip-syncs, and
+`StudentAudio` pushes each decoded relay frame and closes the mouth after 420 ms of silence. `AvatarLayer`
+renders it through `useSyncExternalStore`, so the silent figure mimes the teacher the student hears. The
+canned `mouthTalk` keyframe is gone; a CSS `blink` (transform only) keeps the face alive and respects
+`prefers-reduced-motion`. The relay now refuses an oversized frame (`413`, 24 000 base64 chars) and a
+flooding publisher (`429`, 40 frames/second) before parsing — one POST fans out to every student, so bounds
+cap the amplification factor. 477 web tests in 34 files, 94 launcher tests; `tsc` and build clean (ADR-042).
 
 ## Current milestone
 
@@ -110,7 +121,7 @@ Shell: installable PWA, offline app shell, bundled OFL Bengali font.
 | Sharing | launcher share sessions: independent room, scrypt password, expiry, revocable, ticket-gated stream; definitions persist beside the classroom DB | no accounts or per-student identity; restart ends streams and invalidates tickets but existing links can rejoin; cross-origin student pages cannot use the ticket cookie; portable payload links remain unrevocable |
 | Maths | offline engine: single unknown of any letter, linear/quadratic solving, factoring, statistics, exact polynomial plots to degree 6; with the optional AI service: cubics, calculus, equation pairs, substitution | non-polynomial functions, spoken x-ranges/zoom, trigonometry, numerical methods |
 | AI service | `services/ai` (Python + SymPy) — calculus, cubics, pairs, and an intent second opinion; started by the launcher, proxied same-origin, loopback only (ADR-018/020) | not bundled into an installer yet; no ASR/TTS/LLM in it |
-| Avatar | stylised 2D/SVG figure; browser speech output and talk-pose mouth animation | no 3D model or measured audio-envelope lip-sync; no bundled offline TTS |
+| Avatar | stylised 2D/SVG figure; energy-envelope lip-sync to the relayed voice (ADR-042); CSS blink | no 3D model, no phoneme visemes, no on-device measurement; no bundled offline TTS |
 | Accounts / roles | none | teacher-only control is a UI boundary, not a security boundary |
 | Custom commands | registry, editor, packs, book in the classroom file (schema 2) with a two-way version merge, 48 + 10 web and 10 Rust tests | deletions are not replicated between devices (no tombstones); no multi-step macros; no partial-prefix matching |
 | One writer per room | publisher lease (`x-vclass-publisher`, 10 s), a second window gets `409` and a visible warning | the lease trusts the id a client sends: it protects cooperating pages, not an attacker — the token is the authority boundary |
