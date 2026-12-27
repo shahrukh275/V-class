@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { filterLessons, lessonTitle, whenLabel } from '../src/lessons';
+import { filingLabel, filterLessons, lessonTitle, whenLabel, type LessonSummary } from '../src/lessons';
 
 describe('naming and finding a saved lesson', () => {
   test("the teacher's name wins, trimmed, with repeated spaces collapsed", () => {
@@ -38,5 +38,32 @@ describe('naming and finding a saved lesson', () => {
     expect(whenLabel(new Date('2026-12-20T10:42:00').getTime(), now)).not.toEqual(
       whenLabel(new Date('2026-12-27T09:00:00').getTime(), now),
     );
+  });
+});
+
+describe('filing a class under its subject, level and chapter', () => {
+  test('the subtitle only shows the parts the teacher filled in', () => {
+    expect(filingLabel({ subject: 'গণিত', level: 'নবম শ্রেণি', chapter: 'সমীকরণ' })).toBe(
+      'গণিত · নবম শ্রেণি · সমীকরণ',
+    );
+    expect(filingLabel({ subject: 'গণিত', level: '  ', chapter: '' })).toBe('গণিত');
+    expect(filingLabel({})).toBe('');
+  });
+
+  test('a search reaches the chapter even when the class name does not mention it', () => {
+    const lessons: LessonSummary[] = [
+      { id: 'a', title: 'আজকের ক্লাস', updatedAt: 3, subject: 'গণিত', chapter: 'সমীকরণ' },
+      { id: 'b', title: 'Physics revision', updatedAt: 2, subject: 'পদার্থবিজ্ঞান', level: 'দশম' },
+    ];
+    expect(filterLessons(lessons, 'সমীকরণ').map((l) => l.id)).toEqual(['a']);
+    expect(filterLessons(lessons, 'দশম').map((l) => l.id)).toEqual(['b']);
+    expect(filterLessons(lessons, '  গণিত ').map((l) => l.id)).toEqual(['a']);
+    expect(filterLessons(lessons, '')).toHaveLength(2);
+  });
+
+  test('a class with no labels is still found by its name', () => {
+    const lessons: LessonSummary[] = [{ id: 'c', title: 'ত্রিকোণমিতি — অধ্যায় ৮', updatedAt: 1 }];
+    expect(filterLessons(lessons, 'ত্রিকোণমিতি')).toHaveLength(1);
+    expect(filterLessons(lessons, 'গণিত')).toHaveLength(0);
   });
 });

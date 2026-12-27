@@ -73,6 +73,9 @@ export function createStoreApi({ core, token }) {
           snapshot: body.snapshot,
           tape: body.tape ?? null,
           expected_revision: body.expectedRevision ?? null,
+          subject: body.subject ?? '',
+          level: body.level ?? '',
+          chapter: body.chapter ?? '',
         });
         json(res, 201, { session: reply.session });
       } catch (e) {

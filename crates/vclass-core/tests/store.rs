@@ -14,6 +14,9 @@ fn save(id: &str, title: &str, marker: &str) -> SaveRequest {
         snapshot: format!(r#"{{"objects":[{{"id":"WB-000001","label":"{marker}"}}]}}"#),
         tape: None,
         expected_revision: None,
+        subject: String::new(),
+        level: String::new(),
+        chapter: String::new(),
     }
 }
 
@@ -252,4 +255,83 @@ fn a_migration_runs_once_and_the_version_is_reported() {
     drop(store);
     let again = Store::open(db(&dir)).unwrap();
     assert_eq!(again.schema_version().unwrap(), vclass_core::store::SCHEMA_VERSION);
+}
+
+#[test]
+fn a_class_remembers_the_subject_level_and_chapter_it_was_filed_under() {
+    let dir = TempDir::new().unwrap();
+    let mut store = Store::open(db(&dir)).unwrap();
+    let mut request = save("class-9", "আজকের ক্লাস", "x = 5");
+    request.subject = "  গণিত  ".to_string();
+    request.level = "নবম শ্রেণি".to_string();
+    request.chapter = "সমীকরণ".to_string();
+
+    let saved = store.save(&request).unwrap();
+    assert_eq!(saved.subject, "গণিত", "the label is trimmed before it is stored");
+
+    let (loaded, _, _) = store.load("class-9").unwrap().expect("saved class");
+    assert_eq!(
+        (loaded.subject.as_str(), loaded.level.as_str(), loaded.chapter.as_str()),
+        ("গণিত", "নবম শ্রেণি", "সমীকরণ")
+    );
+
+    let listed = store.list().unwrap();
+    let row = listed.iter().find(|s| s.id == "class-9").expect("listed");
+    assert_eq!(row.subject, "গণিত");
+    assert_eq!(row.chapter, "সমীকরণ");
+}
+
+#[test]
+fn a_label_cannot_be_used_to_stash_a_document() {
+    let dir = TempDir::new().unwrap();
+    let mut store = Store::open(db(&dir)).unwrap();
+    let mut request = save("class-10", "Long label", "x");
+    request.subject = "ব".repeat(500);
+
+    let saved = store.save(&request).unwrap();
+    assert_eq!(saved.subject.chars().count(), 80, "labels are capped at 80 characters");
+}
+
+#[test]
+fn a_database_from_the_previous_schema_opens_and_keeps_its_classes() {
+    let dir = TempDir::new().unwrap();
+    // a v2 file: the sessions table without the label columns
+    {
+        let conn = rusqlite::Connection::open(db(&dir)).unwrap();
+        conn.execute_batch(
+            r#"
+            CREATE TABLE sessions (
+                id TEXT PRIMARY KEY, title TEXT NOT NULL, created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL, revision INTEGER NOT NULL, snapshot TEXT NOT NULL,
+                tape TEXT, checksum TEXT NOT NULL
+            );
+            CREATE TABLE session_events (
+                session_id TEXT NOT NULL, seq INTEGER NOT NULL, at INTEGER NOT NULL,
+                revision INTEGER NOT NULL, frame_checksum TEXT NOT NULL, chain_checksum TEXT NOT NULL,
+                PRIMARY KEY (session_id, seq)
+            );
+            CREATE TABLE audit (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, action TEXT NOT NULL,
+                session_id TEXT, detail TEXT
+            );
+            CREATE TABLE commands (
+                command_id TEXT PRIMARY KEY, version INTEGER NOT NULL, enabled INTEGER NOT NULL,
+                scope TEXT NOT NULL, body TEXT NOT NULL, updated_at INTEGER NOT NULL
+            );
+            CREATE TABLE command_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, action TEXT NOT NULL,
+                command_id TEXT NOT NULL, version INTEGER NOT NULL, detail TEXT
+            );
+            INSERT INTO sessions VALUES
+                ('class-old', 'পুরোনো ক্লাস', 1, 2, 1, '{"objects":[]}', NULL, 'ck');
+            PRAGMA user_version = 2;
+            "#,
+        )
+        .unwrap();
+    }
+
+    let store = Store::open(db(&dir)).unwrap();
+    let (loaded, _, _) = store.load("class-old").unwrap().expect("the v2 class survived");
+    assert_eq!(loaded.title, "পুরোনো ক্লাস");
+    assert_eq!(loaded.subject, "", "an old class simply has no subject yet");
 }

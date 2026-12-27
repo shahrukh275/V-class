@@ -21,6 +21,10 @@ export interface SessionRecord {
   snapshot: ClassroomSnapshot;
   /** the lesson tape, so a saved lesson can be shown again */
   tape?: ReplayFrame[];
+  /** How the class is filed; blank when the teacher did not say. */
+  subject?: string;
+  level?: string;
+  chapter?: string;
 }
 
 export type StoreKind = 'sqlite' | 'browser';

@@ -4,7 +4,7 @@ import { applyProfile, fetchSystemReport } from '../system';
 import { runMath } from '../engine/math';
 import type { ActionResult } from '../engine/types';
 import { deleteSession, listSessions, loadResume, loadSession, saveResume, saveSession, storeKind, type StoreKind } from '../persist';
-import { filterLessons, lessonTitle, whenLabel } from '../lessons';
+import { filingLabel, filterLessons, lessonTitle, whenLabel } from '../lessons';
 import { createSyncChannel, type SyncChannel } from '../sync';
 import { createPublisher, onRelayConfigChange, onRelayStatus, readRelayConfig, relayStatus, type Publisher } from '../relay';
 import { CommandBook } from '../command-store';
@@ -89,8 +89,18 @@ export function TeacherView() {
   const [utterance, setUtterance] = useState('');
   const [lastResult, setLastResult] = useState<{ text: string; ok: boolean; speech?: string } | null>(null);
   const [mathInput, setMathInput] = useState('');
-  const [sessions, setSessions] = useState<{ id: string; title: string; updatedAt: number }[]>([]);
+  const [sessions, setSessions] = useState<{
+    id: string;
+    title: string;
+    updatedAt: number;
+    subject?: string;
+    level?: string;
+    chapter?: string;
+  }[]>([]);
   const [lessonName, setLessonName] = useState('');
+  const [lessonSubject, setLessonSubject] = useState('');
+  const [lessonLevel, setLessonLevel] = useState('');
+  const [lessonChapter, setLessonChapter] = useState('');
   const [lessonQuery, setLessonQuery] = useState('');
   const [store, setStore] = useState<StoreKind | null>(null);
   const [listening, setListening] = useState(false);
@@ -293,6 +303,9 @@ export function TeacherView() {
       await saveSession({
         id,
         title: lessonTitle(lessonName),
+        subject: lessonSubject,
+        level: lessonLevel,
+        chapter: lessonChapter,
         updatedAt: Date.now(),
         snapshot: classroom.snapshot(),
         tape: tape.current.frames(),
@@ -512,6 +525,35 @@ export function TeacherView() {
                 maxLength={120}
               />
             </label>
+            <div className="lesson-filing">
+              <label>
+                <span>বিষয় · subject</span>
+                <input
+                  value={lessonSubject}
+                  onChange={(e) => setLessonSubject(e.target.value)}
+                  placeholder="গণিত"
+                  maxLength={80}
+                />
+              </label>
+              <label>
+                <span>শ্রেণি · level</span>
+                <input
+                  value={lessonLevel}
+                  onChange={(e) => setLessonLevel(e.target.value)}
+                  placeholder="নবম শ্রেণি"
+                  maxLength={80}
+                />
+              </label>
+              <label>
+                <span>অধ্যায় · chapter</span>
+                <input
+                  value={lessonChapter}
+                  onChange={(e) => setLessonChapter(e.target.value)}
+                  placeholder="সমীকরণ"
+                  maxLength={80}
+                />
+              </label>
+            </div>
             <div className="lesson-tools">
               <button className="primary" onClick={() => void save()}>
                 Save lesson
@@ -533,7 +575,9 @@ export function TeacherView() {
                 <div key={s.id} className="session-row">
                   <button className="session" onClick={() => void load(s.id)} title="open this lesson">
                     <strong>{s.title}</strong>
-                    <span>{whenLabel(s.updatedAt)}</span>
+                    <span>
+                      {[filingLabel(s), whenLabel(s.updatedAt)].filter(Boolean).join(' · ')}
+                    </span>
                   </button>
                   <button
                     className="session-delete"

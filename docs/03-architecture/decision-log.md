@@ -500,3 +500,21 @@ size at which text stops being readable.
 
 **Not done.** Rotation, multi-select, copy/paste and colour still need a UI, and nothing here has been
 measured on a weak machine with a large board.
+
+## ADR-031 — File a class under its subject, level and chapter
+
+**Context.** A teacher with sixty saved classes could find one only by the name they typed months ago.
+The store kept a title and a timestamp, nothing else.
+
+**Decision.** Schema 3 adds three label columns to `sessions` — `subject`, `level`, `chapter` — as a
+forward-only migration step that `ALTER TABLE`s in place, so a v1 or v2 file keeps every class and simply
+reports empty labels until the teacher fills them in. Each label is trimmed, whitespace-collapsed and
+capped at 80 characters: they are labels, not storage. The launcher passes them through unchanged and
+the lesson library searches name, subject, level and chapter together.
+
+**Why three free-text fields and not a curriculum tree** (country → board → level → course → chapter):
+a tree needs an editor, validation per country, and a decision about what happens when a teacher's board
+is not in the list. Free text lets a Bangladeshi teacher write "নবম শ্রেণি" today and lets the tree be
+built later from what teachers actually type.
+
+**Not done.** No course entity, no filtering by a picker, no "same subject this week" view.

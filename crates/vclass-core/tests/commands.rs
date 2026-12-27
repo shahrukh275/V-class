@@ -165,7 +165,7 @@ fn a_classroom_file_written_by_the_previous_build_is_migrated_not_rejected() {
     }
 
     let mut store = Store::open(&path).unwrap();
-    assert_eq!(store.schema_version().unwrap(), 2);
+    assert_eq!(store.schema_version().unwrap(), vclass_core::store::SCHEMA_VERSION);
     let (session, snapshot, _) = store.load("class-old").unwrap().unwrap();
     assert_eq!(session.title, "Class from yesterday");
     assert_eq!(snapshot, r#"{"objects":[]}"#);

@@ -369,3 +369,25 @@ html[data-profile='low'] .board-object { transition: none; }
 .system-tag.good { color: #1f7a4d; }
 .system-tag.warn { color: #8a6100; }
 .system-tag.off { color: #8a6a6a; opacity: 0.85; }
+
+.lesson-filing {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.lesson-filing label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 120px;
+  font-size: 12px;
+}
+
+.lesson-filing input {
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(19, 32, 46, 0.15);
+  font: inherit;
+}

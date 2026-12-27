@@ -13,12 +13,14 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 /// Bump only with a migration step in [`migrate`].
-pub const SCHEMA_VERSION: i64 = 2;
+pub const SCHEMA_VERSION: i64 = 3;
 
 /// A board snapshot is a few kilobytes; anything this large is a bug, not a class.
 pub const MAX_SNAPSHOT_BYTES: usize = 4 * 1024 * 1024;
 pub const MAX_ID_LEN: usize = 128;
 pub const MAX_TITLE_LEN: usize = 200;
+/// Subject, level and chapter are labels a teacher types: short, and never a place to hide a document.
+pub const MAX_LABEL_LEN: usize = 80;
 
 /// Snapshots kept per class. The newest ones are what a teacher can reopen; older ones are pruned so a
 /// term of autosaves does not grow without limit. Verification reports when the head was pruned.
@@ -91,6 +93,14 @@ pub struct SaveRequest {
     /// The revision this window last saw. `None` means "write regardless" (a new class).
     #[serde(default)]
     pub expected_revision: Option<i64>,
+    /// How the class is filed: subject, level and chapter, as the teacher typed them. Bounded, and
+    /// blank when the teacher did not say.
+    #[serde(default)]
+    pub subject: String,
+    #[serde(default)]
+    pub level: String,
+    #[serde(default)]
+    pub chapter: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -101,6 +111,9 @@ pub struct SavedSession {
     pub updated_at: i64,
     pub revision: i64,
     pub checksum: String,
+    pub subject: String,
+    pub level: String,
+    pub chapter: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -109,6 +122,9 @@ pub struct SessionSummary {
     pub title: String,
     pub updated_at: i64,
     pub revision: i64,
+    pub subject: String,
+    pub level: String,
+    pub chapter: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -278,6 +294,20 @@ impl Store {
             tx.pragma_update(None, "user_version", 2)?;
             tx.commit()?;
         }
+        // step 3: the labels a teacher files a class under. The steps above run in order, so a v1 file
+        // gets the command tables and then these columns rather than being sent straight to 3.
+        if current < 3 {
+            let tx = self.conn.transaction()?;
+            tx.execute_batch(
+                r#"
+                ALTER TABLE sessions ADD COLUMN subject TEXT NOT NULL DEFAULT '';
+                ALTER TABLE sessions ADD COLUMN level   TEXT NOT NULL DEFAULT '';
+                ALTER TABLE sessions ADD COLUMN chapter TEXT NOT NULL DEFAULT '';
+                PRAGMA user_version = 3;
+                "#,
+            )?;
+            tx.commit()?;
+        }
         Ok(())
     }
 
@@ -292,6 +322,9 @@ impl Store {
         if title.is_empty() || title.chars().count() > MAX_TITLE_LEN {
             return Err(StoreError::InvalidTitle);
         }
+        let subject = label(&req.subject);
+        let level = label(&req.level);
+        let chapter = label(&req.chapter);
         validate_json_object(&req.snapshot)?;
         let tape = match &req.tape {
             Some(raw) => {
@@ -330,17 +363,21 @@ impl Store {
 
         tx.execute(
             r#"
-            INSERT INTO sessions (id, title, created_at, updated_at, revision, snapshot, tape, checksum)
-            VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, ?7)
+            INSERT INTO sessions
+                (id, title, created_at, updated_at, revision, snapshot, tape, checksum, subject, level, chapter)
+            VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
             ON CONFLICT(id) DO UPDATE SET
                 title = excluded.title,
                 updated_at = excluded.updated_at,
                 revision = excluded.revision,
                 snapshot = excluded.snapshot,
                 tape = excluded.tape,
-                checksum = excluded.checksum
+                checksum = excluded.checksum,
+                subject = excluded.subject,
+                level = excluded.level,
+                chapter = excluded.chapter
             "#,
-            params![req.id, title, created_at, revision, req.snapshot, tape, checksum],
+            params![req.id, title, created_at, revision, req.snapshot, tape, checksum, subject, level, chapter],
         )?;
         tx.execute(
             "INSERT INTO session_events (session_id, seq, at, revision, frame_checksum, chain_checksum)
@@ -364,6 +401,9 @@ impl Store {
             updated_at: at,
             revision,
             checksum,
+            subject,
+            level,
+            chapter,
         })
     }
 
@@ -373,7 +413,9 @@ impl Store {
         let row = self
             .conn
             .query_row(
-                "SELECT id, title, created_at, updated_at, revision, checksum, snapshot, tape FROM sessions WHERE id = ?1",
+                "SELECT id, title, created_at, updated_at, revision, checksum, snapshot, tape,
+                        subject, level, chapter
+                 FROM sessions WHERE id = ?1",
                 params![id],
                 |row| {
                     Ok((
@@ -384,6 +426,9 @@ impl Store {
                             updated_at: row.get(3)?,
                             revision: row.get(4)?,
                             checksum: row.get(5)?,
+                            subject: row.get(8)?,
+                            level: row.get(9)?,
+                            chapter: row.get(10)?,
                         },
                         row.get::<_, String>(6)?,
                         row.get::<_, Option<String>>(7)?,
@@ -397,7 +442,8 @@ impl Store {
     /// Newest first. The app hides its own crash-recovery slot; the store keeps every row.
     pub fn list(&self) -> Result<Vec<SessionSummary>, StoreError> {
         let mut stmt = self.conn.prepare(
-            "SELECT id, title, updated_at, revision FROM sessions ORDER BY updated_at DESC, id ASC",
+            "SELECT id, title, updated_at, revision, subject, level, chapter
+             FROM sessions ORDER BY updated_at DESC, id ASC",
         )?;
         let rows = stmt.query_map([], |row| {
             Ok(SessionSummary {
@@ -405,6 +451,9 @@ impl Store {
                 title: row.get(1)?,
                 updated_at: row.get(2)?,
                 revision: row.get(3)?,
+                subject: row.get(4)?,
+                level: row.get(5)?,
+                chapter: row.get(6)?,
             })
         })?;
         let mut out = Vec::new();
@@ -787,6 +836,12 @@ fn validate_command_id(id: &str) -> Result<(), StoreError> {
         )));
     }
     Ok(())
+}
+
+/** One label: trimmed, whitespace collapsed, and capped so the file cannot be used as storage. */
+fn label(raw: &str) -> String {
+    let collapsed = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+    collapsed.chars().take(MAX_LABEL_LEN).collect::<String>().trim_end().to_string()
 }
 
 fn validate_json_object(raw: &str) -> Result<(), StoreError> {

@@ -9,6 +9,10 @@ export interface LessonSummary {
   id: string;
   title: string;
   updatedAt: number;
+  /** How the class is filed. Blank when the teacher did not say. */
+  subject?: string;
+  level?: string;
+  chapter?: string;
 }
 
 const MAX_TITLE = 120;
@@ -20,11 +24,26 @@ export function lessonTitle(input: string, now: Date = new Date()): string {
   return `ক্লাস ${now.toLocaleDateString()} ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
 }
 
-/** Matching ignores case and surrounding spaces; an empty query keeps everything. */
+/**
+ * Matching ignores case and surrounding spaces; an empty query keeps everything. A teacher looking for
+ * "সমীকরণ" should find a class filed under that chapter even when the name says something else.
+ */
 export function filterLessons(lessons: LessonSummary[], query: string): LessonSummary[] {
   const needle = query.trim().toLowerCase();
   if (!needle) return lessons;
-  return lessons.filter((lesson) => lesson.title.toLowerCase().includes(needle));
+  return lessons.filter((lesson) =>
+    [lesson.title, lesson.subject, lesson.level, lesson.chapter]
+      .filter(Boolean)
+      .some((field) => String(field).toLowerCase().includes(needle)),
+  );
+}
+
+/** "গণিত · নবম শ্রেণি · সমীকরণ" — only the parts the teacher filled in, never " · · ". */
+export function filingLabel(lesson: Pick<LessonSummary, 'subject' | 'level' | 'chapter'>): string {
+  return [lesson.subject, lesson.level, lesson.chapter]
+    .map((part) => (part ?? '').trim())
+    .filter(Boolean)
+    .join(' · ');
 }
 
 /** "আজ 10:42" for today, "27/12/2026" for older lessons — read at a glance, not parsed. */

@@ -14,6 +14,10 @@ export interface SessionRecord {
   updatedAt: number;
   snapshot: ClassroomSnapshot;
   tape?: ReplayFrame[];
+  /** How the class is filed. All three are free text; blank means the teacher did not say. */
+  subject?: string;
+  level?: string;
+  chapter?: string;
 }
 
 export interface HttpSessionStore {
@@ -80,6 +84,9 @@ export function httpSessionStore(): HttpSessionStore {
           title: record.title,
           snapshot: JSON.stringify(record.snapshot),
           tape: record.tape ? JSON.stringify(record.tape) : null,
+          subject: record.subject ?? '',
+          level: record.level ?? '',
+          chapter: record.chapter ?? '',
         }),
       });
       await expect(response, 'saving the class');
@@ -90,7 +97,7 @@ export function httpSessionStore(): HttpSessionStore {
       if (response.status === 404) return null;
       await expect(response, 'opening the class');
       const body = (await response.json()) as {
-        session: { id: string; title: string; updated_at: number };
+        session: { id: string; title: string; updated_at: number; subject?: string; level?: string; chapter?: string };
         snapshot: string;
         tape: string | null;
       };
@@ -100,6 +107,9 @@ export function httpSessionStore(): HttpSessionStore {
         updatedAt: body.session.updated_at,
         snapshot: JSON.parse(body.snapshot) as ClassroomSnapshot,
         tape: body.tape ? (JSON.parse(body.tape) as ReplayFrame[]) : undefined,
+        subject: body.session.subject ?? '',
+        level: body.session.level ?? '',
+        chapter: body.session.chapter ?? '',
       };
     },
 
@@ -107,11 +117,18 @@ export function httpSessionStore(): HttpSessionStore {
       const response = await fetch(`${base()}/api/sessions`, { cache: 'no-store' });
       await expect(response, 'listing saved classes');
       const body = (await response.json()) as {
-        sessions: { id: string; title: string; updated_at: number }[];
+        sessions: { id: string; title: string; updated_at: number; subject?: string; level?: string; chapter?: string }[];
       };
       return body.sessions
         .filter((s) => s.id !== RESUME_SLOT)
-        .map((s) => ({ id: s.id, title: s.title, updatedAt: s.updated_at }))
+        .map((s) => ({
+          id: s.id,
+          title: s.title,
+          updatedAt: s.updated_at,
+          subject: s.subject ?? '',
+          level: s.level ?? '',
+          chapter: s.chapter ?? '',
+        }))
         .sort((a, b) => b.updatedAt - a.updatedAt);
     },
 

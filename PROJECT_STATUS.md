@@ -491,6 +491,16 @@ packaged at all (wrong target path for a cargo workspace). Added: the run log an
   for the next command.
 - Tests: web **404/25 files** (board editing 6 new), tsc and build clean; desktop 82.
 
+## Milestone 23: a class is filed under subject, level and chapter (2026-12-27)
+
+- **Schema 3** (ADR-031): `sessions` gains `subject`, `level`, `chapter` by an in-place `ALTER TABLE`, so
+  an existing classroom file keeps every class. A v2 database opens and reports empty labels.
+- Labels are trimmed, whitespace-collapsed and capped at 80 characters — they are labels, not storage.
+- The launcher passes them through; the lesson library shows "গণিত · নবম শ্রেণি · সমীকরণ" under the name
+  and its search now looks in all four fields.
+- Tests: Rust **31** (18 store + 10 commands + 3 sidecar; 3 new), web **407/25 files** (3 new),
+  tsc clean.
+
 ## Next task
 
 Milestone 18 — the virtual teacher speaks. Every classroom behaviour exists except the voice: the figure

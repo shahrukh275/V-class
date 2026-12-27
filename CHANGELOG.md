@@ -15,6 +15,8 @@
   whose resources are incomplete.
 
 ### Added
+- **A class can be filed under its subject, level and chapter**, and the lesson library searches those
+  fields as well as the name. Schema 3 migrates an existing classroom file in place.
 - **Move and resize a board object with the pointer.** Drag an object to move it, drag the blue corner
   handle to resize it; each drag is one undo step, a move cannot leave the board and a resize cannot go
   below 40×24.

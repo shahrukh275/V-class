@@ -49,7 +49,7 @@ fn save_then_load_then_verify_over_the_wire() {
 
     let health = sidecar.call(serde_json::json!({ "id": 1, "op": "health" }));
     assert_eq!(health["ok"], "health");
-    assert_eq!(health["schema_version"], 2);
+    assert_eq!(health["schema_version"], 3);
 
     let save = sidecar.call(serde_json::json!({
         "id": 2,
@@ -57,11 +57,15 @@ fn save_then_load_then_verify_over_the_wire() {
         "session": {
             "id": "class-1",
             "title": "Class one",
+            "subject": "পদার্থবিজ্ঞান",
+            "level": "দশম শ্রেণি",
+            "chapter": "গতি",
             "snapshot": "{\"objects\":[{\"id\":\"WB-000001\",\"label\":\"একুশ\"}]}"
         }
     }));
     assert_eq!(save["ok"], "saved");
     assert_eq!(save["session"]["revision"], 1);
+    assert_eq!(save["session"]["subject"], "পদার্থবিজ্ঞান", "the protocol carries the labels");
 
     let load = sidecar.call(serde_json::json!({ "id": 3, "op": "load", "session": "class-1" }));
     assert_eq!(load["ok"], "loaded");
