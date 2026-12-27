@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Classroom } from '../engine/classroom';
 import { runMath } from '../engine/math';
 import type { ActionResult } from '../engine/types';
 import { listSessions, loadResume, loadSession, saveResume, saveSession, storeKind, type StoreKind } from '../persist';
 import { createSyncChannel, type SyncChannel } from '../sync';
 import { createPublisher, readRelayConfig, type Publisher } from '../relay';
+import { CommandBook } from '../command-store';
+import { CommandsPanel } from '../components/CommandsPanel';
 import { useClassroom } from '../useClassroom';
 import { Stage } from '../components/Stage';
 import { SharePanel } from '../components/SharePanel';
@@ -34,6 +36,12 @@ const MOVES: { label: string; dir: 'left' | 'right' | 'up' | 'down' | 'front' | 
 
 export function TeacherView() {
   const { classroom, ai } = useClassroom();
+  const book = useMemo(() => new CommandBook(), []);
+  // The teacher's own commands are matched before the built-in phrases, so they are in place from the
+  // first utterance — not after the panel has been opened once.
+  useEffect(() => {
+    classroom.setCommands(book.list());
+  }, [classroom, book]);
   const [utterance, setUtterance] = useState('');
   const [lastResult, setLastResult] = useState<{ text: string; ok: boolean; speech?: string } | null>(null);
   const [mathInput, setMathInput] = useState('');
@@ -383,6 +391,8 @@ export function TeacherView() {
               <small>or drag the avatar on the board</small>
             </div>
           </div>
+
+          <CommandsPanel book={book} onChange={(commands) => classroom.setCommands(commands)} lang={classroom.lang} />
 
           <ReplayPanel classroom={classroom} tape={tape.current} />
 

@@ -1,4 +1,5 @@
 import { Board } from './board';
+import { commandToAction, matchCommands, type CustomCommand } from './commands';
 import { isCancel, isConfirm, parseUtterance, type ParseResult } from './intent';
 import { looksMathematical, runMath, type MathOp, type MathOutcome } from './math';
 import { parseTwoVar, solvePair, twoVarLatex } from './math/system';
@@ -73,6 +74,8 @@ export class Classroom {
   /** true: everything said while writing goes to the board. false: only explicit board markers write. */
   dictationMode = true;
   log: ClassroomEvent[] = [];
+  /** the teacher's own voice commands; they are matched before the built-in phrases */
+  private commands: CustomCommand[] = [];
   /** action waiting for a yes/no from the teacher (destructive actions only) */
   private pending: Action | null = null;
 
@@ -171,6 +174,52 @@ export class Classroom {
       this.pending = null;
     }
 
+    // The teacher's own commands are explicit, so they win over the built-in phrase rules. A tie is
+    // never resolved by guessing: the teacher is asked which one they meant.
+    const custom = matchCommands(raw, this.commands);
+    if (custom.kind === 'ambiguous') {
+      const names = custom.candidates
+        .map((command) => (this.lang === 'en' ? command.name_en : command.name_bn))
+        .join(' / ');
+      const question =
+        this.lang === 'en' ? `which one — ${names}?` : `কোনটা করব — ${names}?`;
+      this.log.push({ at: Date.now(), kind: 'confirm', message: `ambiguous command: ${names}`, transcript: raw });
+      this.emit();
+      return {
+        parse: {
+          actions: [],
+          confidence: custom.score,
+          needsConfirmation: true,
+          reason: 'ambiguous custom command',
+          speech: 'action',
+          question,
+        },
+        results: [{ ok: false, action: { kind: 'UNKNOWN', text: raw }, message: question, needsConfirmation: true }],
+      };
+    }
+    if (custom.kind === 'match') {
+      const action = commandToAction(custom.command.action);
+      const reason = `custom command ${custom.command.command_id}`;
+      if (custom.command.destructive || custom.command.needs_confirmation) {
+        const name = this.lang === 'en' ? custom.command.name_en : custom.command.name_bn;
+        const question = this.lang === 'en' ? `${name} — shall I? yes / no` : `${name} — করব? হ্যাঁ / না`;
+        this.pending = action;
+        this.log.push({ at: Date.now(), kind: 'confirm', message: `needs confirmation: ${reason}`, transcript: raw });
+        this.emit();
+        return {
+          parse: { actions: [action], confidence: custom.score, needsConfirmation: true, reason, speech: 'action', question },
+          results: [{ ok: false, action, message: question, needsConfirmation: true }],
+        };
+      }
+      const result = this.apply(action, raw);
+      this.log[this.log.length - 1] = { ...this.log[this.log.length - 1], kind: result.ok ? 'action' : 'error', message: `${result.message} · ${reason}` };
+      this.emit();
+      return {
+        parse: { actions: [action], confidence: custom.score, needsConfirmation: false, reason, speech: 'action' },
+        results: [result],
+      };
+    }
+
     const lastEq = this.lastEquationSource();
     const parse = parseUtterance(raw, {
       writingState: this.writing.state,
@@ -192,6 +241,16 @@ export class Classroom {
     const results = parse.actions.map((a) => this.apply(a, raw));
     this.emit();
     return { parse, results };
+  }
+
+  /** The teacher's book, loaded once at start-up and after every edit. */
+  setCommands(commands: CustomCommand[]): void {
+    this.commands = commands;
+    this.emit();
+  }
+
+  getCommands(): CustomCommand[] {
+    return this.commands;
   }
 
   apply(action: Action, transcript?: string): ActionResult {

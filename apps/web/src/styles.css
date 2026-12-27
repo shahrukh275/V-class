@@ -312,3 +312,16 @@ input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194, 2
   line-height: 1.35;
   opacity: 0.72;
 }
+
+/* custom commands (teacher settings) */
+.cmd-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12px; }
+.cmd-table td { border-top: 1px solid var(--line); padding: 6px 4px; vertical-align: top; }
+.cmd-table tr.off { opacity: 0.5; }
+.cmd-table .cmd-actions { white-space: nowrap; text-align: right; }
+.cmd-table .cmd-actions button { padding: 2px 8px; margin-left: 4px; font-size: 11px; }
+.cmd-editor { border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-top: 10px; display: grid; gap: 8px; }
+.cmd-editor h4 { margin: 0; font-size: 12px; letter-spacing: 0.06em; color: var(--muted); }
+.cmd-editor textarea, .panel textarea { width: 100%; background: #0f1a2b; color: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 6px; font: inherit; }
+.alias-box { flex: 1; display: grid; gap: 4px; font-size: 11px; color: var(--muted); }
+.mode-box { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); }
+.panel select { background: #0f1a2b; color: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 6px; font: inherit; }
