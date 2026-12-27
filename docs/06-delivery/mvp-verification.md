@@ -1,8 +1,41 @@
 # MVP verification log — `apps/web`
 
+> **Historical evidence note (milestone 37).** The commands below name the Node launcher
+> (`apps/desktop/server.mjs`) that was deleted when `crates/vclass-server` replaced it. The evidence
+> remains valid for the classroom, board and share behaviour; re-run the same checks against
+> `target/release/vclass-server --root apps/web/dist`.
+
 What was actually run, on what, and what it showed. Anything not in this file is unverified.
 Date: 2026-12-27. Environment: Chromium via the Agent Canvas browser, app served by `vite` on
 `localhost:12000` from `/workspace/project/V-class/apps/web`.
+
+## Milestone 37 — the Rust server, run as a portable folder (2026-12-27)
+
+Built `target/release/vclass-server` and copied it with `apps/web/dist` to `/tmp/vclass-portable`; ran
+`./vclass-server --port 7802 --host 127.0.0.1 --no-ai --no-open --token t --data /tmp/vclass-portable/class.sqlite`.
+
+| Check | What was run | Result |
+|---|---|---|
+| Health | `GET /api/health` | `200`, `store:sqlite`, `share:ticket`, `ai:offline engine` |
+| Static shell | Chromium on `/` | teacher view loaded, store meta injected, Bengali glyphs rendered |
+| Share creation | `POST /api/share` and the share panel | public share, random room, revocable |
+| Student link | `?view=student&room=…&relay=…%23s=…` | joined, board rendered, status **LAN · live** |
+| Relay lease | two publishers | first `200`, second `409`; wrong token `401` |
+| RTC signalling | viewer offer → teacher inbox → answer | `offer` and `answer` delivered; no-ticket offer `401` |
+| Save + restore | Send `2x + 5 = 7`, Save, reload | `__resume` written, board restored with the equation |
+| Tests | `npx tsc --noEmit`, `npm test`, `cargo test --release` | 487 web tests / 34 files; 37 Rust tests |
+
+Defects found and fixed during this run:
+
+- **The publisher posted a raw snapshot, but the server required `{seq, state}`.** Every publish was
+  `400 snapshot must be an object`, so a student saw "waiting for the teacher" forever. The server now
+  accepts the raw snapshot (or a wrapped one) and stores it.
+- **A server share link did not carry the relay address.** A student on another device had no
+  `localStorage` relay config, so `readRelayConfig()` returned null and the board never subscribed. The
+  link now includes `relay=<origin>`; a test still asserts the share id never appears in the query.
+
+Not verified here: Windows/macOS builds, a real second device (only this container's Chromium), a
+password share through the UI, and the AI sidecar (SymPy is absent here, so `--no-ai` was used).
 
 ## Automated
 

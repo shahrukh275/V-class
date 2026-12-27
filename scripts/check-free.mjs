@@ -39,6 +39,21 @@ export const FREE_RUST = {
   serde_json: 'MIT OR Apache-2.0',
   sha2: 'MIT OR Apache-2.0',
   tempfile: 'MIT OR Apache-2.0',
+  axum: 'MIT',
+  tokio: 'MIT',
+  'tokio-stream': 'MIT',
+  rand: 'MIT OR Apache-2.0',
+  hmac: 'MIT OR Apache-2.0',
+  hex: 'MIT OR Apache-2.0',
+  base64: 'MIT OR Apache-2.0',
+  scrypt: 'MIT OR Apache-2.0',
+  subtle: 'BSD-3-Clause',
+  reqwest: 'MIT OR Apache-2.0',
+  'if-addrs': 'MIT OR Apache-2.0',
+  sysinfo: 'MIT',
+  tower: 'MIT',
+  'http-body-util': 'MIT',
+  'vclass-core': 'MIT',
 };
 
 /** Hosts that mean a metered service. Keep this list about services, not licences. */
@@ -131,14 +146,16 @@ export function checkRepo(root) {
     }
   }
 
-  const cargo = readFileSync(join(root, 'crates/vclass-core/Cargo.toml'), 'utf8');
-  for (const match of cargo.matchAll(/^([A-Za-z0-9_-]+)\s*=\s*(?:"|\{)/gm)) {
-    const name = match[1];
-    if (['name', 'version', 'edition', 'license', 'description', 'path'].includes(name)) continue;
-    if (!(name in FREE_RUST)) problems.push(`rust dependency ${name} is not on the free list`);
+  for (const manifest of ['crates/vclass-core/Cargo.toml', 'crates/vclass-server/Cargo.toml']) {
+    const cargo = readFileSync(join(root, manifest), 'utf8');
+    for (const match of cargo.matchAll(/^([A-Za-z0-9_-]+)\s*=\s*(?:"|\{)/gm)) {
+      const name = match[1];
+      if (['name', 'version', 'edition', 'license', 'description', 'path', 'workspace', 'resolver', 'lto', 'codegen-units', 'strip'].includes(name)) continue;
+      if (!(name in FREE_RUST)) problems.push(`${manifest}: rust dependency ${name} is not on the free list`);
+    }
   }
 
-  for (const dir of ['apps/web/src', 'apps/desktop', 'services/ai', 'crates/vclass-core/src', 'scripts']) {
+  for (const dir of ['apps/web/src', 'apps/desktop', 'services/ai', 'crates/vclass-core/src', 'crates/vclass-server/src', 'scripts']) {
     for (const file of walk(join(root, dir))) {
       if (file.endsWith('check-free.mjs')) continue;
       problems.push(...scanText(readFileSync(file, 'utf8'), file.slice(root.length + 1)));

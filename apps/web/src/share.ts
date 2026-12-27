@@ -129,13 +129,13 @@ export async function checkShare(settings: ShareSettings, password?: string, now
 }
 
 /**
- * Launcher-enforced share sessions (milestone 16).
+ * Server-enforced share sessions (milestone 16).
  *
- * When the classroom launcher is running it keeps the share itself: the teacher issues a session,
+ * When the classroom server is running it keeps the share itself: the teacher issues a session,
  * the student trades the link (and password) for a short-lived ticket cookie, and the board stream
- * asks the launcher for that ticket. Revoking ends the link *and* the streams already open.
+ * asks the server for that ticket. Revoking ends the link *and* the streams already open.
  *
- * The payload functions above stay for the honest offline case: no launcher, no revocation.
+ * The payload functions above stay for the honest offline case: no server, no revocation.
  */
 export interface ServerShare {
   id: string;
@@ -161,7 +161,7 @@ export class ShareRequestError extends Error {
   }
 }
 
-/** A launcher share id: 16 lowercase hex characters. */
+/** A server share id: 16 lowercase hex characters. */
 export function isShareId(value: string | null | undefined): boolean {
   return typeof value === 'string' && /^[a-f0-9]{16}$/.test(value);
 }
@@ -174,7 +174,8 @@ export function readShareIdFromHash(hash: string): string | null {
 /** The link a student opens: the room travels in the query, the share id stays in the fragment. */
 export function serverShareLink(id: string, room: string, base?: string): string {
   const root = base ?? (typeof location === 'undefined' ? '' : `${location.origin}${location.pathname}`);
-  const query = new URLSearchParams({ view: 'student', room }).toString();
+  const relay = typeof location === 'undefined' ? new URL(root).origin : new URL(root, location.href).origin;
+  const query = new URLSearchParams({ view: 'student', room, relay }).toString();
   return `${root}?${query}#s=${id}`;
 }
 
@@ -190,7 +191,7 @@ async function ask<T>(url: string, init: RequestInit = {}, fetchImpl: FetchLike 
     body = null;
   }
   if (!res.ok) {
-    const message = (body as { error?: string } | null)?.error ?? `the classroom launcher answered ${res.status}`;
+    const message = (body as { error?: string } | null)?.error ?? `the classroom server answered ${res.status}`;
     throw new ShareRequestError(message, res.status);
   }
   return body as T;
@@ -199,8 +200,8 @@ async function ask<T>(url: string, init: RequestInit = {}, fetchImpl: FetchLike 
 const teacherHeaders = (token?: string): Record<string, string> =>
   token ? { 'x-vclass-token': token } : {};
 
-/** Does this launcher enforce share tickets, and is it answering at all? */
-export async function launcherShareSupport(fetchImpl: FetchLike = fetch): Promise<'ticket' | 'none' | 'unreachable'> {
+/** Does the server enforce share tickets, and is it answering at all? */
+export async function serverShareSupport(fetchImpl: FetchLike = fetch): Promise<'ticket' | 'none' | 'unreachable'> {
   try {
     const res = await fetchImpl('/api/health', { credentials: 'same-origin' });
     if (!res.ok) return 'unreachable';

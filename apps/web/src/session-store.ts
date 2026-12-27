@@ -2,9 +2,9 @@ import type { ClassroomSnapshot } from './engine/types';
 import type { ReplayFrame } from './replay';
 
 /**
- * The launcher's SQLite store, over HTTP.
+ * The server's SQLite store, over HTTP.
  *
- * Used when V-Class is served by the desktop launcher and the Rust core answered `/api/health`. Same
+ * Used when V-Class is served by the Rust server and the store answered `/api/health`. Same
  * shape as `persist.ts`, so the app never knows which one it is holding — except that a class saved
  * here survives a cleared browser profile, because the file is on disk.
  */
@@ -42,8 +42,8 @@ async function expect(response: Response, what: string) {
 let baseUrl = '';
 
 /**
- * The teacher's write token, when the page was opened with one (`?token=` from the launcher, or the
- * launcher's printed token typed once). The launcher's own loopback address does not need it; another
+ * The teacher's write token, when the page was opened with one (`?token=` from the server, or the
+ * server's printed token typed once). The server's own loopback address does not need it; another
  * device on the network does.
  */
 function teacherToken(): string | null {

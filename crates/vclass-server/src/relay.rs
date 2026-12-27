@@ -1,0 +1,528 @@
+//! Board/audio/WebRTC relay over Server-Sent Events.
+//!
+//! One publisher (the teacher token) and many viewers (a share ticket per room). The relay never
+//! interprets a board; it fans out the newest snapshot, PCM frames and signalling messages.
+
+use std::collections::{HashMap, VecDeque};
+use std::convert::Infallible;
+use std::net::SocketAddr;
+use std::time::{Duration, Instant};
+
+use axum::extract::{ConnectInfo, Path, Query, State};
+use axum::http::{HeaderMap, Method, StatusCode};
+use axum::response::sse::{Event, KeepAlive, Sse};
+use axum::response::Response;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use tokio::sync::mpsc;
+use tokio_stream::wrappers::UnboundedReceiverStream;
+
+use crate::{json_response, Ctx};
+
+const PUBLISHER_TTL: Duration = Duration::from_secs(10);
+const MAX_BODY: usize = 2_000_000;
+const MAX_AUDIO_FRAME: usize = 24_000;
+const MAX_AUDIO_PER_SECOND: u32 = 40;
+const MAX_RTC_BODY: usize = 64_000;
+const MAX_RTC_PER_SECOND: u32 = 40;
+const MAX_RTC_MESSAGES: usize = 200;
+const MAX_ROOMS: usize = 64;
+const MAX_VIEWERS: usize = 40;
+
+type Viewer = mpsc::UnboundedSender<Result<Event, Infallible>>;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RtcMessage {
+    pub seq: u64,
+    pub from: String,
+    pub peer: String,
+    pub kind: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sdp: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub candidate: Option<Value>,
+}
+
+#[derive(Default)]
+pub struct Room {
+    pub seq: u64,
+    pub state: Option<Value>,
+    pub updated: Option<Instant>,
+    pub viewers: Vec<Viewer>,
+    pub publishers: HashMap<String, Instant>,
+    pub audio_seq: u64,
+    audio_since: Option<Instant>,
+    audio_count: u32,
+    pub rtc_seq: u64,
+    pub rtc: VecDeque<RtcMessage>,
+    rtc_since: Option<Instant>,
+    rtc_count: u32,
+}
+
+#[derive(Default)]
+pub struct Relay {
+    pub rooms: HashMap<String, Room>,
+}
+
+fn cors() -> Vec<(&'static str, String)> {
+    vec![
+        ("Access-Control-Allow-Origin", "*".into()),
+        (
+            "Access-Control-Allow-Methods",
+            "GET, POST, DELETE, OPTIONS".into(),
+        ),
+        (
+            "Access-Control-Allow-Headers",
+            "content-type, x-vclass-token, x-vclass-publisher".into(),
+        ),
+        ("Access-Control-Max-Age", "600".into()),
+    ]
+}
+
+fn error(status: StatusCode, message: &str) -> Response {
+    json_response(status, &json!({ "error": message }), &cors())
+}
+
+impl Relay {
+    fn room(&mut self, id: &str) -> &mut Room {
+        if !self.rooms.contains_key(id) && self.rooms.len() >= MAX_ROOMS {
+            if let Some(oldest) = self
+                .rooms
+                .iter()
+                .min_by_key(|(_, room)| room.updated)
+                .map(|(id, _)| id.clone())
+            {
+                self.rooms.remove(&oldest);
+            }
+        }
+        self.rooms.entry(id.to_string()).or_default()
+    }
+
+    fn broadcast(room: &mut Room, event: Event) {
+        room.viewers.retain(|viewer| viewer.send(Ok(event.clone())).is_ok());
+    }
+
+    pub fn close_room(&mut self, id: &str) -> usize {
+        let Some(room) = self.rooms.get_mut(id) else {
+            return 0;
+        };
+        let closed = room.viewers.len();
+        let frame = Event::default()
+            .event("closed")
+            .data(json!({"error": "the teacher stopped sharing this class"}).to_string());
+        for viewer in room.viewers.drain(..) {
+            let _ = viewer.send(Ok(frame.clone()));
+        }
+        room.rtc.clear();
+        closed
+    }
+
+    pub fn viewer_count(&self, id: &str) -> usize {
+        self.rooms.get(id).map(|room| room.viewers.len()).unwrap_or(0)
+    }
+}
+
+#[derive(Deserialize)]
+struct AudioBody {
+    frame: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct RtcBody {
+    peer: Option<String>,
+    kind: Option<String>,
+    sdp: Option<Value>,
+    candidate: Option<Value>,
+}
+
+pub async fn relay_handler(
+    State(ctx): State<Ctx>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    Path((room_id, action)): Path<(String, String)>,
+    Query(query): Query<HashMap<String, String>>,
+    method: Method,
+    headers: HeaderMap,
+    body: axum::body::Bytes,
+) -> Response {
+    if !room_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        || room_id.len() > 64
+    {
+        return error(StatusCode::BAD_REQUEST, "bad classroom name");
+    }
+    match action.as_str() {
+        "state" => state_post(&ctx, &room_id, &method, &headers, &body),
+        "meta" => {
+            let relay = ctx.0.relay.lock().unwrap();
+            let entry = relay.rooms.get(&room_id);
+            json_response(
+                StatusCode::OK,
+                &json!({
+                    "seq": entry.map(|r| r.seq).unwrap_or(0),
+                    "viewers": entry.map(|r| r.viewers.len()).unwrap_or(0),
+                    "updatedAt": entry.and_then(|r| r.updated).map(|t| t.elapsed().as_millis() as u64),
+                }),
+                &cors(),
+            )
+        }
+        "audio" => audio_post(&ctx, &room_id, &method, &headers, &body),
+        "rtc" => rtc(&ctx, &room_id, &method, &headers, &body, &query),
+        "stream" => stream(&ctx, &room_id, addr, &headers),
+        _ => error(StatusCode::NOT_FOUND, "unknown relay endpoint"),
+    }
+}
+
+fn state_post(
+    ctx: &Ctx,
+    room_id: &str,
+    method: &Method,
+    headers: &HeaderMap,
+    body: &[u8],
+) -> Response {
+    if method != Method::POST {
+        return error(StatusCode::METHOD_NOT_ALLOWED, "publishing a classroom state needs POST");
+    }
+    if headers.get("x-vclass-token").and_then(|v| v.to_str().ok()) != Some(ctx.0.token.as_str()) {
+        return error(StatusCode::UNAUTHORIZED, "the teacher token is wrong or missing");
+    }
+    if body.len() > MAX_BODY {
+        return error(StatusCode::PAYLOAD_TOO_LARGE, "classroom state is too large");
+    }
+    let body: Value = match serde_json::from_slice(body) {
+        Ok(value @ Value::Object(_)) => value,
+        Ok(_) => return error(StatusCode::BAD_REQUEST, "the classroom state must be an object"),
+        Err(_) => return error(StatusCode::BAD_REQUEST, "the classroom state is not valid JSON"),
+    };
+    let snapshot = snapshot_from_body(&body);
+    let publisher = headers
+        .get("x-vclass-publisher")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .chars()
+        .take(64)
+        .collect::<String>();
+    let mut relay = ctx.0.relay.lock().unwrap();
+    let room = relay.room(room_id);
+    let now = Instant::now();
+    room.publishers
+        .retain(|_, at| now.duration_since(*at) <= PUBLISHER_TTL);
+    if !publisher.is_empty() {
+        if let Some((rival, _)) = room
+            .publishers
+            .iter()
+            .find(|(who, _)| who.as_str() != publisher)
+        {
+            return json_response(
+                StatusCode::CONFLICT,
+                &json!({
+                    "error": "another teacher window is publishing to this classroom",
+                    "holder": rival,
+                }),
+                &cors(),
+            );
+        }
+        room.publishers.insert(publisher, now);
+    }
+    room.seq += 1;
+    room.state = Some(snapshot.clone());
+    room.updated = Some(now);
+    let event = Event::default()
+        .event("state")
+        .data(json!({"seq": room.seq, "state": snapshot}).to_string());
+    Relay::broadcast(room, event);
+    let seq = room.seq;
+    let viewers = room.viewers.len();
+    json_response(
+        StatusCode::OK,
+        &json!({"ok": true, "seq": seq, "viewers": viewers}),
+        &cors(),
+    )
+}
+
+fn audio_post(
+    ctx: &Ctx,
+    room_id: &str,
+    method: &Method,
+    headers: &HeaderMap,
+    body: &[u8],
+) -> Response {
+    if method != Method::POST {
+        return error(StatusCode::METHOD_NOT_ALLOWED, "sending classroom audio needs POST");
+    }
+    if headers.get("x-vclass-token").and_then(|v| v.to_str().ok()) != Some(ctx.0.token.as_str()) {
+        return error(StatusCode::UNAUTHORIZED, "the teacher token is wrong or missing");
+    }
+    let parsed: AudioBody = match serde_json::from_slice(body) {
+        Ok(parsed) => parsed,
+        Err(_) => return error(StatusCode::BAD_REQUEST, "the audio frame is not valid JSON"),
+    };
+    let frame = parsed.frame.unwrap_or_default();
+    if frame.len() > MAX_AUDIO_FRAME {
+        return error(StatusCode::PAYLOAD_TOO_LARGE, "audio frame is too large");
+    }
+    if frame.is_empty()
+        || !frame
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '+' || c == '/' || c == '=')
+    {
+        return error(StatusCode::BAD_REQUEST, "the audio frame must be base64 PCM");
+    }
+    let mut relay = ctx.0.relay.lock().unwrap();
+    let room = relay.room(room_id);
+    let now = Instant::now();
+    if room
+        .audio_since
+        .map(|at| now.duration_since(at) >= Duration::from_secs(1))
+        .unwrap_or(true)
+    {
+        room.audio_since = Some(now);
+        room.audio_count = 0;
+    }
+    room.audio_count += 1;
+    if room.audio_count > MAX_AUDIO_PER_SECOND {
+        return error(StatusCode::TOO_MANY_REQUESTS, "too many audio frames; slow down");
+    }
+    room.audio_seq += 1;
+    let seq = room.audio_seq;
+    let event = Event::default()
+        .event("audio")
+        .data(json!({"seq": seq, "frame": frame}).to_string());
+    Relay::broadcast(room, event);
+    let viewers = room.viewers.len();
+    json_response(
+        StatusCode::OK,
+        &json!({"ok": true, "seq": seq, "viewers": viewers}),
+        &cors(),
+    )
+}
+
+fn rtc(
+    ctx: &Ctx,
+    room_id: &str,
+    method: &Method,
+    headers: &HeaderMap,
+    body: &[u8],
+    query: &HashMap<String, String>,
+) -> Response {
+    if method == Method::GET {
+        if headers.get("x-vclass-token").and_then(|v| v.to_str().ok()) != Some(ctx.0.token.as_str()) {
+            return error(StatusCode::UNAUTHORIZED, "the teacher token is wrong or missing");
+        }
+        let since: u64 = query
+            .get("since")
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(0);
+        let relay = ctx.0.relay.lock().unwrap();
+        let entry = relay.rooms.get(room_id);
+        let messages: Vec<&RtcMessage> = entry
+            .map(|room| {
+                room.rtc
+                    .iter()
+                    .filter(|m| m.from == "viewer" && m.seq > since)
+                    .collect()
+            })
+            .unwrap_or_default();
+        return json_response(
+            StatusCode::OK,
+            &json!({
+                "seq": entry.map(|room| room.rtc_seq).unwrap_or(0),
+                "messages": messages,
+            }),
+            &cors(),
+        );
+    }
+    if method != Method::POST {
+        return error(StatusCode::METHOD_NOT_ALLOWED, "rtc signalling needs GET or POST");
+    }
+    let presented = headers.get("x-vclass-token").and_then(|v| v.to_str().ok());
+    if presented.is_some() && presented != Some(ctx.0.token.as_str()) {
+        return error(StatusCode::UNAUTHORIZED, "the teacher token is wrong");
+    }
+    let teacher = presented == Some(ctx.0.token.as_str());
+    if !teacher {
+        let verdict = ctx
+            .0
+            .shares
+            .lock()
+            .unwrap()
+            .authorize_viewer(headers, room_id);
+        if let Err((status, message)) = verdict {
+            return error(status, &message);
+        }
+    }
+    if body.len() > MAX_RTC_BODY {
+        return error(StatusCode::PAYLOAD_TOO_LARGE, "rtc message is too large");
+    }
+    let parsed: RtcBody = match serde_json::from_slice(body) {
+        Ok(parsed) => parsed,
+        Err(_) => return error(StatusCode::BAD_REQUEST, "the rtc message is not valid JSON"),
+    };
+    let peer = parsed.peer.unwrap_or_default();
+    let kind = parsed.kind.unwrap_or_default();
+    if peer.is_empty()
+        || peer.len() > 64
+        || !peer
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
+        return error(StatusCode::BAD_REQUEST, "the rtc message needs a peer id and an allowed kind");
+    }
+    let allowed = if teacher {
+        ["answer", "ice", "bye"]
+    } else {
+        ["offer", "ice", "bye"]
+    };
+    if !allowed.contains(&kind.as_str()) {
+        return error(StatusCode::BAD_REQUEST, "the rtc message needs a peer id and an allowed kind");
+    }
+    let mut relay = ctx.0.relay.lock().unwrap();
+    let room = relay.room(room_id);
+    let now = Instant::now();
+    if room
+        .rtc_since
+        .map(|at| now.duration_since(at) >= Duration::from_secs(1))
+        .unwrap_or(true)
+    {
+        room.rtc_since = Some(now);
+        room.rtc_count = 0;
+    }
+    room.rtc_count += 1;
+    if room.rtc_count > MAX_RTC_PER_SECOND {
+        return error(StatusCode::TOO_MANY_REQUESTS, "too much rtc signalling; slow down");
+    }
+    let mut message = RtcMessage {
+        seq: room.rtc_seq + 1,
+        from: if teacher { "teacher" } else { "viewer" }.into(),
+        peer,
+        kind: kind.clone(),
+        sdp: None,
+        candidate: None,
+    };
+    if kind == "offer" || kind == "answer" {
+        let valid = parsed.sdp.as_ref().and_then(|sdp| {
+            let ty = sdp.get("type")?.as_str()?;
+            let text = sdp.get("sdp")?.as_str()?;
+            if text.len() > 32_000 {
+                return None;
+            }
+            Some(json!({"type": ty, "sdp": text}))
+        });
+        let Some(sdp) = valid else {
+            return error(StatusCode::BAD_REQUEST, "the rtc description is not valid");
+        };
+        message.sdp = Some(sdp);
+    }
+    if kind == "ice" {
+        let valid = parsed.candidate.as_ref().and_then(|candidate| {
+            let text = candidate.get("candidate")?.as_str()?;
+            if text.len() > 2_000 {
+                return None;
+            }
+            Some(json!({
+                "candidate": text,
+                "sdpMid": candidate.get("sdpMid").cloned().unwrap_or(Value::Null),
+                "sdpMLineIndex": candidate.get("sdpMLineIndex").cloned().unwrap_or(Value::Null),
+            }))
+        });
+        let Some(candidate) = valid else {
+            return error(StatusCode::BAD_REQUEST, "the rtc candidate is not valid");
+        };
+        message.candidate = Some(candidate);
+    }
+    room.rtc_seq += 1;
+    room.rtc.push_back(message.clone());
+    while room.rtc.len() > MAX_RTC_MESSAGES {
+        room.rtc.pop_front();
+    }
+    let seq = message.seq;
+    if teacher {
+        let event = Event::default()
+            .event("rtc")
+            .data(serde_json::to_string(&message).unwrap_or_else(|_| "{}".into()));
+        Relay::broadcast(room, event);
+    }
+    json_response(
+        StatusCode::OK,
+        &json!({"ok": true, "seq": seq}),
+        &cors(),
+    )
+}
+
+fn stream(ctx: &Ctx, room_id: &str, addr: SocketAddr, headers: &HeaderMap) -> Response {
+    let verdict = ctx
+        .0
+        .shares
+        .lock()
+        .unwrap()
+        .authorize_viewer(headers, room_id);
+    if let Err((status, message)) = verdict {
+        return error(status, &message);
+    }
+    let (tx, rx) = mpsc::unbounded_channel();
+    let mut relay = ctx.0.relay.lock().unwrap();
+    let room = relay.room(room_id);
+    if room.viewers.len() >= MAX_VIEWERS {
+        return error(StatusCode::TOO_MANY_REQUESTS, "this classroom has reached its viewer limit");
+    }
+    if let Some(state) = &room.state {
+        let _ = tx.send(Ok(Event::default()
+            .event("state")
+            .data(json!({"seq": room.seq, "state": state}).to_string())));
+    }
+    room.viewers.push(tx.clone());
+    drop(relay);
+
+    // a revoked or expired ticket must end an open stream, not just the next request
+    let shares = ctx.0.shares.clone();
+    let headers = headers.clone();
+    let room_id = room_id.to_string();
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(Duration::from_secs(20)).await;
+            if shares
+                .lock()
+                .unwrap()
+                .authorize_viewer(&headers, &room_id)
+                .is_err()
+            {
+                let _ = tx.send(Ok(Event::default()
+                    .event("closed")
+                    .data(json!({"error": "access ended"}).to_string())));
+                break;
+            }
+        }
+    });
+
+    let sse = Sse::new(UnboundedReceiverStream::new(rx)).keep_alive(KeepAlive::default());
+    let mut response = sse.into_response();
+    for (name, value) in cors() {
+        if let (Ok(name), Ok(value)) = (
+            name.parse::<axum::http::HeaderName>(),
+            value.parse::<axum::http::HeaderValue>(),
+        ) {
+            response.headers_mut().insert(name, value);
+        }
+    }
+    let _ = addr;
+    response
+}
+
+use axum::response::IntoResponse;
+
+/// Publishers post the snapshot itself; tests and older clients may wrap it in `{state}`.
+fn snapshot_from_body(body: &Value) -> Value {
+    body.get("state").cloned().unwrap_or_else(|| body.clone())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::snapshot_from_body;
+    use serde_json::json;
+
+    #[test]
+    fn a_publisher_snapshot_may_be_raw_or_wrapped() {
+        let raw = json!({"schema": 1, "objects": []});
+        assert_eq!(snapshot_from_body(&raw), raw);
+        let wrapped = json!({"seq": 3, "state": {"schema": 1, "objects": []}});
+        assert_eq!(snapshot_from_body(&wrapped), json!({"schema": 1, "objects": []}));
+    }
+}

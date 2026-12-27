@@ -1,7 +1,7 @@
 /**
- * The launcher's hardware report (`GET /api/system`, loopback only) — what this computer can do.
+ * The server's hardware report (`GET /api/system`, loopback only) — what this computer can do.
  *
- * The launcher answers with estimates, so the labels here must read like advice, not like a promise:
+ * The server answers with estimates, so the labels here must read like advice, not like a promise:
  * "comfortable" means the classroom needs less than this machine has, not "measured".
  */
 export type VerdictStatus = 'comfortable' | 'workable' | 'too small' | 'unavailable';
@@ -35,7 +35,7 @@ export interface SystemReport {
   notes: string[];
 }
 
-/** Null when the page is not served by the launcher, or the launcher refused (a student's device). */
+/** Null when the page is not served by the server, or the server refused (a student's device). */
 export async function fetchSystemReport(fetchImpl: typeof fetch = fetch): Promise<SystemReport | null> {
   try {
     const res = await fetchImpl('/api/system', { credentials: 'same-origin' });
@@ -74,7 +74,7 @@ export function summarise(report: SystemReport): string {
 /**
  * Publish the profile to the document so the stylesheet can render more cheaply (ADR-028).
  *
- * `unknown` is deliberate: when the launcher is not there, nothing is assumed, so a plain browser
+ * `unknown` is deliberate: when the server is not there, nothing is assumed, so a plain browser
  * keeps the full look and a low-profile laptop never gets the heavy one.
  */
 export function applyProfile(root: Pick<HTMLElement, 'dataset'>, report: SystemReport | null): string {

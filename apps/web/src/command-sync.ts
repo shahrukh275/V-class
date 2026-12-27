@@ -1,9 +1,9 @@
 /**
- * Two-way sync between the teacher's book and the classroom file (`/api/commands`, served by the launcher
+ * Two-way sync between the teacher's book and the classroom file (`/api/commands`, served by the server
  * over the Rust core).
  *
  * The file is the durable copy; the browser is the working copy that must keep working without the
- * launcher. The rule is the same one the store enforces: **newer version wins**, an equal version with
+ * server. The rule is the same one the store enforces: **newer version wins**, an equal version with
  * different words is a conflict and is reported rather than resolved by guessing. Nothing here can invent
  * a command that fails validation — [`CommandBook.adopt`] re-validates every record that arrives.
  */
@@ -115,11 +115,11 @@ export async function syncBook(book: Book, port: CommandSyncPort): Promise<SyncR
 }
 
 /**
- * The launcher's book endpoint. Whether a classroom file actually exists is decided on the first call:
+ * The server's book endpoint. Whether a classroom file actually exists is decided on the first call:
  * a refusal (403 from a non-teacher page, 404 from a plain static host) arrives as a `SyncReport` with
  * `ok: false`, and the teacher's book simply stays in this browser.
  */
-export function launcherPort(config: { relay?: string; token?: string } | null = readRelayConfig()): CommandSyncPort {
+export function serverPort(config: { relay?: string; token?: string } | null = readRelayConfig()): CommandSyncPort {
   const base = (config?.relay ?? '').replace(/\/$/, '');
   const token = config?.token;
   const headers: Record<string, string> = { 'content-type': 'application/json' };

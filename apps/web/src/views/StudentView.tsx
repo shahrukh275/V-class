@@ -21,10 +21,10 @@ import {
  *
  * Two kinds of link reach this page:
  *
- * - a **launcher share** (`#s=<16 hex>`): the launcher holds the session, so joining trades the link
+ * - a **server share** (`#s=<16 hex>`): the server holds the session, so joining trades the link
  *   (and password) for a ticket cookie and the board stream refuses everyone else. The teacher can
  *   revoke it, and a revoked stream ends here instead of reconnecting forever.
- * - a **portable link** (the older payload in the fragment): workable with no launcher at all, and
+ * - a **portable link** (the older payload in the fragment): workable with no server at all, and
  *   honest about it — expiry is enforced, revocation is not possible once a copy has left.
  */
 export function StudentView() {
@@ -33,7 +33,7 @@ export function StudentView() {
   const legacyShare = useMemo(() => readShareFromHash(window.location.hash), []);
   const serverShareId = useMemo(() => {
     const fromHash = readShareIdFromHash(window.location.hash);
-    // a launcher link carries only the id; a portable link carries the payload
+    // a server link carries only the id; a portable link carries the payload
     return legacyShare ? null : fromHash;
   }, [legacyShare]);
   const room = useMemo(() => new URLSearchParams(window.location.search).get('room') ?? '', []);
@@ -58,7 +58,7 @@ export function StudentView() {
     });
   }, [legacyShare]);
 
-  // launcher share: ask the launcher, not the link, what this visitor may see
+  // server share: ask the server, not the link, what this visitor may see
   const join = useCallback(
     async (withPassword?: string) => {
       if (!serverShareId) return;
@@ -114,7 +114,7 @@ export function StudentView() {
         setClosed(
           err.status === 404
             ? 'এই লিংকটি এই ক্লাসরুমের নয় / this link does not belong to this classroom'
-            : 'ক্লাসরুম লঞ্চার পাওয়া যায়নি / the classroom launcher is not answering — ask the teacher for the address',
+            : 'ক্লাসরুম সার্ভার পাওয়া যায়নি / the classroom server is not answering — ask the teacher for the address',
         );
       }
     })();

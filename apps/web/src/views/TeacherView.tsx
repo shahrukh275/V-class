@@ -9,7 +9,7 @@ import { filingLabel, filterLessons, lessonTitle, whenLabel } from '../lessons';
 import { createSyncChannel, type SyncChannel } from '../sync';
 import { createPublisher, onRelayConfigChange, onRelayStatus, readRelayConfig, relayStatus, type Publisher } from '../relay';
 import { CommandBook } from '../command-store';
-import { launcherPort, syncBook, type SyncReport } from '../command-sync';
+import { serverPort, syncBook, type SyncReport } from '../command-sync';
 import { CommandsPanel } from '../components/CommandsPanel';
 import { useClassroom } from '../useClassroom';
 import { Stage } from '../components/Stage';
@@ -66,9 +66,9 @@ export function TeacherView() {
     classroom.setCommands(book.list());
   }, [classroom, book]);
 
-  // The classroom file (when the launcher is running) is the durable copy of the book. A pull can change
+  // The classroom file (when the server is running) is the durable copy of the book. A pull can change
   // the book, so the classroom is re-armed after every sync; a push keeps the file current while teaching.
-  const port = useMemo(() => launcherPort(), []);
+  const port = useMemo(() => serverPort(), []);
   const [syncNote, setSyncNote] = useState<{ ok: boolean; text: string } | null>(null);
   const runSync = useCallback(async (): Promise<SyncReport | null> => {
     const report = await syncBook(book, port);
@@ -120,7 +120,7 @@ export function TeacherView() {
   // the virtual teacher never speaks: the class hears the real teacher's microphone, relayed by
   // VoicePanel, so there is deliberately no speech-synthesis call here.
   // the hardware profile sets the board's budget (ADR-028): fetch it once, and lift the limit when
-  // no launcher answers (a plain browser tab on a strong machine must not be capped by a guess)
+  // no server answers (a plain browser tab on a strong machine must not be capped by a guess)
   useEffect(() => {
     let alive = true;
     void fetchSystemReport().then((report) => {
@@ -586,7 +586,7 @@ export function TeacherView() {
               {store === 'sqlite'
                 ? 'Classes are saved to this computer (SQLite) — they survive clearing the browser.'
                 : store === 'browser'
-                  ? 'Classes are saved in this browser. Start the launcher to keep them in SQLite on disk.'
+                  ? 'Classes are saved in this browser. Start vclass-server to keep them in SQLite on disk.'
                   : 'Checking where classes are saved…'}
             </small>
             <label className="lesson-name">

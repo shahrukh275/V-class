@@ -5,8 +5,8 @@ import { httpSessionStore, RESUME_SLOT, setStoreBase, type HttpSessionStore } fr
 /**
  * Where saved classes live.
  *
- * Served by the desktop launcher with the Rust core present, classes go to SQLite on disk. Opened any
- * other way — a dev server, a plain folder, a browser without the launcher — they go to IndexedDB, which
+ * Served by the Rust server with the store present, classes go to SQLite on disk. Opened any
+ * other way — a dev server, a plain folder, a browser without the server — they go to IndexedDB, which
  * also works offline. The choice is made once per page from `/api/health`.
  */
 

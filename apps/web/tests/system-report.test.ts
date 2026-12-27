@@ -29,7 +29,7 @@ const answer = (status: number, body: unknown) =>
   (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
 
 describe('the hardware card', () => {
-  test('reads the launcher report and nothing else', async () => {
+  test('reads the server report and nothing else', async () => {
     expect(await fetchSystemReport(answer(200, { ok: true, report }))).toEqual(report);
   });
 

@@ -913,7 +913,7 @@ could add a provider URL or key.
 **Decision.**
 
 1. **A reviewed allow-list.** `scripts/check-free.mjs` lists every runtime, dev, Python and Rust dependency with
-   its licence (React/Three/KaTeX/qrcode MIT, TypeScript Apache-2.0, SymPy BSD, rusqlite/serde/sha2/tempfile
+   its licence (React/Three/KaTeX/qrcode MIT, TypeScript Apache-2.0, SymPy BSD, rusqlite/serde/sha2/tempfile/axum/tokio
    MIT/Apache). A new dependency fails until a human checks its licence and adds it.
 2. **A deny-list of paid hosts and credentials.** Shipped code is scanned for metered media/AI/cloud hosts and
    provider environment variables; a hit fails the build. Tests and documentation are excluded because they
@@ -928,3 +928,38 @@ paid alternatives (LiveKit Cloud, hosted ASR) as options; they are not dependenc
 **Rejected.** A licence-scanning SaaS (itself a paid service); trusting `npm audit`/`cargo deny` alone (they
 check licences, not "is this endpoint metered"); scanning documentation (it would fail on the honest price
 tables).
+
+## ADR-048 — The desktop runtime is one Rust server; Node and Electron are deleted
+
+**Context.** `Languages.md` assigns the local backend, security, database and realtime server to Rust, the UI
+to TypeScript, AI/ML to Python, distributed work to Go, and only measured hot paths to C++. The shipped
+launcher was still Node (`apps/desktop/*.mjs`) and the desktop shell was Electron, so the implementation
+contradicted the language plan and carried a second runtime (Chromium + Node) into the installer.
+
+**Decision.**
+
+1. **One binary.** `crates/vclass-server` (Axum + Tokio) serves the built app, the SSE board/audio relay, the
+   WebRTC signalling mailbox, share tickets, saved classes through `vclass-core`, `/api/system` and the
+   loopback-only `/api/ai/*` proxy. It is the only desktop runtime.
+2. **Delete the old implementation.** The Node modules (`server.mjs`, `relay.mjs`, `share-api.mjs`,
+   `store-api.mjs`, `ai-proxy.mjs`, `ai-service.mjs`, `core.mjs`, `http-guards.mjs`, `system-info.mjs`,
+   `app-window.mjs`, `install.mjs`), the Electron shell and their Node tests were removed. A README in
+   `apps/desktop` says how to run the Rust binary.
+3. **Keep the security rules.** The publish token, share-ticket cookie (HMAC, room-scoped), scrypt passwords,
+   loopback-only AI/system routes, publisher lease, body/rate limits and deny-by-default viewer check were
+   ported, not relaxed. `cargo test -p vclass-server` pins ticket scope/expiry, scrypt, camel-case share
+   persistence and hardware profiles.
+4. **Windows is a portable zip.** `release-windows.yml` builds `vclass-server.exe` + `apps/web/dist` into
+   `V-Class-windows-x64.zip`. There is no NSIS or Tauri installer yet; the docs say so.
+5. **The web app stays TypeScript.** A browser UI cannot be Rust/C++; the board engine stays TypeScript until a
+   profile proves a bottleneck. Python stays for SymPy/AI. Go is reserved for the future remote gateway, not the
+   local desktop.
+
+**Consequences.** One runtime, no Node requirement for the classroom, a smaller attack surface and a direct
+match to `Languages.md`. The browser app window replaces Electron's window; the Windows release is a zip, and
+a Tauri installer is still future work. The free-only gate now scans `crates/vclass-server/Cargo.toml`.
+
+**Rejected.** A big-bang Tauri rewrite in this container (no WebKitGTK/display, so it could not be built or
+verified); keeping Node behind a Rust proxy (two runtimes, no real swap); porting the UI or board engine to
+Rust/WASM now (high regression risk, no measured win); Go for the local server (the user assigned Go to
+distributed work; a local single-teacher server does not need it).

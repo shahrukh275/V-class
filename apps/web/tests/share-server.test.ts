@@ -3,7 +3,7 @@ import {
   ShareRequestError,
   createServerShare,
   isShareId,
-  launcherShareSupport,
+  serverShareSupport,
   leaveServerShare,
   listServerShares,
   openServerShare,
@@ -68,6 +68,8 @@ describe('recognising a launcher link', () => {
     const url = new URL(link);
     expect(url.searchParams.get('view')).toBe('student');
     expect(url.searchParams.get('room')).toBe(share.room);
+    // a student on another device has no stored relay config; the link must carry it
+    expect(url.searchParams.get('relay')).toBe('http://192.168.0.12:7777');
     expect(url.search).not.toContain(share.id);
     expect(url.hash).toBe(`#${'s='}${share.id}`);
   });
@@ -143,10 +145,10 @@ describe('the student joins through the launcher', () => {
 
 describe('does this launcher enforce shares at all', () => {
   test('three honest answers', async () => {
-    expect(await launcherShareSupport(fakeFetch([{ body: { ok: true, share: 'ticket' } }]).impl)).toBe('ticket');
-    expect(await launcherShareSupport(fakeFetch([{ body: { ok: true } }]).impl)).toBe('none');
+    expect(await serverShareSupport(fakeFetch([{ body: { ok: true, share: 'ticket' } }]).impl)).toBe('ticket');
+    expect(await serverShareSupport(fakeFetch([{ body: { ok: true } }]).impl)).toBe('none');
     expect(
-      await launcherShareSupport(async () => {
+      await serverShareSupport(async () => {
         throw new Error('no launcher');
       }),
     ).toBe('unreachable');

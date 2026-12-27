@@ -15,10 +15,10 @@ every student in the room.
 
 | | |
 |---|---|
-| **Phase** | 1 complete (design + cost model) · 2 in progress — a **running, offline-capable classroom** in `apps/web` plus a desktop launcher in `apps/desktop` |
-| **Code** | TypeScript: teacher view, student view, board engine, intent parser, spoken-mathematics normaliser, exact maths solver (one unknown and linear pairs), **teacher-defined voice commands** (registry, editor, packs), share links + QR, lesson replay tape, LAN relay, offline shell, zero-dependency desktop launcher. Rust: the classroom file (`crates/vclass-core`). Python: an optional SymPy service (`services/ai`) |
-| **Verified on this machine** | 500 web tests and 103 launcher tests run green here; the Python (29 cases) and Rust (31 cases) suites are documented but not runnable in this workspace; teacher→student sessions driven in live windows; save → reload → restore; spoken Bengali dictation written and solved; a spoken pair of equations solved and mirrored to a student window; a Bengali cubic and an integral solved through the local SymPy service; a teacher-created command ("erase the last part") matched, confirmed with হ্যাঁ and erased exactly one object, and surviving a reload; password share link gating and mirroring; drawing and pointing by voice; a real number line and an arm that aims at the line it wrote; LAN relay to a second host; lesson replay scrubbed and returned to live; launcher serving a build from a folder. Details in [`PROJECT_STATUS.md`](PROJECT_STATUS.md) |
-| **CI** | GitHub Actions `verify` — five jobs on every push to `main`: free-only gate, web (tsc, tests, build), launcher, Python service, Rust core. Green on run [`52071897653`](https://github.com/shahrukh275/V-class/actions/runs/52071897653) |
+| **Phase** | 1 complete (design + cost model) · 2 in progress — a **running, offline-capable classroom** in `apps/web` plus a Rust local server in `crates/vclass-server` |
+| **Code** | TypeScript: teacher view, student view, board engine, intent parser, spoken-mathematics normaliser, exact maths solver (one unknown and linear pairs), **teacher-defined voice commands** (registry, editor, packs), share links + QR, lesson replay tape, LAN relay, offline shell. Rust: the local server (`crates/vclass-server`) and the classroom file (`crates/vclass-core`). Python: an optional SymPy service (`services/ai`) |
+| **Verified on this machine** | 487 web tests and the Rust workspace tests run green here; the Python (29 cases) suite needs SymPy and is run in CI; teacher→student sessions driven in live windows; save → reload → restore; spoken Bengali dictation written and solved; a spoken pair of equations solved and mirrored to a student window; a Bengali cubic and an integral solved through the local SymPy service; a teacher-created command ("erase the last part") matched, confirmed with হ্যাঁ and erased exactly one object, and surviving a reload; password share link gating and mirroring; drawing and pointing by voice; a real number line and an arm that aims at the line it wrote; LAN relay to a second host; lesson replay scrubbed and returned to live; the Rust server serving a build from a folder. Details in [`PROJECT_STATUS.md`](PROJECT_STATUS.md) |
+| **CI** | GitHub Actions `verify` — five jobs on every push to `main`: free-only gate, web (tsc, tests, build), Rust server, Python service, Rust core. The server job runs `cargo test -p vclass-server` and a release build. |
 | **Not verified** | real-device audio and camera (the PCM codec, relay fan-out and WebRTC signalling/glue are unit-tested, but no two-device listening or camera test was run), the 3D renderer beyond this container's Chromium (the rig is unit-tested and the scene was watched here, but not on Windows/macOS, low-end GPUs or student devices), any network path beyond the LAN relay, and every accuracy figure, latency target, price and capacity claim in `docs/` — those are **targets and assumptions** |
 
 It is genuinely usable software, with honest edges: no accounts, no self-hosted ASR, no bundled offline TTS, an
@@ -30,51 +30,30 @@ and browser tickets do not. Each is listed with its plan in [`PROJECT_STATUS.md`
 
 ## Install it on your laptop or desktop
 
-There are two installers, and the difference matters:
+The Node launcher and the Electron shell are gone. One Rust binary, `vclass-server`, serves the built
+classroom, the relay, share tickets, saved classes and the optional AI proxy.
 
-- **Windows:** `V-Class-Setup-<version>-x64.exe` — an Electron application that carries Chromium, Node and the
-  classroom server, so the teacher installs **nothing else**. Built by
-  `.github/workflows/release-windows.yml`; it is unsigned, so SmartScreen warns.
-- **Everywhere else (or from source):** `node install.mjs` writes a launcher for this OS. That one needs
-  [Node.js 18+](https://nodejs.org) once; after that the classroom is offline.
+- **Windows:** unzip `V-Class-windows-x64.zip` from the release and run `start.bat`. It is unsigned,
+  so SmartScreen warns.
+- **Anywhere else (or from source):** build the web app and run the Rust server. No Node runtime is
+  needed after the build; no Python is needed for the core classroom.
 
 ```bash
 git clone https://github.com/shahrukh275/V-class.git
-cd V-class/apps/desktop
-node install.mjs          # or: run the .exe on Windows
+cd V-class/apps/web && npm install && npm run build
+cd ../..
+cargo build --release -p vclass-server
+./target/release/vclass-server --root apps/web/dist --app
 ```
 
-The launcher opens the classroom in a browser **app window** (no tabs, no address bar) when Chrome, Edge,
-Brave or Chromium is installed, and prints the teacher token plus the address students should open.
+The server opens the classroom in a browser **app window** (no tabs, no address bar) when Chromium,
+Chrome or Edge is installed, and prints the teacher token plus the address students should open.
 
 Hardware is detected, not assumed: **Class → This computer** reports the machine's profile (`low`, `balanced`,
 `high`, `advanced`), its budgets, and the honest verdict for the voice layer (*not built yet*).
 
-```bash
-git clone https://github.com/shahrukh275/V-class.git
-cd V-class/apps/desktop
-node install.mjs
-```
-
-That builds the app, builds the Rust classroom store if `cargo` is present, and writes a real launcher for
-this OS:
-
-| OS | What appears | Where |
-|---|---|---|
-| Windows | `vclass.cmd` + a **Start-menu shortcut** "V-Class Classroom" | `%LOCALAPPDATA%\V-Class\` |
-| macOS | a double-clickable **V-Class.app** (drag it to `/Applications` if you like) | `~/Applications/` |
-| Linux | a menu entry "V-Class Classroom" + `vclass` command | `~/.local/share/applications/`, `~/.local/bin/` |
-
-The launcher opens the classroom in a browser **app window** (no tabs, no address bar) when Chrome, Edge,
-Brave or Chromium is installed, and prints the teacher token plus the address students should open.
-
-```bash
-node install.mjs --check       # what this machine can do, installs nothing
-node install.mjs --uninstall   # remove the launcher (the folder and your classes stay)
-```
-
-`--check` prints the CPU, RAM, GPU and a verdict for the classroom, the maths service and (honestly) the
-voice layer that does not exist yet. The same report appears in the teacher sidebar as **This computer**.
+There is no packaged `.exe`/`.dmg`/Tauri installer yet. The Windows workflow publishes a portable zip,
+not an NSIS installer; do not claim otherwise.
 
 ## Run it without installing
 
@@ -82,16 +61,14 @@ voice layer that does not exist yet. The same report appears in the teacher side
 cd apps/web
 npm install
 npm run dev      # http://localhost:12000  — teacher view
-npm test         # 471 tests
+npm test         # 487 tests
 npm run build    # production build + offline shell
 ```
 
 No internet in the classroom? Run it from the built folder:
 
 ```bash
-cd apps/desktop
-npm run build    # builds the web app
-npm start        # serves it on the LAN and prints a teacher token
+cargo run --release -p vclass-server -- --root apps/web/dist --app
 ```
 
 Students on the same Wi-Fi open the address it prints (`http://192.168.x.x:7777/`) and watch the live

@@ -30,7 +30,7 @@ import type { Lang, ShapeKind } from '../engine/types';
 interface Props {
   book: CommandBook;
   onChange: (commands: CustomCommand[]) => void;
-  /** Ask the classroom file to reconcile now (the launcher answers; a plain browser page does not). */
+  /** Ask the classroom file to reconcile now (the server answers; a plain browser page does not). */
   onSync?: () => void;
   syncNote?: { ok: boolean; text: string } | null;
   lang: Lang;

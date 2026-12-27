@@ -11,7 +11,7 @@ on the same machine receives the board through `BroadcastChannel`; sessions pers
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 500 unit tests, 36 files (engine, intent, maths, board, sync, replay, lipsync, rig3d)
+npm test         # 487 unit tests, 34 files (engine, intent, maths, board, sync, replay, lipsync, rig3d)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -28,17 +28,17 @@ npm run preview    # serve the build
 | Simultaneous equations in two unknowns, answered and checked | works, exact, verified in a live window | `src/engine/math/system.ts` |
 | Drawing a shape by voice, then pointing at it | works (`"একটা বৃত্ত আঁকো"`, `"এইটা দেখাও"`) | `Classroom.draw`, `AvatarLayer` |
 | Lesson replay: scrub back through the class, then return to live | works (300-frame tape) | `src/engine/replay.ts` |
-| Share link + QR, public / password / time-limited | works on one machine; no revocation once copied | `src/share.ts` |
-| Students on the same Wi-Fi through a relay | works, verified against a second host | `src/relay.ts`, `apps/desktop/relay.mjs` |
+| Share link + QR, public / password / time-limited | server shares are revocable; a portable link cannot be recalled once copied | `src/share.ts` |
+| Students on the same Wi-Fi through a relay | works, verified against a second host | `src/relay.ts`, `crates/vclass-server/src/relay.rs` |
 | Selective erase of one named object | works (`"ABC মুছে দাও"`) | `Board.findByLabel` |
 | Undo / redo over object snapshots | works | `src/engine/board.ts` |
 | Align a selection (6 edges/centres) and distribute even gaps (3+) | works, one undo step | `Board.align`, `Board.distribute`, `ObjectTools` |
 | Sliding writing surface (a full board scrolls, never overwrites) | works | `Board.reveal` |
 | Object model: id, version, z-order, label, geometry | works | `src/engine/board.ts` |
 | Stylised virtual teacher: idle / walk / write / erase / point, facing board or students | works; it never speaks (ADR-041) | `src/components/AvatarLayer.tsx` |
-| Students hear the real teacher over the LAN relay | works when the teacher's mic is on and a relay is configured; PCM16 over SSE, no WebRTC | `src/engine/audio.ts`, `VoicePanel`, `StudentAudio`, `apps/desktop/relay.mjs` |
+| Students hear the real teacher over the LAN relay | works when the teacher's mic is on and a relay is configured; PCM16 over SSE, no WebRTC | `src/engine/audio.ts`, `VoicePanel`, `StudentAudio`, `crates/vclass-server/src/relay.rs` |
 | Student window keeps up with the teacher | works, verified in two real windows | `src/sync.ts` |
-| Save / restore a class, plus automatic crash recovery after a reload | works (IndexedDB) | `src/persist.ts`, `TeacherView` |
+| Save / restore a class, plus automatic crash recovery after a reload | works (SQLite through vclass-server; IndexedDB without it) | `src/persist.ts`, `src/session-store.ts`, `TeacherView` |
 | Offline shell (installable, works with no network after first load) | production build only | `public/sw.js`, `public/manifest.webmanifest` |
 | Bengali glyph rendering offline | works | `src/assets/fonts/*.woff2` + `--bn-font` |
 
@@ -83,7 +83,7 @@ Read this before trusting a demo.
 
 ```
 TeacherView ──┐                                     ┌── sync.ts  BroadcastChannel 'vclass-classroom'
-              │                                     ├── relay.ts  WebSocket to apps/desktop/relay.mjs
+              │                                     ├── relay.ts  SSE to crates/vclass-server/src/relay.rs
               ├─► Classroom (src/engine/classroom.ts) ┤
 StudentView ──┘        │                              └── persist.ts  IndexedDB 'vclass' / sessions
                        ├─ Board      object model, undo/redo, sliding surface, layout
@@ -122,7 +122,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-500 tests in 36 files:
+487 tests in 34 files:
 
 | File | Tests | Covers |
 |---|---|---|
@@ -137,11 +137,10 @@ npm test
 | `writing.test.ts` | 6 | cursor across pause and resume |
 | `replay.test.ts` | 5 | tape capture, thinning, first and last frame kept exactly |
 | `share.test.ts` | 7 | link encoding, password, expiry |
-| `relay.test.ts` | 12 | relay publish/subscribe against a real socket |
-| `desktop-launcher.test.ts` | 7 | the launcher: MIME types, path escape, method guard, headers |
 | `lipsync.test.ts` | 5 | RMS → mouth openness, attack vs release, clamping, store subscribe/reset |
 | `rig3d.test.ts` | 10 | 3D pose: yaw/turn, mouth clamp, blink window, opposite legs, write arm, arm aim, hostile input |
 | `rtc.test.ts` | 6 | WebRTC teacher answers, ICE, bye, student offer/answer/track, peer id |
 
 Unit tests do not cover audio, rendering, or the two-window link; those were verified by hand — see
-`docs/06-delivery/mvp-verification.md`.
+`docs/06-delivery/mvp-verification.md`. The Rust server (`cargo test -p vclass-server`) covers the relay,
+share tickets and static shell; `tests/session-store.test.ts` drives the real server when it is built.

@@ -312,7 +312,7 @@ export function subscribeRelay(
   config: RelayConfig,
   onSnapshot: (snapshot: ClassroomSnapshot, seq: number) => void,
   onPhase: (phase: 'live' | 'reconnecting') => void = () => {},
-  /** the launcher ended this stream on purpose: revoked link, expired ticket, teacher left */
+  /** the server ended this stream on purpose: revoked link, expired ticket, teacher left */
   onClosed: (reason: string) => void = () => {},
 ): () => void {
   if (typeof EventSource === 'undefined') {

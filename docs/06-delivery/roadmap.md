@@ -5,7 +5,7 @@
 | Date | 2026-12-27 |
 | Status | Plan. Elapsed estimates assume a small team (2 engineers + 1 part-time designer) and are **estimates**, not commitments. |
 | Principle | Every phase ends with evidence, not a demo. A phase that cannot be verified does not "complete". |
-| Where we actually are | Not this table. [`../../PROJECT_STATUS.md`](../../PROJECT_STATUS.md) records the ten milestones built so far in `apps/web` + `apps/desktop`, each with its verified commit; this roadmap stays the multi-service plan (API, realtime, AI services) those milestones are working toward. |
+| Where we actually are | Not this table. [`../../PROJECT_STATUS.md`](../../PROJECT_STATUS.md) records the ten milestones built so far in `apps/web` + `crates/vclass-server`, each with its verified commit; this roadmap stays the multi-service plan (API, realtime, AI services) those milestones are working toward. |
 
 ---
 

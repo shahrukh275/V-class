@@ -1,0 +1,174 @@
+//! Optional local AI sidecar (Python + SymPy) and its same-origin proxy.
+//!
+//! The classroom never depends on it. When Python and SymPy exist, the server starts the service on
+//! loopback and forwards `/api/ai/*` for a peer on this machine only.
+
+use std::net::SocketAddr;
+use std::path::Path as StdPath;
+use std::process::{Child, Command, Stdio};
+use std::sync::Mutex;
+use std::time::Duration;
+
+use axum::extract::{ConnectInfo, Path, State};
+use axum::http::{HeaderMap, Method, StatusCode};
+use axum::response::Response;
+
+use crate::{is_loopback, json_response, Ctx};
+
+const STARTUP_TIMEOUT: Duration = Duration::from_secs(12);
+const MAX_BODY: usize = 64 * 1024;
+
+pub struct AiService {
+    pub base: String,
+    child: Mutex<Option<Child>>,
+}
+
+impl AiService {
+    pub async fn start(repo: &StdPath, port: u16) -> Option<Self> {
+        let dir = repo.join("services/ai");
+        if !dir.join("vclass_ai/server.py").exists() {
+            return None;
+        }
+        let python = std::env::var("VCLASS_PYTHON").unwrap_or_else(|_| "python3".into());
+        let probe = Command::new(&python)
+            .args(["-c", "import sympy"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+        if !probe.map(|status| status.success()).unwrap_or(false) {
+            return None;
+        }
+        let child = Command::new(python)
+            .args(["-m", "vclass_ai.server", "--port", &port.to_string()])
+            .current_dir(&dir)
+            .env("PYTHONPATH", &dir)
+            .env("PYTHONUNBUFFERED", "1")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .ok()?;
+        let base = format!("http://127.0.0.1:{port}");
+        let client = reqwest::Client::new();
+        let deadline = tokio::time::Instant::now() + STARTUP_TIMEOUT;
+        while tokio::time::Instant::now() < deadline {
+            if let Ok(response) = client.get(format!("{base}/health")).send().await {
+                if let Ok(body) = response.json::<serde_json::Value>().await {
+                    if body.get("ok").and_then(|v| v.as_bool()) == Some(true)
+                        && body.get("service").and_then(|v| v.as_str()) == Some("vclass-ai")
+                    {
+                        return Some(Self {
+                            base,
+                            child: Mutex::new(Some(child)),
+                        });
+                    }
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(300)).await;
+        }
+        let mut child = child;
+        let _ = child.kill();
+        None
+    }
+
+    pub fn stop(&self) {
+        if let Some(mut child) = self.child.lock().unwrap().take() {
+            let _ = child.kill();
+        }
+    }
+}
+
+impl Drop for AiService {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+pub async fn ai_handler(
+    State(ctx): State<Ctx>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    Path(path): Path<String>,
+    method: Method,
+    body: axum::body::Bytes,
+) -> Response {
+    let route = format!("/{}", path.trim_start_matches('/'));
+    if !matches!(route.as_str(), "/health" | "/math" | "/intent") {
+        return json_response(
+            StatusCode::NOT_FOUND,
+            &serde_json::json!({"ok": false, "error": "unknown AI route"}),
+            &[],
+        );
+    }
+    if !is_loopback(addr) {
+        return json_response(
+            StatusCode::FORBIDDEN,
+            &serde_json::json!({"ok": false, "error": "the AI service answers the teacher machine only"}),
+            &[],
+        );
+    }
+    let Some(base) = ctx.0.ai.as_ref().map(|ai| ai.base.clone()) else {
+        return json_response(
+            StatusCode::BAD_GATEWAY,
+            &serde_json::json!({"ok": false, "error": "the AI service is not answering"}),
+            &[],
+        );
+    };
+    if method == Method::GET && route != "/health" {
+        return json_response(
+            StatusCode::METHOD_NOT_ALLOWED,
+            &serde_json::json!({"ok": false, "error": "method not allowed"}),
+            &[],
+        );
+    }
+    if method != Method::GET && method != Method::POST {
+        return json_response(
+            StatusCode::METHOD_NOT_ALLOWED,
+            &serde_json::json!({"ok": false, "error": "method not allowed"}),
+            &[],
+        );
+    }
+    if body.len() > MAX_BODY {
+        return json_response(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            &serde_json::json!({"ok": false, "error": "the request is too large"}),
+            &[],
+        );
+    }
+    let mut request = ctx.0.http.request(
+        if method == Method::POST {
+            reqwest::Method::POST
+        } else {
+            reqwest::Method::GET
+        },
+        format!("{base}{route}"),
+    );
+    if method == Method::POST {
+        request = request
+            .header("content-type", "application/json")
+            .body(body.to_vec());
+    }
+    match request.send().await {
+        Ok(response) => {
+            let status = response.status().as_u16();
+            let text = response.text().await.unwrap_or_default();
+            let status = StatusCode::from_u16(status).unwrap_or(StatusCode::BAD_GATEWAY);
+            let mut out = (status, text).into_response();
+            out.headers_mut().insert(
+                axum::http::header::CONTENT_TYPE,
+                axum::http::HeaderValue::from_static("application/json; charset=utf-8"),
+            );
+            out
+        }
+        Err(_) => json_response(
+            StatusCode::BAD_GATEWAY,
+            &serde_json::json!({"ok": false, "error": "the AI service is not answering"}),
+            &[],
+        ),
+    }
+}
+
+use axum::response::IntoResponse;
+
+#[allow(dead_code)]
+fn _headers(_headers: &HeaderMap) {}

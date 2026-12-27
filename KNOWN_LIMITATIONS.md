@@ -6,7 +6,7 @@ Real limits of the code in this repository today, not roadmap wishes.
 
 1. **No self-hosted speech recognition.** The app now connects final transcripts from the browser's
    `SpeechRecognition`/`webkitSpeechRecognition` API to the classroom when available. This may need a
-   browser-vendor network service; Bengali accuracy and availability in packaged Electron are unmeasured.
+   browser-vendor network service; Bengali accuracy and availability in the packaged browser window are unmeasured.
    The installed app's own microphone/VAD meter detects speech but is not an ASR engine. Typing remains
    the reliable offline path.
 2. **The virtual teacher does not speak, and no TTS ships.** The automatic browser speech synthesis was
@@ -45,9 +45,10 @@ Real limits of the code in this repository today, not roadmap wishes.
 
 ## Packaging and hardware
 
-9. **The installer is unsigned.** SmartScreen warns; there is no code-signing certificate in the project.
-10. **Built only on Windows CI**, never launched on a real Windows machine by this project. Nothing has been
-    verified on a Core i3 / 8 GB laptop. Performance numbers in the docs come from a container.
+9. **The Windows build is unsigned.** SmartScreen warns; there is no code-signing certificate in the project.
+10. **The Windows build is a portable zip**, not an NSIS/Tauri installer, and it is built only on Windows CI,
+    never launched on a real Windows machine by this project. Nothing has been verified on a Core i3 / 8 GB
+    laptop. Performance numbers in the docs come from a container.
 11. **Python is not bundled.** The SymPy sidecar needs a system `python3` with `sympy`; without it the
     offline maths engine still answers, but cubics, calculus and equation pairs do not.
 12. **The board budget counts objects, not pixels or cost.** It is a ceiling, not a measurement: on a
@@ -58,8 +59,8 @@ Real limits of the code in this repository today, not roadmap wishes.
    where the host exposes it, but no recogniser or TTS model is bundled, downloadable, or managed by the
    app. `engine/vad.ts` is model-free speech activity detection, not transcription. `ModelsCard` reports
    candidate size/memory/licence estimates only. No automatic updates or crash reporting.
-14. **No installer for macOS or Linux.** A `.app` bundle and a `.desktop` entry exist through `install.mjs`,
-    but they are launchers, not signed installers.
+14. **No installer for macOS or Linux.** Build the web app and run `vclass-server` from source; there is no
+    `.app`, `.deb`, `.AppImage` or signed installer.
 
 ## Verification gaps
 

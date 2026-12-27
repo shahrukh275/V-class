@@ -13,16 +13,18 @@ sees in sync.
 
 - **Phase 1 complete**: design documents in `docs/` + PostgreSQL schema.
 - **Phase 2 in progress**: a **running local classroom** in `apps/web` (TypeScript + React + Vite),
-  teacher view at `/`, student view at `/?view=student`, plus a zero-dependency launcher/relay in
-  `apps/desktop`. No backend, no accounts, no self-hosted ASR, and no bundled TTS.
+  teacher view at `/`, student view at `/?view=student`, plus one **Rust local server** in
+  `crates/vclass-server` (static app, SSE relay, share tickets, store API, AI proxy). No accounts,
+  no self-hosted ASR, and no bundled TTS. The Node launcher and Electron shell were deleted; the
+  Windows release is a portable zip, not an installer (Tauri is a later step).
 - **Milestones delivered** (details and evidence in `PROJECT_STATUS.md`): classroom + speech control,
-  sharing (link, QR, password, expiry), spoken mathematics, any single unknown, offline launcher, LAN
+  sharing (link, QR, password, expiry), spoken mathematics, any single unknown, offline server, LAN
   relay, drawing and pointing, lesson replay, simultaneous equations in two unknowns, a saved class on
-  disk (`crates/vclass-core` + `apps/desktop/store-api.mjs`, ADR-017), crash-recovery autosave, and the
+  disk (`crates/vclass-core` + `crates/vclass-server/src/store_api.rs`, ADR-017), crash-recovery autosave, and the
   optional SymPy service (ADR-018).
 - **Optional AI sidecar** (`services/ai`, ADR-018/020): Python + SymPy for the mathematics the offline
   engine does not own (calculus, cubics, equation pairs) and a second opinion on speech the fast parser
-  rejected. The launcher starts it when Python and SymPy exist, proxies `/api/ai/*` for a loopback peer
+  rejected. The Rust server starts it when Python and SymPy exist, proxies `/api/ai/*` for a loopback peer
   only, and teaching is unchanged when it is stopped (`--no-ai`).
 - **Teacher commands** (`engine/commands.ts`, `command-store.ts`, `components/CommandsPanel.tsx`,
   ADR-021): aliases in bn/en/mixed bound to one allow-listed action, validated before storage, matched
@@ -33,7 +35,7 @@ sees in sync.
   dependency without updating the list fails the build.
 - **Teacher camera** (`engine/rtc.ts`, `TeacherCamera.tsx`, `StudentVideo.tsx`, relay `rtc` endpoint): one-way
   WebRTC video from teacher to students; host candidates only, signalling over the existing relay, no STUN/TURN.
-- **Relay lease** (`relay.mjs`, `relay.ts`): one publisher per room via `x-vclass-publisher` + a 10-second
+- **Relay lease** (`crates/vclass-server/src/relay.rs`, `relay.ts`): one publisher per room via `x-vclass-publisher` + a 10-second
   TTL; a second window gets 409, stops publishing, and the teacher sees why in the activity list.
 - **Real-teacher voice, silent avatar** (ADR-041): with the mic on and a relay configured, the teacher's
   voice is downsampled to 16 kHz PCM16 and fanned out as `event: audio` on the board's SSE stream; the
@@ -47,8 +49,8 @@ sees in sync.
 - **3D avatar** (ADR-043; on by default where WebGL2 exists): `avatar3d/scene3d.ts` builds a low-poly humanoid from Three.js primitives
   (no mesh download; MIT only) driven by the pure `engine/rig3d.ts` rig. Three.js is a lazy chunk behind the
   teacher's `3D avatar` toggle; a missing WebGL2 context or a context loss falls back to the SVG figure.
-- **Verified**: 500 web tests in 36 files, 103 launcher tests (`node --test tests/*.test.mjs`), 29 Pytest
-  cases (`services/ai`) and 31 Rust tests (`cargo test`); teacher→student
+- **Verified**: 487 web tests in 34 files, 29 Pytest cases (`services/ai`) and the Rust workspace
+  tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
   narration writing nothing while dictation writes; Bengali → English switch inside one lesson. Evidence,
@@ -76,7 +78,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 500 tests: engine, intent, maths (incl. two-unknown pairs), board, replay, share, relay, lipsync, rig3d, launcher, session store
+npm test         # vitest — 487 tests: engine, intent, maths (incl. two-unknown pairs), board, replay, share, relay, lipsync, rig3d, relay, session store
 npm run build    # production build + sw.js/manifest offline shell
 ```
 
@@ -133,8 +135,8 @@ npm run build    # production build + sw.js/manifest offline shell
 
 ## Conventions
 
-- **Languages**: TypeScript (UI), Go (api, rt), Python (ai), Rust (the classroom store,
-  `crates/vclass-core`, ADR-017). C++/Kotlin/Swift are deliberately *not* in the MVP — adding one
+- **Languages**: TypeScript (UI), Go (api, rt), Python (ai), Rust (the local server and classroom store,
+  `crates/vclass-server` + `crates/vclass-core`, ADR-017/048). C++/Kotlin/Swift are deliberately *not* in the MVP — adding one
   requires an ADR in `docs/03-architecture/decision-log.md`.
 - **Go**: `gofmt`, `go vet`, table tests, `internal/<module>` packages that own their tables, one HTTP
   framework only (Gin). New DB access goes through `sqlc`-style generated code, never string SQL.
@@ -180,7 +182,7 @@ npm run build    # production build + sw.js/manifest offline shell
 - **This repository is a sha256 git repository** (`extensions.objectFormat=sha256`). CI sets
   `init.defaultObjectFormat=sha256` via `GIT_CONFIG_*`; without it `actions/checkout` fails with
   "mismatched algorithms: client sha1; server sha256".
-- **The launcher prefers `target/release/vclass-core`.** A release build from an earlier milestone answers a
+- **The server prefers `target/release/vclass-server` (and the store `vclass-core`).** A release build from an earlier milestone answers a
   new op with `{"id":0,"error":"bad request: unknown variant ..."}`, and the client used to wait for its
   5 s timeout because the ids did not match. Rebuild both profiles after touching the protocol
   (`cargo build && cargo build --release`), and note that the client now fails such a call at once.
@@ -196,9 +198,9 @@ npm run build    # production build + sw.js/manifest offline shell
   "simplify" this by deriving one from the other: a test asserts the query never contains the id.
 - **The publisher follows the saved relay config** (`onRelayConfigChange`); the share panel changes it after the
   teacher page has loaded. Reading `readRelayConfig()` once on mount silently published to the old room.
-- **A fake response in a launcher test must be closable.** The relay clears its heartbeat on `req.on('close')`;
-  a stub whose `on()` ignores events keeps the interval alive and the whole `node --test` run hangs (no output,
-  exit 124). Record the handler and call it, or the suite looks broken for the wrong reason.
+- **A share ticket is scoped to one room.** The cookie name carries the room, and the relay asks the
+  share store before every stream and viewer RTC post. Do not move that check after the stream is
+  opened, and do not accept a room name as a credential.
 - **A plot stores its points; the renderer never evaluates mathematics.** `engine/math/plot.ts` samples at
   rational positions (241 points, step 1/20) so `Frac` values are exact, and `BoardObject.plot` carries the
   window and the curve. Anything that needs a different window (zoom, spoken range) must resample in the
@@ -215,8 +217,11 @@ npm run build    # production build + sw.js/manifest offline shell
   file, not just a new room name.
 - **Erased board objects stay in the snapshot as `deleted: true`.** `live()` filters them, so a restore shows
   the same board; do not "clean up" tombstones — ids, undo and redo depend on them.
-- **`node --test` does not expand globs on node 20.** The launcher script passes `tests/*.test.mjs`
-  (shell-expanded), not `"tests/**/*.test.mjs"`, which silently found no files there.
+- **The Rust server is the only desktop runtime.** Do not add a second HTTP server or a Node shim:
+  the relay, share tickets, store and AI proxy share one `AppState` and one token. A new transport
+  that serves board content must pass `ShareStore::authorize_viewer` too.
+- **Tauri is not built.** There is no `.exe`/`.dmg` installer; the Windows workflow publishes
+  `V-Class-windows-x64.zip` with `vclass-server.exe` and `apps/web/dist`. Do not claim an installer.
 
 ## Verification commands
 
@@ -225,24 +230,28 @@ npm run build    # production build + sw.js/manifest offline shell
 docker run -d --name vc-pg -e POSTGRES_PASSWORD=pg -e POSTGRES_DB=vclass -p 55432:5432 pgvector/pgvector:pg17
 docker cp infrastructure/database/schema/0001_init.sql vc-pg:/tmp/0001.sql
 docker exec -i vc-pg psql -U postgres -d vclass -v ON_ERROR_STOP=1 -f /tmp/0001.sql
+
+# server
+cargo test -p vclass-server
+cargo build --release -p vclass-server
+./target/release/vclass-server --root apps/web/dist --app --data /tmp/vclass-check/class.sqlite
 ```
 
-Toolchains available in this workspace as of 2026-12-26: Node 24, Python 3.13, Docker 29.
-Go, Rust, and PostgreSQL client are **not** installed — install them before writing code in those
-languages (Go lives in `services/api` and `services/rt`).
+Toolchains available in this workspace as of 2026-12-27: Node 24, Python 3.13, Docker 29 and Rust
+1.101 (installed with rustup). Go and the PostgreSQL client are **not** installed — install them
+before writing code in those languages (Go lives in `services/api` and `services/rt`).
 
-## Trap: "install" means a launcher entry, and `HOME` decides whether Python finds SymPy
+## Trap: there is no installer, and `HOME` decides whether Python finds SymPy
 
-`apps/desktop/install.mjs` writes a `.desktop` entry (Linux), a `.app` bundle (macOS) or a Start-menu
-shortcut (Windows) that runs `server.mjs --app`. There is no compiled `.exe`/`.dmg`; do not claim one
-exists. `--app` needs a Chromium-family browser; otherwise the launcher falls back to the default handler,
-which is a tab, not a window.
+The desktop app is `target/release/vclass-server --root apps/web/dist --app`; the Windows release is a
+portable zip. `--app` needs a Chromium-family browser; otherwise the server falls back to the default
+handler, which is a tab, not a window. Do not claim a Tauri/Electron installer exists.
 
 `HOME` must stay the real home (`/home/openhands` here). A test that installs into a temporary `HOME`
 must restore it afterwards, because two things break quietly when it is wrong or unset:
 
 - the Python AI service stops finding SymPy (pip installs it into the user site under the real home), and
-  the launcher prints `AI service: not started — No module named 'sympy'` while the offline engine carries on;
+  the server prints `AI service: not started — No module named 'sympy'` while the offline engine carries on;
 - `git commit` fails with "Author identity unknown", since the identity lives in `$HOME/.gitconfig`.
 
 Both are the environment, not a bug. `export HOME=/home/openhands` before blaming the product.

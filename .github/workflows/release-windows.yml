@@ -1,7 +1,7 @@
 name: release-windows
 
-# Builds the real Windows installer a teacher double-clicks: V-Class-Setup-<version>-x64.exe.
-# Electron carries its own Chromium and Node, so the installed app needs no developer tools.
+# Builds the Windows classroom a teacher can unzip and run: vclass-server.exe plus the built web app.
+# There is no Electron shell any more, so this is a portable folder, not an NSIS installer.
 on:
   workflow_dispatch:
   push:
@@ -20,7 +20,7 @@ env:
   GIT_CONFIG_VALUE_0: sha256
 
 jobs:
-  installer:
+  windows:
     runs-on: windows-latest
     defaults:
       run:
@@ -28,24 +28,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # fetch branch refs instead of a bare commit sha: a sha fetch needs server-side support
-          # this repository does not have (observed: "couldn't find remote ref <sha>")
           fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
-      - name: Classroom tests (the app that goes inside the installer)
+      - name: Classroom tests (the app that goes inside the zip)
         working-directory: apps/web
         run: |
           npm ci --silent
           npx tsc --noEmit
           npx vitest run --reporter=dot
-
-      - name: Launcher and shell tests
-        working-directory: apps/desktop
-        run: node --test tests/*.test.mjs
 
       - name: Build the classroom
         working-directory: apps/web
@@ -53,60 +47,43 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
-      - name: Build the classroom store (SQLite, Rust)
-        working-directory: crates/vclass-core
-        run: cargo build --release
+      - name: Build the Rust server and classroom store
+        run: cargo build --release -p vclass-server
 
-      - name: Install the desktop shell
-        working-directory: apps/desktop/electron
-        run: npm ci --silent
-
-      - name: Build the Windows installer
-        working-directory: apps/desktop/electron
-        run: npx electron-builder --win nsis --publish never
-        env:
-          # no paid signing certificate yet: the installer is unsigned and Windows will say so
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-
-      # v0.1.0 shipped without readiness.mjs and died at startup: prove the asar holds every module
-      # the shell imports before the installer is written.
-      - name: The installer carries every module the shell imports
-        working-directory: apps/desktop/electron
+      - name: Assemble the portable folder
         run: |
-          ASAR=dist/win-unpacked/resources/app.asar
-          test -f "$ASAR" || { echo "no app.asar at $ASAR"; ls -la dist; exit 1; }
-          # asar list prints Windows separators on Windows; the check wants one shape
-          npx --yes @electron/asar list "$ASAR" | tr '\\' '/' > asar-contents.txt
-          cat asar-contents.txt
-          for m in main.mjs classroom-lines.mjs readiness.mjs run-log.mjs; do
-            grep -qx "/$m" asar-contents.txt || { echo "MISSING FROM INSTALLER: $m"; exit 1; }
-          done
-          test -d dist/win-unpacked/resources/classroom/web || { echo "MISSING: the built web app"; exit 1; }
-          test -f dist/win-unpacked/resources/classroom/bin/vclass-core.exe || { echo "MISSING: the SQLite store"; exit 1; }
-          echo "the asar and resources are complete"
+          mkdir -p dist/V-Class/web
+          cp target/release/vclass-server.exe dist/V-Class/
+          cp -r apps/web/dist/* dist/V-Class/web/
+          cp apps/desktop/README.md dist/V-Class/README.md
+          cat > dist/V-Class/start.bat <<'BAT'
+          @echo off
+          cd /d "%~dp0"
+          vclass-server.exe --root web --app
+          pause
+          BAT
+          ls -la dist/V-Class
 
-      - name: What was produced
-        working-directory: apps/desktop/electron
+      - name: Zip it
         run: |
-          ls -la dist/ || true
-          for f in dist/*.exe; do echo "$f  $(du -h "$f" | cut -f1)"; done
+          cd dist
+          powershell -NoProfile -Command "Compress-Archive -Path 'V-Class/*' -DestinationPath 'V-Class-windows-x64.zip' -Force"
+          ls -la
 
       - uses: actions/upload-artifact@v4
         with:
-          name: v-class-windows-installer
-          path: |
-            apps/desktop/electron/dist/*.exe
-            apps/desktop/electron/dist/*.blockmap
+          name: v-class-windows-x64
+          path: dist/V-Class-windows-x64.zip
           if-no-files-found: error
 
-      - name: Attach the installer to the release
+      - name: Attach the zip to the release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: apps/desktop/electron/dist/*.exe
+          files: dist/V-Class-windows-x64.zip
           body: |
-            V-Class ${{ github.ref_name }} — Windows x64 installer.
+            V-Class ${{ github.ref_name }} — Windows x64 portable classroom.
 
-            The AI-generated virtual teacher is disclosed in the app. Installer is unsigned; Windows
-            SmartScreen will warn until a signing certificate is configured. Your classes are stored in
-            `%APPDATA%\V-Class` and are kept on uninstall unless you tick the box to remove them.
+            Unzip, then run `start.bat` (or `vclass-server.exe --root web --app`). The AI-generated
+            virtual teacher is disclosed in the app. The build is unsigned; Windows SmartScreen will
+            warn until a signing certificate is configured. Classes are stored in `%USERPROFILE%\.vclass`.

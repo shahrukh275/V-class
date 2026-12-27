@@ -11,6 +11,14 @@
 
 ## Unreleased
 
+### Changed
+- **The desktop runtime is Rust.** `crates/vclass-server` replaces the Node launcher and Electron shell:
+  one binary serves the app, the SSE board/audio relay, WebRTC signalling, share tickets, saved classes,
+  the hardware report and the loopback-only AI proxy. The Node modules, Electron shell and their 103 tests
+  were deleted; the free-only gate covers the new crate.
+- **Windows release is a portable zip** (`vclass-server.exe` + `apps/web/dist`), not an NSIS installer.
+  There is no Tauri bundle yet; the release notes and docs say so.
+
 ### Added
 - **The teacher's camera reaches the class** (ADR-046): one-way WebRTC video from the teacher's camera to
   each student, with student offers, teacher answers and ICE over the existing LAN relay (`/rtc`). Peers use
@@ -21,6 +29,11 @@
   or provider credential. The audit found no paid dependency in the shipped code.
 
 ### Fixed
+- The Rust relay accepts the publisher's raw snapshot again; it had required a `{seq, state}` wrapper, so
+  every publish was rejected and a student never left "waiting for the teacher".
+- Server share links carry the relay origin (`relay=`), so a student on another device subscribes without a
+  pre-existing `localStorage` relay config.
+- Teacher and student panels say "server" instead of "launcher" now that `vclass-server` is the runtime.
 - Browser speech recognition now restarts after the browser ends a continuous session, and an explicit
   stop cancels any pending restart.
 - Copy and paste now respect the hardware profile's board-object budget and report when the board is full.

@@ -27,7 +27,7 @@ describe('finding the local AI service', () => {
     expect(aiBaseFrom('?ai=/api/ai')).toBe('/api/ai');
   });
 
-  it('falls back to the launcher meta tag', () => {
+  it('falls back to the server meta tag', () => {
     const doc = {
       querySelector: () => ({ getAttribute: () => 'http://127.0.0.1:8790' }),
     };

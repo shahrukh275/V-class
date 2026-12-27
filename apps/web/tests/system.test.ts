@@ -66,7 +66,7 @@ describe('the profile reaches the document (ADR-028)', () => {
     expect(root.dataset.avatar3d).toBe('false');
   });
 
-  test('without a launcher nothing is assumed', () => {
+  test('without the server nothing is assumed', () => {
     const root = { dataset: {} as Record<string, string> };
     expect(applyProfile(root, null)).toBe('unknown');
     expect(root.dataset.profile).toBe('unknown');

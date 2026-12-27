@@ -30,14 +30,14 @@ function withTimeout(signal: AbortSignal | undefined, ms: number): AbortSignal {
   return controller.signal;
 }
 
-/** Reads `?ai=http://127.0.0.1:8790`, `?ai=/api/ai`, or the launcher's `<meta name="vclass-ai">`. */
+/** Reads `?ai=http://127.0.0.1:8790`, `?ai=/api/ai`, or the server's `<meta name="vclass-ai">`. */
 export function aiBaseFrom(search: string, doc?: { querySelector(selector: string): { getAttribute(name: string): string | null } | null }): string | null {
   const params = new URLSearchParams(search.startsWith('?') ? search : `?${search}`);
   const fromQuery = params.get('ai');
   const fromMeta = doc?.querySelector('meta[name="vclass-ai"]')?.getAttribute('content') ?? null;
   const raw = (fromQuery ?? fromMeta ?? '').trim().replace(/\/+$/, '');
   if (!raw) return null;
-  // the launcher's own path needs no network reach and no CORS; a direct loopback port is allowed too
+  // the server's own path needs no network reach and no CORS; a direct loopback port is allowed too
   if (raw === '/api/ai') return raw;
   if (!/^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d{1,5})?$/i.test(raw)) return null;
   return raw;

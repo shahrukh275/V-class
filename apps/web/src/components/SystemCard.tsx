@@ -7,7 +7,7 @@ const ROWS: { key: 'classroom' | 'maths' | 'voice'; label: string }[] = [
   { key: 'voice', label: 'কণ্ঠ (ASR/TTS) / voice' },
 ];
 
-/** What this computer can do, from the launcher's own report. Silent when there is nothing to say. */
+/** What this computer can do, from the server's own report. Silent when there is nothing to say. */
 export function SystemCard() {
   const [report, setReport] = useState<SystemReport | null>(null);
 

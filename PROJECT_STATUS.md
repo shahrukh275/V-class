@@ -1,16 +1,39 @@
 # V-Class — Project Status
 
-Updated: 2026-12-27 (milestone 36)
+Updated: 2026-12-27 (milestone 37)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 Current code notes after the milestone log: browser speech recognition feeds finalized transcripts to the
 classroom when the host exposes the Web Speech API; browser `speechSynthesis` is an optional voice output.
-Neither is an offline model or verified in packaged Electron. Launcher share definitions persist beside the
-classroom database; restarting still closes active streams and invalidates their tickets, but valid links can
-rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
+Neither is an offline model. Share definitions persist beside the classroom database; restarting still
+closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 500 web tests in 36 files, 103 launcher tests and 31 Rust
-tests pass; Python tests were not run in this environment.
+Latest local verification after these changes: 487 web tests in 34 files and 37 Rust tests pass; Python tests
+need SymPy and run in CI.
+
+## Milestone 37 — the Node/Electron launcher is replaced by a Rust server (2026-12-27)
+
+`crates/vclass-server` is now the only desktop runtime: one Axum/Tokio binary serves the built web app, the
+SSE board/audio relay, WebRTC signalling, share tickets (HMAC cookies + scrypt passwords), saved classes
+through `vclass-core`, the `/api/system` report and the loopback-only `/api/ai/*` proxy. The Node launcher
+(`server.mjs`, `relay.mjs`, `share-api.mjs`, `store-api.mjs`, `ai-proxy.mjs`, `ai-service.mjs`, `core.mjs`,
+`http-guards.mjs`, `system-info.mjs`, `app-window.mjs`, `install.mjs`), the Electron shell and their 103
+Node tests were deleted. The Windows workflow now builds `vclass-server.exe` + `apps/web/dist` into
+`V-Class-windows-x64.zip`; there is no NSIS/Tauri installer yet, and the release notes say so. The free-only
+gate covers the new crate's dependencies. Verified here by running the server: health, static shell with
+injected store/AI meta, share create/open/revoke (public + password), publisher token, SSE state/audio,
+RTC offer/answer fan-out, saved-class save/list/load/verify, system report and the AI proxy's fail-closed
+path. `cargo test -p vclass-server` covers ticket scope/expiry, scrypt passwords, camel-case share
+persistence and hardware profiles. 487 web tests in 34 files; 37 Rust tests.
+
+Live run of the portable folder (`/tmp/vclass-portable`, `--no-ai`): health reported `store:sqlite` and
+`ai:offline engine`; the teacher page loaded with Bengali glyphs; a public share created from the panel
+produced a student link with the relay origin; the student window joined and showed the board over the
+LAN stream; a second publisher got `409`; a viewer RTC offer reached the teacher inbox and the answer was
+delivered, while an offer without a ticket got `401`; `2x + 5 = 7` → Save → full reload restored the
+board with `__resume`. Two defects were found and fixed: the publisher's raw snapshot was rejected (the
+server now accepts it), and the share link omitted the relay address (now included). Details in
+`docs/06-delivery/mvp-verification.md`.
 
 ## Milestone 36 — free-only gate and the teacher's camera (2026-12-27)
 
@@ -24,7 +47,7 @@ for a student. Peers use **host candidates only** (`iceServers: []`), so there i
 service; the microphone keeps its PCM path. Bodies, rates and message counts are bounded, roles cannot be
 swapped, and the mailbox is cleared when sharing ends. A student retries until the camera starts. Signalling and
 peer glue are unit-tested (relay 20, RTC 5); a two-camera LAN session was **not** run in this container, so
-real-device video remains unverified (ADR-046). 500 web tests in 36 files; 103 launcher tests.
+real-device video remains unverified (ADR-046). 487 web tests in 34 files; 103 launcher tests.
 
 ## Milestone 35 — a diagram moves as one (2026-12-27)
 
@@ -248,19 +271,14 @@ tests in 23 files**, 39 launcher tests, 29 AI-service tests and 28 Rust tests. T
 `docs/06-delivery/mvp-verification.md` was taken against this build. Milestones 15 and 14 sit at `cafb7a4` and
 `4073e70`.
 
-## Desktop launcher (milestone 6)
+## Desktop launcher (milestone 6, replaced in milestone 37)
 
-`apps/desktop/server.mjs` is a zero-dependency Node server that serves the built classroom from a
-folder on `127.0.0.1` and opens it, so the class runs with no internet and no CDN.
+The original zero-dependency Node server became `crates/vclass-server`, an Axum/Tokio binary. It serves
+the built classroom from a folder, refuses paths outside the root, sends a local-only CSP, and opens a
+browser app window. The Node version and its 7 integration tests were deleted in milestone 37.
 
-- Serves the app shell for routes without an extension, 404 for a missing asset, real MIME types
-  (a service worker must never arrive as `text/html`).
-- Refuses any path that resolves outside the served folder, and anything but GET/HEAD.
-- Sends local-only security headers, including a CSP without external origins.
-- 7 integration tests spawn the real server (temporary folder, random port) and check each of those.
-
-Native shells are **not** claimed: this container has no Rust toolchain, no GTK/WebKit development
-packages and no display, so Tauri and Electron cannot be built or verified here.
+A native shell is **not** claimed: there is no Tauri installer, and this container has no display. The
+Windows release is a portable zip (`vclass-server.exe` + `apps/web/dist`).
 
 ## Two unknowns (milestone 10)
 
@@ -415,20 +433,14 @@ is why the Tier-B avatar exists. Camera-based classes over the internet are the 
   hidden the git identity when the intended commit ran. The diff is the installer; the subject is wrong,
   the history is not rewritten.
 
-## Desktop application and hardware profiles (milestone 18, in progress 2026-12-27)
+## Desktop application and hardware profiles (milestone 18, superseded in milestone 37)
 
-- `apps/desktop/electron/` — Electron 33 shell. `main.mjs` spawns the existing classroom server on Electron's
-  bundled Node (`ELECTRON_RUN_AS_NODE=1`), reads its printed address and token, and loads that page in a
-  window with `nodeIntegration: false`, `contextIsolation: true`, `sandbox: true` and navigation locked to
-  the classroom origin. Menu: copy student link, copy teacher token, open the classes folder, this computer,
-  reload, quit. Server is supervised and stopped on quit. ADR-027 explains why Electron and not Tauri.
-- `electron-builder` NSIS configuration: per-user install, desktop and Start-menu shortcuts,
-  `deleteAppDataOnUninstall: false` so classes survive an uninstall, `extraResources` carrying the server, the
-  built classroom and `vclass-core.exe`.
-- `.github/workflows/release-windows.yml` builds that installer on `windows-latest` and uploads
-  `V-Class-Setup-<version>-x64.exe`. Real failures it has already caught: the repository's SHA-256 object
-  format needed `init.defaultObjectFormat=sha256` plus `fetch-depth: 0`, and a source-shape test compared
-  against CRLF text on Windows (fixed in the test, and `.gitattributes` now pins LF).
+- The Electron 33 shell and `electron-builder` NSIS configuration were **deleted** in milestone 37. The
+  classroom now starts from `crates/vclass-server`; the browser app window replaces the Electron window,
+  and the Windows workflow publishes a portable zip instead of an installer. ADR-027/ADR-048 record the
+  move; a Tauri shell remains a later step, not a claim.
+- The hardware profile still comes from `/api/system` and caps board objects/background tasks. It has not
+  been measured on 8/16/32 GB hardware.
 - **Hardware profiles** (ADR-028): `chooseProfile()` turns RAM/cores into `low | balanced | high | advanced`
   with enforceable budgets (board objects, background tasks, 3D allowed) and readable reasons; a GPU is
   reported but never promotes a machine. Surfaced by `node install.mjs --check`, `GET /api/system` and the
@@ -688,7 +700,7 @@ than trust in earlier status reports. This is that audit, section by section, at
 | ২ | Users and market | Single teacher on one machine; no sign-up, no billing. |
 | ৩ | All subjects and levels | Subject-agnostic engine; three free-text labels (subject/level/chapter). No subject-specific modules. |
 | ৪ | Choosing a subject, making a class | Subject/level/chapter fields and a lesson library; no country/board/department picker. |
-| ৫ | Teacher-controlled AI teacher | Typed commands work; voice does not run inside Electron. Writing state machine (idle/writing/paused/completed) exists in `writing.ts`. |
+| ৫ | Teacher-controlled AI teacher | Typed commands work; voice uses the browser Speech API, not a bundled model. Writing state machine (idle/writing/paused/completed) exists in `writing.ts`. |
 | ৬ | Custom command registry | Exists: add/edit/enable/delete with Bengali+English aliases, versioned, stored in SQLite with history. |
 | ৭ | Avatar and teacher view | Low-poly 3D figure by default where WebGL2 exists (ADR-043), with drag, writing gesture, gaze and lip-sync to the real voice; SVG fallback. No photoreal model. |
 | ৮ | Teacher view / student view | Two views; student view is read-only over a token-guarded LAN link. |
@@ -700,9 +712,9 @@ than trust in earlier status reports. This is that audit, section by section, at
 | ১৪ | Student classroom and sharing | LAN only (SSE + token); no internet, no audio/video, no QR image (link can be shared). |
 | ১৫ | Assessment | None. No quiz, assignment, attendance or marks. |
 | ১৬ | Bilingual UI and typography | Bengali and English throughout; Bengali labels tested through the store round trip; no font QA on Windows yet. |
-| ১৭ | Desktop app and installer | One Electron app with bundled runtime, Rust SQLite store and built web app; unsigned NSIS installer; **never launched on real Windows by this project**. |
+| ১৭ | Desktop app and installer | One Rust server with the built web app and SQLite store; portable Windows zip; **no Tauri/NSIS installer yet**. |
 | ১৮ | Hardware-aware performance | Hardware probe picks a profile that caps board objects and background tasks; model table applies the memory rule. **No measurement on 8/16/32 GB hardware.** |
-| ১৯ | Technology architecture | TypeScript/React + Electron + Rust core + Python sidecar for symbolic maths. Tauri not used (documented in the decision log). |
+| ১৯ | Technology architecture | TypeScript/React UI + Rust server/core + Python sidecar for symbolic maths. Node/Electron deleted; Tauri not built yet. |
 | ২০ | Database and storage | SQLite (schema 3) with WAL, migrations, chain checksums, audit table, backups; single-writer by design, no file locking. |
 | ২১ | Security and privacy | Loopback-only system/AI routes, teacher-only write guard, parametrised SQL, bounded inputs, colour strings restricted to `#rrggbb`. No accounts, no signing, no SBOM. |
 | ২২ | Accessibility | Keyboard shortcuts, labels on inputs, Bengali/English text; no screen-reader audit, no captions (nothing speaks yet). |
