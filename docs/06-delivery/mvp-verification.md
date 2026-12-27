@@ -9,6 +9,31 @@ What was actually run, on what, and what it showed. Anything not in this file is
 Date: 2026-12-27. Environment: Chromium via the Agent Canvas browser, app served by `vite` on
 `localhost:12000` from `/workspace/project/V-class/apps/web`.
 
+## Milestone 40 — sharded multi-room gateway (2026-12-27)
+
+The Go gateway was extended from one upstream to a route file of shards. A live smoke run started two real
+Rust servers (`VCLASS_ROOM_PREFIX=a/b`, ports 7801/7812, separate `--data` files) and the gateway on
+`127.0.0.1:8091` with `/tmp/vclass-routes.json`. The gateway health response reported two shards; teacher A
+created `s_a_af8c90cace105e8e`, teacher B created `s_b_9180f2564a79e87c`; both reached only their shard.
+
+| Check | What was run | Result |
+|---|---|---|
+| Teacher token → shard | two fake upstreams, `x-vclass-token: teacher-a` / `teacher-b` | each request reached only its shard and carried that shard's Rust token |
+| Room prefix → shard | `GET /api/classroom/s_b_<hex>/stream` without a teacher token | routed to shard `b`; share id was not used for routing |
+| Join before a ticket | `POST /api/share/<id>/open?room=s_b_<hex>` | routed to shard `b` |
+| Legacy room | `GET /api/classroom/s_<hex>/stream` | routed to the default shard |
+| Route file | `New(Config{RoutesFile: ...})` with two shards and one teacher mapping | loaded and routed; invalid shard ids/URLs fail closed |
+| Room prefix validation | `is_room` unit test | `s_a_<hex>` valid; malformed prefixes and `s_a_b_<hex>` rejected; old `s_<hex>` valid |
+| Caps | Rust source/defaults | `VCLASS_MAX_ROOMS=4096`, `VCLASS_MAX_VIEWERS=1000`; quiz 4096 rooms / 2000 answers |
+| Live share routing | `POST /api/share` as teacher-a/teacher-b, then `GET /api/share/<id>/info?room=` | `s_a_...` and `s_b_...` created on the right shard; info returned the matching share |
+| Live join + stream | `POST /api/share/<b-id>/open?room=s_b_...`, publish state, `GET /api/classroom/s_b_.../stream` | ticket cookie set; `event: state` carried the published snapshot |
+| Wrong-shard join | open A's id with B's room query | `404 unknown share link`; no cross-shard fallback |
+| Tests | `go test -count=1 ./...`, `cargo test`, `npm test`, `tsc --noEmit` | 14 Go, 38 Rust, 492 web; all green |
+
+Not verified: a 100,000-teacher/1,000,000-student load, camera media across shards, or a TURN/SFU tier. The
+target is a fleet of shards plus an SFU/TURN tier; a single Rust process still has the caps above. The browser
+mesh is unchanged.
+
 ## Milestone 39 — online gateway, two-way media, quizzes (2026-12-27)
 
 Built `target/release/vclass-server` and the Go gateway, served `apps/web/dist` from the Rust server, and
@@ -28,11 +53,11 @@ microphone hardware was involved.
 | Student leave | `POST /api/share/<id>/close` without a teacher token | `200` (must stay public; pinned by a Go test) |
 | Quiz | publish → student read → answer → teacher report | answers omitted from the student read; report showed the named answer |
 | Quiz auth | publish without a teacher token | `401` |
-| Tests | `go vet`, `go test -count=1 ./...`, `cargo test --release`, `npm test`, `tsc --noEmit`, `npm run build` | 10 Go, 37 Rust, 491 web; all green |
+| Tests | `go vet`, `go test -count=1 ./...`, `cargo test --release`, `npm test`, `tsc --noEmit`, `npm run build` | 14 Go, 38 Rust, 492 web; all green |
 
 Not verified: a real two-device camera/microphone session, public-internet NAT traversal with TURN, browser
-autoplay policy on a student device, and exam integrity. The gateway is a single process; its quiz papers are
-in memory and disappear on restart. The media path uses a free STUN URL on a non-private host and host
+autoplay policy on a student device, and exam integrity. At this milestone the gateway was a single process;
+ADR-051 later added shard routing. Its quiz papers are in memory and disappear on restart. The media path uses a free STUN URL on a non-private host and host
 candidates on a LAN; there is no TURN or SFU.
 
 ## Milestone 37 — the Rust server, run as a portable folder (2026-12-27)

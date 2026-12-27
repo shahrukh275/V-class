@@ -30,6 +30,45 @@ wins (there is no CRDT merge yet). The share panel creates the student link with
 For TLS either pass `--cert cert.pem --key key.pem`, or put Caddy/nginx in front. Camera and microphone
 capture require HTTPS (except on localhost).
 
+## Scale out with shards
+
+One Rust server is a single-teacher desktop process, not a 100,000-teacher server. Run one Rust process per
+group of rooms and give each process a short shard prefix:
+
+```bash
+VCLASS_TOKEN='shard-a-secret' VCLASS_ROOM_PREFIX='a' \
+  ./target/release/vclass-server --root apps/web/dist --host 127.0.0.1 --port 7801 --no-open
+VCLASS_TOKEN='shard-b-secret' VCLASS_ROOM_PREFIX='b' \
+  ./target/release/vclass-server --root apps/web/dist --host 127.0.0.1 --port 7802 --no-open
+```
+
+The server then creates rooms like `s_a_<16 hex>`, and a student's share link carries the room in the
+query. The Go gateway routes a request by the teacher token first, then by the `s_<shard>_` room prefix,
+so no global share-id registry is needed:
+
+```json
+{
+  "shards": [
+    { "id": "a", "upstream": "http://127.0.0.1:7801", "token": "shard-a-secret" },
+    { "id": "b", "upstream": "http://127.0.0.1:7802", "token": "shard-b-secret" }
+  ],
+  "teachers": {
+    "teacher-a-token": "a",
+    "teacher-b-token": "b"
+  }
+}
+```
+
+```bash
+cd services/gateway
+go run . --listen :8080 --routes /etc/vclass/routes.json --cert cert.pem --key key.pem
+```
+
+Each shard owns its own SQLite classroom file, share list and SSE relay. Add shards for capacity; the
+gateway is stateless apart from the quiz service, so a load balancer can run several gateway replicas in
+front of the same shard set. This scales the board, audio relay and quiz control plane; it does not by
+itself scale camera video (see the limits below).
+
 ## What it protects
 
 - `/api/commands`, `/api/sessions`, `/api/system`, `/api/ai` and share create/revoke require a gateway
@@ -52,16 +91,24 @@ The in-memory assessment service lives beside the proxy:
 | `GET` | `/api/gateway/assessment/{room}/results` | teacher |
 | `DELETE` | `/api/gateway/assessment/{room}` | teacher |
 
-It keeps one active paper per room (at most 64 rooms) and at most 500 answers, and it is cleared on restart. The teacher
-panel polls the results every three seconds; the student card appears when a paper is published.
+It keeps one active paper per room (at most 4096 rooms) and at most 2000 answers per room, and it is
+cleared on restart. The teacher panel polls the results every three seconds; the student card appears
+when a paper is published.
 
 ## Honest limits
 
 - **No TURN server.** Internet WebRTC uses a free STUN server for discovery; symmetric NAT or a strict
   firewall still needs a self-hosted TURN (coturn) or an SFU. Without it, media may fail even though the
   board and quiz work.
-- **The gateway is a single process.** Sessions and quizzes are in memory; use a load balancer with
-  sticky sessions, or add a shared store, before running several replicas.
+- **The gateway is stateless for routing, but quizzes are in memory.** Use sticky sessions for the quiz
+  endpoints or move the quiz store to Redis/Postgres before running several gateway replicas. Board,
+  share and classroom routes already route by token/room prefix and can use any replica.
+- **A shard is still a single Rust process.** The relay caps are `VCLASS_MAX_ROOMS` (default 4096) and
+  `VCLASS_MAX_VIEWERS` per room (default 1000). Run more shards for more simultaneous rooms; the gateway
+  does not share a room across shards.
+- **100,000 teachers and 1,000,000 students is a fleet target, not one binary.** It needs many shards and,
+  for camera video, an SFU/TURN tier. The current browser mesh is suitable for a small class, not a
+  thousand-camera call.
 - **Co-teacher media is one presenter.** Several teachers can write and publish a quiz, but only one
   should start the camera/student-media link at a time; two teacher windows answering the same student
   offer would race.

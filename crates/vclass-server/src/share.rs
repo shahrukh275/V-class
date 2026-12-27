@@ -23,7 +23,7 @@ use subtle::ConstantTimeEq;
 use crate::{cookie_value, json_response, may_write, set_cookie, Ctx};
 
 const MAX_BODY: usize = 8 * 1024;
-const MAX_SHARES: usize = 32;
+const MAX_SHARES: usize = 1024;
 const TICKET_TTL_MS: i64 = 12 * 60 * 60 * 1000;
 const OPEN_WINDOW: Duration = Duration::from_secs(5 * 60);
 const MAX_OPEN_ATTEMPTS: u32 = 8;
@@ -70,6 +70,40 @@ fn is_hex(value: &str, len: usize) -> bool {
     value.len() == len && value.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
 }
 
+/// A room is `s_<optional-shard-prefix>_<16 hex>`. The optional prefix is what lets the Go gateway
+/// send a student to the Rust shard that owns the share without a global registry.
+fn is_room(value: &str) -> bool {
+    let Some(rest) = value.strip_prefix("s_") else {
+        return false;
+    };
+    if is_hex(rest, 16) {
+        return true;
+    }
+    let Some((prefix, tail)) = rest.rsplit_once('_') else {
+        return false;
+    };
+    !prefix.is_empty()
+        && prefix.len() <= 8
+        && prefix
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+        && is_hex(tail, 16)
+}
+
+fn room_prefix() -> String {
+    let raw = std::env::var("VCLASS_ROOM_PREFIX").unwrap_or_default();
+    let clean: String = raw
+        .chars()
+        .filter(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+        .take(8)
+        .collect();
+    if clean.is_empty() {
+        String::new()
+    } else {
+        format!("{clean}_")
+    }
+}
+
 fn hash_password(password: &str, salt_hex: &str) -> String {
     let salt = hex::decode(salt_hex).unwrap_or_default();
     let params = Params::new(14, 8, 1, SCRYPT_KEYLEN).expect("scrypt params");
@@ -106,8 +140,7 @@ impl ShareStore {
                 let share: Share = serde_json::from_value(value.clone())
                     .map_err(|_| "saved share sessions contain an invalid entry; no sessions were changed")?;
                 let valid = is_hex(&share.id, 16)
-                    && share.room.starts_with("s_")
-                    && is_hex(&share.room[2..], 16)
+                    && is_room(&share.room)
                     && matches!(share.mode.as_str(), "public" | "password")
                     && share.title.len() <= 80
                     && share.salt.as_deref().map(|s| is_hex(s, 32)).unwrap_or(true)
@@ -323,7 +356,7 @@ pub async fn share_root(
     }
     let now = (shares.now)();
     let id = hex::encode(random_bytes::<8>());
-    let room = format!("s_{}", hex::encode(random_bytes::<8>()));
+    let room = format!("s_{}{}", room_prefix(), hex::encode(random_bytes::<8>()));
     let minutes = parsed.get("expiresInMinutes").and_then(|v| v.as_f64());
     let salt = if mode == "password" {
         Some(hex::encode(random_bytes::<16>()))
@@ -546,6 +579,18 @@ mod tests {
             format!("{}={expired}", share_cookie(&share.room)).parse().unwrap(),
         );
         assert!(store.authorize_viewer(&headers, &share.room).is_err());
+    }
+
+    #[test]
+    fn a_shard_prefix_is_optional_but_well_formed() {
+        assert!(is_room("s_0123456789abcdef"));
+        assert!(is_room("s_a_0123456789abcdef"));
+        assert!(is_room("s_teacher1_0123456789abcdef"));
+        assert!(!is_room("s_a_0123"));
+        assert!(!is_room("s_A_0123456789abcdef"));
+        assert!(!is_room("s_a_b_0123456789abcdef"));
+        assert!(!is_room("s__0123456789abcdef"));
+        assert!(!is_room("x_0123456789abcdef"));
     }
 
     #[test]

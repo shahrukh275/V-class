@@ -1048,3 +1048,34 @@ termination); a full SFU/WebRTC media server (a second deployment and cost, unme
 rewriting the relay in Go (Rust already owns the core and passes its tests); a database-backed gradebook
 (no accounts yet, and the MVP must run offline); deriving the share id from the room (the existing test
 forbids it).
+
+## ADR-051 — Shard the Go gateway by teacher token and room prefix
+
+**Context.** ADR-050 shipped one gateway in front of one Rust classroom process. That is enough for a
+single teacher or a few co-teachers, but the owner's target is 100,000 teachers and 1,000,000 students in
+separate rooms. One Rust process owns one SQLite file, one share list and one relay; it cannot be the
+whole fleet. A global share-id registry would make the gateway stateful and turn every student join into a
+lookup.
+
+**Decision.** Keep Rust as the local classroom core and add a shard layer to the Go gateway.
+
+1. A Rust server started with `VCLASS_ROOM_PREFIX=a` creates rooms `s_a_<16 hex>`. The optional prefix is
+   validated and persisted; old `s_<16 hex>` rooms still load.
+2. `services/gateway/routes.json` lists shards and maps teacher tokens to shard ids. A teacher request
+   routes by token; a student request routes by the room prefix in the query or path. The share id stays
+   independent of the room and is never used for routing.
+3. Each shard keeps its own classroom file, share tickets and SSE relay. The gateway injects the shard's
+   upstream token only after its own teacher check.
+4. Relay caps are configurable per shard (`VCLASS_MAX_ROOMS`, default 4096; `VCLASS_MAX_VIEWERS`, default
+   1000). The quiz service caps are 4096 rooms and 2000 answers per room.
+
+**Consequences.** Adding capacity means adding a Rust shard and a route entry, not changing the browser.
+The gateway is stateless for routing and can be replicated; quizzes remain in memory and need sticky
+sessions or a shared store before multiple replicas. Board/audio/quiz control scale horizontally; camera
+video still uses a browser mesh and needs an SFU/TURN tier for large classes. The target is a fleet, not
+one binary, and is documented as such.
+
+**Rejected.** One global gateway with a share-id database (stateful, another service to operate); putting
+all rooms in one Rust process (the single-writer SQLite and relay are not designed for it); deriving the
+share id from the room (breaks the existing privacy test); a custom C++ SFU now (no native media boundary,
+no load test, and the browser already runs the native WebRTC/Opus C++ stack).

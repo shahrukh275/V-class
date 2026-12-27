@@ -15,8 +15,8 @@ const (
 	maxQuizBody        = 64_000
 	maxQuestions       = 20
 	maxOptions         = 6
-	maxAssessmentRooms = 64
-	maxAnswersPerRoom  = 500
+	maxAssessmentRooms = 4096
+	maxAnswersPerRoom  = 2000
 )
 
 type Question struct {

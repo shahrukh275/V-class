@@ -1,0 +1,10 @@
+{
+  "shards": [
+    { "id": "a", "upstream": "http://127.0.0.1:7801", "token": "replace-with-shard-a-token" },
+    { "id": "b", "upstream": "http://127.0.0.1:7802", "token": "replace-with-shard-b-token" }
+  ],
+  "teachers": {
+    "replace-with-teacher-a-token": "a",
+    "replace-with-teacher-b-token": "b"
+  }
+}

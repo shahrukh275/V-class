@@ -141,6 +141,17 @@ describe('the student joins through the launcher', () => {
     expect(seen[0].url).toBe(`/api/share/${share.id}/close`);
     expect(seen[0].init?.method).toBe('POST');
   });
+
+  test('info and open carry the room so a sharded gateway can route them', async () => {
+    const { impl, seen } = fakeFetch([
+      { body: { ...share } },
+      { body: { ok: true, room: share.room, mode: 'public', expiresAt: null } },
+    ]);
+    await serverShareInfo(share.id, impl, share.room);
+    await openServerShare(share.id, undefined, impl, share.room);
+    expect(seen[0].url).toBe(`/api/share/${share.id}/info?room=${encodeURIComponent(share.room)}`);
+    expect(seen[1].url).toBe(`/api/share/${share.id}/open?room=${encodeURIComponent(share.room)}`);
+  });
 });
 
 describe('does this launcher enforce shares at all', () => {

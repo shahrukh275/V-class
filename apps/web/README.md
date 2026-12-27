@@ -12,7 +12,7 @@ device joins over the LAN; with the Go gateway, a class can run across the inter
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 491 unit tests, 35 files (engine, intent, maths, board, sync, replay, lipsync, rig3d, rtc, assessment)
+npm test         # 492 unit tests, 35 files (engine, intent, maths, board, sync, replay, lipsync, rig3d, rtc, assessment)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -31,7 +31,7 @@ npm run preview    # serve the build
 | Lesson replay: scrub back through the class, then return to live | works (300-frame tape) | `src/engine/replay.ts` |
 | Share link + QR, public / password / time-limited | server shares are revocable; a portable link cannot be recalled once copied | `src/share.ts` |
 | Students on the same Wi-Fi through a relay | works, verified against a second host | `src/relay.ts`, `crates/vclass-server/src/relay.rs` |
-| Students across the internet through the Go gateway | works on loopback; public NAT/TURN not measured | `services/gateway`, `src/relay.ts` |
+| Students across the internet through the Go gateway | works on loopback; gateway shards rooms by prefix; public NAT/TURN not measured | `services/gateway`, `src/relay.ts` |
 | Two-way media: student camera/mic to teacher, teacher camera to student, teacher mute controls | works in unit tests; no two-device camera run yet | `src/engine/rtc.ts`, `TeacherCamera`, `StudentVideo` |
 | Online quiz/exam: teacher publishes, student answers, teacher sees a live report | works on loopback; in-memory and link-scoped | `src/assessment.ts`, `AssessmentPanel`, `StudentQuiz`, `services/gateway/assessment.go` |
 | Selective erase of one named object | works (`"ABC মুছে দাও"`) | `Board.findByLabel` |
@@ -51,7 +51,7 @@ npm run preview    # serve the build
 Read this before trusting a demo.
 
 1. **No accounts.** Teacher authority is a token boundary: the Rust server checks a publish token and the
-   Go gateway maps teacher tokens to it, but there are no user accounts or per-classroom permissions. The
+   Go gateway maps teacher tokens to a Rust shard, but there are no user accounts or per-classroom permissions. The
    quiz answer endpoint is link-scoped and names are self-declared, so it is not proctoring. Server-side
    identity remains Phase 2 work (`docs/03-architecture/`).
 2. **No speaker verification.** The microphone path uses the browser's own speech recognition, so
@@ -72,7 +72,8 @@ Read this before trusting a demo.
    `event: audio` frames over the same SSE stream as the board. WebRTC carries the teacher's camera to each
    student and, in the other direction, the student's camera and microphone back to the teacher; the teacher
    can mute either student track and can mute their own camera/voice. LAN peers use host candidates; a
-   non-private gateway adds a free STUN server. There is no TURN, SFU, recording or cloud media service, so a
+   non-private gateway adds a free STUN server. The Go gateway can shard many rooms across Rust processes, but
+   there is no TURN, SFU, recording or cloud media service, so a
    strict NAT can still fail. Camera/microphone capture needs a secure context (localhost or HTTPS).
 6. **The maths engine is our own exact-rational implementation, not SymPy.** It is deterministic and
    unit-tested, but it covers polynomials, linear and quadratic equations, and pairs of linear
@@ -127,7 +128,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-491 tests in 35 files:
+492 tests in 35 files:
 
 | File | Tests | Covers |
 |---|---|---|

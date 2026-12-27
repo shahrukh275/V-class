@@ -237,9 +237,13 @@ export async function revokeServerShare(id: string, token?: string, fetchImpl?: 
   return ask<{ closed: number }>(`/api/share/${id}`, { method: 'DELETE', headers: teacherHeaders(token) }, fetchImpl);
 }
 
+function sharePath(path: string, room?: string): string {
+  return room ? `${path}?room=${encodeURIComponent(room)}` : path;
+}
+
 /** Public: the gate in front of the class, never its content. */
-export async function serverShareInfo(id: string, fetchImpl?: FetchLike): Promise<ServerShare> {
-  return ask<ServerShare>(`/api/share/${id}/info`, {}, fetchImpl);
+export async function serverShareInfo(id: string, fetchImpl?: FetchLike, room?: string): Promise<ServerShare> {
+  return ask<ServerShare>(sharePath(`/api/share/${id}/info`, room), {}, fetchImpl);
 }
 
 /** Trades the link (and password) for the ticket cookie the stream needs. */
@@ -247,14 +251,15 @@ export async function openServerShare(
   id: string,
   password?: string,
   fetchImpl?: FetchLike,
+  room?: string,
 ): Promise<{ room: string; mode: AccessMode; expiresAt: number | null }> {
   return ask<{ room: string; mode: AccessMode; expiresAt: number | null }>(
-    `/api/share/${id}/open`,
+    sharePath(`/api/share/${id}/open`, room),
     { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(password === undefined ? {} : { password }) },
     fetchImpl,
   );
 }
 
-export async function leaveServerShare(id: string, fetchImpl?: FetchLike): Promise<void> {
-  await ask<{ ok: boolean }>(`/api/share/${id}/close`, { method: 'POST' }, fetchImpl);
+export async function leaveServerShare(id: string, fetchImpl?: FetchLike, room?: string): Promise<void> {
+  await ask<{ ok: boolean }>(sharePath(`/api/share/${id}/close`, room), { method: 'POST' }, fetchImpl);
 }

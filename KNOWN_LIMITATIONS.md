@@ -30,8 +30,10 @@ Real limits of the code in this repository today, not roadmap wishes.
    gateway adds a free STUN server, but there is **no TURN/SFU**, so a strict NAT can still fail. Camera and
    microphone capture need a secure context (localhost or HTTPS). Share definitions persist beside the
    classroom database; a restart ends live streams and invalidates tickets, but the teacher can reopen an
-   unexpired share from its existing link (password is still required where configured). The Go gateway is a
-   single process, and its quiz/exam papers live in memory and are cleared on restart.
+   unexpired share from its existing link (password is still required where configured). The Go gateway
+   routes rooms across Rust shards, but each shard is one process (default caps 4096 rooms and 1000 viewers);
+   the 100,000-teacher/1,000,000-student target is a fleet, not one binary. Quiz/exam papers live in gateway
+   memory and are cleared on restart.
 6. **Quizzes/exams are classroom tools, not proctoring.** The online gateway keeps one active MCQ paper per
    room, hides answers from the student read, and reports named answers to the teacher. It has no identity
    verification, lockdown, timer, gradebook persistence or audit trail. Local-only classes have no quiz card.
@@ -70,5 +72,5 @@ Real limits of the code in this repository today, not roadmap wishes.
 
 ## Verification gaps
 
-16. Remote classrooms, public-internet NAT/TURN, real LAN latency, load beyond two windows, penetration testing and accessibility
-    audits are **not** done. `TESTING.md` lists exactly what is and is not covered.
+16. Remote classrooms, public-internet NAT/TURN, real LAN latency, multi-shard load beyond unit tests,
+    penetration testing and accessibility audits are **not** done. `TESTING.md` lists exactly what is and is not covered.

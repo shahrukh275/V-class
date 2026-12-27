@@ -33,22 +33,23 @@ sees in sync.
 - **Free-only gate** (`scripts/check-free.mjs`, CI job `free`): runtime/dev/Python/Rust dependencies must be on
   a reviewed free list, and shipped code must not mention a paid service host or provider credential. Adding a
   dependency without updating the list fails the build.
-- **Language boundaries** (`docs/03-architecture/language-boundaries.md`, ADR-049/050): TypeScript owns the
-  browser UI, Rust owns the local server/store/security boundary, **Go owns the online gateway and quiz API**
-  (`services/gateway`, stdlib only), and Python owns the optional SymPy sidecar. C++ is the browser's native
-  WebRTC/Opus engine; a custom WASM audio kernel was benchmarked and was slower than TypeScript, so no custom
-  C++ hot path ships. The Node/Electron code was deleted in ADR-048. Do not "swap" a working layer just to
-  match a language label.
+- **Language boundaries** (`docs/03-architecture/language-boundaries.md`, ADR-049/050/051): TypeScript owns the
+  browser UI, Rust owns the local server/store/security boundary, **Go owns the online gateway, shard routing
+  and quiz API** (`services/gateway`, stdlib only), and Python owns the optional SymPy sidecar. C++ is the
+  browser's native WebRTC/Opus engine; a custom WASM audio kernel was benchmarked and was slower than
+  TypeScript, so no custom C++ hot path ships. The Node/Electron code was deleted in ADR-048. Do not "swap" a
+  working layer just to match a language label.
 - **Two-way media** (`engine/rtc.ts`, `TeacherCamera.tsx`, `StudentVideo.tsx`, relay `rtc` endpoint): the
   teacher's camera goes out, each student's camera and microphone come back, and the teacher can mute either
   student track (`control` messages). The teacher's voice still uses PCM; the student's voice uses WebRTC.
   LAN peers use host candidates; a non-private gateway adds a free STUN server. There is **no TURN/SFU**, so a
   strict NAT can still fail (documented in `services/gateway/README.md`).
-- **Online gateway** (`services/gateway`, Go): public TLS listener in front of the loopback Rust server,
-  gateway teacher tokens mapped to the Rust token, HTTP+SSE proxy, `/healthz`, and an in-memory quiz/exam API
-  (`/api/gateway/assessment/*`). Multiple teacher tokens share one publisher id, so the last board snapshot
-  wins; only one teacher should start the student-media link at a time. Assessment is link-scoped, not an
-  identity/proctoring system, and is cleared on restart.
+- **Online gateway** (`services/gateway`, Go): public TLS listener in front of one or more loopback Rust
+  shards, gateway teacher tokens mapped to a shard, HTTP+SSE proxy, `/api/gateway/health`, and an in-memory
+  quiz/exam API (`/api/gateway/assessment/*`). A route file maps teacher tokens to shards; student requests
+  route by the `s_<shard>_` room prefix, so no global share-id registry exists. Multiple teacher tokens share
+  one publisher id, so the last board snapshot wins; only one teacher should start the student-media link at
+  a time. Assessment is link-scoped, not an identity/proctoring system, and is cleared on restart.
 - **Relay lease** (`crates/vclass-server/src/relay.rs`, `relay.ts`): one publisher per room via `x-vclass-publisher` + a 10-second
   TTL; a second window gets 409, stops publishing, and the teacher sees why in the activity list.
 - **Real-teacher voice, silent avatar** (ADR-041): with the mic on and a relay configured, the teacher's
@@ -63,8 +64,8 @@ sees in sync.
 - **3D avatar** (ADR-043; on by default where WebGL2 exists): `avatar3d/scene3d.ts` builds a low-poly humanoid from Three.js primitives
   (no mesh download; MIT only) driven by the pure `engine/rig3d.ts` rig. Three.js is a lazy chunk behind the
   teacher's `3D avatar` toggle; a missing WebGL2 context or a context loss falls back to the SVG figure.
-- **Verified**: 491 web tests in 35 files, 29 Pytest cases (`services/ai`), the Go gateway tests
-  (`go test ./...` in `services/gateway`) and the Rust workspace tests (`cargo test`, core + server); teacher→student
+- **Verified**: 492 web tests in 35 files, 29 Pytest cases (`services/ai`), 14 Go gateway tests
+  (`go test ./...` in `services/gateway`) and 38 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
   narration writing nothing while dictation writes; Bengali → English switch inside one lesson. Evidence,
@@ -77,7 +78,7 @@ sees in sync.
   same-browser windows also share a `BroadcastChannel`. Teacher authority is a token/UI boundary (no accounts),
   the microphone uses the browser Speech API (not self-hosted), the virtual teacher stays silent and lip-syncs
   only by energy envelope, the 3D figure is a low-poly beta, internet media still needs TURN/SFU on strict NATs,
-  the gateway is single-process with in-memory quizzes, the offline maths engine stops at polynomials,
+  the gateway shards rooms across Rust processes but quizzes are in memory, the offline maths engine stops at polynomials,
   linear/quadratic equations and pairs of linear equations (calculus and cubics need `services/ai` running),
   there are no graphs, and Tauri is not built (ADR-019). Keep this list in `apps/web/README.md` current whenever
   a gap closes.
@@ -88,7 +89,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 491 tests: engine, intent, maths (incl. two-unknown pairs), board, replay, share, relay, lipsync, rig3d, rtc, assessment, session store
+npm test         # vitest — 492 tests: engine, intent, maths (incl. two-unknown pairs), board, replay, share, relay, lipsync, rig3d, rtc, assessment, session store
 npm run build    # production build + sw.js/manifest offline shell
 ```
 
@@ -181,6 +182,12 @@ npm run build    # production build + sw.js/manifest offline shell
   Rust server's own loopback trust cannot protect `/api/commands`, `/api/sessions`, `/api/system`, `/api/ai`
   or share create/revoke. A new public path needs an explicit decision and a test; see
   `services/gateway/main.go` `needsTeacher`.
+- **A shard owns a room prefix, not a global registry.** `VCLASS_ROOM_PREFIX=a` makes rooms `s_a_<hex>`; the
+  Go gateway routes by that prefix. Do not derive the share id from the room or route by share id: a test
+  asserts the query never contains the id, and the id must stay independent for privacy. Old `s_<hex>` rooms
+  still load on the default shard.
+- **A shard is one Rust process.** `VCLASS_MAX_ROOMS` (default 4096) and `VCLASS_MAX_VIEWERS` (default 1000)
+  are per shard. Add shards for capacity; do not raise a single process to a million-viewer target.
 - **Several teacher tokens share one Rust publisher id.** That is what lets two teachers write in one room,
   but it also means the last board snapshot wins (no CRDT merge) and two teacher windows must not both answer
   the same student's media offer. Only one teacher should start the student-media link.

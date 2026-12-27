@@ -26,8 +26,8 @@ const MAX_AUDIO_PER_SECOND: u32 = 40;
 const MAX_RTC_BODY: usize = 64_000;
 const MAX_RTC_PER_SECOND: u32 = 40;
 const MAX_RTC_MESSAGES: usize = 200;
-const MAX_ROOMS: usize = 64;
-const MAX_VIEWERS: usize = 40;
+const DEFAULT_MAX_ROOMS: usize = 4096;
+const DEFAULT_MAX_VIEWERS: usize = 1000;
 
 type Viewer = mpsc::UnboundedSender<Result<Event, Infallible>>;
 
@@ -61,9 +61,28 @@ pub struct Room {
     rtc_count: u32,
 }
 
-#[derive(Default)]
 pub struct Relay {
     pub rooms: HashMap<String, Room>,
+    pub max_rooms: usize,
+    pub max_viewers: usize,
+}
+
+impl Default for Relay {
+    fn default() -> Self {
+        Self {
+            rooms: HashMap::new(),
+            max_rooms: env_limit("VCLASS_MAX_ROOMS", DEFAULT_MAX_ROOMS),
+            max_viewers: env_limit("VCLASS_MAX_VIEWERS", DEFAULT_MAX_VIEWERS),
+        }
+    }
+}
+
+fn env_limit(key: &str, fallback: usize) -> usize {
+    std::env::var(key)
+        .ok()
+        .and_then(|value| value.parse::<usize>().ok())
+        .filter(|value| *value > 0)
+        .unwrap_or(fallback)
 }
 
 fn cors() -> Vec<(&'static str, String)> {
@@ -87,7 +106,7 @@ fn error(status: StatusCode, message: &str) -> Response {
 
 impl Relay {
     fn room(&mut self, id: &str) -> &mut Room {
-        if !self.rooms.contains_key(id) && self.rooms.len() >= MAX_ROOMS {
+        if !self.rooms.contains_key(id) && self.rooms.len() >= self.max_rooms {
             if let Some(oldest) = self
                 .rooms
                 .iter()
@@ -480,8 +499,9 @@ fn stream(ctx: &Ctx, room_id: &str, addr: SocketAddr, headers: &HeaderMap) -> Re
     }
     let (tx, rx) = mpsc::unbounded_channel();
     let mut relay = ctx.0.relay.lock().unwrap();
+    let max_viewers = relay.max_viewers;
     let room = relay.room(room_id);
-    if room.viewers.len() >= MAX_VIEWERS {
+    if room.viewers.len() >= max_viewers {
         return error(StatusCode::TOO_MANY_REQUESTS, "this classroom has reached its viewer limit");
     }
     if let Some(state) = &room.state {

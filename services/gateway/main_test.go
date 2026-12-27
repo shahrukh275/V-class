@@ -4,6 +4,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 )
 
@@ -155,7 +156,110 @@ func TestQueryTokenIsAcceptedAndNotLeakedAsTheUpstreamToken(t *testing.T) {
 }
 
 func TestInvalidUpstreamIsRefused(t *testing.T) {
-	if _, err := New(Config{Upstream: "not-a-url"}); err == nil {
-		t.Fatal("expected an invalid-upstream error")
+	for _, upstream := range []string{"not-a-url", "ftp://127.0.0.1:7777", "file:///tmp/classroom"} {
+		if _, err := New(Config{Upstream: upstream}); err == nil {
+			t.Fatalf("expected an invalid-upstream error for %q", upstream)
+		}
+	}
+}
+
+func sharded(t *testing.T, a, b *seen) *gateway {
+	t.Helper()
+	upA := upstream(t, a)
+	upB := upstream(t, b)
+	t.Cleanup(upA.Close)
+	t.Cleanup(upB.Close)
+	h, err := New(Config{
+		Shards: []ShardConfig{
+			{ID: "a", Upstream: upA.URL, Token: "upstream-a"},
+			{ID: "b", Upstream: upB.URL, Token: "upstream-b"},
+		},
+		Teachers: map[string]string{"teacher-a": "a", "teacher-b": "b"},
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	return h
+}
+
+func TestTeacherTokenRoutesToItsShard(t *testing.T) {
+	var a, b seen
+	h := sharded(t, &a, &b)
+	if rec := do(t, h, http.MethodGet, "/api/commands", map[string]string{teacherHeader: "teacher-a"}); rec.Code != http.StatusOK {
+		t.Fatalf("teacher-a: %d", rec.Code)
+	}
+	if a.path != "/api/commands" || a.token != "upstream-a" || b.path != "" {
+		t.Fatalf("teacher-a went to wrong shard: a=%+v b=%+v", a, b)
+	}
+	if rec := do(t, h, http.MethodGet, "/api/commands", map[string]string{teacherHeader: "teacher-b"}); rec.Code != http.StatusOK {
+		t.Fatalf("teacher-b: %d", rec.Code)
+	}
+	if b.path != "/api/commands" || b.token != "upstream-b" || a.path != "/api/commands" {
+		t.Fatalf("teacher-b went to wrong shard: a=%+v b=%+v", a, b)
+	}
+}
+
+func TestRoomPrefixRoutesStudentWithoutRegistry(t *testing.T) {
+	var a, b seen
+	h := sharded(t, &a, &b)
+	room := "s_b_0123456789abcdef"
+	if rec := do(t, h, http.MethodGet, "/api/classroom/"+room+"/stream", nil); rec.Code != http.StatusOK {
+		t.Fatalf("stream: %d", rec.Code)
+	}
+	if b.path != "/api/classroom/"+room+"/stream" || a.path != "" {
+		t.Fatalf("room went to wrong shard: a=%+v b=%+v", a, b)
+	}
+	if rec := do(t, h, http.MethodPost, "/api/share/0123456789abcdef/open?room="+room, nil); rec.Code != http.StatusOK {
+		t.Fatalf("open: %d", rec.Code)
+	}
+	if b.path != "/api/share/0123456789abcdef/open" || a.path != "" {
+		t.Fatalf("share open went to wrong shard: a=%+v b=%+v", a, b)
+	}
+}
+
+func TestStaticAndLegacyRoomsUseDefaultShard(t *testing.T) {
+	var a, b seen
+	h := sharded(t, &a, &b)
+	if rec := do(t, h, http.MethodGet, "/", nil); rec.Code != http.StatusOK {
+		t.Fatalf("static: %d", rec.Code)
+	}
+	if a.path != "/" || b.path != "" {
+		t.Fatalf("static went to wrong shard: a=%+v b=%+v", a, b)
+	}
+	// A pre-shard room has no prefix and must keep working on the default shard.
+	if rec := do(t, h, http.MethodGet, "/api/classroom/s_0123456789abcdef/stream", nil); rec.Code != http.StatusOK {
+		t.Fatalf("legacy room: %d", rec.Code)
+	}
+	if a.path != "/api/classroom/s_0123456789abcdef/stream" || b.path != "" {
+		t.Fatalf("legacy room went to wrong shard: a=%+v b=%+v", a, b)
+	}
+}
+
+func TestRoutesFileLoadsShards(t *testing.T) {
+	var a, b seen
+	upA := upstream(t, &a)
+	defer upA.Close()
+	upB := upstream(t, &b)
+	defer upB.Close()
+	path := t.TempDir() + "/routes.json"
+	body := `{"shards":[{"id":"a","upstream":"` + upA.URL + `","token":"upstream-a"},{"id":"b","upstream":"` + upB.URL + `","token":"upstream-b"}],"teachers":{"teacher-a":"a"}}`
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h, err := New(Config{RoutesFile: path})
+	if err != nil {
+		t.Fatalf("New routes: %v", err)
+	}
+	if rec := do(t, h, http.MethodGet, "/api/commands", map[string]string{teacherHeader: "teacher-a"}); rec.Code != http.StatusOK {
+		t.Fatalf("teacher-a: %d", rec.Code)
+	}
+	if a.path != "/api/commands" || a.token != "upstream-a" {
+		t.Fatalf("routes file teacher: %+v", a)
+	}
+	if rec := do(t, h, http.MethodGet, "/api/classroom/s_b_0123456789abcdef/stream", nil); rec.Code != http.StatusOK {
+		t.Fatalf("room b: %d", rec.Code)
+	}
+	if b.path != "/api/classroom/s_b_0123456789abcdef/stream" {
+		t.Fatalf("routes file room: %+v", b)
 	}
 }

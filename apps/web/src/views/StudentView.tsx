@@ -66,7 +66,7 @@ export function StudentView() {
       setJoining(true);
       setError('');
       try {
-        await openServerShare(serverShareId, withPassword);
+        await openServerShare(serverShareId, withPassword, undefined, room);
         setJoined(true);
         setNeedsJoin(false);
         setGate(null);
@@ -81,7 +81,7 @@ export function StudentView() {
         setJoining(false);
       }
     },
-    [serverShareId],
+    [serverShareId, room],
   );
 
   useEffect(() => {
@@ -89,7 +89,7 @@ export function StudentView() {
     let cancelled = false;
     void (async () => {
       try {
-        const info = await serverShareInfo(serverShareId);
+        const info = await serverShareInfo(serverShareId, undefined, room);
         if (cancelled) return;
         if (info.revoked || info.state === 'revoked') {
           setClosed('শিক্ষক শেয়ার বন্ধ করেছেন / the teacher stopped sharing this class');

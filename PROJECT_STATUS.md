@@ -1,6 +1,6 @@
 # V-Class — Project Status
 
-Updated: 2026-12-27 (milestone 39)
+Updated: 2026-12-27 (milestone 40)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 Current code notes after the milestone log: browser speech recognition feeds finalized transcripts to the
@@ -8,8 +8,33 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 491 web tests in 35 files, 10 Go gateway tests and 37 Rust
+Latest local verification after these changes: 492 web tests in 35 files, 14 Go gateway tests and 38 Rust
 tests pass; Python tests need SymPy and run in CI.
+
+## Milestone 40 — sharded multi-room gateway (2026-12-27)
+
+The Go gateway no longer assumes one Rust process. A `routes.json` file lists shards and maps teacher tokens
+to them; each Rust server runs with `VCLASS_ROOM_PREFIX=<id>` and creates rooms `s_<id>_<16 hex>`. Teacher
+requests route by token, student requests route by the room prefix in the share link/path, and the share id
+stays independent and is never used for routing. Each shard owns its own classroom file, share tickets and
+SSE relay; the gateway injects the shard's upstream token only after its own teacher check.
+
+- **Go:** `services/gateway/routes.go` loads/validates routes; `main.go` selects a shard by teacher token or
+  room prefix. Legacy single-upstream flags still work. The health response reports the shard count.
+- **Rust:** `VCLASS_ROOM_PREFIX` adds a validated optional room prefix; old `s_<hex>` rooms still load.
+  Relay caps are configurable (`VCLASS_MAX_ROOMS` default 4096, `VCLASS_MAX_VIEWERS` default 1000); share
+  cap is 1024.
+- **Browser:** `serverShareInfo`/`openServerShare` carry `?room=` so the gateway can route a join before a
+  ticket exists. The student link still keeps the id in the fragment.
+- **Quizzes:** gateway caps raised to 4096 rooms and 2000 answers per room. Still in memory.
+
+**Verified here.** 14 Go tests (including token→shard, room-prefix routing, legacy room/default shard and
+route-file loading), 492 web tests, 38 Rust tests; `go vet`, `go test`, `cargo test`, `tsc --noEmit` pass.
+A live smoke run started two real Rust servers (`VCLASS_ROOM_PREFIX=a/b`, ports 7801/7812) behind one
+gateway on `127.0.0.1:8091`; teacher A/B created `s_a_...`/`s_b_...`, a B ticket opened and streamed
+`event: state` from B, and opening A's id with B's room returned `404` (no cross-shard fallback).
+Not verified: a live 100,000-teacher/1,000,000-student load, multi-shard camera media, or a TURN/SFU tier.
+That target is a fleet of shards, not one binary; camera video still needs TURN/SFU.
 
 ## Milestone 39 — online classes, two-way media and quizzes (2026-12-27)
 
@@ -33,11 +58,11 @@ classroom file, share tickets and local offline mode are unchanged.
   Rust publisher lease sees one gateway publisher, so the last board snapshot wins (no CRDT merge); one
   teacher should run the student-media link at a time.
 
-**Verified here.** `go vet ./...`, `go test ./...` and `go build ./...` pass (10 tests, including publish
+**Verified here.** `go vet ./...`, `go test ./...` and `go build ./...` pass (14 tests, including publish
 without a token → 401, answer/report, bad paper and path traversal). A live gateway on `127.0.0.1:8081`
 proxied the static shell (`200`), rejected `/api/commands` without a token (`401`), served it with a teacher
 token, created a public share, accepted a student ticket, streamed `event: state`, and published → answered →
-reported a quiz. `cargo test --release -p vclass-server` passes with the new `control` message; 491 web tests
+reported a quiz. `cargo test --release -p vclass-server` passes with the new `control` message; 492 web tests
 pass, including new two-way RTC/control and assessment-client tests. Not verified: a real two-device camera/
 microphone session, public-internet NAT traversal with TURN, and real exam proctoring.
 

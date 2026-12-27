@@ -1,17 +1,18 @@
-// Command gateway puts the local classroom on the internet without exposing the Rust server's
-// loopback-only routes. It terminates TLS (optional), authenticates teacher requests with a
-// gateway token, maps every co-teacher token to the one upstream token, and reverse-proxies HTTP
-// and SSE unchanged. Students keep using the share ticket issued by the classroom server.
+// Command gateway puts one or more Rust classroom servers on the internet. It terminates TLS
+// (optional), authenticates teacher requests, maps a teacher token to a shard, and reverse-proxies
+// HTTP and SSE unchanged. Rooms are routed by the shard prefix the Rust server embeds in the room
+// id, so students reach the same shard as their share link without a global share-id registry.
 package main
 
 import (
-	"crypto/subtle"
+	"crypto/sha256"
 	"flag"
 	"log"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -22,40 +23,52 @@ const (
 	proxyHeader     = "x-vclass-proxy"
 )
 
-// Config is deliberately small: an upstream, a public listener, one or more teacher tokens, and
-// the token the Rust server expects. No paid service and no external state.
+// Config is deliberately small: a legacy single upstream, or a sharded route file. No paid
+// service and no external state.
 type Config struct {
 	Upstream      string
 	TeacherTokens []string
 	UpstreamToken string
 	CertFile      string
 	KeyFile       string
+	RoutesFile    string
+	Shards        []ShardConfig
+	Teachers      map[string]string
+}
+
+type shard struct {
+	id     string
+	target *url.URL
+	proxy  *httputil.ReverseProxy
+	token  string
 }
 
 type gateway struct {
-	upstream      *url.URL
-	proxy         *httputil.ReverseProxy
-	teacherTokens [][]byte
-	upstreamToken string
+	shards        map[string]*shard
+	teacherShards map[string]string // sha256(token) -> shard id
+	defaultShard  string
 	assessment    *Assessment
 }
 
 func main() {
 	listen := flag.String("listen", env("VCLASS_GATEWAY_LISTEN", ":8080"), "public listen address")
-	upstream := flag.String("upstream", env("VCLASS_GATEWAY_UPSTREAM", "http://127.0.0.1:7777"), "local classroom server")
-	tokens := flag.String("teacher-tokens", env("VCLASS_GATEWAY_TEACHERS", ""), "comma-separated teacher tokens")
-	upstreamToken := flag.String("upstream-token", env("VCLASS_TOKEN", ""), "token the classroom server expects")
+	upstream := flag.String("upstream", env("VCLASS_GATEWAY_UPSTREAM", "http://127.0.0.1:7777"), "legacy single classroom server")
+	routes := flag.String("routes", env("VCLASS_GATEWAY_ROUTES", ""), "JSON file with shards and teacher-token mappings")
+	tokens := flag.String("teacher-tokens", env("VCLASS_GATEWAY_TEACHERS", ""), "comma-separated teacher tokens (legacy single shard)")
+	upstreamToken := flag.String("upstream-token", env("VCLASS_TOKEN", ""), "token the legacy classroom server expects")
 	cert := flag.String("cert", env("VCLASS_GATEWAY_CERT", ""), "TLS certificate (optional)")
 	key := flag.String("key", env("VCLASS_GATEWAY_KEY", ""), "TLS private key (optional)")
 	flag.Parse()
 
-	g, err := New(Config{
-		Upstream:      *upstream,
-		TeacherTokens: splitTokens(*tokens),
-		UpstreamToken: *upstreamToken,
-		CertFile:      *cert,
-		KeyFile:       *key,
-	})
+	cfg := Config{CertFile: *cert, KeyFile: *key}
+	if *routes != "" {
+		cfg.RoutesFile = *routes
+	} else {
+		cfg.Upstream = *upstream
+		cfg.TeacherTokens = splitTokens(*tokens)
+		cfg.UpstreamToken = *upstreamToken
+	}
+	g, err := New(cfg)
 	if err != nil {
 		log.Fatalf("vclass-gateway: %v", err)
 	}
@@ -66,18 +79,80 @@ func main() {
 		IdleTimeout:       120 * time.Second,
 	}
 	if *cert != "" && *key != "" {
-		log.Printf("vclass-gateway: https %s -> %s", *listen, *upstream)
+		log.Printf("vclass-gateway: https %s -> %d shard(s)", *listen, len(g.shards))
 		log.Fatal(server.ListenAndServeTLS(*cert, *key))
 	}
-	log.Printf("vclass-gateway: http %s -> %s", *listen, *upstream)
+	log.Printf("vclass-gateway: http %s -> %d shard(s)", *listen, len(g.shards))
 	log.Fatal(server.ListenAndServe())
 }
 
 // New builds the handler. It is exported for tests and for embedding the gateway in a larger
 // process later; no global state.
-func New(cfg Config) (http.Handler, error) {
-	target, err := url.Parse(cfg.Upstream)
-	if err != nil || target.Scheme == "" || target.Host == "" {
+func New(cfg Config) (*gateway, error) {
+	var shardConfigs []ShardConfig
+	teacherMap := map[string]string{}
+	if cfg.RoutesFile != "" {
+		loaded, teachers, err := loadRoutes(cfg.RoutesFile)
+		if err != nil {
+			return nil, err
+		}
+		shardConfigs = loaded
+		teacherMap = teachers
+	} else if len(cfg.Shards) > 0 {
+		shardConfigs = cfg.Shards
+		teacherMap = cfg.Teachers
+	} else {
+		shardConfigs = []ShardConfig{{ID: "default", Upstream: cfg.Upstream, Token: cfg.UpstreamToken}}
+		for _, token := range cfg.TeacherTokens {
+			if token = strings.TrimSpace(token); token != "" {
+				teacherMap[token] = "default"
+			}
+		}
+	}
+	if len(shardConfigs) == 0 {
+		return nil, errInvalidUpstream
+	}
+
+	g := &gateway{shards: map[string]*shard{}, teacherShards: map[string]string{}, assessment: NewAssessment()}
+	for _, config := range shardConfigs {
+		if err := validShard(config); err != nil {
+			return nil, err
+		}
+		if _, exists := g.shards[config.ID]; exists {
+			return nil, errInvalidUpstream
+		}
+		built, err := newShard(config)
+		if err != nil {
+			return nil, err
+		}
+		g.shards[config.ID] = built
+		if g.defaultShard == "" {
+			g.defaultShard = config.ID
+		}
+		// The upstream token is also a teacher token, so a single-shard deployment works without
+		// a routes file and a shard can always be administered by its own operator.
+		if config.Token != "" {
+			g.teacherShards[tokenKey(config.Token)] = config.ID
+		}
+	}
+	for token, id := range teacherMap {
+		if token = strings.TrimSpace(token); token == "" {
+			continue
+		}
+		if _, exists := g.shards[id]; !exists {
+			return nil, errInvalidUpstream
+		}
+		g.teacherShards[tokenKey(token)] = id
+	}
+	if len(g.teacherShards) == 0 {
+		return nil, errInvalidUpstream
+	}
+	return g, nil
+}
+
+func newShard(config ShardConfig) (*shard, error) {
+	target, err := url.Parse(config.Upstream)
+	if err != nil || (target.Scheme != "http" && target.Scheme != "https") || target.Host == "" {
 		return nil, errInvalidUpstream
 	}
 	proxy := httputil.NewSingleHostReverseProxy(target)
@@ -91,49 +166,47 @@ func New(cfg Config) (http.Handler, error) {
 		return nil
 	}
 	proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
-		log.Printf("vclass-gateway: upstream %s: %v", r.URL.Path, err)
+		log.Printf("vclass-gateway: shard %s upstream %s: %v", config.ID, r.URL.Path, err)
 		http.Error(w, "classroom server is not answering", http.StatusBadGateway)
 	}
-	g := &gateway{upstream: target, proxy: proxy, upstreamToken: cfg.UpstreamToken, assessment: NewAssessment()}
-	for _, token := range cfg.TeacherTokens {
-		if token != "" {
-			g.teacherTokens = append(g.teacherTokens, []byte(token))
-		}
-	}
-	// The upstream token is also a valid teacher token when the operator configured only one.
-	if cfg.UpstreamToken != "" && !g.hasToken(cfg.UpstreamToken) {
-		g.teacherTokens = append(g.teacherTokens, []byte(cfg.UpstreamToken))
-	}
-	return g, nil
+	return &shard{id: config.ID, target: target, proxy: proxy, token: config.Token}, nil
 }
 
 func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(r.URL.Path, "/api/gateway/assessment/") {
-		g.assessment.ServeHTTP(w, r, g.authorized)
+		g.assessment.ServeHTTP(w, r, func(req *http.Request) bool {
+			_, ok := g.authorizedShard(req)
+			return ok
+		})
 		return
 	}
 	if r.URL.Path == "/api/gateway/health" {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
-		_, _ = w.Write([]byte(`{"ok":true,"gateway":"online"}`))
+		_, _ = w.Write([]byte(`{"ok":true,"gateway":"online","shards":` + strconv.Itoa(len(g.shards)) + `}`))
 		return
 	}
-	if g.needsTeacher(r) && !g.authorized(r) {
+	shardID, authorized := g.authorizedShard(r)
+	if g.needsTeacher(r) && !authorized {
 		w.Header().Set("WWW-Authenticate", `Bearer realm="vclass-teacher"`)
 		http.Error(w, "teacher token required", http.StatusUnauthorized)
 		return
 	}
-	// The upstream must never learn a gateway token; it only knows its own token and a single
-	// publisher id, so several teacher windows share the room instead of fighting the lease.
-	authorized := g.authorized(r)
 	if authorized {
 		if q := r.URL.Query(); q.Has("token") {
 			q.Del("token")
 			r.URL.RawQuery = q.Encode()
 		}
 	}
-	if authorized && g.upstreamToken != "" {
-		r.Header.Set(teacherHeader, g.upstreamToken)
+	selected := g.shardFor(r, shardID)
+	if selected == nil {
+		http.Error(w, "unknown classroom shard", http.StatusBadGateway)
+		return
+	}
+	// The upstream must never learn a gateway token; it only knows its own token and a single
+	// publisher id, so several teacher windows share the room instead of fighting the lease.
+	if authorized && selected.token != "" {
+		r.Header.Set(teacherHeader, selected.token)
 		if r.URL.Path == "/api/classroom" || strings.HasPrefix(r.URL.Path, "/api/classroom/") {
 			r.Header.Set(publisherHeader, "gateway")
 		}
@@ -145,7 +218,7 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	} else {
 		r.Header.Set("X-Forwarded-Proto", "http")
 	}
-	g.proxy.ServeHTTP(w, r)
+	selected.proxy.ServeHTTP(w, r)
 }
 
 // needsTeacher is the gateway's defense for routes the Rust server would otherwise trust because
@@ -172,7 +245,7 @@ func (g *gateway) needsTeacher(r *http.Request) bool {
 	return false
 }
 
-func (g *gateway) authorized(r *http.Request) bool {
+func (g *gateway) authorizedShard(r *http.Request) (string, bool) {
 	candidates := []string{r.Header.Get(teacherHeader)}
 	if token := r.URL.Query().Get("token"); token != "" {
 		candidates = append(candidates, token)
@@ -184,22 +257,32 @@ func (g *gateway) authorized(r *http.Request) bool {
 		if candidate == "" {
 			continue
 		}
-		for _, token := range g.teacherTokens {
-			if subtle.ConstantTimeCompare([]byte(candidate), token) == 1 {
-				return true
+		if id, ok := g.teacherShards[tokenKey(candidate)]; ok {
+			return id, true
+		}
+	}
+	return "", false
+}
+
+func (g *gateway) shardFor(r *http.Request, teacherShard string) *shard {
+	if teacherShard != "" {
+		if selected := g.shards[teacherShard]; selected != nil {
+			return selected
+		}
+	}
+	if room := roomFromRequest(r); room != "" {
+		for id, selected := range g.shards {
+			if strings.HasPrefix(room, roomPrefix(id)) {
+				return selected
 			}
 		}
 	}
-	return false
+	return g.shards[g.defaultShard]
 }
 
-func (g *gateway) hasToken(value string) bool {
-	for _, token := range g.teacherTokens {
-		if subtle.ConstantTimeCompare([]byte(value), token) == 1 {
-			return true
-		}
-	}
-	return false
+func tokenKey(value string) string {
+	sum := sha256.Sum256([]byte(value))
+	return string(sum[:])
 }
 
 func splitTokens(value string) []string {

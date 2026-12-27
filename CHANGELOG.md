@@ -12,6 +12,10 @@
 ## Unreleased
 
 ### Added
+- **Sharded multi-room gateway** (ADR-051): a `routes.json` file maps teacher tokens to Rust shards, and
+  student requests route by the `s_<shard>_` room prefix. Each Rust server runs with
+  `VCLASS_ROOM_PREFIX`; old unprefixed rooms still load. Relay caps are configurable
+  (`VCLASS_MAX_ROOMS` 4096, `VCLASS_MAX_VIEWERS` 1000). This is a Go expansion, not a Rust replacement.
 - **Online classes through a Go gateway** (ADR-050): `services/gateway` terminates TLS, validates one or
   more teacher tokens, maps them to the Rust server's token, proxies HTTP + SSE to a loopback Rust server,
   and exposes `/api/gateway/health`. The Rust server remains the classroom core and offline runtime.
@@ -26,6 +30,9 @@
   publisher id, so the last board snapshot wins; one teacher should run the student-media link at a time.
 
 ### Changed
+- **The gateway now routes many Rust shards.** The single-upstream flags still work; a route file adds
+  teacher-token→shard mapping and room-prefix routing. The browser sends `?room=` on share info/open so a
+  student can reach the shard before a ticket exists. Quizzes are still in memory.
 - **No blind language swap.** A full audit against `Languages.md` kept TypeScript for the browser UI, Rust
   for the local server/store/security boundary, and Python for the SymPy sidecar. C++ needs a native/WASM
   audio/video boundary with a benchmark; Go now has a real remote gateway.
