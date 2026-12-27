@@ -143,3 +143,19 @@ Defects found and fixed by this run:
 - Bengali speech recognition accuracy. Every spoken result in this log came from typed text through the
   same intent pipeline, plus the browser Speech API on a few utterances; no word error rate has been
   measured and no self-hosted model has been run.
+
+## Milestone 12 — the optional AI service (SymPy), verified
+
+Run in a fresh Chromium profile against the built app served by the launcher on port 12001, with the
+Python service started by the launcher itself (`AI service: SymPy at http://127.0.0.1:8790`).
+
+| # | Action | Result |
+|---|---|---|
+| 1 | Launcher started with Python + SymPy present | prints `AI service: SymPy at …`; `/api/health` adds `"ai":"sympy"`; the shell carries `<meta name="vclass-ai" content="/api/ai">` |
+| 2 | Mathematics panel, `integrate` on `x^2 + 1` | board gains `∫x²+1 dx = C + x³/3 + x` and the check line `d/dx(x³/3+x) = x²+1`; badge reads `last answer: SymPy` |
+| 3 | Spoken Bengali: `x^3 - 6x^2 + 11x - 6 = 0 এর সমাধান করো` | `সমাধান / solution …: x = 1, x = 2, x = 3` with the factorised step; the activity list holds exactly one entry (no false "not understood") |
+| 4 | Spoken Bengali: `এই রাশিটির সমাকলন করো x^2 + 1` | solved through the service, message reads `C + x^3/3 + x` in plain text |
+| 5 | Spoken English + Bengali: `2x + 3y = 13 ; 4x - y = 5 এর সমাধান করো` | `Simultaneous equations: x = 2, y = 3` |
+| 6 | Student window opened after those actions | shows the same factorisation, roots, integral and check lines; no teacher controls; keeps the `AI-generated instructor` notice |
+| 7 | Launcher started with `--no-ai` | prints `AI service: not started — … (the offline engine still answers)`; the panel badge reads `offline engine only`; the local quadratic path is unaffected |
+| 8 | Student's browser calls `/api/ai/math` | refused with 403 by the launcher's proxy (covered by `apps/desktop/tests/ai-proxy.test.mjs`) |

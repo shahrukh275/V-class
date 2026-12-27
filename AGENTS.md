@@ -18,8 +18,14 @@ sees in sync.
 - **Milestones delivered** (details and evidence in `PROJECT_STATUS.md`): classroom + speech control,
   sharing (link, QR, password, expiry), spoken mathematics, any single unknown, offline launcher, LAN
   relay, drawing and pointing, lesson replay, simultaneous equations in two unknowns, a saved class on
-  disk (`crates/vclass-core` + `apps/desktop/store-api.mjs`, ADR-017), and crash-recovery autosave.
-- **Verified**: 262 unit tests in 14 files, plus 15 Rust tests (`cargo test --release`); teacher→student
+  disk (`crates/vclass-core` + `apps/desktop/store-api.mjs`, ADR-017), crash-recovery autosave, and the
+  optional SymPy service (ADR-018).
+- **Optional AI sidecar** (`services/ai`, ADR-018/020): Python + SymPy for the mathematics the offline
+  engine does not own (calculus, cubics, equation pairs) and a second opinion on speech the fast parser
+  rejected. The launcher starts it when Python and SymPy exist, proxies `/api/ai/*` for a loopback peer
+  only, and teaching is unchanged when it is stopped (`--no-ai`).
+- **Verified**: 281 unit tests in 15 files, 5 launcher tests (`npm test` in `apps/desktop`), 29 Pytest
+  cases (`services/ai`), plus 17 Rust tests (`cargo test --release`); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
   narration writing nothing while dictation writes; Bengali → English switch inside one lesson. Evidence,
@@ -31,9 +37,10 @@ sees in sync.
 - **Honest gaps in `apps/web`**: classes reach a second device only through the LAN relay (same-browser
   windows also share a `BroadcastChannel`), teacher authority is a UI boundary (no auth), the microphone uses the
   browser Speech API (not self-hosted), the avatar neither speaks nor lip-syncs, students on the same
-  machine sync through `BroadcastChannel` (elsewhere only through the LAN relay), the maths engine stops
-  at polynomials, linear/quadratic equations and pairs of linear equations in two unknowns, and there
-  are no graphs. Keep this list in `apps/web/README.md` current whenever a gap closes.
+  machine sync through `BroadcastChannel` (elsewhere only through the LAN relay), the offline maths engine
+  stops at polynomials, linear/quadratic equations and pairs of linear equations (calculus and cubics need
+  `services/ai` running), there are no graphs, and Tauri is not built (ADR-019). Keep this list in
+  `apps/web/README.md` current whenever a gap closes.
 
 ## Working in `apps/web`
 

@@ -1,14 +1,17 @@
 # V-Class — Project Status
 
-Updated: 2026-12-27 (milestone 10)
+Updated: 2026-12-27 (milestone 12)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 ## Current milestone
 
-**Milestone 10 — a pair of equations in two unknowns.**
-Milestones 1-10 are merged: classroom, speech control, sharing, spoken mathematics, any single unknown,
-offline launcher, LAN relay, drawing and pointing, lesson replay, and now simultaneous linear equations.
-Milestone 11 (a graph plotted from an equation by voice) is next.
+**Milestone 12 — the optional SymPy service.**
+Milestones 1-11 are merged: classroom, speech control, sharing, spoken mathematics, any single unknown,
+offline launcher, LAN relay, drawing and pointing, lesson replay, simultaneous equations, and autosave with
+a live student window. Milestone 12 adds a local Python + SymPy service for the mathematics the offline
+engine does not own (calculus, cubics, pairs) and for a second opinion on speech the fast parser rejected.
+It is a sidecar: with it stopped, every earlier milestone behaves exactly as before.
+Next: the Three.js avatar (see `docs/03-architecture/stack-assessment-2026-12.md` §7).
 
 ## Implemented and tested
 
@@ -49,7 +52,8 @@ Shell: installable PWA, offline app shell, bundled OFL Bengali font.
 | Speech input | browser Speech API only | no self-hosted ASR (Whisper/Sherpa), so Bengali accuracy is unmeasured |
 | Student sync | `BroadcastChannel`, same machine | no LAN or internet transport |
 | Sharing | link + QR + password + expiry, all built locally | the token is unrevocable once copied, and viewing across devices still needs the relay |
-| Maths | single unknown of any letter (`x`, `y`, `t`, `n`), linear/quadratic solving, factoring | two unknowns at once; geometry, trigonometry, statistics, calculus |
+| Maths | offline engine: single unknown of any letter, linear/quadratic solving, factoring, statistics; with the optional AI service: cubics, calculus, equation pairs, substitution | geometry drawing from spoken shapes, trigonometry, numerical methods |
+| AI service | `services/ai` (Python + SymPy) — calculus, cubics, pairs, and an intent second opinion; started by the launcher, proxied same-origin, loopback only (ADR-018/020) | not bundled into an installer yet; no ASR/TTS/LLM in it |
 | Avatar | stylised 2D/SVG figure | no 3D model, no lip-sync, no TTS |
 | Accounts / roles | none | teacher-only control is a UI boundary, not a security boundary |
 
