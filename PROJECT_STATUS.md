@@ -1,14 +1,14 @@
 # V-Class — Project Status
 
-Updated: 2026-12-27 (milestone 9)
+Updated: 2026-12-27 (milestone 10)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 ## Current milestone
 
-**Milestone 9 — lesson replay: walk the class back without losing it.**
-Milestones 1-8 (classroom, speech control, sharing, spoken mathematics, any single unknown, offline
-launcher, LAN relay, drawing and pointing) are merged. Milestone 10 (a second unknown in one equation)
-is next.
+**Milestone 10 — a pair of equations in two unknowns.**
+Milestones 1-10 are merged: classroom, speech control, sharing, spoken mathematics, any single unknown,
+offline launcher, LAN relay, drawing and pointing, lesson replay, and now simultaneous linear equations.
+Milestone 11 (a graph plotted from an equation by voice) is next.
 
 ## Implemented and tested
 
@@ -91,11 +91,11 @@ Evidence: `docs/06-delivery/mvp-verification.md`, `apps/web/README.md`.
 
 ## Last verified commit
 
-`91a5658` — milestone 9 (lesson replay) merged to `main`, 232 tests passing, typecheck and production
-build clean, replay scrubbed and returned to live in a browser window.
+`41d8638` — milestone 10 merged to `main`: 241 tests passing, typecheck and production build clean, and
+a spoken Bengali pair solved and mirrored to a student window in two live browser windows.
 
-Milestones 5-8 sit at `9eacd5a`, `09547f4`, and (after the relay) `84668cf` / `929a1c3`; the tape commit
-was rebased onto the upstream docs (`Vclass.md`, `Languages.md`, `Instructions.md`) before this push.
+Milestone 9 sits at `91a5658` and its status commit at `2c19cd4`; milestone 10's engine commit before the
+UI fix is `26ed392`.
 
 ## Desktop launcher (milestone 6)
 
@@ -185,6 +185,6 @@ is why the Tier-B avatar exists. Camera-based classes over the internet are the 
 
 ## Next task
 
-Milestone 10 — two unknowns in one equation ("x + y = 5, x − y = 1"): keep the exact-rational engine,
-solve the pair by substitution or elimination, and write both steps to the board. The engine currently
-refuses a second unknown in words, which is honest but limited.
+Milestone 11 — plot by voice: "এক্স স্কোয়ার বিয়োগ চার এর গ্রাফ আঁকো" should place a real plot on the
+board (axes, labelled ticks, the curve sampled from the exact engine) and let the teacher point at it.
+The board still draws shapes and writes equations, but has no coordinate plane of its own.
