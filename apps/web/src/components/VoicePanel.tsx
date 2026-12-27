@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { EMPTY_LISTEN, Listener, type FrameSource, type ListenState } from '../engine/listen';
 import { DEFAULT_VAD, SpeechDetector } from '../engine/vad';
+import { createRecognitionController } from '../engine/recognition';
 
 /**
  * The microphone, honestly.
@@ -10,13 +11,16 @@ import { DEFAULT_VAD, SpeechDetector } from '../engine/vad';
  * It never shows words, because no recogniser is bundled yet — the panel says that in the same breath as
  * it shows the level, so nobody mistakes a working meter for a working transcriber.
  */
-export function VoicePanel() {
+export function VoicePanel({ onUtterance }: { onUtterance?: (text: string) => void } = {}) {
   const [state, setState] = useState<ListenState>(EMPTY_LISTEN);
   const [error, setError] = useState<string | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const contextRef = useRef<AudioContext | null>(null);
   const timerRef = useRef<number | null>(null);
   const listenerRef = useRef<Listener | null>(null);
+  const recognitionRef = useRef(createRecognitionController((result) => {
+    if (result.isFinal) onUtterance?.(result.transcript);
+  }));
 
   const stop = () => {
     if (timerRef.current !== null) window.clearInterval(timerRef.current);
@@ -27,6 +31,7 @@ export function VoicePanel() {
     contextRef.current = null;
     listenerRef.current?.stop();
     listenerRef.current = null;
+    recognitionRef.current.stop();
     setState(EMPTY_LISTEN);
   };
 
@@ -56,6 +61,13 @@ export function VoicePanel() {
       listenerRef.current = listener;
       listener.start();
       timerRef.current = window.setInterval(() => listener.tick(), frameMs);
+      if (!recognitionRef.current.start(document.documentElement.lang === 'en' ? 'en-US' : 'bn-BD')) {
+        setError(
+          document.documentElement.lang === 'en'
+            ? 'No browser recogniser is available. The microphone meter and typing controls still work.'
+            : 'ব্রাউজারে recognizer নেই। মাইকের meter এবং typing control চালু থাকবে।',
+        );
+      }
     } catch (err) {
       setError(
         err instanceof Error && err.name === 'NotAllowedError'

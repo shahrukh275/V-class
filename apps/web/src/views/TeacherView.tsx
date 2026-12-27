@@ -562,7 +562,11 @@ export function TeacherView() {
 
           <SystemCard />
             <ModelsCard />
-          <VoicePanel />
+          <VoicePanel
+            onUtterance={(text) => {
+              void classroom.sayWithAi(text).then(({ results, parse }) => report(results, parse.speech));
+            }}
+          />
 
           <div className="panel">
             <h3>Session</h3>

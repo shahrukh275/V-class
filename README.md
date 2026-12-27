@@ -80,7 +80,7 @@ voice layer that does not exist yet. The same report appears in the teacher side
 cd apps/web
 npm install
 npm run dev      # http://localhost:12000  — teacher view
-npm test         # 457 tests
+npm test         # 459 tests
 npm run build    # production build + offline shell
 ```
 

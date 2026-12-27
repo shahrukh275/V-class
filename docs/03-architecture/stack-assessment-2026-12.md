@@ -14,7 +14,7 @@ Measured in this container (`node 24.22.3`, `cargo 1.101.0`, `python 3.13.15`, n
 
 | Path | What it is | State |
 |---|---|---|
-| `apps/web` | React 18 + TypeScript + Vite classroom: teacher control view, student presentation view, SVG board, KaTeX, exact rational maths engine, intent parser | working, 457 tests |
+| `apps/web` | React 18 + TypeScript + Vite classroom: teacher control view, student presentation view, SVG board, KaTeX, exact rational maths engine, intent parser | working, 459 tests |
 | `apps/desktop` | Offline launcher: static server, SSE classroom relay, `/api/sessions` store API, teacher token, LAN address discovery | working, 87 tests |
 | `crates/vclass-core` | Rust + SQLite classroom store: sessions, event log, revisions, audit hash chain | working, 31 tests |
 | `services/ai` | **new in this change** — Python + SymPy service: mathematics, intent escalation | working, 29 tests |
