@@ -24,6 +24,10 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
 
+  // The launcher's API is live state: the saved classes and the teacher's command book. Caching it
+  // (cache-first, like a build asset) would serve a class list or a book that can never move again.
+  if (new URL(request.url).pathname.startsWith('/api/')) return;
+
   // navigations: network first so a new build is picked up, cached shell when offline
   if (request.mode === 'navigate') {
     event.respondWith(

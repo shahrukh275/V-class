@@ -13,8 +13,9 @@ const json = (res, status, body, extra = {}) => {
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'content-type, x-vclass-token',
+  'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+  // the browser page sends both headers; a preflight that omits one silently blocks publishing
+  'Access-Control-Allow-Headers': 'content-type, x-vclass-token, x-vclass-publisher',
   'Access-Control-Max-Age': '600',
 };
 
