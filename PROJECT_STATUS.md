@@ -8,7 +8,7 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 612 web tests in 45 files (603 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
+Latest local verification after these changes: 639 web tests in 46 files (630 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
 tests pass; Python tests need SymPy and run in CI.
 
 ## Milestone 58 — exact GCD, LCM and percentage helpers (2026-12-27)
@@ -1087,3 +1087,15 @@ than trust in earlier status reports. This is that audit, section by section, at
 - Tests: **15 new `grammar.test.ts` cases**; web **603 green / 45 files**; `tsc`, build and free gate clean.
 - **Still not done**: sentence transformation (voice change, narration, degree of an arbitrary sentence),
   literature comprehension and essays.
+
+## Milestone 36 — Higher/General Mathematics calculators (2026-12-28)
+
+- **New `apps/web/src/engine/higher.ts`**: standard-angle trigonometry (`sin 30 = 1/2 = 0.5`), exact
+  integer logarithms (an approximation is labelled otherwise), AP/GP nth term and finite sum, nPr/nCr,
+  and simple probability as a reduced fraction. Wired as the `higher` SCIENCE op.
+- **Three voice modes**: `sin 30` / `log base 2 of 8` / `ncr 5 2` (English-only);
+  `সমান্তর ধারার ১০তম পদ a=2 d=3` / `সম্ভাবনা ৩ ১০` (Bangla-only); mixed Bangla+English keywords.
+- **Refusals**: a non-standard angle, `r > n`, or `favourable > total` returns a reason, never a guess.
+- Tests: **27 new `higher.test.ts` cases**; web **630 green / 46 files**; `tsc`, build and free gate clean.
+- **Still not done**: arbitrary angles, general symbolic calculus (optional SymPy service), sentence
+  transformation, literature essays.

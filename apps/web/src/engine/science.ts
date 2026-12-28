@@ -14,7 +14,7 @@ import { Frac } from './math/fraction';
 import type { MathOutcome, MathStep } from './math/solver';
 import { grammarLookup } from './grammar';
 
-export type ScienceOp = 'physics' | 'balance' | 'define' | 'molar';
+export type ScienceOp = 'physics' | 'balance' | 'define' | 'molar' | 'higher';
 
 export interface ScienceOutcome {
   ok: true;
@@ -817,10 +817,58 @@ function detectDefine(raw: string): ScienceIntent | null {
   return { op: 'define', input: cleaned };
 }
 
+function parseFields(text: string): Record<string, number> {
+  const out: Record<string, number> = {};
+  const re = /([a-z])\s*=\s*(-?\d+(?:\.\d+)?)/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) out[m[1].toLowerCase()] = Number(m[2]);
+  return out;
+}
+
+/** Higher/General Maths: trig, log, AP/GP, nPr/nCr, probability. `text` is digit-normalised. */
+function detectHigher(text: string): ScienceIntent | null {
+  let m = /\b(sin|cos|tan)\s*\(?\s*(-?\d+(?:\.\d+)?)\s*°?\s*\)?/i.exec(text);
+  if (m) return { op: 'higher', input: `trig:${m[1].toLowerCase()}:${m[2]}` };
+
+  m = /(?:log|লগ)\s+base\s*(\d+)\s*(?:of\s+)?(\d+(?:\.\d+)?)/i.exec(text);
+  if (m) return { op: 'higher', input: `log:${m[1]}:${m[2]}` };
+  m = /(?:log|লগ)\s*(\d+)\s+(\d+(?:\.\d+)?)\s*$/i.exec(text);
+  if (m) return { op: 'higher', input: `log:${m[1]}:${m[2]}` };
+  m = /(?:log|লগ)\s*(\d+(?:\.\d+)?)\s*$/i.exec(text);
+  if (m) return { op: 'higher', input: `log:10:${m[1]}` };
+
+  const f = parseFields(text);
+  const term = /(\d+)\s*(?:তম|টি|টা|th)?\s*(?:পদ|term)/i.exec(text);
+  const n = f.n ?? (term ? Number(term[1]) : undefined);
+  const sum = /(যোগফল|\bsum\b|total)/i.test(text);
+  if (/(সমান্তর\s*ধারা|\bap\b|arithmetic\s*progression)/i.test(text)) {
+    if (f.a === undefined || f.d === undefined || n === undefined) return null;
+    return { op: 'higher', input: `${sum ? 'ap-sum' : 'ap-term'}:a=${f.a},d=${f.d},n=${n}` };
+  }
+  if (/(গুণোত্তর\s*ধারা|\bgp\b|geometric\s*progression)/i.test(text)) {
+    if (f.a === undefined || f.r === undefined || n === undefined) return null;
+    return { op: 'higher', input: `${sum ? 'gp-sum' : 'gp-term'}:a=${f.a},r=${f.r},n=${n}` };
+  }
+
+  m = /\b(?:npr|permutation)\s*[: ]?\s*(\d+)\s*[, ]\s*(\d+)/i.exec(text);
+  if (m) return { op: 'higher', input: `npr:${m[1]}:${m[2]}` };
+  m = /\b(?:ncr|combination)\s*[: ]?\s*(\d+)\s*[, ]\s*(\d+)/i.exec(text);
+  if (m) return { op: 'higher', input: `ncr:${m[1]}:${m[2]}` };
+  m = /(?:probability|সম্ভাবনা)\s*[: ]?\s*(\d+)\s*[, ]\s*(\d+)/i.exec(text);
+  if (m) return { op: 'higher', input: `prob:${m[1]}:${m[2]}` };
+  return null;
+}
+
 /** One entry point the intent parser calls; null when the sentence is not a science command. */
 export function detectScience(raw: string): ScienceIntent | null {
   const text = scienceNormalise(raw).toLowerCase();
-  return detectChemistry(text, raw) ?? detectMolar(text, raw) ?? detectDefine(raw) ?? (detectPhysics(text, raw) ? { op: 'physics', input: raw } : null);
+  return (
+    detectHigher(text) ??
+    detectChemistry(text, raw) ??
+    detectMolar(text, raw) ??
+    detectDefine(raw) ??
+    (detectPhysics(text, raw) ? { op: 'physics', input: raw } : null)
+  );
 }
 
 /** General and Higher Mathematics formula entries share the physics solver: same shape, no unit. */

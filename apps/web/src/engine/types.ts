@@ -142,7 +142,7 @@ export type Action =
     }
   | { kind: 'SET_LANG'; lang: Lang }
   /** deterministic Class 9 science: a physics formula, a balanced chemical equation, or a glossary definition */
-  | { kind: 'SCIENCE'; op: 'physics' | 'balance' | 'define' | 'molar'; input: string }
+  | { kind: 'SCIENCE'; op: 'physics' | 'balance' | 'define' | 'molar' | 'higher'; input: string }
   /** teacher talking to the class: acknowledged, never written to the board */
   | { kind: 'TEACH'; text: string }
   | { kind: 'SET_DICTATION'; on: boolean }

@@ -12,7 +12,7 @@ device joins over the LAN; with the Go gateway, a class can run across the inter
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 612 unit tests, 45 files (engine, intent, maths, science, board, sync, replay, lipsync, visemes, rig3d, rtc, assessment, room feed)
+npm test         # 639 unit tests, 46 files (engine, intent, maths, science, board, sync, replay, lipsync, visemes, rig3d, rtc, assessment, room feed)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -28,6 +28,7 @@ npm run preview    # serve the build
 | Demonstration mode (solve / simplify / expand / factor / evaluate / mean / median / mode / GCD / LCM / percentage) | works for linear + quadratic equations, polynomial expressions, whole-number GCD/LCM and `25% of 80` | `src/engine/math/solver.ts` |
 | Class 9 science pack: physics + general/higher-maths formulas, chemical balancing, molar mass, glossary | deterministic and offline; 23 formula entries each solved for every symbol with units; single-balance integer chemistry; M = Σ(count × atomic weight); ~130-entry bilingual glossary across all seven subjects; works by typing or any voice transcript in bn / en / mixed | `src/engine/science.ts`, `intent.ts`, `classroom.ts` |
 | Python second opinion for balancing / molar mass | optional: the local service exposes `/science` (behind the Rust proxy's explicit allow-list); the offline TypeScript table stays primary | `services/ai/vclass_ai/science.py`, `crates/vclass-server/src/ai.rs`, `src/engine/ai-client.ts` |
+| Higher/General Mathematics calculators: trigonometry, logarithms, AP/GP, nPr/nCr, probability | deterministic and offline; `sin 30`, `log base 2 of 8`, `সমান্তর ধারার ১০তম পদ a=2 d=3`, `ncr 5 2`, `সম্ভাবনা ৩ ১০`; a non-standard angle or a non-integer logarithm is refused or shown as an approximation | `src/engine/higher.ts`, `science.ts` |
 | English/Bangla grammar tasks: synonym, antonym, degree, সন্ধি, সমাস | table-backed and offline; bn / en / mixed phrasing (`synonym of happy`, `happy এর সমার্থক শব্দ`, `happy এর synonym কী`); an unknown word is refused; sentence transformation (voice, narration) is **not** attempted | `src/engine/grammar.ts`, `science.ts` |
 | Simultaneous equations in two unknowns, answered and checked | works, exact, verified in a live window | `src/engine/math/system.ts` |
 | Drawing a shape by voice, then pointing at it | works (`"একটা বৃত্ত আঁকো"`, `"এইটা দেখাও"`) | `Classroom.draw`, `AvatarLayer` |
@@ -119,6 +120,9 @@ Read this before trusting a demo.
     optional Python `/science` route is a second opinion for balance/molar mass, not a replacement for
     the offline table. English/Bangla grammar tasks are table lookups (`synonym`, `antonym`, `degree`,
     `সন্ধি`, `সমাস`); sentence transformation (voice, narration) and essays are not attempted.
+    Higher/General Maths calculators cover standard angles, exact integer logarithms, AP/GP, nPr/nCr and
+    simple probability; general symbolic calculus and arbitrary trigonometry still need the optional
+    SymPy service.
 
 ## Architecture in one screen
 
@@ -163,7 +167,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-612 tests in 45 files (603 green here; the 9 `session-store` cases are skipped without a built Rust server):
+639 tests in 46 files (630 green here; the 9 `session-store` cases are skipped without a built Rust server):
 
 | File | Tests | Covers |
 |---|---|---|
@@ -175,6 +179,7 @@ npm test
 | `science.test.ts` | 57 | physics + maths formulas (all symbols), chemical balancing incl. parentheses, molar mass, bilingual glossary, bn/en/mixed intent, board integration |
 | `ai-science.test.ts` | 3 | the Python `/science` route: accepts a shaped outcome, rejects 502 and malformed data |
 | `grammar.test.ts` | 15 | English/Bangla grammar: synonym, antonym, degree, সন্ধি, সমাস; bn/en/mixed phrasing; unknown words refused; board write |
+| `higher.test.ts` | 27 | trig standard angles, exact/approximate logs, AP/GP term and sum, nPr/nCr, probability, bn/en/mixed detection, board write, refusal |
 | `spoken.test.ts` | 13 | spoken Bengali maths ("দুই এক্স যোগ পাঁচ সমান সাত"), prose around a maths run |
 | `system.test.ts` | 8 | two-unknown pairs: coefficients, fractions, parallel and coincident lines |
 | `board.test.ts` | 55 | object model, history, labels, move/resize, groups, lock, stacking, align/distribute, imported pictures |
