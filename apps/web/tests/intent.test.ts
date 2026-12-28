@@ -154,3 +154,15 @@ describe('both-sides algebra speech', () => {
     expect(first('add 3 to both sides')).toMatchObject({ kind: 'MATH', op: 'add', input: '3' });
   });
 });
+
+describe('spoken arithmetic helpers', () => {
+  it('recognises GCD and LCM without an equals sign', () => {
+    expect(first('১২ আর ১৮-এর গসাগু')).toMatchObject({ kind: 'MATH', op: 'gcd', input: '12 18' });
+    expect(first('৪ আর ৬ এর লসাগু')).toMatchObject({ kind: 'MATH', op: 'lcm', input: '4 6' });
+  });
+
+  it('recognises a percentage phrase', () => {
+    expect(first('৮০ এর ২৫%')).toMatchObject({ kind: 'MATH', op: 'percent', input: '80 এর 25%' });
+    expect(first('৮০ এর ২৫ শতাংশ')).toMatchObject({ kind: 'MATH', op: 'percent', input: '80 এর 25 শতাংশ' });
+  });
+});

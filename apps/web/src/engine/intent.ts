@@ -170,16 +170,30 @@ const MATH = {
   mean: /(গড়|mean|average)/u,
   median: /(মধ্যমা|median)/u,
   mode: /(প্রচুরক|mode)/u,
+  gcd: /(গসাগু|গ\.সা\.গু|gcd|gcf|hcf)/iu,
+  lcm: /(লসাগু|ল\.সা\.গু|lcm)/iu,
+  percent: /(শতকরা|শতাংশ|percentage|percent|%)/u,
 } as const;
 
 const MATH_NOISE =
-  /(সমাধান|সরল|উৎপাদক|বিস্তার|মান বের|হিসাব|solve|simplify|factorise|factorize|factor|expand|evaluate|calculate|করো|করি|কর|দাও|এবার|এই|টা|টি|সমীকরণ|equation|গড়|mean|average|মধ্যমা|median|প্রচুরক|mode|লিখি|লিখে|নিই|লেখা)/giu;
+  /(সমাধান|সরল|উৎপাদক|বিস্তার|মান বের|হিসাব|solve|simplify|factorise|factorize|factor|expand|evaluate|calculate|করো|করি|কর|দাও|এবার|এই|টা|টি|সমীকরণ|equation|গড়|mean|average|মধ্যমা|median|প্রচুরক|mode|গসাগু|গ\.সা\.গু|লসাগু|ল\.সা\.গু|gcd|gcf|hcf|lcm|percentage|percent|লিখি|লিখে|নিই|লেখা)/giu;
+
+/** Whole-number list after removing the verb ("১২ আর ১৮-এর গসাগু"). */
+function extractPercent(text: string): string | null {
+  const stripped = text.replace(MATH_NOISE, ' ').replace(/\s+/g, ' ').trim();
+  return /[0-9০-৯]/.test(stripped) ? stripped : null;
+}
+
+function extractNumberList(text: string): string | null {
+  const stripped = text.replace(MATH_NOISE, ' ').replace(/[^0-9০-৯.,/ ]/g, ' ').replace(/\s+/g, ' ').trim();
+  return /[0-9০-৯]/.test(stripped) ? stripped : null;
+}
 
 /** Pulls an expression out of a sentence like "2x+3=7 সমাধান করি". */
 export function extractExpression(text: string): string | null {
   const stripped = text.replace(MATH_NOISE, ' ').replace(/\s+/g, ' ').trim();
   if (!/[0-9x]/i.test(stripped)) return null;
-  if (!/[=+\-*/^]/.test(stripped)) return null;
+  if (!/[=+\-*/^%]/.test(stripped)) return null;
   return stripped;
 }
 
@@ -316,7 +330,7 @@ export function parseUtterance(raw: string, ctx: ParseContext): ParseResult {
   // 7b. mathematics verbs before generic writing verbs ("সমাধান শুরু করি" is a solve)
   for (const op of Object.keys(MATH) as (keyof typeof MATH)[]) {
     if (MATH[op].test(text)) {
-      const input = extractExpression(text) ?? null;
+      const input = op === 'gcd' || op === 'lcm' ? extractNumberList(text) : op === 'percent' ? extractPercent(text) : extractExpression(text) ?? null;
       return done([{ kind: 'MATH', op, input }], input ? 0.95 : 0.85, `math:${op}${input ? '' : ' (uses last equation)'}`, 'action');
     }
   }

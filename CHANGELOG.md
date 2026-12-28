@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.22 — 2026-12-27
+### Added
+- **Exact arithmetic helpers**: whole-number GCD/LCM and percentages (`25% of 80`, `80 এর 25%`,
+  `80 এর 25 শতাংশ`) run in the offline engine; spoken `গসাগু`/`লসাগু`/`শতকরা` commands and panel
+  buttons use them.
+### Tests
+- 537 web tests in 42 files; 49 Python.
 ## 0.1.21 — 2026-12-27
 ### Fixed
 - **Command sync on a static host**: an SPA fallback that answers `/api/commands` with `index.html`

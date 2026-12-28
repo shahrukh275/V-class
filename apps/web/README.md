@@ -12,7 +12,7 @@ device joins over the LAN; with the Go gateway, a class can run across the inter
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 533 unit tests, 42 files (engine, intent, maths, board, sync, replay, lipsync, visemes, rig3d, rtc, assessment, room feed)
+npm test         # 537 unit tests, 42 files (engine, intent, maths, board, sync, replay, lipsync, visemes, rig3d, rtc, assessment, room feed)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -25,7 +25,7 @@ npm run preview    # serve the build
 | Dictation (write what the teacher says) | works | `Classroom.say` → `dictate()` |
 | Dictation of equations, Bengali digits (`x^2 + ৫x + ৬ = 0`) | works | `src/engine/math/parser.ts` |
 | Command mode (start / pause / resume / finish, erase line, erase by label, undo / redo, move, language switch) | works | `src/engine/intent.ts` |
-| Demonstration mode (solve / simplify / expand / factor / evaluate / mean, step by step) | works for linear + quadratic equations and polynomial expressions | `src/engine/math/solver.ts` |
+| Demonstration mode (solve / simplify / expand / factor / evaluate / mean / median / mode / GCD / LCM / percentage) | works for linear + quadratic equations, polynomial expressions, whole-number GCD/LCM and `25% of 80` | `src/engine/math/solver.ts` |
 | Simultaneous equations in two unknowns, answered and checked | works, exact, verified in a live window | `src/engine/math/system.ts` |
 | Drawing a shape by voice, then pointing at it | works (`"একটা বৃত্ত আঁকো"`, `"এইটা দেখাও"`) | `Classroom.draw`, `AvatarLayer` |
 | Lesson replay: scrub back through the class, then return to live | works (300-frame tape) | `src/engine/replay.ts` |
@@ -150,7 +150,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-533 tests in 42 files:
+537 tests in 42 files:
 
 | File | Tests | Covers |
 |---|---|---|

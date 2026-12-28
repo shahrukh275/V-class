@@ -5,9 +5,12 @@ import {
   evaluateExpression,
   expandExpression,
   factorPolynomial,
+  gcdOf,
+  lcmOf,
   meanOf,
   medianOf,
   modeOf,
+  percentOf,
   simplifyExpression,
   solveEquation,
   type BothSidesOp,
@@ -27,6 +30,9 @@ export type MathOp =
   | 'mean'
   | 'median'
   | 'mode'
+  | 'gcd'
+  | 'lcm'
+  | 'percent'
   | BothSidesOp;
 
 export type MathResult = { ok: true; outcome: MathOutcome } | { ok: false; error: string };
@@ -71,6 +77,12 @@ export function runMath(op: MathOp, input: string, xValue?: number): MathResult 
         return { ok: true, outcome: medianOf(parseNumberList(src)) };
       case 'mode':
         return { ok: true, outcome: modeOf(parseNumberList(src)) };
+      case 'gcd':
+        return { ok: true, outcome: gcdOf(parseNumberList(src)) };
+      case 'lcm':
+        return { ok: true, outcome: lcmOf(parseNumberList(src)) };
+      case 'percent':
+        return { ok: true, outcome: percentOf(src) };
       case 'add':
       case 'subtract':
       case 'multiply':

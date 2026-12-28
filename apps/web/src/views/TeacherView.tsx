@@ -616,7 +616,7 @@ export function TeacherView() {
               <input value={mathInput} onChange={(e) => setMathInput(e.target.value)} placeholder="x^2 + 5x + 6 = 0" aria-label="Expression" />
             </div>
             <div className="grid3">
-              {(['solve', 'simplify', 'expand', 'factor', 'evaluate', 'mean'] as const).map((op) => (
+              {(['solve', 'simplify', 'expand', 'factor', 'evaluate', 'mean', 'median', 'mode', 'gcd', 'lcm', 'percent'] as const).map((op) => (
                 <button
                   key={op}
                   onClick={() => {

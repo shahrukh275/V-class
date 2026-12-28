@@ -176,4 +176,22 @@ describe('both-sides algebra', () => {
     const missing = runMath('add', '2');
     expect(missing.ok).toBe(false);
   });
+
+  it('computes GCD and LCM of whole numbers', () => {
+    const gcd = runMath('gcd', '48, 18');
+    expect(gcd.ok && gcd.outcome.resultLatex).toBe('6');
+    const lcm = runMath('lcm', '4, 6');
+    expect(lcm.ok && lcm.outcome.resultLatex).toBe('12');
+    expect(runMath('gcd', '2.5, 5').ok).toBe(false);
+  });
+
+  it('computes a percentage in English and Bengali order', () => {
+    const a = runMath('percent', '25% of 80');
+    expect(a.ok && a.outcome.resultLatex).toBe('20');
+    const b = runMath('percent', '৮০ এর ২৫%');
+    expect(b.ok && b.outcome.resultLatex).toBe('20');
+    const c = runMath('percent', '৮০ এর ২৫ শতাংশ');
+    expect(c.ok && c.outcome.resultLatex).toBe('20');
+    expect(runMath('percent', 'no numbers here').ok).toBe(false);
+  });
 });

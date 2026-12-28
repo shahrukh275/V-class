@@ -3,10 +3,11 @@
 Date 2026-12-27, commit `6f99b9f`. Evidence column = a file, a grep or a test, not an opinion.
 Rule followed: a row says "done" only when code **and** a test exist; everything else is a gap.
 
-> **Current addendum (2026-12-27, after milestone 57):** current `main` has 533 web tests in 42 files,
+> **Current addendum (2026-12-27, after milestone 58):** current `main` has 537 web tests in 42 files,
 > 49 Python, 43 Rust and 28 Go tests; multi-page PDF import (up to 12 pages), text visemes in `SpeechCard`,
-> both-sides algebra, an optional whisper.cpp `POST /asr` route with an 8-second teacher recording, direct
-> PNG export, and quiet command sync on a static host now exist. No model weights are bundled. This audit is retained as a commit-era gap record. Since it was
+> both-sides algebra, optional whisper.cpp `POST /asr` with an 8-second teacher recording, direct PNG
+> export, quiet command sync on a static host, and exact GCD/LCM/percentage helpers now exist. No model
+> weights are bundled. This audit is retained as a commit-era gap record. Since it was
 > written, Electron's microphone permission and a model-free VAD have shipped, and `speechSynthesis`
 > plus a 2D mouth animation now provide host/browser-dependent spoken explanations. This is **not**
 > bundled offline ASR/TTS: no recognizer or voice model ships, Bengali quality is unmeasured, and

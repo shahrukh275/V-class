@@ -257,6 +257,67 @@ function formatNumber(n: number): string {
   return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(6)));
 }
 
+function integerValues(values: number[], op: string): number[] {
+  if (values.length === 0) throw new MathError('no numbers given');
+  if (values.some((value) => !Number.isInteger(value))) throw new MathError(`${op} needs whole numbers`);
+  return values.map((value) => Math.abs(value));
+}
+
+function gcdPair(a: number, b: number): number {
+  let x = a;
+  let y = b;
+  while (y !== 0) [x, y] = [y, x % y];
+  return x;
+}
+
+export function gcdOf(values: number[]): MathOutcome {
+  const whole = integerValues(values, 'GCD');
+  const result = whole.reduce((acc, value) => gcdPair(acc, value), 0);
+  return {
+    op: 'gcd',
+    title: 'GCD',
+    steps: [
+      { latex: whole.join(',\; '), note: 'whole numbers' },
+      { latex: String(result), note: 'greatest common divisor' },
+    ],
+    resultLatex: String(result),
+  };
+}
+
+export function lcmOf(values: number[]): MathOutcome {
+  const whole = integerValues(values, 'LCM');
+  const result = whole.reduce((acc, value) => (acc === 0 || value === 0 ? 0 : (acc / gcdPair(acc, value)) * value), 1);
+  return {
+    op: 'lcm',
+    title: 'LCM',
+    steps: [
+      { latex: whole.join(',\; '), note: 'whole numbers' },
+      { latex: String(result), note: 'least common multiple' },
+    ],
+    resultLatex: String(result),
+  };
+}
+
+/** Accepts "25% of 80", "80 এর 25%" and "25 percent of 80"; the base is the larger number in the phrase. */
+export function percentOf(src: string): MathOutcome {
+  const normal = src.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d))).replace(/,/g, ' ');
+  const of = normal.match(/(-?\d+(?:\.\d+)?)\s*(?:%|percent|শতাংশ|শতকরা)\s*(?:of|এর)?\s*(-?\d+(?:\.\d+)?)/i);
+  const after = normal.match(/(-?\d+(?:\.\d+)?)\s*(?:এর|of)\s*(-?\d+(?:\.\d+)?)\s*(?:%|percent|শতাংশ|শতকরা)/i);
+  const percent = of ? Number(of[1]) : after ? Number(after[2]) : NaN;
+  const base = of ? Number(of[2]) : after ? Number(after[1]) : NaN;
+  if (!Number.isFinite(percent) || !Number.isFinite(base)) throw new MathError('write a percentage like "25% of 80"');
+  const result = (percent / 100) * base;
+  return {
+    op: 'percent',
+    title: 'Percentage',
+    steps: [
+      { latex: `${formatNumber(percent)}\% \times ${formatNumber(base)}`, note: 'percent of the base' },
+      { latex: formatNumber(result), note: 'result' },
+    ],
+    resultLatex: formatNumber(result),
+  };
+}
+
 export type BothSidesOp = 'add' | 'subtract' | 'multiply' | 'divide' | 'square';
 
 const BOTH_SIDES_TITLE: Record<BothSidesOp, string> = {
