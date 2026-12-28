@@ -1248,7 +1248,7 @@ Windows and macOS, with a default-browser fallback. The portable zip remains.
 
 **Consequences.** A teacher can install and uninstall without administrator rights, and classes survive
 uninstall. The installer is unsigned and built only on Windows CI; it has not been launched on a real
-Windows machine. It still does not bundle Python/SymPy, ASR/TTS models, WebView2 or a signing certificate.
+Windows machine. Milestone 52 later added bundled Python/SymPy; ASR/TTS models, WebView2 and a signing certificate are still not bundled.
 Tauri remains the later path if a native WebView2 bundle is required.
 
 **Rejected.** Claiming the zip is an installer; an MSI/WiX build with no signed publisher identity;

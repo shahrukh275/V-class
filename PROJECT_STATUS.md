@@ -8,8 +8,18 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 512 web tests in 39 files, 28 Go gateway tests and 42 Rust
+Latest local verification after these changes: 512 web tests in 39 files, 28 Go gateway tests and 43 Rust
 tests pass; Python tests need SymPy and run in CI.
+
+## Milestone 52 — bundled Windows Python/SymPy (2026-12-27)
+
+The Windows workflow now downloads the official embeddable Python 3.12.10, enables `site`, installs
+SymPy, copies `services/ai` beside the server, and packages both into the portable zip and the NSIS
+installer. `AiService` prefers `python/python.exe` (or `python/python3`) beside the server before a
+system interpreter, so a fresh Windows install no longer needs `pip install sympy` for calculus,
+cubics or a pair of equations with three unknowns. The source/Linux/macOS path still falls back to
+`python3` and was tested here; the new Windows bundle is built by CI, not launched on a real Windows
+machine.
 
 ## Milestone 51 — SFU client with mesh fallback (2026-12-27)
 
@@ -94,7 +104,7 @@ creates Desktop and Start Menu shortcuts, registers an uninstaller, and delibera
 NSIS with Chocolatey, compiles the script, and uploads both the installer and the portable zip. The NSIS
 script compiles with NSIS 3.11 here against a dummy payload, and `windows-latest` run 52190419375 built the
 real 4.2 MB `V-Class-Setup-x64.exe` (PE, NSIS marker) beside the 5.2 MB portable zip. It is still unsigned
-and has not been launched on a real Windows machine, and it does not bundle Python/SymPy or speech/TTS
+and has not been launched on a real Windows machine, and at this milestone it did not bundle Python/SymPy or speech/TTS
 models.
 
 ## Milestone 44 — quiz, exam and class-feed snapshots in the Go gateway (2026-12-27)
@@ -962,7 +972,7 @@ than trust in earlier status reports. This is that audit, section by section, at
 | ২৩ | Copyright and licensing | Third-party notices for bundled code; every AI model candidate carries a licence status; the non-commercial TTS is never recommended. |
 | ২৪ | Repository discipline | `main` only by request; no branches or PRs; every change documented (ADR 029–033) with tests and CI evidence. |
 | ২৫ | Phased implementation | Phases 1–3 largely built, 5 and 6 partly, 4 and 8–11 not. See the milestones above for evidence. |
-| ২৬ | Acceptance criteria | Web 512, Rust 42, AI 36 tests pass; installer acceptance and real-machine performance **not** verified. |
+| ২৬ | Acceptance criteria | Web 512, Rust 43, AI 36 tests pass; installer acceptance and real-machine performance **not** verified. |
 | ২৭ | Known limitations | `KNOWN_LIMITATIONS.md`, kept current with every milestone. |
 | ২৮ | First test computer | Not done: no CPU model, RAM usage, storage, microphone or benchmark has been observed on the teacher's machine. This is the single largest gap in evidence. |
 | ২৯ | Final goal | Not reached; the classroom, board and lessons are real, the speaking teacher and remote class are not. |

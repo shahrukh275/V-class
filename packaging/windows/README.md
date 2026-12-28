@@ -17,6 +17,8 @@ The installer:
 - registers an uninstaller in Windows Settings;
 - preserves `%USERPROFILE%\.vclass\classroom.sqlite` and `.shares.json` on uninstall.
 
-It does **not** bundle Python/SymPy, speech/TTS models, a code-signing certificate or WebView2. The
-server still opens the classroom in a Chromium-family app window when one is installed; otherwise it
-falls back to the default browser.
+It **bundles an embeddable Python 3.12 + SymPy** under `python/` and the `services/ai` package, so a
+fresh Windows install gets calculus/cubic/equation-pair support without a separate Python setup. The
+server prefers that bundled interpreter over a system Python. It does **not** bundle speech/TTS models,
+a code-signing certificate or WebView2. The server still opens the classroom in a Chromium-family app
+window when one is installed; otherwise it falls back to the default browser.

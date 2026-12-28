@@ -29,7 +29,7 @@ impl AiService {
         if !dir.join("vclass_ai/server.py").exists() {
             return None;
         }
-        let python = std::env::var("VCLASS_PYTHON").unwrap_or_else(|_| "python3".into());
+        let python = python_command(repo);
         let probe = Command::new(&python)
             .args(["-c", "import sympy"])
             .stdin(Stdio::null())
@@ -82,6 +82,31 @@ impl AiService {
 impl Drop for AiService {
     fn drop(&mut self) {
         self.stop();
+    }
+}
+
+/// The installer ships an embeddable Python beside the server when it can. Prefer it over the
+/// machine's Python, so a fresh Windows install gets SymPy without a separate setup step.
+fn python_command(repo: &StdPath) -> String {
+    python_from(repo, std::env::var("VCLASS_PYTHON").ok())
+}
+
+fn python_from(repo: &StdPath, explicit: Option<String>) -> String {
+    if let Some(explicit) = explicit {
+        if !explicit.trim().is_empty() {
+            return explicit;
+        }
+    }
+    let bundled = repo
+        .join("python")
+        .join(if cfg!(windows) { "python.exe" } else { "python3" });
+    if bundled.is_file() {
+        return bundled.to_string_lossy().into_owned();
+    }
+    if cfg!(windows) {
+        "python".into()
+    } else {
+        "python3".into()
     }
 }
 
@@ -172,3 +197,19 @@ use axum::response::IntoResponse;
 
 #[allow(dead_code)]
 fn _headers(_headers: &HeaderMap) {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn prefers_a_bundled_python_beside_the_server() {
+        let dir = std::env::temp_dir().join(format!("vclass-python-test-{}", std::process::id()));
+        let bin = dir.join("python").join(if cfg!(windows) { "python.exe" } else { "python3" });
+        std::fs::create_dir_all(bin.parent().unwrap()).unwrap();
+        std::fs::write(&bin, b"").unwrap();
+        assert_eq!(python_from(&dir, None), bin.to_string_lossy().to_string());
+        assert_eq!(python_from(&dir, Some("explicit-python".into())), "explicit-python");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

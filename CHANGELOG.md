@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.16 — 2026-12-27
+
+### Added
+- **Bundled Windows Python/SymPy**: the Windows portable zip and NSIS installer now carry an
+  embeddable Python 3.12.10 + SymPy and `services/ai`; the Rust server prefers that interpreter.
+
+### Tests
+- Rust server test for bundled-interpreter selection; 43 Rust tests.
+
 ## 0.1.15 — 2026-12-27
 
 ### Added

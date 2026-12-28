@@ -38,7 +38,9 @@ classroom, the relay, share tickets, saved classes and the optional AI proxy.
 - **Windows installer:** run `V-Class-Setup-x64.exe` from the release. It installs per-user, creates
   Desktop/Start Menu shortcuts, registers an uninstaller, and preserves `%USERPROFILE%\.vclass` on
   uninstall. It is unsigned, so SmartScreen warns.
-- **Windows portable:** unzip `V-Class-windows-x64.zip` and run `start.bat`.
+- **Windows portable:** unzip `V-Class-windows-x64.zip` and run `start.bat`. Both Windows artifacts
+  carry an embeddable Python 3.12 + SymPy, so the optional calculus/cubic service works without a
+  separate Python install.
 - **Anywhere else (or from source):** build the web app and run the Rust server. No Node runtime is
   needed after the build; no Python is needed for the core classroom.
 

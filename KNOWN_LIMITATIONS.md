@@ -69,7 +69,9 @@ Real limits of the code in this repository today, not roadmap wishes.
     built only on Windows CI, and never launched on a real Windows machine by this project. There is no
     Tauri bundle or macOS/Linux installer. Nothing has been verified on a Core i3 / 8 GB laptop; performance
     numbers in the docs come from a container.
-12. **Python is not bundled.** The SymPy sidecar needs a system `python3` with `sympy`; without it the
+12. **Python is bundled only in the Windows installer/portable build.** The workflow downloads the
+    embeddable Python 3.12 and installs SymPy into it, and the server prefers `python/` beside the
+    executable. A source/Linux/macOS run still needs a system `python3` with `sympy`; without it the
     offline maths engine still answers, but cubics, calculus and equation pairs do not.
 13. **The board budget counts objects, not pixels or cost.** It is a ceiling, not a measurement: on a
     slow machine a heavy board can still feel slow long before the ceiling. The `low` profile also

@@ -50,6 +50,21 @@ jobs:
       - name: Build the Rust server and classroom store
         run: cargo build --release -p vclass-server
 
+      - name: Bundle Python and SymPy
+        run: |
+          mkdir -p dist/V-Class
+          curl -L --fail --retry 3 -o /tmp/python-embed.zip https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip
+          WINZIP="$(cygpath -w /tmp/python-embed.zip)"
+          powershell -NoProfile -Command "Expand-Archive -Path '$WINZIP' -DestinationPath 'dist\V-Class\python' -Force"
+          PTH="$(ls dist/V-Class/python/python*._pth | head -1)"
+          printf '\nLib\\site-packages\nimport site\n' >> "$PTH"
+          curl -L --fail --retry 3 -o /tmp/get-pip.py https://bootstrap.pypa.io/get-pip.py
+          WINPIP="$(cygpath -w /tmp/get-pip.py)"
+          dist/V-Class/python/python.exe "$WINPIP" --no-warn-script-location
+          dist/V-Class/python/python.exe -m pip install --no-warn-script-location sympy
+          cp -r services/ai dist/V-Class/services
+          dist/V-Class/python/python.exe -c "import sympy; print('SymPy', sympy.__version__)"
+
       - name: Assemble the portable folder
         run: |
           mkdir -p dist/V-Class/web

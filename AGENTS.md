@@ -77,7 +77,7 @@ sees in sync.
   (no mesh download; MIT only) driven by the pure `engine/rig3d.ts` rig. Three.js is a lazy chunk behind the
   teacher's `3D avatar` toggle; a missing WebGL2 context or a context loss falls back to the SVG figure.
 - **Verified**: 512 web tests in 39 files, 36 Pytest cases (`services/ai`), 28 Go gateway tests
-  (`go test ./...` in `services/gateway`) and 42 Rust workspace tests (`cargo test`, core + server); teacher→student
+  (`go test ./...` in `services/gateway`) and 43 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
   narration writing nothing while dictation writes; Bengali → English switch inside one lesson. Evidence,
