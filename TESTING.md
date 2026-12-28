@@ -3,7 +3,7 @@
 ## Run everything
 
 ```bash
-# classroom (532 tests in 42 files, tsc, build)
+# classroom (533 tests in 42 files, tsc, build)
 cd apps/web && npm ci && npx tsc --noEmit && npx vitest run && npm run build
 
 # Rust server: relay, share tickets, store API, AI proxy, hardware report, app launch (11 tests)

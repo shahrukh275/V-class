@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CommandBook, type StorageLike } from '../src/command-store';
-import { syncBook, type CommandSyncPort, type PutItem, type RemoteCommand } from '../src/command-sync';
+import { serverPort, syncBook, type CommandSyncPort, type PutItem, type RemoteCommand } from '../src/command-sync';
 import { blankCommand, type CustomCommand } from '../src/engine/commands';
 
 function memory(): StorageLike {
@@ -156,5 +156,19 @@ describe('the teacher’s book and the classroom file', () => {
     const after = await syncBook(local, file);
     expect(after.pulled).toContain('A.B');
     expect(local.get('A.B')?.aliases.bn).toEqual(['newest in file']);
+  });
+});
+
+describe('serverPort on a static host', () => {
+  it('treats an HTML fallback as no classroom file, not a JSON parse bug', async () => {
+    const original = globalThis.fetch;
+    globalThis.fetch = vi.fn(async () =>
+      new Response('<!doctype html><title>app</title>', { status: 200, headers: { 'content-type': 'text/html' } }),
+    ) as unknown as typeof fetch;
+    try {
+      await expect(serverPort({ relay: '', token: undefined }).list()).rejects.toThrow('no classroom file here');
+    } finally {
+      globalThis.fetch = original;
+    }
   });
 });

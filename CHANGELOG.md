@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.21 — 2026-12-27
+### Fixed
+- **Command sync on a static host**: an SPA fallback that answers `/api/commands` with `index.html`
+  and status 200 is now treated as “no classroom file here”, not as a JSON parse error. The browser
+  book loads quietly.
+### Tests
+- 533 web tests in 42 files; 49 Python.
 ## 0.1.20 — 2026-12-27
 ### Added
 - **PNG board export**: “Export PNG” rasterises the standalone board SVG at 2× (clamped 1–3), with

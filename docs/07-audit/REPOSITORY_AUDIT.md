@@ -5,7 +5,7 @@
 > provide bundled offline models, 3D/avatar identity, or remote audio/video.
 
 > **Counts in this file are from the commit it audited and are kept as a record, not as current status.**
-> Current `main`: 532 web tests in 42 files, 49 Python, 43 Rust and 28 Go gateway tests.
+> Current `main`: 533 web tests in 42 files, 49 Python, 43 Rust and 28 Go gateway tests.
 > `PROJECT_STATUS.md` is the current summary; stale findings below are historical.
 
 | Field | Value |

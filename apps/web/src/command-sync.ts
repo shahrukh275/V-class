@@ -136,6 +136,9 @@ export function serverPort(config: { relay?: string; token?: string } | null = r
       throw new Error(res.status === 403 ? 'this page is not the teacher’s' : 'no classroom file here');
     }
     if (!res.ok) throw new Error(`the classroom file answered ${res.status}`);
+    // A static host's SPA fallback answers 200 with index.html; do not report a JSON parse error as a sync bug.
+    const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
+    if (!contentType.includes('application/json')) throw new Error('no classroom file here');
     return res.json();
   };
 
