@@ -46,8 +46,26 @@ describe('the written answer script', () => {
     c.say('লেন্স f বের করো u=2 v=3');
     const all = latexes(c);
     expect(all).toContain('f = \\frac{uv}{u+v}');
-    expect(all).toContain('= 1/3 + 1/2');
+    expect(all).toContain('= (2 \\cdot 3)/(2+3)');
+    expect(all).toContain('= 6/5');
     expect(all).toContain('= 1.2\\;\\text{cm}');
+    expect(all.some((l) => l.includes('-এর মান'))).toBe(true);
+  });
+
+  it('heat shows each arithmetic operation and the final sentence', () => {
+    const c = new Classroom();
+    c.say('তাপ বের করো m=2 c=4200 dT=10');
+    const all = latexes(c);
+    expect(all).toContain('= 8400 \\cdot 10');
+    expect(all).toContain('= 84000\\;\\text{J}');
+    expect(all.some((l) => l.includes('-এর মান'))).toBe(true);
+  });
+
+  it('English writes the final sentence in English', () => {
+    const c = new Classroom();
+    c.apply({ kind: 'SET_LANG', lang: 'en' });
+    c.say('তাপ বের করো m=2 c=4200 dT=10');
+    expect(latexes(c).some((l) => l.includes('the value of'))).toBe(true);
   });
 
   it('saying it twice does not write a second script', () => {

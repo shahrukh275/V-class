@@ -1002,6 +1002,22 @@ export class Classroom {
         });
         lastId = answer.id;
       }
+      // The sentence a student writes last: "f-এর মান 1.2 cm".
+      const eq = outcome.resultLatex.indexOf('=');
+      if (eq > 0 && !this.board.full) {
+        const target = outcome.resultLatex.slice(0, eq).trim();
+        const value = outcome.resultLatex.slice(eq + 1).trim();
+        const statement = bn
+          ? `${target}\\text{-এর মান } ${value}`
+          : `\\text{the value of } ${target}\\text{ is } ${value}`;
+        this.board.add({
+          type: 'equation',
+          text: bn ? `${target}-এর মান ${value}` : `the value of ${target} is ${value}`,
+          latex: statement,
+          label: bn ? 'উত্তর' : 'Answer',
+          style: { ink: '#0b6b3a', fontSize: 26 },
+        });
+      }
     } else {
       const stepLabel = (note: string): string => {
         if (note === 'result' || note === 'roots') return bn ? 'উত্তর' : 'Answer';

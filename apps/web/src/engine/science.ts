@@ -415,7 +415,16 @@ export function solvePhysics(raw: string): ScienceResult {
   if (solved) steps.push({ latex: solved, note: 'rearranged' });
   const known: Record<string, string> = {};
   for (const k of Object.keys(values)) known[k] = fmt(values[k]);
-  steps.push({ latex: plainToLatex(substitutePlain(formula.plain, known)), note: 'given values' });
+  const solvedPlain = SOLVED_PLAIN[formula.id]?.[target];
+  if (solvedPlain) {
+    const substituted = substitutePlain(solvedPlain, known);
+    steps.push({ latex: `${plainToLatex(target)} = ${plainToLatex(substituted)}`, note: 'substitution' });
+    for (const line of reduceArithmetic(substituted).slice(1, -1)) {
+      steps.push({ latex: `= ${plainToLatex(line)}`, note: 'step' });
+    }
+  } else {
+    steps.push({ latex: plainToLatex(substitutePlain(formula.plain, known)), note: 'given values' });
+  }
   const v = formula.vars.find((x) => x.key === target)!;
   const unit = v.unit ? `\\;\\text{${v.unit}}` : '';
   const resultLatex = `${plainToLatex(target)} = ${fmt(value)}${unit}`;
@@ -1138,6 +1147,153 @@ const SOLVED: Record<string, Record<string, string>> = {
   moles: { n: 'n = \\frac{m}{M}', m: 'm = nM', M: 'M = \\frac{m}{n}' },
   molarity: { C: 'C = \\frac{n}{V}', n: 'n = CV', V: 'V = \\frac{n}{C}' },
 };
+
+/** The solved form as a plain arithmetic expression, so the substitution can be evaluated step by step. */
+const SOLVED_PLAIN: Record<string, Record<string, string>> = {
+  velocity: { v: 'u + a*t', u: 'v - a*t', a: '(v-u)/t', t: '(v-u)/a' },
+  force: { F: 'm*a', m: 'F/a', a: 'F/m' },
+  work: { W: 'F*s', F: 'W/s', s: 'W/F' },
+  momentum: { p: 'm*v', m: 'p/v', v: 'p/m' },
+  heat: { Q: 'm*c*dT', m: 'Q/(c*dT)', c: 'Q/(m*dT)', dT: 'Q/(m*c)' },
+  lens: { f: '(u*v)/(u+v)', u: '(f*v)/(v-f)', v: '(f*u)/(u-f)' },
+  ohm: { V: 'I*R', I: 'V/R', R: 'V/I' },
+  'electric-power': { P: 'V*I', V: 'P/I', I: 'P/V' },
+  kinetic: { K: '0.5*m*v^2', m: '(2*K)/(v^2)', v: '(2*K/m)^0.5' },
+  potential: { U: 'm*g*h', m: 'U/(g*h)', g: 'U/(m*h)', h: 'U/(m*g)' },
+  period: { T: '1/f', f: '1/T' },
+  'mech-power': { P: 'W/t', W: 'P*t', t: 'W/P' },
+  moles: { n: 'm/M', m: 'n*M', M: 'm/n' },
+  molarity: { C: 'n/V', n: 'C*V', V: 'n/C' },
+};
+
+type ArithNode =
+  | { t: 'num'; v: number }
+  | { t: 'bin'; op: '+' | '-' | '*' | '/' | '^'; l: ArithNode; r: ArithNode }
+  | { t: 'neg'; e: ArithNode };
+
+function parseArith(src: string): ArithNode | null {
+  const s = src.replace(/\s+/g, '');
+  let i = 0;
+  const peek = (): string => s[i];
+
+  function expr(): ArithNode | null {
+    let left = term();
+    if (!left) return null;
+    while (peek() === '+' || peek() === '-') {
+      const op = s[i++] as '+' | '-';
+      const right = term();
+      if (!right) return null;
+      left = { t: 'bin', op, l: left, r: right };
+    }
+    return left;
+  }
+
+  function term(): ArithNode | null {
+    let left = factor();
+    if (!left) return null;
+    while (peek() === '*' || peek() === '/') {
+      const op = s[i++] as '*' | '/';
+      const right = factor();
+      if (!right) return null;
+      left = { t: 'bin', op, l: left, r: right };
+    }
+    return left;
+  }
+
+  function factor(): ArithNode | null {
+    const base = unary();
+    if (!base) return null;
+    if (peek() === '^') {
+      i += 1;
+      const exp = factor();
+      return exp ? { t: 'bin', op: '^', l: base, r: exp } : null;
+    }
+    return base;
+  }
+
+  function unary(): ArithNode | null {
+    if (peek() === '-') {
+      i += 1;
+      const e = unary();
+      return e ? { t: 'neg', e } : null;
+    }
+    if (peek() === '+') {
+      i += 1;
+      return unary();
+    }
+    return primary();
+  }
+
+  function primary(): ArithNode | null {
+    if (peek() === '(') {
+      i += 1;
+      const e = expr();
+      if (!e || peek() !== ')') return null;
+      i += 1;
+      return e;
+    }
+    const start = i;
+    while (i < s.length && /[0-9.]/.test(s[i])) i += 1;
+    if (i === start) return null;
+    const v = Number(s.slice(start, i));
+    return Number.isFinite(v) ? { t: 'num', v } : null;
+  }
+
+  const node = expr();
+  return node && i === s.length ? node : null;
+}
+
+function arithText(n: ArithNode): string {
+  if (n.t === 'num') return fmt(n.v);
+  if (n.t === 'neg') return `-${arithText(n.e)}`;
+  const l = n.l.t === 'bin' ? `(${arithText(n.l)})` : arithText(n.l);
+  const r = n.r.t === 'bin' ? `(${arithText(n.r)})` : arithText(n.r);
+  return `${l}${n.op}${r}`;
+}
+
+function arithReduceOnce(n: ArithNode): { node: ArithNode; changed: boolean } {
+  if (n.t === 'num') return { node: n, changed: false };
+  if (n.t === 'neg') {
+    if (n.e.t === 'num') return { node: { t: 'num', v: -n.e.v }, changed: true };
+    const e = arithReduceOnce(n.e);
+    return e.changed ? { node: { t: 'neg', e: e.node }, changed: true } : { node: n, changed: false };
+  }
+  const l = arithReduceOnce(n.l);
+  if (l.changed) return { node: { ...n, l: l.node }, changed: true };
+  const r = arithReduceOnce(n.r);
+  if (r.changed) return { node: { ...n, r: r.node }, changed: true };
+  if (n.l.t === 'num' && n.r.t === 'num') {
+    const a = n.l.v;
+    const b = n.r.v;
+    let v: number;
+    if (n.op === '+') v = a + b;
+    else if (n.op === '-') v = a - b;
+    else if (n.op === '*') v = a * b;
+    else if (n.op === '/') {
+      if (b === 0) return { node: n, changed: false };
+      v = a / b;
+    } else {
+      v = Math.pow(a, b);
+    }
+    return Number.isFinite(v) ? { node: { t: 'num', v }, changed: true } : { node: n, changed: false };
+  }
+  return { node: n, changed: false };
+}
+
+/** Every intermediate line of an arithmetic expression, leftmost innermost operation first. */
+function reduceArithmetic(expr: string, max = 10): string[] {
+  let node = parseArith(expr);
+  if (!node) return [];
+  const out: string[] = [];
+  for (let k = 0; k < max; k += 1) {
+    out.push(arithText(node));
+    if (node.t === 'num') break;
+    const next = arithReduceOnce(node);
+    if (!next.changed) break;
+    node = next.node;
+  }
+  return out;
+}
 
 /* ------------------------------------------------------------------ molar mass */
 

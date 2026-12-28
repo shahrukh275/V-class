@@ -8,7 +8,7 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 687 web tests in 50 files (678 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
+Latest local verification after these changes: 689 web tests in 50 files (680 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
 tests pass; Python tests need SymPy and run in CI.
 
 ## Milestone 58 — exact GCD, LCM and percentage helpers (2026-12-27)
@@ -1176,3 +1176,14 @@ than trust in earlier status reports. This is that audit, section by section, at
 - **Lens example** (`লেন্স f বের করো u=2 v=3`): `1/f = 1/v + 1/u` → `f = uv/(u+v)` → `= 1/3 + 1/2` → `= 1.2 cm`.
 - Tests: **6 `written-answer.test.ts` cases**; web **678 green / 50 files**; `tsc`, build and free gate clean.
 - **Still not done**: prose explanation, handwriting export.
+
+## Milestone 44 — Step-by-step arithmetic and the final sentence (2026-12-28)
+
+- **Maximum arithmetic steps**: `SOLVED_PLAIN` gives the solved form as a plain expression, and a small
+  parser/reducer in `science.ts` prints every operation (`(2·3)/(2+3)` → `6/(2+3)` → `6/5` → `1.2`).
+- **Final sentence**: after the answer the board writes `f-এর মান 1.2 cm` (bn) or
+  `the value of f is 1.2 cm` (en).
+- **Lens example** (`লেন্স f বের করো u=2 v=3`): formula → `f = uv/(u+v)` → `= (2·3)/(2+3)` → `= 6/(2+3)`
+  → `= 6/5` → `= 1.2 cm` → `f-এর মান 1.2 cm`.
+- Tests: **8 `written-answer.test.ts` cases** (heat steps, English sentence, lens chain); web **680 green / 50 files**.
+- **Still not done**: prose explanation, handwriting export, arithmetic on non-physics outcomes.
