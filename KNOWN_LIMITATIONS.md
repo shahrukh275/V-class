@@ -49,8 +49,8 @@ Real limits of the code in this repository today, not roadmap wishes.
    answer without it), and asks the classroom media link to join so the teacher can see the camera. A
    modified client can still lie; it is a classroom rule, not proctoring. Local-only classes have no quiz card.
 7. **Mathematics** covers one unknown, linear/quadratic (cubic through the optional service), factoring,
-   statistics and exact polynomial plots. No trigonometry, vectors, matrices, probability, geometric
-   construction or numerical methods.
+   exact both-sides add/subtract/multiply/divide/square, statistics and exact polynomial plots. No
+   trigonometry, vectors, matrices, probability, geometric construction or numerical methods.
 8. **Board editing** covers white/black themes synced to student views, write, erase, label, undo/redo, plot, draw, drag-move, corner-resize, turning
    (±15° / 90°), copy, copy/paste, ink colour, highlight and text size, over one object or a shift-clicked
    selection, one object has a **rotate handle** to drag (ADR-037), and a multi-selection can be **aligned**

@@ -686,3 +686,25 @@ describe('notes the teacher must not miss', () => {
     off();
   });
 });
+
+describe('both-sides operations from the teacher', () => {
+  it('uses the last equation and the spoken operand', () => {
+    const c = new Classroom();
+    c.runMathAction('solve', 'x + 3 = 7');
+
+    const result = c.runMathAction('multiply', '2');
+
+    expect(result.ok).toBe(true);
+    expect(c.board.live().some((o) => o.latex?.includes('2x + 6 = 14'))).toBe(true);
+  });
+
+  it('runs the acceptance phrase through say()', () => {
+    const c = new Classroom();
+    c.runMathAction('solve', 'x + 3 = 7');
+
+    const { results } = c.say('উভয় পাশে ২ দিয়ে গুণ করো।');
+
+    expect(results[0].ok).toBe(true);
+    expect(results[0].action).toMatchObject({ kind: 'MATH', op: 'multiply', input: '2' });
+  });
+});

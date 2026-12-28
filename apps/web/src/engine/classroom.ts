@@ -66,7 +66,22 @@ const AVATAR_DEFAULT: AvatarState = { x: BOARD_WIDTH - 250, y: BOARD_HEIGHT, dep
  * Actions are validated here; the UI never mutates the board directly.
  */
 /** The operations the TypeScript engine owns; anything else needs the AI service. */
-const LOCAL_MATH_OPS = new Set<string>(['solve', 'simplify', 'expand', 'factor', 'evaluate', 'mean', 'median', 'mode']);
+const LOCAL_MATH_OPS = new Set<string>([
+  'solve',
+  'simplify',
+  'expand',
+  'factor',
+  'evaluate',
+  'mean',
+  'median',
+  'mode',
+  'add',
+  'subtract',
+  'multiply',
+  'divide',
+  'square',
+]);
+const BOTH_SIDES_OPS = new Set<string>(['add', 'subtract', 'multiply', 'divide', 'square']);
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
@@ -781,7 +796,7 @@ export class Classroom {
   async runMathActionWithAi(op: string, input: string | null): Promise<ActionResult> {
     const action = { kind: 'MATH', op, input } as Action;
     const local = LOCAL_MATH_OPS.has(op)
-      ? this.runMathAction(op as Exclude<MathOp, 'multiply'>, input)
+      ? this.runMathAction(op as MathOp, input)
       : ({ ok: false, action, message: `maths engine: ${op} is not in the offline engine` } as ActionResult);
     this.mathEngineUsed = 'local';
     if (local.ok || !this.remoteMath) return local;
@@ -829,13 +844,31 @@ export class Classroom {
     const pair = input ? splitPair(input) : op === 'solve' ? this.lastEquationPair() : null;
     if (pair && op === 'solve') return this.writeOutcome(solvePair(pair[0], pair[1]), action);
 
-    const source = input ?? this.lastEquationSource();
-    if (input && (input.match(/=/g) ?? []).length === 1) this.problem = input;
+    const source = this.mathSource(op, input);
     if (!source) return { ok: false, action, message: 'no expression to work with — dictate an equation first' };
 
     const result = runMath(op, source);
     if (!result.ok) return { ok: false, action, message: `maths engine: ${result.error}` };
     return this.writeOutcome(result.outcome, action);
+  }
+
+  /**
+   * Both-sides operations name an operand ("2 | x+3=7") because the equation may be the last one on
+   * the board. The classroom supplies that equation; it never guesses which line the teacher meant.
+   */
+  private mathSource(op: MathOp, input: string | null): string | null {
+    if (!BOTH_SIDES_OPS.has(op)) {
+      if (input && (input.match(/=/g) ?? []).length === 1) this.problem = input;
+      return input ?? this.lastEquationSource();
+    }
+    if (input?.includes('|')) return input;
+    if (input && (input.match(/=/g) ?? []).length === 1) {
+      this.problem = input;
+      return op === 'square' ? input : `1 | ${input}`;
+    }
+    const last = this.lastEquationSource();
+    if (!last) return null;
+    return op === 'square' ? last : `${input?.trim() || '1'} | ${last}`;
   }
 
   /** Writes the steps of a finished outcome to the board, skipping lines the class already sees. */

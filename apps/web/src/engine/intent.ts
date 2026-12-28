@@ -123,6 +123,44 @@ export function extractSystem(text: string): string | null {
   return `${parts[0]}, ${parts[1]}`;
 }
 
+
+/** Both-sides operations carry an operand ("2") or nothing ("square"); the equation comes from the board. */
+const BOTH_SIDES_PATTERNS: { op: 'add' | 'subtract' | 'multiply' | 'divide' | 'square'; re: RegExp }[] = [
+  {
+    op: 'multiply',
+    re: /(?:উভয়|দুই)\s*পাশে\s*(.{1,30}?)\s*(?:দিয়ে\s*)?গুণ(?=\s*(?:করো|করি|দাও|দে|।|$))|multiply both sides(?:\s+by)?\s+(.{1,30})/iu,
+  },
+  {
+    op: 'add',
+    re: /(?:উভয়|দুই)\s*পাশে\s*(.{1,30}?)\s*যোগ(?=\s*(?:করো|করি|দাও|দে|।|$))|add\s+(.{1,30}?)\s+to both sides/iu,
+  },
+  {
+    op: 'subtract',
+    re: /(?:উভয়|দুই)\s*পাশে\s*(.{1,30}?)\s*বিয়োগ(?=\s*(?:করো|করি|দাও|দে|।|$))|subtract\s+(.{1,30}?)\s+from both sides/iu,
+  },
+  {
+    op: 'divide',
+    re: /(?:উভয়|দুই)\s*পাশে\s*(.{1,30}?)\s*(?:দিয়ে\s*)?ভাগ(?=\s*(?:করো|করি|দাও|দে|।|$))|divide both sides(?:\s+by)?\s+(.{1,30})/iu,
+  },
+  {
+    op: 'square',
+    re: /(?:উভয়|দুই)\s*পাশে\s*বর্গ(?=\s*(?:করো|করি|দাও|দে|।|$))|square both sides/iu,
+  },
+];
+
+function bothSidesAction(text: string): Extract<Action, { kind: 'MATH' }> | null {
+  for (const entry of BOTH_SIDES_PATTERNS) {
+    const match = text.match(entry.re);
+    if (!match) continue;
+    if (entry.op === 'square') return { kind: 'MATH', op: 'square', input: null };
+    const rawOperand = (match[1] ?? match[2] ?? '').trim();
+    if (!rawOperand) return { kind: 'MATH', op: entry.op, input: null };
+    const operand = spokenMath(rawOperand).text.trim();
+    return { kind: 'MATH', op: entry.op, input: operand || null };
+  }
+  return null;
+}
+
 const MATH = {
   solve: /(সমাধান|solve)/u,
   simplify: /(সরল|simplify)/u,
@@ -271,7 +309,11 @@ export function parseUtterance(raw: string, ctx: ParseContext): ParseResult {
     return ask([{ kind: 'MATH', op: 'solve', input: null }], 'কোন দুইটি সমীকরণ সমাধান করব? / which two equations should I solve?', 'simultaneous intent but nothing on the board');
   }
 
-  // 7. mathematics verbs before generic writing verbs ("সমাধান শুরু করি" is a solve)
+  // 7. both-sides algebra before the generic maths verbs: "উভয় পাশে ২ দিয়ে গুণ করো" names an operand
+  const both = bothSidesAction(text);
+  if (both) return done([both], both.input ? 0.95 : 0.9, `math:${both.op} both sides`, 'action');
+
+  // 7b. mathematics verbs before generic writing verbs ("সমাধান শুরু করি" is a solve)
   for (const op of Object.keys(MATH) as (keyof typeof MATH)[]) {
     if (MATH[op].test(text)) {
       const input = extractExpression(text) ?? null;

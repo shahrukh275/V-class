@@ -209,3 +209,10 @@ describe('command packs move between teachers without surprises', () => {
     expect(blank.command_id.startsWith('TEACHER.CUSTOM.')).toBe(true);
   });
 });
+
+  it('allows a both-sides operation with an operand only, and with a full equation', () => {
+    const operand = { ...valid(), action: { kind: 'MATH', op: 'multiply', input: '2' } };
+    expect(validateCommand(operand).ok).toBe(true);
+    const full = { ...valid(), action: { kind: 'MATH', op: 'add', input: '3 | x + 1 = 5' } };
+    expect(validateCommand(full).ok).toBe(true);
+  });

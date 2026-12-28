@@ -1,5 +1,5 @@
 import { Frac } from './fraction';
-import { deg, isZeroPoly, polyToLatex, scale, sub, toIntegerCoeffs, type Poly } from './poly';
+import { add, deg, isZeroPoly, mul, polyToLatex, scale, sub, toIntegerCoeffs, type Poly } from './poly';
 import { MathError, parseEquation, parseExpression } from './parser';
 
 export interface MathStep {
@@ -257,18 +257,71 @@ function formatNumber(n: number): string {
   return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(6)));
 }
 
-export function multiplyBothSides(src: string, factor: Frac, v = 'x'): MathOutcome {
+export type BothSidesOp = 'add' | 'subtract' | 'multiply' | 'divide' | 'square';
+
+const BOTH_SIDES_TITLE: Record<BothSidesOp, string> = {
+  add: 'Add to both sides',
+  subtract: 'Subtract from both sides',
+  multiply: 'Multiply both sides',
+  divide: 'Divide both sides',
+  square: 'Square both sides',
+};
+
+/** Apply one allowed operation to both sides; the visible steps are derived, never guessed. */
+export function applyBothSides(
+  src: string,
+  op: BothSidesOp,
+  value: Frac | null = null,
+  v = 'x',
+): MathOutcome {
   const { lhs, rhs } = parseEquation(src);
-  const newLhs = scale(lhs, factor);
-  const newRhs = scale(rhs, factor);
+  if (op !== 'square' && !value) throw new MathError('this operation needs a value');
+  let newLhs: Poly;
+  let newRhs: Poly;
+  let operation: string;
+  switch (op) {
+    case 'add':
+      newLhs = add(lhs, [value!]);
+      newRhs = add(rhs, [value!]);
+      operation = `+ ${value!.toLatex}`;
+      break;
+    case 'subtract':
+      newLhs = sub(lhs, [value!]);
+      newRhs = sub(rhs, [value!]);
+      operation = `- ${value!.toLatex}`;
+      break;
+    case 'multiply':
+      newLhs = scale(lhs, value!);
+      newRhs = scale(rhs, value!);
+      operation = `\\times ${value!.toLatex}`;
+      break;
+    case 'divide':
+      if (value!.isZero()) throw new MathError('cannot divide both sides by zero');
+      newLhs = scale(lhs, Frac.ONE.div(value!));
+      newRhs = scale(rhs, Frac.ONE.div(value!));
+      operation = `\\div ${value!.toLatex}`;
+      break;
+    case 'square':
+      newLhs = mul(lhs, lhs);
+      newRhs = mul(rhs, rhs);
+      operation = '(\\cdot)^{2}';
+      break;
+    default:
+      throw new MathError(`unsupported both-sides operation: ${String(op)}`);
+  }
+  const resultLatex = `${polyToLatex(newLhs, v)} = ${polyToLatex(newRhs, v)}`;
   return {
-    op: 'multiply',
-    title: 'Multiply both sides',
+    op,
+    title: BOTH_SIDES_TITLE[op],
     steps: [
       { latex: `${polyToLatex(lhs, v)} = ${polyToLatex(rhs, v)}`, note: 'given equation' },
-      { latex: `\\times ${factor.toLatex}\\ \\text{on both sides}`, note: 'allowed operation' },
-      { latex: `${polyToLatex(newLhs, v)} = ${polyToLatex(newRhs, v)}`, note: 'result' },
+      { latex: `${operation}\\ \\text{on both sides}`, note: 'allowed operation' },
+      { latex: resultLatex, note: 'result' },
     ],
-    resultLatex: `${polyToLatex(newLhs, v)} = ${polyToLatex(newRhs, v)}`,
+    resultLatex,
   };
+}
+
+export function multiplyBothSides(src: string, factor: Frac, v = 'x'): MathOutcome {
+  return applyBothSides(src, 'multiply', factor, v);
 }

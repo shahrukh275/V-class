@@ -1,15 +1,16 @@
 import { Frac } from './fraction';
 import { normalizeMathInput, variableOf } from './parser';
 import {
+  applyBothSides,
   evaluateExpression,
   expandExpression,
   factorPolynomial,
   meanOf,
   medianOf,
   modeOf,
-  multiplyBothSides,
   simplifyExpression,
   solveEquation,
+  type BothSidesOp,
   type MathOutcome,
 } from './solver';
 
@@ -17,7 +18,16 @@ export { MathError, normalizeMathInput, parseEquation, parseEquationWithVar, par
 export type { MathOutcome, MathStep } from './solver';
 export { Frac } from './fraction';
 
-export type MathOp = 'solve' | 'simplify' | 'expand' | 'factor' | 'evaluate' | 'mean' | 'median' | 'mode' | 'multiply';
+export type MathOp =
+  | 'solve'
+  | 'simplify'
+  | 'expand'
+  | 'factor'
+  | 'evaluate'
+  | 'mean'
+  | 'median'
+  | 'mode'
+  | BothSidesOp;
 
 export type MathResult = { ok: true; outcome: MathOutcome } | { ok: false; error: string };
 
@@ -61,10 +71,25 @@ export function runMath(op: MathOp, input: string, xValue?: number): MathResult 
         return { ok: true, outcome: medianOf(parseNumberList(src)) };
       case 'mode':
         return { ok: true, outcome: modeOf(parseNumberList(src)) };
-      case 'multiply': {
-        const factor = new Frac(parseNumberList(src)[0] ?? 1);
-        const equation = src.replace(/^\s*[-+]?\d+(\.\d+)?\s*/, '');
-        return { ok: true, outcome: multiplyBothSides(equation.includes('=') ? equation : src, factor, v) };
+      case 'add':
+      case 'subtract':
+      case 'multiply':
+      case 'divide':
+      case 'square': {
+        const [operandRaw, equationRaw] = src.split('|', 2);
+        const equation = (equationRaw ?? (op === 'square' ? src : '')).trim();
+        if (!equation.includes('=')) {
+          return { ok: false, error: 'both-sides operations need "operand | equation" (or the last equation on the board)' };
+        }
+        let operand: Frac | null = null;
+        if (op !== 'square') {
+          const number = parseNumberList(operandRaw ?? '')[0];
+          if (number === undefined || !Number.isFinite(number)) {
+            return { ok: false, error: 'the both-sides operand must be a number' };
+          }
+          operand = new Frac(number);
+        }
+        return { ok: true, outcome: applyBothSides(equation, op, operand, v) };
       }
       default:
         return { ok: false, error: `unsupported operation: ${op}` };

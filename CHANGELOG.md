@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.18 — 2026-12-27
+
+### Added
+- **Both-sides algebra**: `MATH` add/subtract/multiply/divide/square operate on the last equation with a
+  spoken operand; Bengali and English phrases map to one validated action and custom commands can use them.
+
+### Tests
+- 527 web tests in 41 files; 46 Python.
+
 ## 0.1.17 — 2026-12-27
 
 ### Added
@@ -13,7 +22,7 @@
   no weights ship.
 
 ### Tests
-- 518 web tests in 41 files; 46 Python tests (new corpus, ASR and hour-gate cases).
+- 527 web tests in 41 files; 46 Python tests (new corpus, ASR and hour-gate cases).
 
 ## 0.1.16 — 2026-12-27
 

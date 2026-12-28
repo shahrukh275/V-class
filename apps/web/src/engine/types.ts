@@ -121,7 +121,20 @@ export type Action =
   | { kind: 'PLOT'; input: string }
   | {
       kind: 'MATH';
-      op: 'solve' | 'simplify' | 'expand' | 'factor' | 'evaluate' | 'mean' | 'median' | 'mode';
+      op:
+        | 'solve'
+        | 'simplify'
+        | 'expand'
+        | 'factor'
+        | 'evaluate'
+        | 'mean'
+        | 'median'
+        | 'mode'
+        | 'add'
+        | 'subtract'
+        | 'multiply'
+        | 'divide'
+        | 'square';
       input: string | null;
     }
   | { kind: 'SET_LANG'; lang: Lang }

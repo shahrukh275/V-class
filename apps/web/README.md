@@ -12,7 +12,7 @@ device joins over the LAN; with the Go gateway, a class can run across the inter
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 518 unit tests, 41 files (engine, intent, maths, board, sync, replay, lipsync, visemes, rig3d, rtc, assessment, room feed)
+npm test         # 527 unit tests, 41 files (engine, intent, maths, board, sync, replay, lipsync, visemes, rig3d, rtc, assessment, room feed)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -89,7 +89,8 @@ Read this before trusting a demo.
 6. **The maths engine is our own exact-rational implementation, not SymPy.** It is deterministic and
    unit-tested, but it covers polynomials, linear and quadratic equations, and pairs of linear
    equations in two unknowns (determinant method, answer substituted back into both equations before
-   it is written). No graphs, inequalities, or three-unknown systems. SymPy parity arrives with the
+   it is written), and both-sides add/subtract/multiply/divide/square with an exact operand. No
+   trigonometry, inequalities, or three-unknown systems. SymPy parity arrives with the
    Python bridge; today's UI says so in the maths panel.
 7. **Only the stylised avatar tier (B) exists.** Photo-derived likeness and MetaHuman tiers are
    licensing-gated (`docs/03-architecture/avatar-engine.md`). A low-poly 3D figure is the default where
@@ -148,7 +149,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-518 tests in 41 files:
+527 tests in 41 files:
 
 | File | Tests | Covers |
 |---|---|---|

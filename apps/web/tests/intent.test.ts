@@ -136,3 +136,21 @@ describe('context rules', () => {
     expect(first('আজ আবহাওয়া ভালো আছে।').kind).toBe('UNKNOWN');
   });
 });
+
+describe('both-sides algebra speech', () => {
+  it('reads the acceptance phrase as a multiplying operation with operand 2', () => {
+    expect(first('উভয় পাশে ২ দিয়ে গুণ করো।')).toMatchObject({ kind: 'MATH', op: 'multiply', input: '2' });
+  });
+
+  it('reads add, subtract, divide and square', () => {
+    expect(first('দুই পাশে ৫ যোগ করো।')).toMatchObject({ kind: 'MATH', op: 'add', input: '5' });
+    expect(first('উভয় পাশে ৩ বিয়োগ করো।')).toMatchObject({ kind: 'MATH', op: 'subtract', input: '3' });
+    expect(first('উভয় পাশে ৪ দিয়ে ভাগ করো।')).toMatchObject({ kind: 'MATH', op: 'divide', input: '4' });
+    expect(first('উভয় পাশে বর্গ করো।')).toMatchObject({ kind: 'MATH', op: 'square', input: null });
+  });
+
+  it('reads the English forms', () => {
+    expect(first('multiply both sides by 2')).toMatchObject({ kind: 'MATH', op: 'multiply', input: '2' });
+    expect(first('add 3 to both sides')).toMatchObject({ kind: 'MATH', op: 'add', input: '3' });
+  });
+});

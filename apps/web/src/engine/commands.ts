@@ -68,7 +68,22 @@ export const DIRECTIONS: MoveDirection[] = [
   'board',
   'students',
 ];
-export const MATH_OPS: MathOp[] = ['solve', 'simplify', 'expand', 'factor', 'evaluate', 'mean', 'median', 'mode'];
+export const MATH_OPS: MathOp[] = [
+  'solve',
+  'simplify',
+  'expand',
+  'factor',
+  'evaluate',
+  'mean',
+  'median',
+  'mode',
+  'add',
+  'subtract',
+  'multiply',
+  'divide',
+  'square',
+];
+const BOTH_SIDES_OPS = new Set<string>(['add', 'subtract', 'multiply', 'divide', 'square']);
 export const MODES: CommandMode[] = ['COMMAND', 'DEMONSTRATION', 'DICTATION'];
 export const SCOPES: CommandScope[] = ['system', 'teacher', 'classroom', 'institution', 'subject'];
 
@@ -184,12 +199,15 @@ function validateAction(value: unknown, errors: string[], warnings: string[]): C
           errors.push('MATH input must be text');
           return null;
         }
-        const probe = runMath(raw.op as MathOp, input, raw.op === 'evaluate' ? 1 : undefined);
-        if (!probe.ok) {
-          errors.push(`MATH input "${input}" cannot be read by the engine: ${probe.error}`);
-          return null;
+        const operandOnly = BOTH_SIDES_OPS.has(raw.op) && !input.includes('=');
+        if (!operandOnly) {
+          const probe = runMath(raw.op as MathOp, input, raw.op === 'evaluate' ? 1 : undefined);
+          if (!probe.ok) {
+            errors.push(`MATH input "${input}" cannot be read by the engine: ${probe.error}`);
+            return null;
+          }
         }
-      } else if (raw.op !== 'multiply') {
+      } else if (!BOTH_SIDES_OPS.has(raw.op)) {
         warnings.push('MATH without input works on the last equation on the board');
       }
       return { kind: 'MATH', op: raw.op as MathOp, input };

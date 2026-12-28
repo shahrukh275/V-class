@@ -151,3 +151,29 @@ describe('an equation is read as one unknown, not two', () => {
     expect(parseEquationWithVar('x^2 + 5x + 6 = 0').v).toBe('x');
   });
 });
+
+describe('both-sides algebra', () => {
+  it('adds, subtracts, multiplies and divides both sides with an exact operand', () => {
+    const add = runMath('add', '2 | x + 3 = 7');
+    expect(add.ok && add.outcome.resultLatex).toBe('x + 5 = 9');
+    const sub = runMath('subtract', '2 | x + 3 = 7');
+    expect(sub.ok && sub.outcome.resultLatex).toBe('x + 1 = 5');
+    const mul = runMath('multiply', '2 | x + 3 = 7');
+    expect(mul.ok && mul.outcome.resultLatex).toBe('2x + 6 = 14');
+    const div = runMath('divide', '2 | x + 3 = 7');
+    expect(div.ok && div.outcome.resultLatex).toContain('\\frac{1}{2}x');
+  });
+
+  it('squares both sides', () => {
+    const r = runMath('square', 'x + 3 = 7');
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.outcome.resultLatex).toContain('49');
+  });
+
+  it('refuses division by zero and a missing equation', () => {
+    const zero = runMath('divide', '0 | x + 1 = 2');
+    expect(zero.ok).toBe(false);
+    const missing = runMath('add', '2');
+    expect(missing.ok).toBe(false);
+  });
+});
