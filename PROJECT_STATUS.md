@@ -8,7 +8,7 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 669 web tests in 49 files (660 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
+Latest local verification after these changes: 674 web tests in 49 files (665 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
 tests pass; Python tests need SymPy and run in CI.
 
 ## Milestone 58 — exact GCD, LCM and percentage helpers (2026-12-27)
@@ -1133,3 +1133,13 @@ than trust in earlier status reports. This is that audit, section by section, at
 - **Refusals**: two or four gas values ask for exactly three; an element outside the formula is refused.
 - Tests: **11 new `chem-numeric.test.ts` cases**; web **660 green / 49 files**; `tsc`, build and free gate clean.
 - **Still not done**: non-SI unit conversion, mixtures, redox.
+
+## Milestone 40 — Gas law units: atm, L, °C (2026-12-28)
+
+- **`gasLaw` is unit-aware**: accepts Pa/kPa/atm/mmHg for P, m³/L/mL for V, K/°C for T, converts to SI,
+  solves for the missing quantity, and reports the answer in SI **and** atm/L/°C.
+- **Examples**: `gas law P=1atm V=24.9L n=1` → `T = 303.4626 K = 30.3126 °C`;
+  `gas law V=24.9L n=1 T=27C` → `P = 100218.759 Pa = 0.989 atm`; `P=1atm V=24.9L T=300` → `n = 1.0116 mol`.
+- **Refusals**: an unknown unit (`psi`), two values, or four values are refused.
+- Tests: **5 new gas-unit cases** (16 in `chem-numeric.test.ts`); web **665 green / 49 files**; `tsc`, build and free gate clean.
+- **Still not done**: mixtures, non-ideal gases, redox.

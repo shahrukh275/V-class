@@ -47,6 +47,36 @@ describe('gas law', () => {
   });
 });
 
+describe('gas law units', () => {
+  it('atm and L are converted to SI', () => {
+    const latex = outcome('gas:P=1atm,V=24.9L,n=1').resultLatex;
+    expect(valueOf(latex)).toBeCloseTo(303.46, 1);
+    expect(latex).toContain('30.31');
+  });
+
+  it('°C is converted to K and the answer also shows atm', () => {
+    const latex = outcome('gas:V=24.9L,n=1,T=27C').resultLatex;
+    expect(valueOf(latex)).toBeCloseTo(100218.76, 0);
+    expect(latex).toContain('atm');
+  });
+
+  it('a mixed-unit problem solves for moles', () => {
+    expect(valueOf(outcome('gas:P=1atm,V=24.9L,T=300').resultLatex)).toBeCloseTo(1.0116, 3);
+  });
+
+  it('an unknown unit is refused', () => {
+    expect(chemNumeric('gas:P=1psi,V=1L,n=1').ok).toBe(false);
+  });
+
+  it('the spoken sentence keeps its units', () => {
+    expect(first('gas law P=1 atm V=24.9 L n=1')).toMatchObject({
+      kind: 'SCIENCE',
+      op: 'chem',
+      input: 'gas:P=1atm,V=24.9l,n=1',
+    });
+  });
+});
+
 describe('percentage composition', () => {
   it('H in H2O', () => {
     expect(outcome('percent:H2O:H').resultLatex).toContain('11.19');

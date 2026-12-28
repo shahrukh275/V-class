@@ -71,9 +71,9 @@ Real limits of the code in this repository today, not roadmap wishes.
   symbol with SI units, a single-balance integer
   chemical solver, a molar-mass calculator, and a ~130-entry bilingual glossary spanning physics, chemistry, biology, English/Bangla grammar and maths. Anything outside that
   table is refused with a question.
-- **Gas law and percentage composition are a fixed calculator.** `chemNumeric` solves PV = nRT in SI only
-  (Pa, m³, mol, K, R = 8.314) and the mass percentage of one element in a formula; it does not convert
-  atm/L or handle mixtures.
+- **Gas law and percentage composition are a fixed calculator.** `chemNumeric` solves PV = nRT, converting
+  Pa/kPa/atm/mmHg, m³/L/mL and K/°C into SI (R = 8.314) and reporting the answer in SI plus atm/L/°C; it
+  also gives the mass percentage of one element in a formula. It does not handle mixtures or non-ideal gases.
 - **Formula answers use floating point** (√, ½, π); the exact-rational engine is still the algebra path.
   A value is shown to 4 decimals, not as an exact fraction.
 - **Chemistry balancing requires a single independent balance.** A reaction with two competing balances

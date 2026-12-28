@@ -1093,21 +1093,60 @@ function detectMolar(text: string, raw: string): ScienceIntent | null {
 
 /* ------------------------------------------------------------------ chemistry numerics */
 
+const SI_UNIT: Record<string, string> = { P: 'Pa', V: 'm^3', n: 'mol', T: 'K' };
+
+function toSI(key: string, field: { value: number; unit: string }): number | null {
+  const { value, unit } = field;
+  if (key === 'P') {
+    if (!unit || unit === 'pa') return value;
+    if (unit === 'kpa') return value * 1000;
+    if (unit === 'atm') return value * 101325;
+    if (unit === 'mmhg') return value * 133.322;
+    return null;
+  }
+  if (key === 'V') {
+    if (!unit || unit === 'm3' || unit === 'm^3' || unit === 'm³') return value;
+    if (unit === 'l') return value / 1000;
+    if (unit === 'ml') return value / 1e6;
+    return null;
+  }
+  if (key === 'T') {
+    if (!unit || unit === 'k') return value;
+    if (unit === 'c' || unit === '°c') return value + 273.15;
+    return null;
+  }
+  if (!unit || unit === 'mol') return value;
+  return null;
+}
+
 function gasLaw(rest: string): ScienceResult {
-  const values: Record<string, number> = {};
+  const raw: Record<string, { value: number; unit: string }> = {};
   for (const part of rest.split(',')) {
-    const m = /^([PVnT])\s*=\s*(-?\d+(?:\.\d+)?)$/.exec(part.trim());
-    if (m) values[m[1]] = Number(m[2]);
+    const m = /^([PVnT])\s*=\s*(-?\d+(?:\.\d+)?)\s*([A-Za-z°³^]+)?$/.exec(part.trim());
+    if (m) raw[m[1]] = { value: Number(m[2]), unit: (m[3] ?? '').toLowerCase() };
   }
   const keys = ['P', 'V', 'n', 'T'];
-  const missing = keys.filter((k) => !(k in values));
+  const missing = keys.filter((k) => !(k in raw));
   if (missing.length !== 1) {
     return {
       ok: false,
-      error: 'give exactly three of P, V, n and T (SI: Pa, m³, mol, K)',
+      error: 'give exactly three of P, V, n and T, e.g. P=1atm V=24.9L n=1',
       needsConfirmation: true,
-      question: 'P, V, n, T-এর তিনটি মান দিন / give three of P, V, n, T',
+      question: 'P, V, n, T-এর তিনটি মান দিন (এককসহ) / give three of P, V, n, T with units',
     };
+  }
+  const values: Record<string, number> = {};
+  const conversionSteps: MathStep[] = [];
+  for (const [k, f] of Object.entries(raw)) {
+    const si = toSI(k, f);
+    if (si === null) return { ok: false, error: `unknown unit "${f.unit}" for ${k}` };
+    values[k] = si;
+    if (f.unit && si !== f.value) {
+      conversionSteps.push({
+        latex: `${k} = ${fmt(f.value)}\\;\\text{${f.unit}} = ${fmt(si)}\\;\\text{${SI_UNIT[k]}}`,
+        note: 'to SI',
+      });
+    }
   }
   const target = missing[0];
   const R = 8.314;
@@ -1138,7 +1177,10 @@ function gasLaw(rest: string): ScienceResult {
   if (!Number.isFinite(value)) {
     return { ok: false, error: 'the given values do not determine this quantity' };
   }
-  const unit = { P: 'Pa', V: 'm^3', n: 'mol', T: 'K' }[target];
+  let resultLatex = `${target} = ${fmt(value)}\\;\\text{${SI_UNIT[target]}}`;
+  if (target === 'P') resultLatex += ` = ${fmt(value / 101325)}\\;\\text{atm}`;
+  else if (target === 'V') resultLatex += ` = ${fmt(value * 1000)}\\;\\text{L}`;
+  else if (target === 'T') resultLatex += ` = ${fmt(value - 273.15)}\\;^{\\circ}\\text{C}`;
   return {
     ok: true,
     outcome: {
@@ -1148,8 +1190,9 @@ function gasLaw(rest: string): ScienceResult {
         { latex: 'PV = nRT', note: 'formula' },
         { latex: rearranged, note: 'rearranged' },
         { latex: 'R = 8.314\\;\\text{J mol}^{-1}\\text{K}^{-1}', note: 'gas constant' },
+        ...conversionSteps,
       ],
-      resultLatex: `${target} = ${fmt(value)}\\;\\text{${unit}}`,
+      resultLatex,
     },
   };
 }
@@ -1205,9 +1248,12 @@ function detectChemNumeric(text: string, raw: string): ScienceIntent | null {
   if (m) return { op: 'chem', input: `percent:${m[1]}:${m[2]}` };
   if (/(gas\s*law|গ্যাস\s*সমীকরণ|pv\s*=\s*nrt)/i.test(text)) {
     const fields: string[] = [];
-    const re = /([PVnT])\s*=\s*(-?\d+(?:\.\d+)?)/g;
+    const re = /([PVnT])\s*=\s*(-?\d+(?:\.\d+)?)\s*(kpa|mmhg|atm|m\^3|m³|m3|ml|l|pa|k|°c|c)?/gi;
     let mm: RegExpExecArray | null;
-    while ((mm = re.exec(scienceNormalise(raw))) !== null) fields.push(`${mm[1]}=${mm[2]}`);
+    while ((mm = re.exec(scienceNormalise(raw))) !== null) {
+      const key = mm[1].toLowerCase() === 'n' ? 'n' : mm[1].toUpperCase();
+      fields.push(`${key}=${mm[2]}${(mm[3] ?? '').toLowerCase()}`);
+    }
     if (fields.length === 3) return { op: 'chem', input: `gas:${fields.join(',')}` };
     return null;
   }
