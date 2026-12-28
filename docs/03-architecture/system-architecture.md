@@ -3,8 +3,13 @@
 | Field | Value |
 |---|---|
 | Date | 2026-12-26 |
-| Status | Design. Not built. |
+| Status | Design baseline; a subset is implemented. See the current-state note below. |
 | Shape | Modular monolith + 3 side services. Not microservices. |
+
+> **Current implementation note (2026-12-27).** The shipped units are `apps/web` (TypeScript + Vite),
+> `crates/vclass-server` + `crates/vclass-core` (Rust), `services/gateway` (Go) and the optional
+> `services/ai` (Python). The `api`/`rt`/`media` Go services and the Next.js web unit in the table below
+> remain the design target, not code. `PROJECT_STATUS.md` is the current source of truth.
 
 ---
 

@@ -6,7 +6,7 @@
 | Phase | 1 — Discovery |
 | Version | 1.0 |
 | Date | 2026-12-26 |
-| Status | **Decision baseline.** No code exists yet. Everything below is a plan, not an implementation. |
+| Status | **Decision baseline (historical).** Code now exists in `apps/web`, `crates/`, `services/gateway` and `services/ai`; feasibility verdicts and numbers below remain assumptions until measured. See `PROJECT_STATUS.md`. |
 
 This document answers the ten feasibility questions required before implementation, and states the
 verdict for each requirement group: **READY** (open-source or standard engineering solves it),

@@ -5,8 +5,8 @@
 > provide bundled offline models, 3D/avatar identity, or remote audio/video.
 
 > **Counts in this file are from the commit it audited and are kept as a record, not as current status.**
-> The suites have grown since: as of `main` after ADR-037 the numbers are web 436 in 27 files, launcher 82,
-> Rust 31, Python 29. `PROJECT_STATUS.md` is the current summary.
+> Current `main`: 518 web tests in 41 files, 46 Python, 43 Rust and 28 Go gateway tests.
+> `PROJECT_STATUS.md` is the current summary; stale findings below are historical.
 
 | Field | Value |
 |---|---|

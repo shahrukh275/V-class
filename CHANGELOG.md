@@ -3,6 +3,8 @@
 ## 0.1.17 — 2026-12-27
 
 ### Added
+- **Multi-page PDF import**: a PDF becomes one movable board picture per page (capped at 12), with a
+  page-name label; the previous first-page-only path remains as a helper.
 - **Text visemes**: `engine/visemes.ts` builds a deterministic Bengali/English mouth timeline; `SpeechCard`
   drives the shared avatar mouth while the browser/OS voice speaks. Approximate, not phoneme alignment.
 - **Common Voice corpus builder**: `vclass_ai/corpus.py` writes a JSONL manifest and refuses to call a
@@ -11,7 +13,7 @@
   no weights ship.
 
 ### Tests
-- 516 web tests in 40 files; 46 Python tests (new corpus, ASR and hour-gate cases).
+- 518 web tests in 41 files; 46 Python tests (new corpus, ASR and hour-gate cases).
 
 ## 0.1.16 — 2026-12-27
 

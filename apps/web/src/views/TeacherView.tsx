@@ -26,7 +26,7 @@ import { TeacherCamera } from '../components/TeacherCamera';
 import { ObjectTools } from '../components/ObjectTools';
 import { createTape } from '../replay';
 import { downloadBoardSvg } from '../board-export';
-import { pdfFirstPageImage } from '../pdf-import';
+import { pdfPageImages } from '../pdf-import';
 
 const QUICK: { label: string; action: Parameters<Classroom['apply']>[0] }[] = [
   { label: 'শুরু / Start', action: { kind: 'WRITING_START' } },
@@ -372,9 +372,10 @@ export function TeacherView() {
     setSavingState(`Loaded ${rec.title}`);
   };
 
-  const addPicture = (src: string, alt: string) => {
+  const addPicture = (src: string, alt: string): boolean => {
     const obj = classroom.addImage(src, alt);
     setSavingState(obj ? `ছবি যোগ হয়েছে · picture added (${obj.id})` : 'ছবি যোগ করা যায়নি · picture not added');
+    return Boolean(obj);
   };
 
   const importImage = (input: HTMLInputElement) => {
@@ -388,9 +389,20 @@ export function TeacherView() {
         setSavingState('PDF ২০ MB-এর বেশি · PDF is larger than 20 MB');
         return;
       }
-      setSavingState('PDF-এর প্রথম পাতা তৈরি হচ্ছে… · rendering the first PDF page…');
-      void pdfFirstPageImage(file)
-        .then((src) => addPicture(src, alt))
+      setSavingState('PDF-এর পাতা তৈরি হচ্ছে… · rendering the PDF pages…');
+      void pdfPageImages(file)
+        .then((pages) => {
+          let added = 0;
+          pages.forEach((src, index) => {
+            const label = pages.length > 1 ? `${alt} — ${index + 1}` : alt;
+            if (addPicture(src, label)) added += 1;
+          });
+          setSavingState(
+            added
+              ? `${added}টি PDF পাতা যোগ হয়েছে · ${added} PDF page(s) added`
+              : 'PDF পাতা যোগ করা যায়নি · no PDF page could be added',
+          );
+        })
         .catch((e: unknown) => setSavingState(`PDF পড়া যায়নি · could not read the PDF: ${(e as Error).message}`));
       return;
     }
@@ -482,7 +494,7 @@ export function TeacherView() {
           <button className="ghost" onClick={printBoard} title="Print the board; choose Save as PDF in the print dialog">
             Print / PDF
           </button>
-          <label className="ghost file-button" title="Import a PNG, JPEG, WebP or the first page of a PDF onto the board">
+          <label className="ghost file-button" title="Import a PNG, JPEG, WebP or PDF pages onto the board">
             ছবি · Image
             <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" hidden onChange={(e) => importImage(e.currentTarget)} />
           </label>

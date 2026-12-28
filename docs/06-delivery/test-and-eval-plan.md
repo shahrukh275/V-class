@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Date | 2026-12-26 |
-| Status | Plan. No test exists yet; this defines what "tested" will mean. |
+| Status | Plan plus implemented unit suites (518 web, 46 Python, 43 Rust, 28 Go). E2E, load, fault-injection and AI-accuracy harnesses below are still targets. |
 | Rule | A test that cannot fail is not a test. Every gate below has a failing condition. |
 
 ---

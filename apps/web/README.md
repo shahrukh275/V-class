@@ -12,7 +12,7 @@ device joins over the LAN; with the Go gateway, a class can run across the inter
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 516 unit tests, 40 files (engine, intent, maths, board, sync, replay, lipsync, visemes, rig3d, rtc, assessment, room feed)
+npm test         # 518 unit tests, 41 files (engine, intent, maths, board, sync, replay, lipsync, visemes, rig3d, rtc, assessment, room feed)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -45,7 +45,7 @@ npm run preview    # serve the build
 | Sliding writing surface (a full board scrolls, never overwrites) | works | `Board.reveal` |
 | Object model: id, version, z-order, label, geometry | works | `src/engine/board.ts` |
 | Local picture import (PNG/JPEG/WebP data URL, 2 MB cap) | works; remote URLs and SVG are refused | `Classroom.addImage`, `BoardLayer` |
-| First-page PDF import | works through lazy PDF.js; the page becomes a picture | `src/pdf-import.ts` |
+| PDF import | works through lazy PDF.js; up to 12 pages each become a picture with a page label | `src/pdf-import.ts` |
 | Print / PDF | works; print CSS hides the teacher controls | `TeacherView`, `styles.css` |
 | Export the visible board as SVG | works; editor handles are stripped | `src/board-export.ts` |
 | Stylised virtual teacher: idle / walk / write / erase / point, facing board or students | works; it never speaks (ADR-041) | `src/components/AvatarLayer.tsx` |
@@ -148,7 +148,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-516 tests in 40 files:
+518 tests in 41 files:
 
 | File | Tests | Covers |
 |---|---|---|
@@ -165,6 +165,7 @@ npm test
 | `share.test.ts` | 7 | link encoding, password, expiry |
 | `lipsync.test.ts` | 5 | RMS → mouth openness, attack vs release, clamping, store subscribe/reset |
 | `visemes.test.ts` | 4 | Bengali/English text timeline, gaps, tail, unit cap, sampling outside the timeline |
+| `pdf-import.test.ts` | 2 | page cap, zero/NaN page counts |
 | `rig3d.test.ts` | 10 | 3D pose: yaw/turn, mouth clamp, blink window, opposite legs, write arm, arm aim, hostile input |
 | `rtc.test.ts` | 11 | WebRTC teacher answers, ICE, bye, student offer/answer/track, peer id, two-way student stream, teacher mute control, TURN ICE |
 | `sfu.test.ts` | 5 | gateway token fetch, teacher credential, read-only vs camera publish, 503 and wrong-room fallback |

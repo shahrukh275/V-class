@@ -55,7 +55,7 @@ Real limits of the code in this repository today, not roadmap wishes.
    (±15° / 90°), copy, copy/paste, ink colour, highlight and text size, over one object or a shift-clicked
    selection, one object has a **rotate handle** to drag (ADR-037), and a multi-selection can be **aligned**
    (left / centre / right / top / middle / bottom) or **distributed** with even gaps (ADR-040). What is still
-   present: local PNG/JPEG/WebP image import (2 MB cap, data URL only), first-page PDF import through PDF.js (20 MB input, rendered to a JPEG), SVG export, and Print / PDF through the browser print dialog. absent: multi-page/live PDF viewing, PNG export, tables, matrices, and rotating a multi-selection by handle (buttons only).
+   present: local PNG/JPEG/WebP image import (2 MB cap, data URL only), PDF import through PDF.js (20 MB input, up to 12 pages, each rendered to a JPEG), SVG export, and Print / PDF through the browser print dialog. absent: live PDF viewing, direct PNG export, tables, matrices, and rotating a multi-selection by handle (buttons only).
    Grouping/ungrouping, locking and front/back are in (ADR-045); a real number line (`shape: numberline`,
    ticks -5..5) is drawn by the default command. Groups do not nest, and a group with a locked member refuses
    to move as a whole. Dragging still moves one object at a time and a rubber band cannot add to a
