@@ -102,6 +102,8 @@ interface PhysicsFormula {
   plain: string;
   vars: PhysicsVar[];
   keyword: RegExp;
+  /** When set, the formula is only considered if the sentence matches (disambiguates shared symbols). */
+  requires?: RegExp;
   solve: Record<string, (v: Record<string, number>) => number | null>;
 }
 
@@ -358,6 +360,7 @@ export function solvePhysics(raw: string): ScienceResult {
   let bestScore = 0;
   let tied: PhysicsFormula[] = [];
   for (const f of PHYSICS_FORMULAS) {
+    if (f.requires && !f.requires.test(text)) continue;
     const covered = f.vars.filter((v) => v.key in assignments).length;
     let score = covered * 10;
     if (covered === f.vars.length - 1) score += 15;
@@ -1049,6 +1052,44 @@ PHYSICS_FORMULAS.push(
       C: (x) => (nums(x, ['n', 'V']) && x.V !== 0 ? x.n / x.V : null),
       n: (x) => (nums(x, ['C', 'V']) ? x.C * x.V : null),
       V: (x) => (nums(x, ['C', 'n']) && x.C !== 0 ? x.n / x.C : null),
+    },
+  },
+  {
+    id: 'heat',
+    en: 'Heat (Q = mcΔT)',
+    bn: 'তাপ (Q = mcΔT)',
+    plain: 'Q = m*c*dT',
+    vars: [
+      V('Q', 'J', 'তাপ', 'heat'),
+      V('m', 'kg', 'ভর', 'mass'),
+      V('c', 'J/(kg K)', 'আপেক্ষিক তাপ', 'specific heat'),
+      V('dT', 'K', 'তাপমাত্রার পরিবর্তন', 'temperature change'),
+    ],
+    keyword: /(তাপ|heat)/u,
+    solve: {
+      Q: (x) => (nums(x, ['m', 'c', 'dT']) ? x.m * x.c * x.dT : null),
+      m: (x) => (nums(x, ['Q', 'c', 'dT']) && x.c * x.dT !== 0 ? x.Q / (x.c * x.dT) : null),
+      c: (x) => (nums(x, ['Q', 'm', 'dT']) && x.m * x.dT !== 0 ? x.Q / (x.m * x.dT) : null),
+      dT: (x) => (nums(x, ['Q', 'm', 'c']) && x.m * x.c !== 0 ? x.Q / (x.m * x.c) : null),
+    },
+  },
+  {
+    id: 'lens',
+    en: 'Lens formula (1/f = 1/v + 1/u)',
+    bn: 'লেন্স সূত্র (1/f = 1/v + 1/u)',
+    plain: '1/f = 1/v + 1/u',
+    vars: [
+      V('f', 'cm', 'ফোকাস দূরত্ব', 'focal length'),
+      V('v', 'cm', 'বিম্বের দূরত্ব', 'image distance'),
+      V('u', 'cm', 'বস্তুর দূরত্ব', 'object distance'),
+    ],
+    keyword: /(লেন্স|lens)/u,
+    // u and v also name velocity symbols; only pick the lens when the sentence says so.
+    requires: /(লেন্স|lens|1\s*\/\s*f)/u,
+    solve: {
+      f: (x) => (nums(x, ['u', 'v']) && x.u + x.v !== 0 ? (x.u * x.v) / (x.u + x.v) : null),
+      u: (x) => (nums(x, ['f', 'v']) && x.v - x.f !== 0 ? (x.f * x.v) / (x.v - x.f) : null),
+      v: (x) => (nums(x, ['f', 'u']) && x.u - x.f !== 0 ? (x.f * x.u) / (x.u - x.f) : null),
     },
   },
 );

@@ -52,6 +52,38 @@ describe('chemistry numerics', () => {
   });
 });
 
+describe('heat', () => {
+  it('Q = mcΔT', () => {
+    expect(result('তাপ বের করো m=2 c=4200 dT=10').resultLatex).toContain('84000');
+  });
+
+  it('m = Q/(cΔT)', () => {
+    expect(result('m বের করো Q=84000 c=4200 dT=10').resultLatex).toContain('2');
+  });
+
+  it('c = Q/(mΔT)', () => {
+    expect(result('c বের করো Q=84000 m=2 dT=10').resultLatex).toContain('4200');
+  });
+});
+
+describe('lens', () => {
+  it('f = uv/(u+v)', () => {
+    expect(result('লেন্স f বের করো u=30 v=60').resultLatex).toContain('20');
+  });
+
+  it('v = fu/(u-f)', () => {
+    expect(result('লেন্স v বের করো f=20 u=30').resultLatex).toContain('60');
+  });
+
+  it('u = fv/(v-f)', () => {
+    expect(result('লেন্স u বের করো f=20 v=60').resultLatex).toContain('30');
+  });
+
+  it('does not steal the velocity formula when no lens word is present', () => {
+    expect(result('v বের করো u=5 a=2 t=3').resultLatex).toContain('11');
+  });
+});
+
 describe('spoken detection and the board', () => {
   it('the sentence reaches the physics solver', () => {
     expect(first('n বের করো m=36 M=18')).toMatchObject({ kind: 'SCIENCE', op: 'physics' });

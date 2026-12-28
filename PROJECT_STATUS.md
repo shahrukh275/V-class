@@ -8,7 +8,7 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 674 web tests in 49 files (665 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
+Latest local verification after these changes: 681 web tests in 49 files (672 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
 tests pass; Python tests need SymPy and run in CI.
 
 ## Milestone 58 — exact GCD, LCM and percentage helpers (2026-12-27)
@@ -1143,3 +1143,15 @@ than trust in earlier status reports. This is that audit, section by section, at
 - **Refusals**: an unknown unit (`psi`), two values, or four values are refused.
 - Tests: **5 new gas-unit cases** (16 in `chem-numeric.test.ts`); web **665 green / 49 files**; `tsc`, build and free gate clean.
 - **Still not done**: mixtures, non-ideal gases, redox.
+
+## Milestone 41 — Heat and lens formulas (2026-12-28)
+
+- **Two new physics formulas** in `apps/web/src/engine/science.ts`: heat `Q = mcΔT` (Q, m, c, dT) and
+  the lens formula `1/f = 1/v + 1/u` (f, u, v), each solved for every symbol. The table is now
+  **28 entries** (17 physics, 9 general/higher maths, 2 chemistry numerics).
+- **Lens disambiguation**: `u` and `v` also name velocity symbols, so the lens entry carries
+  `requires: /(লেন্স|lens|1\/f)/`; without that word the velocity formula still wins.
+- **Examples**: `তাপ বের করো m=2 c=4200 dT=10` → 84000 J; `লেন্স f বের করো u=30 v=60` → 20 cm;
+  `লেন্স v বের করো f=20 u=30` → 60 cm.
+- Tests: **7 new `physics-extra.test.ts` cases** (16 total); web **672 green / 49 files**; `tsc`, build and free gate clean.
+- **Still not done**: lens magnification/sign conventions, heat loss, mixtures.
