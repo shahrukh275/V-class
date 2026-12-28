@@ -8,7 +8,7 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 639 web tests in 46 files (630 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
+Latest local verification after these changes: 649 web tests in 47 files (640 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
 tests pass; Python tests need SymPy and run in CI.
 
 ## Milestone 58 — exact GCD, LCM and percentage helpers (2026-12-27)
@@ -1099,3 +1099,15 @@ than trust in earlier status reports. This is that audit, section by section, at
 - Tests: **27 new `higher.test.ts` cases**; web **630 green / 46 files**; `tsc`, build and free gate clean.
 - **Still not done**: arbitrary angles, general symbolic calculus (optional SymPy service), sentence
   transformation, literature essays.
+
+## Milestone 37 — English/Bangla sentence transformation: voice, narration, বাচ্য, উক্তি (2026-12-28)
+
+- **New `apps/web/src/engine/transform.ts`**: a curated exact-match table for English voice and narration
+  and Bangla বাচ্য/উক্তি, reached through the `define` op.
+- **Three voice modes**: `change the voice: He writes a letter.` / `change the narration: He said, "I am happy."`
+  (English-only); `আমি ভাত খাই। এর বাচ্য পরিবর্তন` / `সে বলল, "আমি ভালো আছি।" এর উক্তি পরিবর্তন`
+  (Bangla-only); `He said, "I am happy." এর narration পরিবর্তন` (mixed).
+- **Refuses what it does not own**: an unseen sentence produces no action; `voice কী` still returns the
+  glossary definition.
+- Tests: **10 new `transform.test.ts` cases**; web **640 green / 47 files**; `tsc`, build and free gate clean.
+- **Still not done**: a general transformer for arbitrary sentences, literature comprehension and essays.

@@ -89,8 +89,9 @@ sees in sync.
   সন্ধি, সমাস) live in `engine/grammar.ts` and reuse the `define` op in bn/en/mixed; an unknown word is
   refused. Higher/General Maths calculators (standard-angle trig, exact integer logs, AP/GP term and
   sum, nPr/nCr, probability) live in `engine/higher.ts`. Deterministic and offline; it refuses anything
-  outside its table. Sentence transformation (voice, narration) and literature essays are not attempted.
-- **Verified**: 639 web tests in 46 files (630 green here; the 9 `session-store` cases need a built Rust
+  outside its table. Voice/narration/বাচ্য/উক্তি come from the curated `engine/transform.ts` table;
+  literature essays are not attempted.
+- **Verified**: 649 web tests in 47 files (640 green here; the 9 `session-store` cases need a built Rust
   server), 57 Pytest cases (`services/ai`; the 8 `test_science.py` cases run without SymPy), 28 Go gateway tests
   (`go test ./...` in `services/gateway`) and 43 Rust workspace tests (`cargo test`, core + server) plus 1
   new `/science` allow-list test that could not be compiled here (no `cargo` in this workspace); teacher→student
@@ -118,7 +119,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 639 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 649 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 

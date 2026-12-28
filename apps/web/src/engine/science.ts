@@ -13,6 +13,7 @@
 import { Frac } from './math/fraction';
 import type { MathOutcome, MathStep } from './math/solver';
 import { grammarLookup } from './grammar';
+import { transformLookup } from './transform';
 
 export type ScienceOp = 'physics' | 'balance' | 'define' | 'molar' | 'higher';
 
@@ -727,7 +728,23 @@ export function lookupDefinition(term: string): GlossaryEntry | null {
   if (!t) return null;
   const grammar = grammarLookup(t);
   if (grammar) return grammar;
+  const transform = transformLookup(t);
+  if (transform) return transform;
   return GLOSSARY.find((g) => g.aliases.some((a) => a.toLowerCase() === t)) ?? null;
+}
+
+/** "change the voice: He writes a letter." / "আমি ভাত খাই। এর বাচ্য পরিবর্তন" -> a composite term. */
+function detectTransformTerm(raw: string): string | null {
+  const text = raw.trim();
+  let m = /^(?:change\s+the\s+voice(?:\s+of)?|voice\s+change)\s*[:\-]?\s*(.+)$/i.exec(text);
+  if (m) return `voice:${m[1].trim()}`;
+  m = /^(?:change\s+the\s+narration(?:\s+of)?|narration\s+change)\s*[:\-]?\s*(.+)$/i.exec(text);
+  if (m) return `narration:${m[1].trim()}`;
+  m = /^(.+?)\s*(?:এর\s*)?(?:বাচ্য|voice)\s*(?:পরিবর্তন|change)\s*(?:করো|কর)?$/iu.exec(text);
+  if (m) return `voice:${m[1].trim()}`;
+  m = /^(.+?)\s*(?:এর\s*)?(?:উক্তি|narration)\s*(?:পরিবর্তন|change)\s*(?:করো|কর)?$/iu.exec(text);
+  if (m) return `narration:${m[1].trim()}`;
+  return null;
 }
 
 function stripPossessive(word: string): string {
@@ -779,6 +796,8 @@ function detectChemistry(text: string, raw: string): ScienceIntent | null {
 }
 
 function detectDefine(raw: string): ScienceIntent | null {
+  const transform = detectTransformTerm(raw.trim());
+  if (transform && lookupDefinition(transform)) return { op: 'define', input: transform };
   const grammar = detectGrammarTerm(raw.trim());
   if (grammar && lookupDefinition(grammar)) return { op: 'define', input: grammar };
   let term: string | null = null;

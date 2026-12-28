@@ -93,6 +93,9 @@ Real limits of the code in this repository today, not roadmap wishes.
   trigonometry, exact integer logarithms (a non-integer power is labelled as an approximation), AP/GP
   term and sum, nPr/nCr and simple probability. Arbitrary angles and general symbolic calculus still need
   the optional SymPy service.
+- **Voice/narration/বাচ্য/উক্তি is a curated table.** `apps/web/src/engine/transform.ts` transforms only the
+  sentences it lists; an unseen sentence is refused. A general transformer would need a parser and a
+  model, and would guess.
 
 ## Packaging and hardware
 

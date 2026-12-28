@@ -848,3 +848,14 @@ V-Class এমন একটি সফটওয়্যার হবে যে�
 - অ-আদর্শ কোণ, `r > n`, `favourable > total` — অনুমান নয়, কারণসহ প্রত্যাখ্যান।
 - Evidence: **২৭টি নতুন higher টেস্ট**; web **৬৩০ সবুজ / ৪৬ ফাইল**; tsc, build, free-gate পরিষ্কার।
 - **সীমা**: যেকোনো কোণ, সাধারণ symbolic calculus (ঐচ্ছিক SymPy), বাক্য-রূপান্তর, সাহিত্য — এখনো বাকি।
+
+### সংযোজন (v6, ২০২৬-১২-২৮) — ইংরেজি/বাংলা বাক্য-রূপান্তর (voice, narration, বাচ্য, উক্তি)
+
+- নতুন `engine/transform.ts`: নির্দিষ্ট বাক্যের তালিকা — English voice/narration এবং বাংলা বাচ্য/উক্তি;
+  `define` op দিয়েই কাজ করে।
+- তিন মোড: `change the voice: He writes a letter.` / `change the narration: He said, "I am happy."`
+  (English-only); `আমি ভাত খাই। এর বাচ্য পরিবর্তন` / `সে বলল, "আমি ভালো আছি।" এর উক্তি পরিবর্তন`
+  (Bangla-only); `He said, "I am happy." এর narration পরিবর্তন` (mixed)।
+- তালিকার বাইরের বাক্য রূপান্তর হয় না; `voice কী` এখনো অভিধানের সংজ্ঞা দেয়।
+- Evidence: **১০টি নতুন transform টেস্ট**; web **৬৪০ সবুজ / ৪৭ ফাইল**; tsc, build, free-gate পরিষ্কার।
+- **সীমা**: যেকোনো বাক্যের সাধারণ transformer, সাহিত্য comprehension/essay — এখনো বাকি।
