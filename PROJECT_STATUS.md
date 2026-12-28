@@ -8,7 +8,7 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 693 web tests in 50 files (684 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
+Latest local verification after these changes: 698 web tests in 50 files (689 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
 tests pass; Python tests need SymPy and run in CI.
 
 ## Milestone 58 — exact GCD, LCM and percentage helpers (2026-12-27)
@@ -1231,3 +1231,16 @@ than trust in earlier status reports. This is that audit, section by section, at
   (acceptance tests pin both); `a = 2, 3` stays a written line, not `a = 23`.
 - Tests: **12 `written-answer.test.ts` cases**; web **684 green / 50 files**; `tsc`, build and free gate clean.
 - **Still not done**: Bengali numeral words inside a dictated formula, units rendered as math.
+
+## Milestone 49 — Mixed-language spoken maths (2026-12-28)
+
+- **`spoken.ts` now reads the board line as a teacher speaks it**: `by`/`বাই` → `/`, `into` → `*`,
+  `square` → `^2`, bracket words (`open bracket`/`বন্ধনী খোলো`), and English/Bengali letter names
+  (`ef`/`এফ` → f, `vee`/`ভি` → v, `see`/`সি` → c, …).
+- **Symbolic lines without a digit are accepted** (`f=vc/(v+c)`) when they carry `=`, `/`, `^` or a digit;
+  prose such as `আমরা জানি` and `the value is 5-3` is left untouched.
+- **End to end**: `লিখো এক বাই এফ সমান এক বাই ভি যোগ এক বাই সি` writes
+  `\frac{1}{f} = \frac{1}{v} + \frac{1}{c}` as an equation line.
+- Tests: **17 `spoken.test.ts`** + **13 `written-answer.test.ts`** cases; web **689 green / 50 files**;
+  `tsc`, build and free gate clean.
+- **Still not done**: parentheses spoken as a pair without bracket words, Bengali numerals inside a formula.

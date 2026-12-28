@@ -41,6 +41,23 @@ describe('Bengali and English spoken mathematics', () => {
     expect(spokenMath('২x যোগ ৫ = ৭').text.replace(/\s+/g, '')).toBe('2x+5=7');
   });
 
+  it('writes a mixed-language fraction line', () => {
+    expect(spokenMath('one by f equals one by v plus one by c').text.replace(/\s+/g, '')).toBe('1/f=1/v+1/c');
+  });
+
+  it('reads Bengali letter names', () => {
+    expect(spokenMath('এক বাই এফ').text.replace(/\s+/g, '')).toBe('1/f');
+  });
+
+  it('reads square and a product line', () => {
+    expect(spokenMath('a square minus five a plus six').text.replace(/\s+/g, '')).toBe('a^2-5a+6');
+    expect(spokenMath('two into three by open bracket two plus three close bracket').text.replace(/\s+/g, '')).toBe('2*3/(2+3)');
+  });
+
+  it('leaves prose alone', () => {
+    expect(spokenMath('আমরা জানি').converted).toBe(false);
+  });
+
   it('writes a letter the engine cannot solve yet, instead of falling back to words', () => {
     expect(spokenMath('তিন ওয়াই বিয়োগ চার সমান আট')).toEqual({ text: '3y-4=8', converted: true });
   });

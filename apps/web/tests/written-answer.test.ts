@@ -116,6 +116,15 @@ describe('the written answer script', () => {
     expect(objs[6].type).toBe('text');
   });
 
+  it('a mixed-language spoken fraction is written as an equation', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    c.say('লিখো এক বাই এফ সমান এক বাই ভি যোগ এক বাই সি');
+    const obj = c.board.live()[0];
+    expect(obj.type).toBe('equation');
+    expect(obj.latex).toBe('\\frac{1}{f} = \\frac{1}{v} + \\frac{1}{c}');
+  });
+
   it('saying it twice does not write a second script', () => {
     const c = new Classroom();
     c.say('W বের করো F=5 s=2');

@@ -109,7 +109,10 @@ sees in sync.
 - **A dictated maths line is written as mathematics.** `math/dictate.ts` renders fractions, products and
   leading `=` lines (`1/f = 1/v + 1/c`, `f = v*c/(v+c)`, `= 2*3/(2+3)`) as LaTeX; prose stays text and
   prose lines still merge into one text block (acceptance tests pin both).
-- **Verified**: 693 web tests in 50 files (684 green here; the 9 `session-store` cases need a built Rust
+- **Mixed spoken maths is normalised before dictation.** `spoken.ts` maps `by`/`বাই` to `/`, `into` to `*`,
+  bracket words, square, and English/Bengali letter names (`ef`/`এফ` → f, `vee`/`ভি` → v). A symbolic
+  candidate with no digit is accepted when it contains `=`, `/`, `^` or a digit; prose is left untouched.
+- **Verified**: 698 web tests in 50 files (689 green here; the 9 `session-store` cases need a built Rust
   server), 57 Pytest cases (`services/ai`; the 8 `test_science.py` cases run without SymPy), 28 Go gateway tests
   (`go test ./...` in `services/gateway`) and 43 Rust workspace tests (`cargo test`, core + server) plus 1
   new `/science` allow-list test that could not be compiled here (no `cargo` in this workspace); teacher→student
@@ -137,7 +140,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 693 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 698 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 

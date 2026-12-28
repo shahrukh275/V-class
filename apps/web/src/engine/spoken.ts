@@ -5,7 +5,7 @@
  * words. Conversion is guarded: the rewritten text is only used when the deterministic parser
  * accepts it, so ordinary prose that happens to contain a maths word falls back untouched.
  */
-import { looksMathematical, parseEquation, parseExpression } from './math';
+import { parseEquation, parseExpression } from './math';
 import { parseTwoVar } from './math/system';
 
 /** Bengali number words. Words are matched longest-first, so পঞ্চাশ is never eaten by পাঁচ. */
@@ -174,22 +174,71 @@ const BENGALI_OPERATORS: Array<[string, string]> = [
   ['স্কয়ার', '^2'],
   ['কিউব', '^3'],
   ['শতাংশ', '%'],
+  ['বন্ধনী খোলো', ' ( '],
+  ['বন্ধনী বন্ধ', ' ) '],
+  ['বন্ধনী খুলি', ' ( '],
+  ['বন্ধনী', ' ( '],
+  ['বাই', ' / '],
+  ['ইনটু', ' * '],
 ];
 
 const BENGALI_VARIABLES: Array<[string, string]> = [
   ['এক্স', 'x'],
   ['ওয়াই', 'y'],
   ['জেড', 'z'],
+  ['এফ', 'f'],
+  ['ভি', 'v'],
+  ['সি', 'c'],
+  ['বি', 'b'],
+  ['ডি', 'd'],
+  ['জি', 'g'],
+  ['এইচ', 'h'],
+  ['জে', 'j'],
+  ['কে', 'k'],
+  ['এল', 'l'],
+  ['এম', 'm'],
+  ['এন', 'n'],
+  ['ও', 'o'],
+  ['পি', 'p'],
+  ['কিউ', 'q'],
+  ['আর', 'r'],
+  ['এস', 's'],
+  ['টি', 't'],
+  ['ইউ', 'u'],
+  ['ডব্লিউ', 'w'],
 ];
 
 const LATIN_REPLACEMENTS: Array<[RegExp, string]> = [
   [/\b(?:equals|equal to)\b/giu, ' = '],
   [/\b(?:plus|added to)\b/giu, ' + '],
   [/\b(?:minus|subtracted from)\b/giu, ' - '],
-  [/\b(?:multiplied by|times)\b/giu, ' * '],
-  [/\b(?:divided by|over)\b/giu, ' / '],
+  [/\b(?:multiplied by|times|into)\b/giu, ' * '],
+  [/\b(?:divided by|over|by)\b/giu, ' / '],
+  [/\b(?:open bracket|bracket open)\b/giu, ' ( '],
+  [/\b(?:close bracket|bracket close)\b/giu, ' ) '],
   [/\bsquared\b/giu, '^2'],
+  [/\bsquare\b/giu, '^2'],
   [/\bcubed\b/giu, '^3'],
+  [/\bef\b/giu, 'f'],
+  [/\bvee\b/giu, 'v'],
+  [/\bsee\b/giu, 'c'],
+  [/\bbee\b/giu, 'b'],
+  [/\bdee\b/giu, 'd'],
+  [/\bgee\b/giu, 'g'],
+  [/\baitch\b/giu, 'h'],
+  [/\bjay\b/giu, 'j'],
+  [/\bkay\b/giu, 'k'],
+  [/\bel\b/giu, 'l'],
+  [/\bem\b/giu, 'm'],
+  [/\ben\b/giu, 'n'],
+  [/\boh\b/giu, 'o'],
+  [/\bpee\b/giu, 'p'],
+  [/\b(?:cue|queue)\b/giu, 'q'],
+  [/\bar\b/giu, 'r'],
+  [/\bess\b/giu, 's'],
+  [/\btee\b/giu, 't'],
+  [/\byou\b/giu, 'u'],
+  [/\b(?:double u|double you)\b/giu, 'w'],
   [/(?<![a-z])eks?(?![a-z])/giu, 'x'],
   [/(?<![a-z])why(?![a-z])/giu, 'y'],
   [/(?<![a-z])(?:zed|zee)(?![a-z])/giu, 'z'],
@@ -294,6 +343,7 @@ export function spokenMath(raw: string): SpokenMath {
     .replace(/\s*([=+\-*/^()])\s*/g, '$1')
     .replace(/(\d)\s+([a-z])/gi, '$1$2')
     .replace(/([a-z])\s+(\d)/gi, '$1$2')
+    .replace(/([a-z])\s+([a-z])/gi, '$1$2')
     .trim();
 
   // Trailing prose ("… সমাধান করি") must not stop the maths in front of it from being written, so the
@@ -309,7 +359,10 @@ export function spokenMath(raw: string): SpokenMath {
   // mentions a maths word keeps its plain text.
   // a lone number is not mathematics worth replacing a sentence with
   const hasOperator = /[=+\-*/^,;]/u.test(candidate);
-  const pureNotation = /^[0-9a-z^+\-*/=.,;()]+$/i.test(candidate) && looksMathematical(candidate);
+  const notation = /^[0-9a-z^+\-*/=.,;()]+$/i.test(candidate);
+  // a symbolic line may carry no digit at all ("f=vc/(v+c)"), so require an operator that means maths
+  const mathsy = /=|\/|\^|\d/u.test(candidate) && /[a-z0-9]/i.test(candidate);
+  const pureNotation = notation && mathsy;
   if (!hasOperator || (!parses(candidate) && !pureNotation)) return { text: original, converted: false };
   return { text: candidate, converted: candidate !== original };
 }
