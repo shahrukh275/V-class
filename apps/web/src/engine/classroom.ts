@@ -589,7 +589,8 @@ export class Classroom {
         if (!this.writing.isActive()) this.writing.start();
         const obj = this.dictate(action.text);
         if (!obj) return { ok: false, action, message: 'dictation ignored: no active writing task' };
-        return { ok: true, action, message: `written: ${obj.type === 'equation' ? obj.latex : obj.text}`, createdObjectId: obj.id };
+        // the activity list shows the line the teacher said, never LaTeX source
+        return { ok: true, action, message: `written: ${obj.text}`, createdObjectId: obj.id };
       }
       case 'ERASE_LAST_LINE': {
         const target = this.board.lastLine();

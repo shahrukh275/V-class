@@ -8,7 +8,7 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 701 web tests in 50 files (692 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
+Latest local verification after these changes: 702 web tests in 50 files (693 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
 tests pass; Python tests need SymPy and run in CI.
 
 ## Milestone 58 — exact GCD, LCM and percentage helpers (2026-12-27)
@@ -1266,3 +1266,13 @@ than trust in earlier status reports. This is that audit, section by section, at
 - **Fixed**: a leading dictation verb (`লিখো`, `লেখো`, `write`, `note down`) was written onto the board;
   it is now stripped, so the line reads like a normal board.
 - Tests: **15 `written-answer.test.ts` cases**; web **692 green / 50 files**; `tsc`, build and free gate clean.
+
+## Milestone 52 — The student board prints mathematics, not LaTeX (2026-12-28)
+
+- **Found in the browser**: the teacher view's activity list printed `written: \frac{1}{f} = ...`, i.e. LaTeX
+  source, and the fractions rendered small and could collide with the next line.
+- **Fixed**: `BoardLayer` renders in KaTeX **display mode** (stacked fractions, NCTB-page look); the activity
+  list shows the line the teacher said (`written: f এর মান 30`); an equation line is **96** tall so the next
+  line never touches a fraction. Verified in Chromium: the seven-line lens sample reads exactly as a book page.
+- Tests: **16 `written-answer.test.ts` cases** (line height pinned); web **693 green / 50 files**; `tsc`, build,
+  free gate clean.

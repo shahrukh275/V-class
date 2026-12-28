@@ -32,7 +32,8 @@ interface Props {
 function renderLatex(latex: string, fontSize: number): string {
   return katex.renderToString(latex, {
     throwOnError: false,
-    displayMode: false,
+    // display mode gives book-style fractions, the look a school textbook prints
+    displayMode: true,
     output: 'html',
     strict: false,
     trust: false,
@@ -270,7 +271,7 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
             )}
 
             {obj.type === 'equation' && obj.latex && (
-              <foreignObject x={x} y={y} width={Math.max(w, 240)} height={Math.max(h, 60)} style={{ overflow: 'visible' }}>
+              <foreignObject x={x} y={y} width={Math.max(w, 240)} height={Math.max(h, 96)} style={{ overflow: 'visible' }}>
                 <div
                   // KaTeX output for engine-produced LaTeX; trust:false keeps it inert.
                   dangerouslySetInnerHTML={{ __html: renderLatex(obj.latex, obj.style.fontSize) }}

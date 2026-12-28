@@ -116,9 +116,13 @@ sees in sync.
   chalk-white ink, chalk dust, wooden frame) and a snapshot without a theme restores to black;
   `সাদা বোর্ড`/`whiteboard` switches to white and `কালো বোর্ড`/`blackboard` back. Lines still stack in
   one left column, so it reads like a normal board.
+- **The student board prints mathematics, not LaTeX.** `BoardLayer` renders `obj.latex` through KaTeX in
+  `displayMode`, so `1/f = 1/v + 1/c` reaches a student as stacked fractions like an NCTB page. The activity
+  list shows `obj.text` (the line the teacher said); never put LaTeX source in a user-facing message, and keep
+  an equation line 96 tall so a display-mode fraction cannot collide with the next line.
 - **A dictation verb is not board content.** `লিখো`/`লেখো`/`write`/`note down` at the start of a sentence is
   stripped before dictation (`লিখো আমরা জানি` → `আমরা জানি`); without that the verb itself was written.
-- **Verified**: 701 web tests in 50 files (692 green here; the 9 `session-store` cases need a built Rust
+- **Verified**: 702 web tests in 50 files (693 green here; the 9 `session-store` cases need a built Rust
   server), 57 Pytest cases (`services/ai`; the 8 `test_science.py` cases run without SymPy), 28 Go gateway tests
   (`go test ./...` in `services/gateway`) and 43 Rust workspace tests (`cargo test`, core + server) plus 1
   new `/science` allow-list test that could not be compiled here (no `cargo` in this workspace); teacher→student
@@ -146,7 +150,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 701 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 702 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 

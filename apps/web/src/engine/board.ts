@@ -151,7 +151,8 @@ export class Board {
         x: input.x ?? 80,
         y: input.y ?? this.nextY(),
         w: input.w ?? 360,
-        h: input.h ?? 52,
+        // a display-mode fraction is taller than a line of prose
+        h: input.h ?? (input.type === 'equation' ? 96 : 52),
         rotation: 0,
         scale: 1,
       },
