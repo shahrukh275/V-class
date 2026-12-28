@@ -1009,6 +1009,49 @@ PHYSICS_FORMULAS.push(
   },
 );
 
+/* ------------------------------------------------------------------ momentum and chemistry numerics */
+PHYSICS_FORMULAS.push(
+  {
+    id: 'momentum',
+    en: 'Momentum (p = mv)',
+    bn: 'ভরবেগ (p = mv)',
+    plain: 'p = m*v',
+    vars: [V('p', 'kg m/s', 'ভরবেগ', 'momentum'), V('m', 'kg', 'ভর', 'mass'), V('v', 'm/s', 'বেগ', 'velocity')],
+    keyword: /(ভরবেগ|momentum)/u,
+    solve: {
+      p: (x) => (nums(x, ['m', 'v']) ? x.m * x.v : null),
+      m: (x) => (nums(x, ['p', 'v']) && x.v !== 0 ? x.p / x.v : null),
+      v: (x) => (nums(x, ['p', 'm']) && x.m !== 0 ? x.p / x.m : null),
+    },
+  },
+  {
+    id: 'moles',
+    en: 'Moles (n = m/M)',
+    bn: 'মোল (n = m/M)',
+    plain: 'n = m/M',
+    vars: [V('n', 'mol', 'মোল', 'moles'), V('m', 'g', 'ভর', 'mass'), V('M', 'g/mol', 'মোলার ভর', 'molar mass')],
+    keyword: /(মোল|mole|moles)/u,
+    solve: {
+      n: (x) => (nums(x, ['m', 'M']) && x.M !== 0 ? x.m / x.M : null),
+      m: (x) => (nums(x, ['n', 'M']) ? x.n * x.M : null),
+      M: (x) => (nums(x, ['m', 'n']) && x.n !== 0 ? x.m / x.n : null),
+    },
+  },
+  {
+    id: 'molarity',
+    en: 'Molarity (C = n/V)',
+    bn: 'মোলারিটি (C = n/V)',
+    plain: 'C = n/V',
+    vars: [V('C', 'mol/L', 'মোলারিটি', 'molarity'), V('n', 'mol', 'মোল', 'moles'), V('V', 'L', 'আয়তন', 'volume')],
+    keyword: /(মোলারিটি|molarity|ঘনমাত্রা)/u,
+    solve: {
+      C: (x) => (nums(x, ['n', 'V']) && x.V !== 0 ? x.n / x.V : null),
+      n: (x) => (nums(x, ['C', 'V']) ? x.C * x.V : null),
+      V: (x) => (nums(x, ['C', 'n']) && x.C !== 0 ? x.n / x.C : null),
+    },
+  },
+);
+
 /* ------------------------------------------------------------------ molar mass */
 
 /** Standard atomic weights (g/mol) for the elements a Class 9 textbook uses. */

@@ -12,7 +12,7 @@ device joins over the LAN; with the Go gateway, a class can run across the inter
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 649 unit tests, 47 files (engine, intent, maths, science, board, sync, replay, lipsync, visemes, rig3d, rtc, assessment, room feed)
+npm test         # 658 unit tests, 48 files (engine, intent, maths, science, board, sync, replay, lipsync, visemes, rig3d, rtc, assessment, room feed)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -26,7 +26,7 @@ npm run preview    # serve the build
 | Dictation of equations, Bengali digits (`x^2 + ৫x + ৬ = 0`) | works | `src/engine/math/parser.ts` |
 | Command mode (start / pause / resume / finish, erase line, erase by label, undo / redo, move, language switch) | works | `src/engine/intent.ts` |
 | Demonstration mode (solve / simplify / expand / factor / evaluate / mean / median / mode / GCD / LCM / percentage) | works for linear + quadratic equations, polynomial expressions, whole-number GCD/LCM and `25% of 80` | `src/engine/math/solver.ts` |
-| Class 9 science pack: physics + general/higher-maths formulas, chemical balancing, molar mass, glossary | deterministic and offline; 23 formula entries each solved for every symbol with units; single-balance integer chemistry; M = Σ(count × atomic weight); ~130-entry bilingual glossary across all seven subjects; works by typing or any voice transcript in bn / en / mixed | `src/engine/science.ts`, `intent.ts`, `classroom.ts` |
+| Class 9 science pack: physics + general/higher-maths formulas, chemical balancing, molar mass, glossary | deterministic and offline; 26 formula entries (physics incl. momentum, maths, moles, molarity) each solved for every symbol with units; single-balance integer chemistry; M = Σ(count × atomic weight); ~130-entry bilingual glossary across all seven subjects; works by typing or any voice transcript in bn / en / mixed | `src/engine/science.ts`, `intent.ts`, `classroom.ts` |
 | Python second opinion for balancing / molar mass | optional: the local service exposes `/science` (behind the Rust proxy's explicit allow-list); the offline TypeScript table stays primary | `services/ai/vclass_ai/science.py`, `crates/vclass-server/src/ai.rs`, `src/engine/ai-client.ts` |
 | Higher/General Mathematics calculators: trigonometry, logarithms, AP/GP, nPr/nCr, probability | deterministic and offline; `sin 30`, `log base 2 of 8`, `সমান্তর ধারার ১০তম পদ a=2 d=3`, `ncr 5 2`, `সম্ভাবনা ৩ ১০`; a non-standard angle or a non-integer logarithm is refused or shown as an approximation | `src/engine/higher.ts`, `science.ts` |
 | English/Bangla sentence transformation: voice, narration, বাচ্য, উক্তি | curated exact-match table (`change the voice: He writes a letter.`, `আমি ভাত খাই। এর বাচ্য পরিবর্তন`); an unseen sentence is refused, not transformed | `src/engine/transform.ts`, `science.ts` |
@@ -169,7 +169,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-649 tests in 47 files (640 green here; the 9 `session-store` cases are skipped without a built Rust server):
+658 tests in 48 files (649 green here; the 9 `session-store` cases are skipped without a built Rust server):
 
 | File | Tests | Covers |
 |---|---|---|
@@ -183,6 +183,7 @@ npm test
 | `grammar.test.ts` | 15 | English/Bangla grammar: synonym, antonym, degree, সন্ধি, সমাস; bn/en/mixed phrasing; unknown words refused; board write |
 | `higher.test.ts` | 27 | trig standard angles, exact/approximate logs, AP/GP term and sum, nPr/nCr, probability, bn/en/mixed detection, board write, refusal |
 | `transform.test.ts` | 10 | English voice/narration and Bangla বাচ্য/উক্তি from the curated table; mixed phrasing; unseen sentences refused; board write |
+| `physics-extra.test.ts` | 9 | momentum, moles (n=m/M), molarity (C=n/V), each solved for its symbols; Bengali keyword; board write |
 | `spoken.test.ts` | 13 | spoken Bengali maths ("দুই এক্স যোগ পাঁচ সমান সাত"), prose around a maths run |
 | `system.test.ts` | 8 | two-unknown pairs: coefficients, fractions, parallel and coincident lines |
 | `board.test.ts` | 55 | object model, history, labels, move/resize, groups, lock, stacking, align/distribute, imported pictures |

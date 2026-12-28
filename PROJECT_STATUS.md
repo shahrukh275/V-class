@@ -8,7 +8,7 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 649 web tests in 47 files (640 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
+Latest local verification after these changes: 658 web tests in 48 files (649 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
 tests pass; Python tests need SymPy and run in CI.
 
 ## Milestone 58 — exact GCD, LCM and percentage helpers (2026-12-27)
@@ -1111,3 +1111,14 @@ than trust in earlier status reports. This is that audit, section by section, at
   glossary definition.
 - Tests: **10 new `transform.test.ts` cases**; web **640 green / 47 files**; `tsc`, build and free gate clean.
 - **Still not done**: a general transformer for arbitrary sentences, literature comprehension and essays.
+
+## Milestone 38 — Momentum and chemistry numerics (2026-12-28)
+
+- **Three new formula entries** in `apps/web/src/engine/science.ts`: momentum `p = mv`, moles `n = m/M`
+  and molarity `C = n/V`, each solved for every symbol with units. The table is now **26 entries**
+  (15 physics, 9 general/higher maths, 2 chemistry numerics).
+- **Voice in three modes**: `ভরবেগ বের করো m=2 v=3`, `n বের করো m=36 M=18`, `C বের করো n=0.5 V=2`;
+  a Bengali keyword (`মোল`) picks the moles formula over molarity.
+- **Refusals unchanged**: missing values ask; a zero divisor returns an error.
+- Tests: **9 new `physics-extra.test.ts` cases**; web **649 green / 48 files**; `tsc`, build and free gate clean.
+- **Still not done**: gas law (ambiguous shared symbols with molarity), percentage composition, redox.

@@ -66,8 +66,9 @@ Real limits of the code in this repository today, not roadmap wishes.
 ## The Class 9 science pack
 
 - **It is a curated table, not a solver for every NCTB problem.** `apps/web/src/engine/science.ts` owns
-  23 formula entries — 14 physics plus 9 general/higher-maths (area, circumference, volumes, Pythagoras,
-  simple interest, pressure) — each solved for every symbol with SI units, a single-balance integer
+  26 formula entries — 15 physics (incl. momentum), 9 general/higher-maths (area, circumference, volumes,
+  Pythagoras, simple interest, pressure) and chemistry numerics (moles, molarity) — each solved for every
+  symbol with SI units, a single-balance integer
   chemical solver, a molar-mass calculator, and a ~130-entry bilingual glossary spanning physics, chemistry, biology, English/Bangla grammar and maths. Anything outside that
   table is refused with a question.
 - **Formula answers use floating point** (√, ½, π); the exact-rational engine is still the algebra path.
