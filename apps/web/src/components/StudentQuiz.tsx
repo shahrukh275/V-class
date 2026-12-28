@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { fetchActiveQuiz, submitAnswer, type ActiveQuiz } from '../assessment';
+import { fetchActiveQuiz, remainingSeconds, submitAnswer, type ActiveQuiz } from '../assessment';
 import { onRelayConfigChange, readRelayConfig } from '../relay';
 
 const NAME_KEY = 'vclass.student-name';
@@ -20,6 +20,7 @@ export function StudentQuiz({ hasRelay }: { hasRelay: boolean }) {
   const [busy, setBusy] = useState(false);
   const [online, setOnline] = useState(() => Boolean(readRelayConfig()));
   const [cameraOn, setCameraOn] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
   const cameraRef = useRef<MediaStream | null>(null);
   const cameraVideoRef = useRef<HTMLVideoElement | null>(null);
 
@@ -39,6 +40,13 @@ export function StudentQuiz({ hasRelay }: { hasRelay: boolean }) {
       void cameraVideoRef.current.play().catch(() => {});
     }
   }, [cameraOn]);
+
+  useEffect(() => {
+    setNow(Date.now());
+    if (!quiz?.durationSec) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [quiz?.id, quiz?.durationSec]);
 
   useEffect(() => stopCamera, []);
 
@@ -93,6 +101,11 @@ export function StudentQuiz({ hasRelay }: { hasRelay: boolean }) {
 
   const send = async () => {
     if (!quiz) return;
+    const left = remainingSeconds(quiz, now);
+    if (left === 0) {
+      setNote('সময় শেষ · time is over');
+      return;
+    }
     const clean = name.trim();
     if (!clean) {
       setNote('নাম লিখুন · enter your name');
@@ -123,12 +136,18 @@ export function StudentQuiz({ hasRelay }: { hasRelay: boolean }) {
   };
 
   if (!hasRelay || !online || !quiz) return null;
+  const left = remainingSeconds(quiz, now);
 
   return (
     <section className="student-quiz" aria-label="Class assessment">
       <header>
         <strong>{quiz.title}</strong>
         <span>{quiz.mode === 'exam' ? 'পরীক্ষা · exam' : 'কুইজ · quiz'}</span>
+        {left !== null && (
+          <span className={left === 0 ? 'quiz-timer over' : 'quiz-timer'}>
+            {left === 0 ? 'সময় শেষ · time is over' : `⏱ ${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`}
+          </span>
+        )}
       </header>
       {quiz.mode === 'exam' && (
         <div className="exam-camera">
@@ -174,7 +193,7 @@ export function StudentQuiz({ hasRelay }: { hasRelay: boolean }) {
             type="button"
             className="primary"
             onClick={() => void send()}
-            disabled={busy || (quiz.mode === 'exam' && !cameraOn)}
+            disabled={busy || left === 0 || (quiz.mode === 'exam' && !cameraOn)}
           >
             {busy ? '…' : 'জমা দিন · submit'}
           </button>

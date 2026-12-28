@@ -14,6 +14,10 @@ export interface ActiveQuiz {
   mode: 'quiz' | 'exam';
   questions: QuizQuestion[];
   publishedAt: number;
+  /** 0 means no timer */
+  durationSec: number;
+  /** publishedAt + durationSec, or 0 when the paper has no timer */
+  expiresAt: number;
 }
 
 export interface AnswerResult {
@@ -71,6 +75,7 @@ export async function publishQuiz(input: {
   title: string;
   mode: 'quiz' | 'exam';
   questions: NewQuestion[];
+  durationSec?: number;
 }): Promise<ActiveQuiz> {
   const url = endpoint(room());
   if (!url) throw new Error('no classroom relay');
@@ -117,6 +122,12 @@ export async function closeQuiz(): Promise<void> {
   const url = endpoint(room());
   if (!url) throw new Error('no classroom relay');
   await parse(await fetch(url, { method: 'DELETE', headers: teacherHeaders() }));
+}
+
+/** Whole seconds left on a timed paper, or null when it has no timer. */
+export function remainingSeconds(quiz: Pick<ActiveQuiz, 'durationSec' | 'expiresAt'>, now = Date.now()): number | null {
+  if (!quiz.durationSec || !quiz.expiresAt) return null;
+  return Math.max(0, Math.ceil((quiz.expiresAt - now) / 1000));
 }
 
 /** True only when the Go gateway is in front; the Rust LAN server has no gateway routes. */

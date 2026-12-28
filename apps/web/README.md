@@ -12,7 +12,7 @@ device joins over the LAN; with the Go gateway, a class can run across the inter
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 501 unit tests, 37 files (engine, intent, maths, board, sync, replay, lipsync, rig3d, rtc, assessment, room feed)
+npm test         # 503 unit tests, 37 files (engine, intent, maths, board, sync, replay, lipsync, rig3d, rtc, assessment, room feed)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -33,7 +33,7 @@ npm run preview    # serve the build
 | Students on the same Wi-Fi through a relay | works, verified against a second host | `src/relay.ts`, `crates/vclass-server/src/relay.rs` |
 | Students across the internet through the Go gateway | works on loopback; gateway shards rooms by prefix; public NAT/TURN not measured | `services/gateway`, `src/relay.ts` |
 | Two-way media: student camera/mic to teacher, teacher camera to student, teacher mute controls | works in unit tests; no two-device camera run yet | `src/engine/rtc.ts`, `TeacherCamera`, `StudentVideo` |
-| Online quiz/exam: teacher publishes, student answers, teacher sees a live report | works on loopback; link-scoped, in-memory by default, opt-in gateway snapshots with `--data` | `src/assessment.ts`, `AssessmentPanel`, `StudentQuiz`, `services/gateway/assessment.go` |
+| Online quiz/exam: teacher publishes, student answers, teacher sees a live report | works on loopback; optional server-enforced timer with student countdown; link-scoped, in-memory by default, opt-in gateway snapshots with `--data` | `src/assessment.ts`, `AssessmentPanel`, `StudentQuiz`, `services/gateway/assessment.go` |
 | Class messages, links and PDF/image delivery | works on loopback; teacher posts public to the room | `src/roomfeed.ts`, `ClassFeed`, `StudentFeed`, `services/gateway/feed.go` |
 | Private student messages/links and exam-paper photos | works on loopback; teacher token required to read | `StudentFeed`, `services/gateway/feed.go` |
 | Exam camera gate | UI gate plus `camera: true`; submit stays disabled until a video track is active; the classroom media link auto-joins so the teacher can see it | `StudentQuiz`, `StudentVideo`, `services/gateway/assessment.go` |
@@ -146,7 +146,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-501 tests in 37 files:
+503 tests in 37 files:
 
 | File | Tests | Covers |
 |---|---|---|
@@ -164,7 +164,7 @@ npm test
 | `lipsync.test.ts` | 5 | RMS → mouth openness, attack vs release, clamping, store subscribe/reset |
 | `rig3d.test.ts` | 10 | 3D pose: yaw/turn, mouth clamp, blink window, opposite legs, write arm, arm aim, hostile input |
 | `rtc.test.ts` | 8 | WebRTC teacher answers, ICE, bye, student offer/answer/track, peer id, two-way student stream, teacher mute control |
-| `assessment.test.ts` | 2 | quiz client: publish, student read without answers, submit answer |
+| `assessment.test.ts` | 4 | quiz client: publish, student read without answers, submit answer, timer countdown |
 | `roomfeed.test.ts` | 4 | room feed URLs, teacher/student tokens, multipart upload, file allow-list |
 
 Unit tests do not cover audio, rendering, or the two-window link; those were verified by hand — see

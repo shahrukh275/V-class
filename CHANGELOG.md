@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.13 — 2026-12-27
+
+### Added
+- **Server-enforced quiz/exam timer**: 0–360 minutes per paper, persisted in the gateway snapshot;
+  answers after `expiresAt` get `409`; the student card counts down and disables submit at zero.
+
+### Tests
+- 503 web tests in 37 files; 25 Go gateway tests.
+
 ## 0.1.12 — 2026-12-27
 
 ### Added

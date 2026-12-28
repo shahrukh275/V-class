@@ -8,6 +8,7 @@ export function AssessmentPanel() {
   const [gateway, setGateway] = useState(false);
   const [title, setTitle] = useState('');
   const [mode, setMode] = useState<'quiz' | 'exam'>('quiz');
+  const [durationMin, setDurationMin] = useState('0');
   const [questions, setQuestions] = useState<NewQuestion[]>([]);
   const [prompt, setPrompt] = useState('');
   const [options, setOptions] = useState(['', '', '', '']);
@@ -72,10 +73,15 @@ export function AssessmentPanel() {
       setNote('শিরোনাম ও অন্তত একটি প্রশ্ন দিন · add a title and at least one question');
       return;
     }
+    const minutes = Number(durationMin);
+    if (!Number.isFinite(minutes) || minutes < 0 || minutes > 360) {
+      setNote('সময় ০–৩৬০ মিনিট দিন · duration must be 0–360 minutes');
+      return;
+    }
     setBusy(true);
     setNote('');
     try {
-      const quiz = await publishQuiz({ title: title.trim(), mode, questions });
+      const quiz = await publishQuiz({ title: title.trim(), mode, questions, durationSec: Math.round(minutes * 60) });
       setActive(quiz);
       setResults(null);
       setNote(`${quiz.questions.length} প্রশ্ন প্রকাশিত · published`);
@@ -147,6 +153,16 @@ export function AssessmentPanel() {
             <button className={mode === 'quiz' ? 'on' : ''} onClick={() => setMode('quiz')}>কুইজ · quiz</button>
             <button className={mode === 'exam' ? 'on' : ''} onClick={() => setMode('exam')}>পরীক্ষা · exam</button>
           </div>
+          <label>
+            <span>সময় (মিনিট, ০ = নেই) · time limit (minutes, 0 = none)</span>
+            <input
+              type="number"
+              min={0}
+              max={360}
+              value={durationMin}
+              onChange={(event) => setDurationMin(event.target.value)}
+            />
+          </label>
           <label>
             <span>প্রশ্ন · question</span>
             <input value={prompt} onChange={(event) => setPrompt(event.target.value)} maxLength={500} />

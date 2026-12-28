@@ -19,6 +19,7 @@ const (
 	maxOptions         = 6
 	maxAssessmentRooms = 4096
 	maxAnswersPerRoom  = 2000
+	maxDurationSec     = 6 * 3600
 )
 
 type Question struct {
@@ -34,6 +35,8 @@ type Quiz struct {
 	Mode        string     `json:"mode"`
 	Questions   []Question `json:"questions"`
 	PublishedAt int64      `json:"publishedAt"`
+	// 0 means no timer; otherwise the paper closes after this many seconds.
+	DurationSec int64 `json:"durationSec,omitempty"`
 }
 
 type Answer struct {
@@ -57,10 +60,11 @@ type Assessment struct {
 	mu    sync.Mutex
 	rooms map[string]*roomAssessment
 	dir   string
+	now   func() time.Time
 }
 
 func NewAssessment() *Assessment {
-	return &Assessment{rooms: map[string]*roomAssessment{}}
+	return &Assessment{rooms: map[string]*roomAssessment{}, now: time.Now}
 }
 
 // NewAssessmentAt loads the quiz/exam state saved beside the gateway. An empty directory keeps
@@ -115,6 +119,9 @@ func validSavedQuiz(quiz *Quiz) bool {
 		return false
 	}
 	if quiz.Mode != "quiz" && quiz.Mode != "exam" {
+		return false
+	}
+	if quiz.DurationSec < 0 || quiz.DurationSec > maxDurationSec {
 		return false
 	}
 	if len(quiz.Questions) == 0 || len(quiz.Questions) > maxQuestions {
@@ -252,9 +259,10 @@ func (a *Assessment) publish(w http.ResponseWriter, r *http.Request, room string
 		return
 	}
 	var incoming struct {
-		Title     string     `json:"title"`
-		Mode      string     `json:"mode"`
-		Questions []Question `json:"questions"`
+		Title       string     `json:"title"`
+		Mode        string     `json:"mode"`
+		Questions   []Question `json:"questions"`
+		DurationSec int64      `json:"durationSec"`
 	}
 	if err := json.Unmarshal(body, &incoming); err != nil {
 		http.Error(w, "quiz is not valid JSON", http.StatusBadRequest)
@@ -267,6 +275,10 @@ func (a *Assessment) publish(w http.ResponseWriter, r *http.Request, room string
 	}
 	if incoming.Mode != "quiz" && incoming.Mode != "exam" {
 		http.Error(w, "mode must be quiz or exam", http.StatusBadRequest)
+		return
+	}
+	if incoming.DurationSec < 0 || incoming.DurationSec > maxDurationSec {
+		http.Error(w, "duration must be between 0 and 21600 seconds", http.StatusBadRequest)
 		return
 	}
 	if len(incoming.Questions) == 0 || len(incoming.Questions) > maxQuestions {
@@ -310,7 +322,8 @@ func (a *Assessment) publish(w http.ResponseWriter, r *http.Request, room string
 		Title:       incoming.Title,
 		Mode:        incoming.Mode,
 		Questions:   incoming.Questions,
-		PublishedAt: time.Now().UnixMilli(),
+		PublishedAt: a.clock().UnixMilli(),
+		DurationSec: incoming.DurationSec,
 	}
 	a.mu.Lock()
 	if _, exists := a.rooms[room]; !exists && len(a.rooms) >= maxAssessmentRooms {
@@ -377,6 +390,11 @@ func (a *Assessment) answer(w http.ResponseWriter, r *http.Request, room string)
 		http.Error(w, "exam answers need the camera on", http.StatusBadRequest)
 		return
 	}
+	if entry.quiz.expired(a.clock()) {
+		a.mu.Unlock()
+		http.Error(w, "quiz time is over", http.StatusConflict)
+		return
+	}
 	question := findQuestion(entry.quiz, incoming.Question)
 	if question == nil || incoming.Choice < 0 || incoming.Choice >= len(question.Options) {
 		a.mu.Unlock()
@@ -390,7 +408,7 @@ func (a *Assessment) answer(w http.ResponseWriter, r *http.Request, room string)
 		http.Error(w, "too many answers for this paper", http.StatusTooManyRequests)
 		return
 	}
-	incoming.At = time.Now().UnixMilli()
+	incoming.At = a.clock().UnixMilli()
 	entry.answers[key] = incoming
 	if err := a.saveLocked(); err != nil {
 		if existed {
@@ -464,13 +482,30 @@ func publicQuiz(quiz *Quiz) map[string]any {
 	for _, q := range quiz.Questions {
 		questions = append(questions, map[string]any{"id": q.ID, "prompt": q.Prompt, "options": q.Options})
 	}
+	expiresAt := int64(0)
+	if quiz.DurationSec > 0 {
+		expiresAt = quiz.PublishedAt + quiz.DurationSec*1000
+	}
 	return map[string]any{
 		"id":          quiz.ID,
 		"title":       quiz.Title,
 		"mode":        quiz.Mode,
 		"publishedAt": quiz.PublishedAt,
+		"durationSec": quiz.DurationSec,
+		"expiresAt":   expiresAt,
 		"questions":   questions,
 	}
+}
+
+func (a *Assessment) clock() time.Time {
+	if a.now != nil {
+		return a.now()
+	}
+	return time.Now()
+}
+
+func (quiz *Quiz) expired(at time.Time) bool {
+	return quiz.DurationSec > 0 && at.UnixMilli() >= quiz.PublishedAt+quiz.DurationSec*1000
 }
 
 func findQuestion(quiz *Quiz, id string) *Question {

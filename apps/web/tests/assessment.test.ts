@@ -62,3 +62,19 @@ describe('online assessment client', () => {
     expect(JSON.parse(String(calls[1].body))).toMatchObject({ student: 'Rahim', question: 'q1', choice: 0, camera: true });
   });
 });
+
+import { remainingSeconds } from '../src/assessment';
+
+describe('assessment timer', () => {
+  it('counts whole seconds down and stops at zero', () => {
+    const quiz = { durationSec: 60, expiresAt: 1_000_000 };
+    expect(remainingSeconds(quiz, 940_000)).toBe(60);
+    expect(remainingSeconds(quiz, 970_500)).toBe(30);
+    expect(remainingSeconds(quiz, 1_000_000)).toBe(0);
+    expect(remainingSeconds(quiz, 1_001_000)).toBe(0);
+  });
+
+  it('returns null for an untimed paper', () => {
+    expect(remainingSeconds({ durationSec: 0, expiresAt: 0 })).toBeNull();
+  });
+});

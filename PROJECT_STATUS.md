@@ -1,6 +1,6 @@
 # V-Class — Project Status
 
-Updated: 2026-12-27 (milestone 48)
+Updated: 2026-12-27 (milestone 49)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 Current code notes after the milestone log: browser speech recognition feeds finalized transcripts to the
@@ -8,8 +8,15 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 501 web tests in 37 files, 23 Go gateway tests and 42 Rust
+Latest local verification after these changes: 503 web tests in 37 files, 25 Go gateway tests and 42 Rust
 tests pass; Python tests need SymPy and run in CI.
+
+## Milestone 49 — server-enforced quiz/exam timer (2026-12-27)
+
+A paper can now carry a time limit (0–360 minutes). The Go gateway stores `durationSec`, publishes
+`expiresAt`, and refuses an answer after the deadline with `409 quiz time is over`; the student card
+shows a countdown and disables submit at zero. The timer is persisted with the paper. There is still no
+gradebook, attendance, assignment or proctoring.
 
 ## Milestone 48 — first-page PDF import and Print / PDF (2026-12-27)
 
@@ -134,7 +141,7 @@ owns a room notice board and a private student inbox (`services/gateway/feed.go`
 **Verified here.** `go vet ./...`, `go test ./...` and `go build ./...` pass with 19 gateway tests; the
 live smoke run posted a teacher message, read it from the public feed, posted a student link, saw it only
 in the token-protected inbox, uploaded a PDF (public) and a PNG (private), downloaded both with the right
-headers, and got `401` for the private file without the token. 501 web tests in 37 files pass; `tsc
+headers, and got `401` for the private file without the token. 503 web tests in 37 files pass; `tsc
 --noEmit` and `npm run build` pass. Not verified: a real two-device exam-camera session, a full
 class-recording capture including students (there is no SFU), virus scanning/image re-encode, or
 100,000-teacher/1,000,000-student load. At this milestone the feed was in memory; milestone 44 adds
@@ -915,7 +922,7 @@ than trust in earlier status reports. This is that audit, section by section, at
 | ১২ | Speech system | No ASR/TTS in this build. A model table states what each candidate needs and that nothing ships. |
 | ১৩ | Lessons and curriculum | Lesson save/list/search/filing with schema migrations; no slides, documents, question bank. |
 | ১৪ | Student classroom and sharing | LAN relay or internet through the Go gateway; two-way WebRTC audio/video (no TURN/SFU); link and QR. |
-| ১৫ | Assessment | Online MCQ quiz/exam through the Go gateway with a teacher report; no assignment, attendance, marks book, timer or proctoring. |
+| ১৫ | Assessment | Online MCQ quiz/exam through the Go gateway with a teacher report and an optional server-enforced timer; no assignment, attendance, marks book or proctoring. |
 | ১৬ | Bilingual UI and typography | Bengali and English throughout; Bengali labels tested through the store round trip; no font QA on Windows yet. |
 | ১৭ | Desktop app and installer | One Rust server with the built web app and SQLite store; per-user NSIS `V-Class-Setup-x64.exe` plus portable Windows zip; **no Tauri bundle, no macOS/Linux installer, not launched on real Windows**. |
 | ১৮ | Hardware-aware performance | Hardware probe picks a profile that caps board objects and background tasks; model table applies the memory rule. **No measurement on 8/16/32 GB hardware.** |

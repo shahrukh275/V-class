@@ -742,6 +742,8 @@ html[data-profile='low'] .board-object { transition: none; }
 }
 
 .student-quiz header span { color: #5a6b7c; font-size: 12px; }
+.quiz-timer { font-variant-numeric: tabular-nums; font-weight: 600; color: #1d6fb8 !important; }
+.quiz-timer.over { color: #b00020 !important; }
 .student-quiz fieldset {
   border: 1px solid #d9e1ea;
   border-radius: 8px;

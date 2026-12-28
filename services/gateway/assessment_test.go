@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func assessmentRequest(t *testing.T, h http.Handler, method, path string, body any, teacher bool) *httptest.ResponseRecorder {
@@ -227,5 +228,70 @@ func TestAssessmentRejectsCorruptSnapshot(t *testing.T) {
 	}
 	if _, err := NewAssessmentAt(dir); err == nil {
 		t.Fatal("an unsupported snapshot was accepted")
+	}
+}
+
+func TestAssessmentTimerRefusesLateAnswers(t *testing.T) {
+	fixed := time.UnixMilli(1_800_000_000_000)
+	a := NewAssessment()
+	a.now = func() time.Time { return fixed }
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		a.ServeHTTP(w, r, func(*http.Request) bool { return true })
+	})
+	quiz := map[string]any{
+		"title":       "timed",
+		"mode":        "quiz",
+		"durationSec": 60,
+		"questions": []map[string]any{{
+			"prompt":  "2 + 2?",
+			"options": []string{"4", "5"},
+			"answer":  0,
+		}},
+	}
+	if rec := assessmentRequest(t, h, http.MethodPost, "/api/gateway/assessment/room-timer", quiz, true); rec.Code != http.StatusOK {
+		t.Fatalf("publish: %d %s", rec.Code, rec.Body.String())
+	}
+	active := assessmentRequest(t, h, http.MethodGet, "/api/gateway/assessment/room-timer", nil, false)
+	var public struct {
+		Quiz struct {
+			PublishedAt int64 `json:"publishedAt"`
+			DurationSec int64 `json:"durationSec"`
+			ExpiresAt   int64 `json:"expiresAt"`
+			Questions   []struct {
+				ID string `json:"id"`
+			} `json:"questions"`
+		} `json:"quiz"`
+	}
+	if err := json.Unmarshal(active.Body.Bytes(), &public); err != nil {
+		t.Fatal(err)
+	}
+	if public.Quiz.DurationSec != 60 || public.Quiz.ExpiresAt != public.Quiz.PublishedAt+60_000 {
+		t.Fatalf("timer not public: %s", active.Body.String())
+	}
+	answer := map[string]any{"student": "Rahim", "question": public.Quiz.Questions[0].ID, "choice": 0}
+	if rec := assessmentRequest(t, h, http.MethodPost, "/api/gateway/assessment/room-timer/answer", answer, false); rec.Code != http.StatusOK {
+		t.Fatalf("answer before expiry: %d %s", rec.Code, rec.Body.String())
+	}
+
+	a.now = func() time.Time { return fixed.Add(61 * time.Second) }
+	if rec := assessmentRequest(t, h, http.MethodPost, "/api/gateway/assessment/room-timer/answer", answer, false); rec.Code != http.StatusConflict {
+		t.Fatalf("late answer accepted: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestAssessmentRejectsImpossibleDuration(t *testing.T) {
+	h := newGateway(t, "http://127.0.0.1:1")
+	quiz := map[string]any{
+		"title":       "bad timer",
+		"mode":        "quiz",
+		"durationSec": -1,
+		"questions": []map[string]any{{
+			"prompt":  "?",
+			"options": []string{"a", "b"},
+			"answer":  0,
+		}},
+	}
+	if rec := assessmentRequest(t, h, http.MethodPost, "/api/gateway/assessment/room-bad-timer", quiz, true); rec.Code != http.StatusBadRequest {
+		t.Fatalf("negative duration accepted: %d", rec.Code)
 	}
 }

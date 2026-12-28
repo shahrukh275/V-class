@@ -20,8 +20,8 @@ ignoring `--app` on Windows.
 | Shortcut contract | script review | Desktop/Start Menu shortcuts run `vclass-server.exe --app`; the server finds `web/` beside the exe |
 | Data preservation | script review | uninstall removes `$INSTDIR` and shortcuts, never `%USERPROFILE%\.vclass` |
 | Browser candidates | `cargo test -p vclass-server app_launch_asks_for_a_chromium_app_window` | app launch passes `--app=URL`; non-app launch does not |
-| Full gates | `cargo test -p vclass-server`, `cargo test -p vclass-core`, `go test ./...` | 11 server + 31 core Rust, 23 Go; green |
-| Web | `npx tsc --noEmit`, `npx vitest run` | 501 tests in 37 files; green |
+| Full gates | `cargo test -p vclass-server`, `cargo test -p vclass-core`, `go test ./...` | 11 server + 31 core Rust, 25 Go; green |
+| Web | `npx tsc --noEmit`, `npx vitest run` | 503 tests in 37 files; green |
 | Windows CI | `release-windows` run 52190419375 on `7214bc9` | `V-Class-Setup-x64.exe` 4,371,422 bytes (PE, NSIS marker) and the portable zip with 77 entries uploaded |
 
 Not verified: running `V-Class-Setup-x64.exe` on real Windows, launching it after install, uninstalling it,
@@ -39,7 +39,7 @@ restart when `--data` is set.
 | Snapshot | `--data /tmp/vclass-gw-data` | `assessment.json` written with mode `0600` |
 | Restart | stop the gateway, start it again against the same `--data` | the same quiz id, question and answer came back; `correct: 1` |
 | Feed and file | teacher message + PDF upload, then restart | feed JSON and `feed-files/` blob loaded; download returned the same 35 bytes |
-| In-memory default | existing gateway tests with no `--data` | unchanged; 23 Go tests green |
+| In-memory default | existing gateway tests with no `--data` | unchanged; 25 Go tests green |
 | Corrupt file | unit paths in `NewAssessmentAt` / `NewFeedAt` | invalid schema/room/quiz/file is refused, not silently emptied |
 
 Not verified: several gateway replicas sharing one snapshot (the directory is per gateway), object storage,
@@ -58,7 +58,7 @@ codec itself and the TypeScript decoder; a two-window listening test was **not**
 | TypeScript decoder | `npx vitest run tests/audio.test.ts` with a hand-built header | 2 samples at the expected predictor; malformed frames null |
 | Live SSE, ADPCM viewer | share → cookie → `GET .../stream?codec=adpcm`, then `POST .../audio` with a 960-sample PCM frame | `event: audio` arrived with `"codec":"adpcm"`; 1 viewer; `seq` matched |
 | Live SSE, old PCM viewer | second stream without the query, same audio POST | `"codec":"pcm"` with the original base64 PCM; the two viewers did not share a codec |
-| Full gates | `npx tsc --noEmit`, `npm test`, `cargo test`, `go test ./...`, `node scripts/check-free.mjs .` | 501 web in 37 files, 41 Rust, 19 Go; all green |
+| Full gates | `npx tsc --noEmit`, `npm test`, `cargo test`, `go test ./...`, `node scripts/check-free.mjs .` | 503 web in 37 files, 41 Rust, 19 Go; all green |
 
 Not verified: a real two-window browser listening test with `?codec=adpcm`, perceived quality on a
 low-end phone, and whether the 4× reduction is enough for a 100-student class (it is not the SFU/TURN
@@ -82,7 +82,7 @@ upstream was not involved in these checks.
 | Student photo | multipart PNG without token | `200`, private; file without token `401`, with teacher token `200` `image/png` |
 | Bad file | text upload | `415`; SVG is not in the allow-list |
 | Exam camera flag | publish `mode: "exam"`, answer without/with `camera` | `400 exam answers need the camera on` / `200` |
-| Tests | `go vet`, `go test -count=1 ./...`, `npx tsc --noEmit`, `npm test`, `npm run build` | 19 Go, 501 web in 37 files, 41 Rust; all green |
+| Tests | `go vet`, `go test -count=1 ./...`, `npx tsc --noEmit`, `npm test`, `npm run build` | 19 Go, 503 web in 37 files, 41 Rust; all green |
 
 Not verified: a real two-device exam camera, a full class recording including student video, virus scanning
 or image re-encode, and 100,000-teacher/1,000,000-student load. The exam camera gate is a UI rule, not

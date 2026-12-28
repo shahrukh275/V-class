@@ -39,8 +39,9 @@ Real limits of the code in this repository today, not roadmap wishes.
    feed and private uploads survive a restart only when the gateway runs with `--data`; without it they
    are cleared, and even with it the snapshot is one directory per gateway, not a shared fleet store.
 6. **Quizzes/exams are classroom tools, not proctoring.** The online gateway keeps one active MCQ paper per
-   room, hides answers from the student read, and reports named answers to the teacher. It has no identity
-   verification, lockdown, timer, gradebook persistence or audit trail. An exam asks the student for a
+   room, hides answers from the student read, and reports named answers to the teacher. A timed paper has a
+   server-enforced deadline (answers after it get `409`) and a student countdown. It has no identity
+   verification, lockdown, gradebook persistence or audit trail. An exam asks the student for a
    camera, disables submit until a video track is active, sends `camera: true` (the gateway rejects an exam
    answer without it), and asks the classroom media link to join so the teacher can see the camera. A
    modified client can still lie; it is a classroom rule, not proctoring. Local-only classes have no quiz card.
