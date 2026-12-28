@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.12 — 2026-12-27
+
+### Added
+- **First-page PDF import**: the picture button accepts a PDF (20 MB cap), renders page 1 through
+  lazy-loaded PDF.js, and adds it as a normal board picture.
+- **Print / PDF**: a print stylesheet hides the teacher controls and prints the board landscape, so the
+  browser's “Save as PDF” is a usable board export.
+
+### Dependencies
+- `pdfjs-dist` 6.5.438 (Apache-2.0), lazy chunk; no paid service.
+
 ## 0.1.11 — 2026-12-27
 
 ### Added

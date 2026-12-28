@@ -25,6 +25,7 @@ import { TeacherCamera } from '../components/TeacherCamera';
 import { ObjectTools } from '../components/ObjectTools';
 import { createTape } from '../replay';
 import { downloadBoardSvg } from '../board-export';
+import { pdfFirstPageImage } from '../pdf-import';
 
 const QUICK: { label: string; action: Parameters<Classroom['apply']>[0] }[] = [
   { label: 'শুরু / Start', action: { kind: 'WRITING_START' } },
@@ -371,12 +372,31 @@ export function TeacherView() {
     setSavingState(`Loaded ${rec.title}`);
   };
 
+  const addPicture = (src: string, alt: string) => {
+    const obj = classroom.addImage(src, alt);
+    setSavingState(obj ? `ছবি যোগ হয়েছে · picture added (${obj.id})` : 'ছবি যোগ করা যায়নি · picture not added');
+  };
+
   const importImage = (input: HTMLInputElement) => {
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;
+    const alt = file.name.replace(/\.[^.]+$/, '');
+
+    if (file.type === 'application/pdf') {
+      if (file.size > 20 * 1024 * 1024) {
+        setSavingState('PDF ২০ MB-এর বেশি · PDF is larger than 20 MB');
+        return;
+      }
+      setSavingState('PDF-এর প্রথম পাতা তৈরি হচ্ছে… · rendering the first PDF page…');
+      void pdfFirstPageImage(file)
+        .then((src) => addPicture(src, alt))
+        .catch((e: unknown) => setSavingState(`PDF পড়া যায়নি · could not read the PDF: ${(e as Error).message}`));
+      return;
+    }
+
     if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
-      setSavingState('PNG, JPEG বা WebP দিন · use a PNG, JPEG or WebP image');
+      setSavingState('PNG, JPEG, WebP বা PDF দিন · use a PNG, JPEG, WebP or PDF');
       return;
     }
     if (file.size > 2 * 1024 * 1024) {
@@ -386,9 +406,7 @@ export function TeacherView() {
     const reader = new FileReader();
     reader.onload = () => {
       const src = typeof reader.result === 'string' ? reader.result : '';
-      const alt = file.name.replace(/\.[^.]+$/, '');
-      const obj = classroom.addImage(src, alt);
-      setSavingState(obj ? `ছবি যোগ হয়েছে · image added (${obj.id})` : 'ছবি যোগ করা যায়নি · image not added');
+      addPicture(src, alt);
     };
     reader.onerror = () => setSavingState('ছবি পড়া যায়নি · could not read the image');
     reader.readAsDataURL(file);
@@ -403,6 +421,8 @@ export function TeacherView() {
       setSavingState(`Delete failed: ${(e as Error).message}`);
     }
   };
+
+  const printBoard = () => window.print();
 
   const exportBoard = () => {
     const svg = document.querySelector<SVGSVGElement>('.board-svg');
@@ -459,9 +479,12 @@ export function TeacherView() {
           <button className="ghost" onClick={exportBoard} title="Download the visible board as an SVG">
             Export SVG
           </button>
-          <label className="ghost file-button" title="Import a PNG, JPEG or WebP picture onto the board">
+          <button className="ghost" onClick={printBoard} title="Print the board; choose Save as PDF in the print dialog">
+            Print / PDF
+          </button>
+          <label className="ghost file-button" title="Import a PNG, JPEG, WebP or the first page of a PDF onto the board">
             ছবি · Image
-            <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => importImage(e.currentTarget)} />
+            <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" hidden onChange={(e) => importImage(e.currentTarget)} />
           </label>
           <button className="ghost" onClick={save}>Save</button>
         </div>

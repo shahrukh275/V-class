@@ -853,3 +853,14 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194
 .recording-card small { display: block; margin-bottom: 8px; }
 .recording-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .recording-note { display: block; margin-top: 6px; color: #5a6b7c; }
+
+/* The board is the lesson: printing or "Save as PDF" should not include the teacher controls. */
+@media print {
+  @page { size: landscape; margin: 8mm; }
+  body { background: #fff; }
+  .topbar, .sidebar, .object-tools, .board-footer { display: none !important; }
+  .layout { display: block; padding: 0; }
+  .board-column { width: 100%; }
+  .stage { width: 100%; max-width: none; border: 0; box-shadow: none; }
+  .board-svg { width: 100%; height: auto; }
+}

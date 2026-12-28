@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 /** Reviewed runtime dependencies and their licences. A new one needs a human licence check first. */
 export const FREE_RUNTIME = {
   katex: 'MIT',
+  'pdfjs-dist': 'Apache-2.0',
   qrcode: 'MIT',
   react: 'MIT',
   'react-dom': 'MIT',

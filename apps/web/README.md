@@ -44,6 +44,8 @@ npm run preview    # serve the build
 | Sliding writing surface (a full board scrolls, never overwrites) | works | `Board.reveal` |
 | Object model: id, version, z-order, label, geometry | works | `src/engine/board.ts` |
 | Local picture import (PNG/JPEG/WebP data URL, 2 MB cap) | works; remote URLs and SVG are refused | `Classroom.addImage`, `BoardLayer` |
+| First-page PDF import | works through lazy PDF.js; the page becomes a picture | `src/pdf-import.ts` |
+| Print / PDF | works; print CSS hides the teacher controls | `TeacherView`, `styles.css` |
 | Export the visible board as SVG | works; editor handles are stripped | `src/board-export.ts` |
 | Stylised virtual teacher: idle / walk / write / erase / point, facing board or students | works; it never speaks (ADR-041) | `src/components/AvatarLayer.tsx` |
 | Students hear the real teacher over the LAN relay | works when the teacher's mic is on and a relay is configured; PCM16 by default, C++ ADPCM when the student asks for `?codec=adpcm`, no WebRTC | `src/engine/audio.ts`, `VoicePanel`, `StudentAudio`, `crates/vclass-server/src/relay.rs` |

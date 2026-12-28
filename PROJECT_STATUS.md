@@ -1,6 +1,6 @@
 # V-Class — Project Status
 
-Updated: 2026-12-27 (milestone 47)
+Updated: 2026-12-27 (milestone 48)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 Current code notes after the milestone log: browser speech recognition feeds finalized transcripts to the
@@ -10,6 +10,13 @@ closes active streams and invalidates their tickets, but valid links can rejoin.
 
 Latest local verification after these changes: 501 web tests in 37 files, 23 Go gateway tests and 42 Rust
 tests pass; Python tests need SymPy and run in CI.
+
+## Milestone 48 — first-page PDF import and Print / PDF (2026-12-27)
+
+The picture button now accepts a PDF (20 MB cap). PDF.js is loaded lazily, page 1 is rendered to a
+JPEG and stored as the same image object, so it syncs, saves, restores and erases like a picture. A
+print stylesheet hides the teacher controls and prints the board landscape, making the browser's
+“Save as PDF” a usable export. Multi-page/live PDF viewing and a direct PNG export are still missing.
 
 ## Milestone 47 — pictures on the board and SVG export (2026-12-27)
 
