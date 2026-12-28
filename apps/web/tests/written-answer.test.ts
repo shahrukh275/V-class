@@ -3,35 +3,51 @@ import { Classroom } from '../src/engine/classroom';
 
 const labels = (c: Classroom) => c.board.live().map((o) => o.label ?? '');
 const texts = (c: Classroom) => c.board.live().map((o) => o.text ?? '');
+const latexes = (c: Classroom) => c.board.live().map((o) => o.latex ?? '');
 
 describe('the written answer script', () => {
-  it('Bangla: প্রশ্ন, সূত্র, মান বসিয়ে, উত্তর', () => {
+  it('Bangla: প্রশ্ন, আমরা জানি, = ধাপ, উত্তর', () => {
     const c = new Classroom();
     const { results } = c.say('W বের করো F=5 s=2');
     expect(results[0].ok).toBe(true);
     expect(texts(c).some((t) => t.startsWith('প্রশ্ন:'))).toBe(true);
-    expect(labels(c)).toContain('সূত্র');
-    expect(labels(c)).toContain('মান বসিয়ে');
+    expect(labels(c)).toContain('আমরা জানি,');
+    expect(latexes(c)).toContain('= 5 \\cdot 2');
     expect(labels(c).some((l) => l.startsWith('উত্তর:'))).toBe(true);
   });
 
-  it('English: Question, Formula, Substituting, Answer', () => {
+  it('English: Question, We know, = steps, Answer', () => {
     const c = new Classroom();
     c.apply({ kind: 'SET_LANG', lang: 'en' });
     c.say('W বের করো F=5 s=2');
-    const all = labels(c);
     expect(texts(c).some((t) => t.startsWith('Question:'))).toBe(true);
-    expect(all).toContain('Formula');
-    expect(all).toContain('Substituting');
-    expect(all.some((l) => l.startsWith('Answer:'))).toBe(true);
+    expect(labels(c)).toContain('We know,');
+    expect(latexes(c)).toContain('= 5 \\cdot 2');
+    expect(labels(c).some((l) => l.startsWith('Answer:'))).toBe(true);
   });
 
-  it('a chemistry answer uses the same script', () => {
+  it('a chemistry answer uses the same chain', () => {
     const c = new Classroom();
     c.say('H2O তে H এর শতকরা পরিমাণ');
     expect(texts(c).some((t) => t.startsWith('প্রশ্ন:'))).toBe(true);
-    expect(labels(c)).toContain('মোলার ভর');
+    expect(labels(c)).toContain('আমরা জানি,');
     expect(labels(c).some((l) => l.startsWith('উত্তর:'))).toBe(true);
+  });
+
+  it('higher maths uses the chain too', () => {
+    const c = new Classroom();
+    c.say('সমান্তর ধারার ১০তম পদ a=2 d=3');
+    expect(labels(c)).toContain('আমরা জানি,');
+    expect(latexes(c).some((l) => l.startsWith('= '))).toBe(true);
+  });
+
+  it('the lens chain shows the rearranged formula and = lines', () => {
+    const c = new Classroom();
+    c.say('লেন্স f বের করো u=2 v=3');
+    const all = latexes(c);
+    expect(all).toContain('f = \\frac{uv}{u+v}');
+    expect(all).toContain('= 1/3 + 1/2');
+    expect(all).toContain('= 1.2\\;\\text{cm}');
   });
 
   it('saying it twice does not write a second script', () => {

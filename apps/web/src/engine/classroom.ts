@@ -937,22 +937,15 @@ export class Classroom {
         .map((o) => o.latex)
         .filter((l): l is string => Boolean(l)),
     );
-    if (onBoard.has(outcome.resultLatex)) {
+    const bn = this.lang !== 'en';
+    const rhsof = (line: string): string => {
+      const i = line.indexOf('=');
+      return i === -1 ? line : line.slice(i + 1).trim();
+    };
+    const resultLine = `= ${rhsof(outcome.resultLatex)}`;
+    if (onBoard.has(outcome.resultLatex) || onBoard.has(resultLine)) {
       return { ok: true, action, message: 'the board already shows this solution — nothing rewritten' };
     }
-    // Written the way a student fills an answer script: question, formula, substitution, answer.
-    const bn = this.lang !== 'en';
-    const stepLabel = (note: string): string => {
-      if (note === 'formula') return bn ? 'সূত্র' : 'Formula';
-      if (note === 'given values') return bn ? 'মান বসিয়ে' : 'Substituting';
-      if (note === 'result' || note === 'roots') return bn ? 'উত্তর' : 'Answer';
-      if (note === 'rearranged') return bn ? 'পুনর্বিন্যাস' : 'Rearranged';
-      if (note === 'gas constant') return bn ? 'গ্যাস ধ্রুবক' : 'Gas constant';
-      if (note === 'to SI') return bn ? 'SI এককে' : 'To SI';
-      if (note === 'molar mass') return bn ? 'মোলার ভর' : 'Molar mass';
-      if (note === 'take g') return bn ? 'g = 9.8 ধরি' : 'Take g = 9.8';
-      return note;
-    };
     this.board.add({
       type: 'text',
       text: `${bn ? 'প্রশ্ন' : 'Question'}: ${outcome.title}`,
@@ -963,32 +956,86 @@ export class Classroom {
       return { ok: false, action, message: this.budgetRefusal() ?? 'board full; solution stopped part-way' };
     }
     let lastId: string | undefined;
-    for (const step of outcome.steps) {
-      // never re-write a line the board already shows (the dictated equation, or the answer object below)
-      if (step.latex === outcome.resultLatex || onBoard.has(step.latex)) continue;
-      onBoard.add(step.latex);
-      const obj = this.board.add({
+    // NCTB answer-script style: "আমরা জানি," then the formula, then "=" lines down to the answer.
+    const prefixNotes = new Set(['given values', 'substitution', 'substitute', 'product', 'value']);
+    const derivation =
+      outcome.steps.some((s) => s.note === 'formula' || s.note === 'molar mass') ||
+      (outcome.steps[0]?.note === 'expression' && outcome.steps.some((s) => s.latex.startsWith('=')));
+    if (derivation) {
+      const known = this.board.add({
         type: 'equation',
-        text: stepLabel(step.note),
-        latex: step.latex,
-        label: stepLabel(step.note),
-        style: { ink: step.note === 'result' || step.note === 'roots' ? '#0b6b3a' : '#12263a', fontSize: 28 },
+        text: bn ? 'আমরা জানি,' : 'We know,',
+        latex: bn ? '\\text{আমরা জানি,}' : '\\text{We know,}',
+        label: bn ? 'আমরা জানি,' : 'We know,',
+        style: { ink: '#12263a', fontSize: 26 },
       });
-      lastId = obj.id;
-      if (this.board.full) break;
+      lastId = known.id;
+      if (this.board.full) {
+        return { ok: false, action, message: this.budgetRefusal() ?? 'board full; solution stopped part-way' };
+      }
+      for (const step of outcome.steps) {
+        let latex = step.latex;
+        if (prefixNotes.has(step.note) && latex.includes('=')) latex = `= ${rhsof(latex)}`;
+        if (latex === outcome.resultLatex || onBoard.has(latex)) continue;
+        onBoard.add(latex);
+        const obj = this.board.add({
+          type: 'equation',
+          text: step.note,
+          latex,
+          label: step.note,
+          style: { ink: '#12263a', fontSize: 28 },
+        });
+        lastId = obj.id;
+        if (this.board.full) break;
+      }
+      if (this.board.full) {
+        return { ok: false, action, message: this.budgetRefusal() ?? 'board full; solution stopped part-way' };
+      }
+      if (!onBoard.has(resultLine)) {
+        onBoard.add(resultLine);
+        const answer = this.board.add({
+          type: 'equation',
+          text: outcome.resultLatex,
+          latex: resultLine,
+          label: `${bn ? 'উত্তর' : 'Answer'}: ${outcome.resultLatex}`,
+          style: { ink: '#0b6b3a', fontSize: 32, underline: true },
+        });
+        lastId = answer.id;
+      }
+    } else {
+      const stepLabel = (note: string): string => {
+        if (note === 'result' || note === 'roots') return bn ? 'উত্তর' : 'Answer';
+        if (note === 'rearranged') return bn ? 'পুনর্বিন্যাস' : 'Rearranged';
+        if (note === 'take g') return bn ? 'g = 9.8 ধরি' : 'Take g = 9.8';
+        return note;
+      };
+      for (const step of outcome.steps) {
+        // never re-write a line the board already shows (the dictated equation, or the answer object below)
+        if (step.latex === outcome.resultLatex || onBoard.has(step.latex)) continue;
+        onBoard.add(step.latex);
+        const obj = this.board.add({
+          type: 'equation',
+          text: stepLabel(step.note),
+          latex: step.latex,
+          label: stepLabel(step.note),
+          style: { ink: step.note === 'result' || step.note === 'roots' ? '#0b6b3a' : '#12263a', fontSize: 28 },
+        });
+        lastId = obj.id;
+        if (this.board.full) break;
+      }
+      if (this.board.full) {
+        return { ok: false, action, message: this.budgetRefusal() ?? 'board full; solution stopped part-way' };
+      }
+      const answer = this.board.add({
+        type: 'equation',
+        text: outcome.resultLatex,
+        latex: outcome.resultLatex,
+        label: `${bn ? 'উত্তর' : 'Answer'}: ${outcome.resultLatex}`,
+        style: { ink: '#0b6b3a', fontSize: 32, underline: true },
+      });
+      lastId = answer.id;
     }
-    if (this.board.full) {
-      return { ok: false, action, message: this.budgetRefusal() ?? 'board full; solution stopped part-way' };
-    }
-    const answer = this.board.add({
-      type: 'equation',
-      text: outcome.resultLatex,
-      latex: outcome.resultLatex,
-      label: `${bn ? 'উত্তর' : 'Answer'}: ${outcome.resultLatex}`,
-      style: { ink: '#0b6b3a', fontSize: 32, underline: true },
-    });
-    lastId = answer.id;
-    this.writing.setCursor(lastId);
+    if (lastId) this.writing.setCursor(lastId);
     this.setPose('write', 1500);
     // writeOutcome is also called straight from the maths panel, bypassing apply(): without this
     // notify the new lines would never reach autosave or the students' screens

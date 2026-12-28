@@ -8,7 +8,7 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 685 web tests in 50 files (676 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
+Latest local verification after these changes: 687 web tests in 50 files (678 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
 tests pass; Python tests need SymPy and run in CI.
 
 ## Milestone 58 — exact GCD, LCM and percentage helpers (2026-12-27)
@@ -1165,3 +1165,14 @@ than trust in earlier status reports. This is that audit, section by section, at
 - **No duplicates**: re-saying a solved question hits the early return and writes nothing.
 - Tests: **4 new `written-answer.test.ts` cases**; web **676 green / 50 files**; `tsc`, build and free gate clean.
 - **Still not done**: free-form prose explanations, per-step Bangla for dynamic notes, handwriting export.
+
+## Milestone 43 — NCTB "আমরা জানি," chain with the rearranged formula (2026-12-28)
+
+- **`writeOutcome` writes the textbook chain**: প্রশ্ন/Question, "আমরা জানি,"/"We know,", the formula,
+  its rearranged form, `=` substitution lines, then the answer.
+- **`SOLVED` map** in `science.ts` gives the rearranged form for 16 formulas (velocity, force, work,
+  momentum, heat, lens, Ohm, electric power, kinetic, potential, density, wave, period, mechanical power,
+  moles, molarity); a formula without an entry just skips that line.
+- **Lens example** (`লেন্স f বের করো u=2 v=3`): `1/f = 1/v + 1/u` → `f = uv/(u+v)` → `= 1/3 + 1/2` → `= 1.2 cm`.
+- Tests: **6 `written-answer.test.ts` cases**; web **678 green / 50 files**; `tsc`, build and free gate clean.
+- **Still not done**: prose explanation, handwriting export.

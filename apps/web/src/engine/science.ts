@@ -411,6 +411,8 @@ export function solvePhysics(raw: string): ScienceResult {
     return { ok: false, error: 'the given values do not determine this quantity' };
   }
 
+  const solved = SOLVED[formula.id]?.[target];
+  if (solved) steps.push({ latex: solved, note: 'rearranged' });
   const known: Record<string, string> = {};
   for (const k of Object.keys(values)) known[k] = fmt(values[k]);
   steps.push({ latex: plainToLatex(substitutePlain(formula.plain, known)), note: 'given values' });
@@ -1093,6 +1095,49 @@ PHYSICS_FORMULAS.push(
     },
   },
 );
+
+/** Rearranged form of each formula for the symbol being solved, written before the substitution. */
+const SOLVED: Record<string, Record<string, string>> = {
+  velocity: {
+    v: 'v = u + at',
+    u: 'u = v - at',
+    a: 'a = \\frac{v-u}{t}',
+    t: 't = \\frac{v-u}{a}',
+  },
+  force: { F: 'F = ma', m: 'm = \\frac{F}{a}', a: 'a = \\frac{F}{m}' },
+  work: { W: 'W = Fs', F: 'F = \\frac{W}{s}', s: 's = \\frac{W}{F}' },
+  momentum: { p: 'p = mv', m: 'm = \\frac{p}{v}', v: 'v = \\frac{p}{m}' },
+  heat: {
+    Q: 'Q = mc\\Delta T',
+    m: 'm = \\frac{Q}{c\\Delta T}',
+    c: 'c = \\frac{Q}{m\\Delta T}',
+    dT: '\\Delta T = \\frac{Q}{mc}',
+  },
+  lens: {
+    f: 'f = \\frac{uv}{u+v}',
+    u: 'u = \\frac{fv}{v-f}',
+    v: 'v = \\frac{fu}{u-f}',
+  },
+  ohm: { V: 'V = IR', I: 'I = \\frac{V}{R}', R: 'R = \\frac{V}{I}' },
+  'electric-power': { P: 'P = VI', V: 'V = \\frac{P}{I}', I: 'I = \\frac{P}{V}' },
+  kinetic: {
+    K: 'K = \\frac{1}{2}mv^{2}',
+    m: 'm = \\frac{2K}{v^{2}}',
+    v: 'v = \\sqrt{\\frac{2K}{m}}',
+  },
+  potential: {
+    U: 'U = mgh',
+    m: 'm = \\frac{U}{gh}',
+    g: 'g = \\frac{U}{mh}',
+    h: 'h = \\frac{U}{mg}',
+  },
+  density: { 'ρ': '\\rho = \\frac{m}{V}', m: 'm = \\rho V', V: 'V = \\frac{m}{\\rho}' },
+  wave: { v: 'v = f\\lambda', f: 'f = \\frac{v}{\\lambda}', 'λ': '\\lambda = \\frac{v}{f}' },
+  period: { T: 'T = \\frac{1}{f}', f: 'f = \\frac{1}{T}' },
+  'mech-power': { P: 'P = \\frac{W}{t}', W: 'W = Pt', t: 't = \\frac{W}{P}' },
+  moles: { n: 'n = \\frac{m}{M}', m: 'm = nM', M: 'M = \\frac{m}{n}' },
+  molarity: { C: 'C = \\frac{n}{V}', n: 'n = CV', V: 'V = \\frac{n}{C}' },
+};
 
 /* ------------------------------------------------------------------ molar mass */
 

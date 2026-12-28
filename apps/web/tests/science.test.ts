@@ -181,7 +181,7 @@ describe('classroom integration', () => {
     const { results } = c.say('v বের করো u=0 a=2 t=3');
     expect(results[0].ok).toBe(true);
     const latex = c.board.live().map((o) => o.latex ?? '');
-    expect(latex.some((l) => l.includes('v = 6'))).toBe(true);
+    expect(latex.some((l) => l.includes('= 6'))).toBe(true);
   });
 
   it('writes a balanced equation to the board', () => {
@@ -262,7 +262,7 @@ describe('molar mass', () => {
     const { results } = c.say('H2O এর মোলার ভর বের করো');
     expect(results[0].ok).toBe(true);
     const latex = c.board.live().map((o) => o.latex ?? '');
-    expect(latex.some((l) => l.includes('M = 18.015'))).toBe(true);
+    expect(latex.some((l) => l.includes('= 18.015'))).toBe(true);
   });
 });
 
