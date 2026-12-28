@@ -1199,3 +1199,14 @@ than trust in earlier status reports. This is that audit, section by section, at
   command comes from speech.
 - Tests: **10 `written-answer.test.ts` cases**; web **682 green / 50 files**; `tsc`, build and free gate clean.
 - **Still not done**: non-monic middle-term split, prose explanation, handwriting export.
+
+## Milestone 46 — Textbook order and the middle-term side note (2026-12-28)
+
+- **Split order follows the textbook**: the larger coefficient is written first, so `a² - 5a + 6` gives
+  `a² - 3a - 2a + 6` → `a(a - 3) - 2(a - 3)` → `(a - 3)(a - 2)`.
+- **Side note for the law**: before the split the board writes `b = r₁ + r₂, c = r₁r₂` with the label
+  মধ্যপদ ভাগের নিয়ম / middle-term rule, so the student sees why the split works.
+- **Order no longer pinned in tests**: factorisation is commutative, so the two engine tests check both
+  factors are present instead of their order.
+- Tests: web **682 green / 50 files**; `tsc`, build and free gate clean.
+- **Still not done**: non-monic middle-term split, prose explanation, handwriting export.

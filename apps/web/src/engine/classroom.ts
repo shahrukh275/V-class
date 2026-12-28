@@ -977,6 +977,8 @@ export class Classroom {
           return { ok: false, action, message: this.budgetRefusal() ?? 'board full; solution stopped part-way' };
         }
       }
+      const noteLabel = (note: string): string =>
+        note === 'middle term rule' ? (bn ? 'মধ্যপদ ভাগের নিয়ম' : 'middle-term rule') : note;
       for (const step of outcome.steps) {
         let latex = step.latex;
         if (prefixNotes.has(step.note) && latex.includes('=')) latex = `= ${rhsof(latex)}`;
@@ -984,9 +986,9 @@ export class Classroom {
         onBoard.add(latex);
         const obj = this.board.add({
           type: 'equation',
-          text: step.note,
+          text: noteLabel(step.note),
           latex,
-          label: step.note,
+          label: noteLabel(step.note),
           style: { ink: '#12263a', fontSize: 28 },
         });
         lastId = obj.id;

@@ -74,9 +74,11 @@ describe('the written answer script', () => {
     expect(results[0].ok).toBe(true);
     expect(texts(c)).toContain('দেওয়া আছে');
     const all = latexes(c);
-    expect(all).toContain('a^{2} - 2a - 3a + 6');
-    expect(all.some((l) => l.includes('a\\left(a - 2\\right) - 3\\left(a - 2\\right)'))).toBe(true);
-    expect(all.some((l) => l.includes('\\left(a - 2\\right)\\left(a - 3\\right)'))).toBe(true);
+    expect(all).toContain('a^{2} - 3a - 2a + 6');
+    expect(all.some((l) => l.includes('a\\left(a - 3\\right) - 2\\left(a - 3\\right)'))).toBe(true);
+    expect(all.some((l) => l.includes('\\left(a - 3\\right)\\left(a - 2\\right)'))).toBe(true);
+    expect(all).toContain('b = r_1 + r_2,\\; c = r_1 r_2');
+    expect(texts(c)).toContain('মধ্যপদ ভাগের নিয়ম');
     expect(all.some((l) => l.includes('এর নির্ণেয় মান'))).toBe(true);
   });
 

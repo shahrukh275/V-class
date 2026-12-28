@@ -139,6 +139,7 @@ export function factorPolynomial(src: string, v = 'x'): MathOutcome {
   if (deg(p) === 2 && roots.length === 2) {
     const [r1, r2] = roots;
     const a = p[2];
+    let factorOrder: [Frac, Frac] = [r1, r2];
     if (a.equals(Frac.ONE) && r1.isInteger() && r2.isInteger() && r1.n !== 0n && r2.n !== 0n) {
       const coefTerm = (coef: bigint): string => {
         if (coef === 0n) return '';
@@ -152,17 +153,23 @@ export function factorPolynomial(src: string, v = 'x'): MathOutcome {
       };
       const inner = (f: Frac): string =>
         `${f.isNegative() ? '-' : '+'} ${f.isNegative() ? f.neg().toLatex() : f.toLatex()}`;
+      const abs = (f: Frac): bigint => (f.n < 0n ? -f.n : f.n);
       const s1 = r1.neg();
       const s2 = r2.neg();
-      const split = `${v}^{2}${coefTerm(s1.n)}${coefTerm(s2.n)}${constTerm(p[0].n)}`;
-      const grouped = `${v}\\left(${v} ${inner(s1)}\\right) ${s2.isNegative() ? '-' : '+'} ${
-        s2.isNegative() ? s2.neg().toLatex() : s2.toLatex()
-      }\\left(${v} ${inner(s1)}\\right)`;
+      // the larger coefficient is split first, as the textbook writes it
+      const [t1, t2] = abs(s1) >= abs(s2) ? [s1, s2] : [s2, s1];
+      const split = `${v}^{2}${coefTerm(t1.n)}${coefTerm(t2.n)}${constTerm(p[0].n)}`;
+      const grouped = `${v}\\left(${v} ${inner(t1)}\\right) ${t2.isNegative() ? '-' : '+'} ${
+        t2.isNegative() ? t2.neg().toLatex() : t2.toLatex()
+      }\\left(${v} ${inner(t1)}\\right)`;
+      steps.push({ latex: 'b = r_1 + r_2,\\; c = r_1 r_2', note: 'middle term rule' });
       steps.push({ latex: split, note: 'middle term split' });
       steps.push({ latex: grouped, note: 'grouped' });
+      factorOrder = [t1.neg(), t2.neg()];
     }
-    const f1 = `${r1.isNegative() ? '+' : '-'} ${r1.isNegative() ? r1.neg().toLatex() : r1.toLatex()}`;
-    const f2 = `${r2.isNegative() ? '+' : '-'} ${r2.isNegative() ? r2.neg().toLatex() : r2.toLatex()}`;
+    const [q1, q2] = factorOrder;
+    const f1 = `${q1.isNegative() ? '+' : '-'} ${q1.isNegative() ? q1.neg().toLatex() : q1.toLatex()}`;
+    const f2 = `${q2.isNegative() ? '+' : '-'} ${q2.isNegative() ? q2.neg().toLatex() : q2.toLatex()}`;
     const lead = a.equals(Frac.ONE) ? '' : a.toLatex();
     const result = `${lead}\\left(${v} ${f1}\\right)\\left(${v} ${f2}\\right)`;
     steps.push({ latex: result, note: 'factored form' });

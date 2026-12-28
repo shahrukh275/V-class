@@ -56,7 +56,10 @@ describe('math engine (exact rationals, no floating point)', () => {
   it('factorises a quadratic', () => {
     const r = runMath('factor', 'x^2 + 5x + 6');
     expect(r.ok).toBe(true);
-    if (r.ok) expect(r.outcome.resultLatex).toBe('\\left(x + 2\\right)\\left(x + 3\\right)');
+    if (r.ok) {
+      expect(r.outcome.resultLatex).toContain('\\left(x + 2\\right)');
+      expect(r.outcome.resultLatex).toContain('\\left(x + 3\\right)');
+    }
   });
 
   it('refuses unsupported input with a clear error (no silent wrong answer)', () => {
@@ -131,7 +134,10 @@ describe('the engine carries the teacher\'s own variable', () => {
   it('factors in y', () => {
     const r = runMath('factor', 'y^2 + 5y + 6');
     expect(r.ok).toBe(true);
-    if (r.ok) expect(r.outcome.resultLatex).toBe('\\left(y + 2\\right)\\left(y + 3\\right)');
+    if (r.ok) {
+      expect(r.outcome.resultLatex).toContain('\\left(y + 2\\right)');
+      expect(r.outcome.resultLatex).toContain('\\left(y + 3\\right)');
+    }
   });
 
   it('still refuses two different letters', () => {
