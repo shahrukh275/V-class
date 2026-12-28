@@ -8,7 +8,7 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 681 web tests in 49 files (672 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
+Latest local verification after these changes: 685 web tests in 50 files (676 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
 tests pass; Python tests need SymPy and run in CI.
 
 ## Milestone 58 — exact GCD, LCM and percentage helpers (2026-12-27)
@@ -1155,3 +1155,13 @@ than trust in earlier status reports. This is that audit, section by section, at
   `লেন্স v বের করো f=20 u=30` → 60 cm.
 - Tests: **7 new `physics-extra.test.ts` cases** (16 total); web **672 green / 49 files**; `tsc`, build and free gate clean.
 - **Still not done**: lens magnification/sign conventions, heat loss, mixtures.
+
+## Milestone 42 — Exam-style written answer on the board (2026-12-28)
+
+- **`writeOutcome` now writes a student's answer script**: a প্রশ্ন/Question header, then সূত্র/Formula,
+  মান বসিয়ে/Substituting and উত্তর/Answer, in the class language (`this.lang`). Latex lines are unchanged.
+- **Both directions**: `W বের করো F=5 s=2` (bn) and `speak English` then the same (en); a chemistry
+  answer (`H2O তে H এর শতকরা পরিমাণ`) gets the same script.
+- **No duplicates**: re-saying a solved question hits the early return and writes nothing.
+- Tests: **4 new `written-answer.test.ts` cases**; web **676 green / 50 files**; `tsc`, build and free gate clean.
+- **Still not done**: free-form prose explanations, per-step Bangla for dynamic notes, handwriting export.

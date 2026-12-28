@@ -74,6 +74,9 @@ Real limits of the code in this repository today, not roadmap wishes.
 - **Gas law and percentage composition are a fixed calculator.** `chemNumeric` solves PV = nRT, converting
   Pa/kPa/atm/mmHg, m³/L/mL and K/°C into SI (R = 8.314) and reporting the answer in SI plus atm/L/°C; it
   also gives the mass percentage of one element in a formula. It does not handle mixtures or non-ideal gases.
+- **The written answer script is four labels, not prose.** `writeOutcome` writes প্রশ্ন/Question, then
+  সূত্র/Formula, মান বসিয়ে/Substituting and উত্তর/Answer; a step note it does not recognise stays in
+  English. It is a layout, not a natural-language explanation.
 - **Formula answers use floating point** (√, ½, π); the exact-rational engine is still the algebra path.
   A value is shown to 4 decimals, not as an exact fraction.
 - **Chemistry balancing requires a single independent balance.** A reaction with two competing balances

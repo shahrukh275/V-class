@@ -940,6 +940,28 @@ export class Classroom {
     if (onBoard.has(outcome.resultLatex)) {
       return { ok: true, action, message: 'the board already shows this solution — nothing rewritten' };
     }
+    // Written the way a student fills an answer script: question, formula, substitution, answer.
+    const bn = this.lang !== 'en';
+    const stepLabel = (note: string): string => {
+      if (note === 'formula') return bn ? 'সূত্র' : 'Formula';
+      if (note === 'given values') return bn ? 'মান বসিয়ে' : 'Substituting';
+      if (note === 'result' || note === 'roots') return bn ? 'উত্তর' : 'Answer';
+      if (note === 'rearranged') return bn ? 'পুনর্বিন্যাস' : 'Rearranged';
+      if (note === 'gas constant') return bn ? 'গ্যাস ধ্রুবক' : 'Gas constant';
+      if (note === 'to SI') return bn ? 'SI এককে' : 'To SI';
+      if (note === 'molar mass') return bn ? 'মোলার ভর' : 'Molar mass';
+      if (note === 'take g') return bn ? 'g = 9.8 ধরি' : 'Take g = 9.8';
+      return note;
+    };
+    this.board.add({
+      type: 'text',
+      text: `${bn ? 'প্রশ্ন' : 'Question'}: ${outcome.title}`,
+      label: bn ? 'প্রশ্ন' : 'Question',
+      style: { ink: '#12263a', fontSize: 22 },
+    });
+    if (this.board.full) {
+      return { ok: false, action, message: this.budgetRefusal() ?? 'board full; solution stopped part-way' };
+    }
     let lastId: string | undefined;
     for (const step of outcome.steps) {
       // never re-write a line the board already shows (the dictated equation, or the answer object below)
@@ -947,9 +969,9 @@ export class Classroom {
       onBoard.add(step.latex);
       const obj = this.board.add({
         type: 'equation',
-        text: step.note,
+        text: stepLabel(step.note),
         latex: step.latex,
-        label: step.note,
+        label: stepLabel(step.note),
         style: { ink: step.note === 'result' || step.note === 'roots' ? '#0b6b3a' : '#12263a', fontSize: 28 },
       });
       lastId = obj.id;
@@ -962,7 +984,7 @@ export class Classroom {
       type: 'equation',
       text: outcome.resultLatex,
       latex: outcome.resultLatex,
-      label: `${outcome.title}: ${outcome.resultLatex}`,
+      label: `${bn ? 'উত্তর' : 'Answer'}: ${outcome.resultLatex}`,
       style: { ink: '#0b6b3a', fontSize: 32, underline: true },
     });
     lastId = answer.id;

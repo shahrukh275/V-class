@@ -93,7 +93,10 @@ sees in sync.
   sum, nPr/nCr, probability) live in `engine/higher.ts`. Deterministic and offline; it refuses anything
   outside its table. Voice/narration/বাচ্য/উক্তি come from the curated `engine/transform.ts` table;
   literature essays are not attempted.
-- **Verified**: 681 web tests in 49 files (672 green here; the 9 `session-store` cases need a built Rust
+- **Every solution is written as an answer script** (`writeOutcome`): a প্রশ্ন/Question header, then
+  সূত্র/Formula, মান বসিয়ে/Substituting and উত্তর/Answer labels in the class language. The latex lines
+  are unchanged; only the labels are localised, and re-saying a solved question writes nothing new.
+- **Verified**: 685 web tests in 50 files (676 green here; the 9 `session-store` cases need a built Rust
   server), 57 Pytest cases (`services/ai`; the 8 `test_science.py` cases run without SymPy), 28 Go gateway tests
   (`go test ./...` in `services/gateway`) and 43 Rust workspace tests (`cargo test`, core + server) plus 1
   new `/science` allow-list test that could not be compiled here (no `cargo` in this workspace); teacher→student
@@ -121,7 +124,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 681 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 685 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 
