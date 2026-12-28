@@ -1,4 +1,5 @@
 import { nounOf } from './nouns';
+import { detectScience } from './science';
 import { spokenMath } from './spoken';
 import type { Action, Lang, ShapeKind, WritingState } from './types';
 
@@ -326,6 +327,11 @@ export function parseUtterance(raw: string, ctx: ParseContext): ParseResult {
   // 7. both-sides algebra before the generic maths verbs: "উভয় পাশে ২ দিয়ে গুণ করো" names an operand
   const both = bothSidesAction(text);
   if (both) return done([both], both.input ? 0.95 : 0.9, `math:${both.op} both sides`, 'action');
+
+  // 7a. deterministic science (physics formula, chemical balance, glossary) before generic maths,
+  //     so "calculate force m=5 a=2" is not read as a plain arithmetic evaluate
+  const science = detectScience(raw);
+  if (science) return done([{ kind: 'SCIENCE', op: science.op, input: science.input }], 0.9, `science:${science.op}`, 'action');
 
   // 7b. mathematics verbs before generic writing verbs ("সমাধান শুরু করি" is a solve)
   for (const op of Object.keys(MATH) as (keyof typeof MATH)[]) {

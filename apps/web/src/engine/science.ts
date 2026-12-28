@@ -1,0 +1,719 @@
+/**
+ * Class 9 NCTB science helpers, deterministic and offline.
+ *
+ *  - physics: a small formula table with an explicit inverse for every target symbol, so a spoken
+ *    "v বের করো, u=0, a=2, t=3" writes the formula, the substitution and the answer with its unit;
+ *  - chemistry: a single-balance integer solver over the element counts, so "H2 + O2 = H2O সমান করো"
+ *    writes the balanced equation;
+ *  - glossary: a curated bilingual dictionary for definitions, so "কোষ কী" never invents a fact.
+ *
+ * Nothing here guesses. A formula the table does not own, a reaction with more than one balance, or a
+ * word outside the glossary is refused with a question, never filled in by a model.
+ */
+import { Frac } from './math/fraction';
+import type { MathOutcome, MathStep } from './math/solver';
+
+export type ScienceOp = 'physics' | 'balance' | 'define';
+
+export interface ScienceOutcome {
+  ok: true;
+  outcome: MathOutcome;
+}
+export interface ScienceFailure {
+  ok: false;
+  error: string;
+  needsConfirmation?: boolean;
+  question?: string;
+}
+export type ScienceResult = ScienceOutcome | ScienceFailure;
+
+export interface ScienceIntent {
+  op: ScienceOp;
+  input: string;
+}
+
+/* ------------------------------------------------------------------ small helpers */
+
+const BN_DIGITS = '০১২৩৪৫৬৭৮৯';
+
+/** Bengali digits to Latin, common operator glyphs to ASCII; case is preserved for physics symbols. */
+export function scienceNormalise(raw: string): string {
+  let out = '';
+  for (const ch of raw) {
+    const idx = BN_DIGITS.indexOf(ch);
+    out += idx >= 0 ? String(idx) : ch;
+  }
+  return out
+    .replace(/[×✕]/g, '*')
+    .replace(/[÷]/g, '/')
+    .replace(/[−–]/g, '-')
+    .replace(/[→⟶]/g, '=')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function fmt(n: number): string {
+  if (!Number.isFinite(n)) return '0';
+  if (Number.isInteger(n)) return String(n);
+  const fixed = n.toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
+  return fixed === '-0' ? '0' : fixed;
+}
+
+const GREEK: Record<string, string> = { rho: '\\rho', lambda: '\\lambda', dt: '\\Delta t' };
+
+/** A tiny plain-text expression (v = u + a*t) to KaTeX; only the tokens this module uses. */
+function plainToLatex(plain: string): string {
+  let out = plain.replace(/\b(rho|lambda|dt)\b/g, (_m, w: string) => GREEK[w]);
+  out = out.replace(/\*/g, ' \\cdot ');
+  out = out.replace(/\^2\b/g, '^{2}');
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+/** Replace whole-word variable tokens with their values, longest key first (so `dt` beats `t`). */
+function substitutePlain(plain: string, values: Record<string, string>): string {
+  let out = plain;
+  for (const key of Object.keys(values).sort((a, b) => b.length - a.length)) {
+    out = out.replace(new RegExp(`\\b${key}\\b`, 'g'), values[key]);
+  }
+  return out;
+}
+
+const have = (v: Record<string, number>, ...keys: string[]): boolean =>
+  keys.every((k) => typeof v[k] === 'number' && Number.isFinite(v[k]));
+
+const nums = (v: Record<string, number>, keys: string[]): number[] | null =>
+  keys.every((k) => have(v, k)) ? keys.map((k) => v[k]) : null;
+
+/* ------------------------------------------------------------------ physics */
+
+interface PhysicsVar {
+  key: string;
+  unit: string;
+  bn: string;
+  en: string;
+}
+
+interface PhysicsFormula {
+  id: string;
+  bn: string;
+  en: string;
+  plain: string;
+  vars: PhysicsVar[];
+  keyword: RegExp;
+  solve: Record<string, (v: Record<string, number>) => number | null>;
+}
+
+const V = (key: string, unit: string, bn: string, en: string): PhysicsVar => ({ key, unit, bn, en });
+
+export const PHYSICS_FORMULAS: PhysicsFormula[] = [
+  {
+    id: 'velocity',
+    en: 'Velocity (v = u + at)',
+    bn: 'বেগ (v = u + at)',
+    plain: 'v = u + a*t',
+    vars: [V('v', 'm/s', 'শেষ বেগ', 'final velocity'), V('u', 'm/s', 'আদি বেগ', 'initial velocity'), V('a', 'm/s^2', 'ত্বরণ', 'acceleration'), V('t', 's', 'সময়', 'time')],
+    keyword: /(বেগ|velocity)/u,
+    solve: {
+      v: (x) => (nums(x, ['u', 'a', 't']) ? x.u + x.a * x.t : null),
+      u: (x) => (nums(x, ['v', 'a', 't']) ? x.v - x.a * x.t : null),
+      a: (x) => (nums(x, ['v', 'u', 't']) && x.t !== 0 ? (x.v - x.u) / x.t : null),
+      t: (x) => (nums(x, ['v', 'u', 'a']) && x.a !== 0 ? (x.v - x.u) / x.a : null),
+    },
+  },
+  {
+    id: 'displacement',
+    en: 'Displacement (s = ut + ½at²)',
+    bn: 'সরণ (s = ut + ½at²)',
+    plain: 's = u*t + 0.5*a*t^2',
+    vars: [V('s', 'm', 'সরণ', 'displacement'), V('u', 'm/s', 'আদি বেগ', 'initial velocity'), V('a', 'm/s^2', 'ত্বরণ', 'acceleration'), V('t', 's', 'সময়', 'time')],
+    keyword: /(সরণ|displacement)/u,
+    solve: {
+      s: (x) => (nums(x, ['u', 'a', 't']) ? x.u * x.t + 0.5 * x.a * x.t * x.t : null),
+      u: (x) => (nums(x, ['s', 'a', 't']) && x.t !== 0 ? (x.s - 0.5 * x.a * x.t * x.t) / x.t : null),
+      a: (x) => (nums(x, ['s', 'u', 't']) && x.t !== 0 ? (2 * (x.s - x.u * x.t)) / (x.t * x.t) : null),
+      t: (x) => {
+        if (!nums(x, ['s', 'u', 'a'])) return null;
+        if (x.a === 0) return x.u !== 0 ? x.s / x.u : null;
+        const disc = x.u * x.u + 2 * x.a * x.s;
+        return disc < 0 ? null : (-x.u + Math.sqrt(disc)) / x.a;
+      },
+    },
+  },
+  {
+    id: 'velocity-squared',
+    en: 'Velocity relation (v² = u² + 2as)',
+    bn: 'বেগ সম্পর্ক (v² = u² + 2as)',
+    plain: 'v^2 = u^2 + 2*a*s',
+    vars: [V('v', 'm/s', 'শেষ বেগ', 'final velocity'), V('u', 'm/s', 'আদি বেগ', 'initial velocity'), V('a', 'm/s^2', 'ত্বরণ', 'acceleration'), V('s', 'm', 'সরণ', 'displacement')],
+    keyword: /(বেগ|velocity)/u,
+    solve: {
+      v: (x) => (nums(x, ['u', 'a', 's']) ? Math.sqrt(Math.max(0, x.u * x.u + 2 * x.a * x.s)) : null),
+      u: (x) => (nums(x, ['v', 'a', 's']) ? Math.sqrt(Math.max(0, x.v * x.v - 2 * x.a * x.s)) : null),
+      s: (x) => (nums(x, ['v', 'u', 'a']) && x.a !== 0 ? (x.v * x.v - x.u * x.u) / (2 * x.a) : null),
+      a: (x) => (nums(x, ['v', 'u', 's']) && x.s !== 0 ? (x.v * x.v - x.u * x.u) / (2 * x.s) : null),
+    },
+  },
+  {
+    id: 'force',
+    en: 'Force (F = ma)',
+    bn: 'বল (F = ma)',
+    plain: 'F = m*a',
+    vars: [V('F', 'N', 'বল', 'force'), V('m', 'kg', 'ভর', 'mass'), V('a', 'm/s^2', 'ত্বরণ', 'acceleration')],
+    keyword: /(বল|force)/u,
+    solve: {
+      F: (x) => (nums(x, ['m', 'a']) ? x.m * x.a : null),
+      m: (x) => (nums(x, ['F', 'a']) && x.a !== 0 ? x.F / x.a : null),
+      a: (x) => (nums(x, ['F', 'm']) && x.m !== 0 ? x.F / x.m : null),
+    },
+  },
+];
+
+PHYSICS_FORMULAS.push(
+  {
+    id: 'work',
+    en: 'Work (W = Fs)',
+    bn: 'কাজ (W = Fs)',
+    plain: 'W = F*s',
+    vars: [V('W', 'J', 'কাজ', 'work'), V('F', 'N', 'বল', 'force'), V('s', 'm', 'সরণ', 'displacement')],
+    keyword: /(কাজ|work)/u,
+    solve: {
+      W: (x) => (nums(x, ['F', 's']) ? x.F * x.s : null),
+      F: (x) => (nums(x, ['W', 's']) && x.s !== 0 ? x.W / x.s : null),
+      s: (x) => (nums(x, ['W', 'F']) && x.F !== 0 ? x.W / x.F : null),
+    },
+  },
+  {
+    id: 'mech-power',
+    en: 'Power (P = W/t)',
+    bn: 'ক্ষমতা (P = W/t)',
+    plain: 'P = W/t',
+    vars: [V('P', 'W', 'ক্ষমতা', 'power'), V('W', 'J', 'কাজ', 'work'), V('t', 's', 'সময়', 'time')],
+    keyword: /(ক্ষমতা|power)/u,
+    solve: {
+      P: (x) => (nums(x, ['W', 't']) && x.t !== 0 ? x.W / x.t : null),
+      W: (x) => (nums(x, ['P', 't']) ? x.P * x.t : null),
+      t: (x) => (nums(x, ['P', 'W']) && x.P !== 0 ? x.W / x.P : null),
+    },
+  },
+  {
+    id: 'kinetic',
+    en: 'Kinetic energy (K = ½mv²)',
+    bn: 'গতিশক্তি (K = ½mv²)',
+    plain: 'K = 0.5*m*v^2',
+    vars: [V('K', 'J', 'গতিশক্তি', 'kinetic energy'), V('m', 'kg', 'ভর', 'mass'), V('v', 'm/s', 'বেগ', 'velocity')],
+    keyword: /(গতিশক্তি|kinetic)/u,
+    solve: {
+      K: (x) => (nums(x, ['m', 'v']) ? 0.5 * x.m * x.v * x.v : null),
+      m: (x) => (nums(x, ['K', 'v']) && x.v !== 0 ? (2 * x.K) / (x.v * x.v) : null),
+      v: (x) => (nums(x, ['K', 'm']) && x.m !== 0 ? Math.sqrt(Math.max(0, (2 * x.K) / x.m)) : null),
+    },
+  },
+  {
+    id: 'potential',
+    en: 'Potential energy (U = mgh)',
+    bn: 'বিভবশক্তি (U = mgh)',
+    plain: 'U = m*g*h',
+    vars: [V('U', 'J', 'বিভবশক্তি', 'potential energy'), V('m', 'kg', 'ভর', 'mass'), V('g', 'm/s^2', 'অভিকর্ষজ ত্বরণ', 'gravity'), V('h', 'm', 'উচ্চতা', 'height')],
+    keyword: /(বিভবশক্তি|potential)/u,
+    solve: {
+      U: (x) => (nums(x, ['m', 'g', 'h']) ? x.m * x.g * x.h : null),
+      m: (x) => (nums(x, ['U', 'g', 'h']) && x.g * x.h !== 0 ? x.U / (x.g * x.h) : null),
+      g: (x) => (nums(x, ['U', 'm', 'h']) && x.m * x.h !== 0 ? x.U / (x.m * x.h) : null),
+      h: (x) => (nums(x, ['U', 'm', 'g']) && x.m * x.g !== 0 ? x.U / (x.m * x.g) : null),
+    },
+  },
+  {
+    id: 'ohm',
+    en: "Ohm's law (V = IR)",
+    bn: 'ওহমের সূত্র (V = IR)',
+    plain: 'V = I*R',
+    vars: [V('V', 'V', 'বিভব পার্থক্য', 'potential difference'), V('I', 'A', 'তড়িৎ প্রবাহ', 'current'), V('R', 'ohm', 'রোধ', 'resistance')],
+    keyword: /(ওহম|ohm|বিভব|voltage|রোধ|resistance)/u,
+    solve: {
+      V: (x) => (nums(x, ['I', 'R']) ? x.I * x.R : null),
+      I: (x) => (nums(x, ['V', 'R']) && x.R !== 0 ? x.V / x.R : null),
+      R: (x) => (nums(x, ['V', 'I']) && x.I !== 0 ? x.V / x.I : null),
+    },
+  },
+  {
+    id: 'electric-power',
+    en: 'Electric power (P = VI)',
+    bn: 'বৈদ্যুতিক ক্ষমতা (P = VI)',
+    plain: 'P = V*I',
+    vars: [V('P', 'W', 'ক্ষমতা', 'power'), V('V', 'V', 'বিভব পার্থক্য', 'potential difference'), V('I', 'A', 'তড়িৎ প্রবাহ', 'current')],
+    keyword: /(বৈদ্যুতিক ক্ষমতা|electric power)/u,
+    solve: {
+      P: (x) => (nums(x, ['V', 'I']) ? x.V * x.I : null),
+      V: (x) => (nums(x, ['P', 'I']) && x.I !== 0 ? x.P / x.I : null),
+      I: (x) => (nums(x, ['P', 'V']) && x.V !== 0 ? x.P / x.V : null),
+    },
+  },
+  {
+    id: 'joule-heat',
+    en: 'Joule heating (H = I²Rt)',
+    bn: 'জুল তাপ (H = I²Rt)',
+    plain: 'H = I^2*R*t',
+    vars: [V('H', 'J', 'তাপ', 'heat'), V('I', 'A', 'তড়িৎ প্রবাহ', 'current'), V('R', 'ohm', 'রোধ', 'resistance'), V('t', 's', 'সময়', 'time')],
+    keyword: /(জুল|তাপ|heat|joule)/u,
+    solve: {
+      H: (x) => (nums(x, ['I', 'R', 't']) ? x.I * x.I * x.R * x.t : null),
+      I: (x) => (nums(x, ['H', 'R', 't']) && x.R * x.t > 0 ? Math.sqrt(x.H / (x.R * x.t)) : null),
+      R: (x) => (nums(x, ['H', 'I', 't']) && x.I * x.I * x.t !== 0 ? x.H / (x.I * x.I * x.t) : null),
+      t: (x) => (nums(x, ['H', 'I', 'R']) && x.I * x.I * x.R !== 0 ? x.H / (x.I * x.I * x.R) : null),
+    },
+  },
+  {
+    id: 'density',
+    en: 'Density (ρ = m/V)',
+    bn: 'ঘনত্ব (ρ = m/V)',
+    plain: 'rho = m/V',
+    vars: [V('rho', 'kg/m^3', 'ঘনত্ব', 'density'), V('m', 'kg', 'ভর', 'mass'), V('V', 'm^3', 'আয়তন', 'volume')],
+    keyword: /(ঘনত্ব|density)/u,
+    solve: {
+      rho: (x) => (nums(x, ['m', 'V']) && x.V !== 0 ? x.m / x.V : null),
+      m: (x) => (nums(x, ['rho', 'V']) ? x.rho * x.V : null),
+      V: (x) => (nums(x, ['rho', 'm']) && x.rho !== 0 ? x.m / x.rho : null),
+    },
+  },
+  {
+    id: 'wave',
+    en: 'Wave speed (v = fλ)',
+    bn: 'তরঙ্গের বেগ (v = fλ)',
+    plain: 'v = f*lambda',
+    vars: [V('v', 'm/s', 'তরঙ্গের বেগ', 'wave speed'), V('f', 'Hz', 'কম্পাঙ্ক', 'frequency'), V('lambda', 'm', 'তরঙ্গদৈর্ঘ্য', 'wavelength')],
+    keyword: /(তরঙ্গ|wave|কম্পাঙ্ক|frequency)/u,
+    solve: {
+      v: (x) => (nums(x, ['f', 'lambda']) ? x.f * x.lambda : null),
+      f: (x) => (nums(x, ['v', 'lambda']) && x.lambda !== 0 ? x.v / x.lambda : null),
+      lambda: (x) => (nums(x, ['v', 'f']) && x.f !== 0 ? x.v / x.f : null),
+    },
+  },
+  {
+    id: 'period',
+    en: 'Period (T = 1/f)',
+    bn: 'কম্পনকাল (T = 1/f)',
+    plain: 'T = 1/f',
+    vars: [V('T', 's', 'কম্পনকাল', 'period'), V('f', 'Hz', 'কম্পাঙ্ক', 'frequency')],
+    keyword: /(কম্পনকাল|period)/u,
+    solve: {
+      T: (x) => (nums(x, ['f']) && x.f !== 0 ? 1 / x.f : null),
+      f: (x) => (nums(x, ['T']) && x.T !== 0 ? 1 / x.T : null),
+    },
+  },
+);
+
+function countAssignments(raw: string): number {
+  const re = /([A-Za-zρλ]+)\s*=\s*-?\d+(?:\.\d+)?/g;
+  return (scienceNormalise(raw).match(re) ?? []).length;
+}
+
+const FIND_VERB = /(বের|নির্ণয়|find|calculate|compute|determine|\bকত\b)/u;
+const hasPhysicsKeyword = (text: string): boolean => PHYSICS_FORMULAS.some((f) => f.keyword.test(text));
+
+/** True only when there is a real physics intent; plain algebra is left to the maths engine. */
+export function detectPhysics(text: string, raw: string): boolean {
+  if (!FIND_VERB.test(text)) return false;
+  const squashed = text.replace(/\s+/g, '');
+  const explicit = PHYSICS_FORMULAS.some((f) => squashed.includes(f.plain.replace(/\s+/g, '')));
+  return explicit || countAssignments(raw) > 0 || hasPhysicsKeyword(text);
+}
+
+/**
+ * The quantity the teacher asked for, among the vars still unassigned. `explicit` (tie-break) demands
+ * a symbol or a name; the final lookup may fall back to the single unassigned variable.
+ */
+function scanTarget(f: PhysicsFormula, src: string, values: Record<string, number>, explicit: boolean): string | null {
+  const candidates = f.vars.filter((v) => !(v.key in values));
+  const lower = src.toLowerCase();
+  const findWord = /(?:find|calculate|compute|determine)\s+([A-Za-zρλ]+)/i.exec(src);
+  if (findWord) {
+    const w = findWord[1].toLowerCase();
+    const hit = candidates.find((v) => v.key.toLowerCase() === w || v.en.toLowerCase().includes(w) || v.bn === findWord[1]);
+    if (hit) return hit.key;
+  }
+  for (const v of candidates) {
+    if (new RegExp(`\\b${v.key}\\s*(?:বের|নির্ণয়|=|\\?|find|calculate)`, 'u').test(src)) return v.key;
+  }
+  const named = candidates.filter((v) => src.includes(v.bn) || lower.includes(v.en.toLowerCase()));
+  if (named.length === 1) return named[0].key;
+  if (explicit) return null;
+  return candidates.length === 1 ? candidates[0].key : null;
+}
+
+export function solvePhysics(raw: string): ScienceResult {
+  const src = scienceNormalise(raw);
+  const text = src.toLowerCase();
+  const assignments: Record<string, number> = {};
+  const re = /([A-Za-zρλ]+)\s*=\s*(-?\d+(?:\.\d+)?)/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(src)) !== null) {
+    const value = Number(m[2]);
+    if (Number.isFinite(value)) assignments[m[1]] = value;
+  }
+
+  const squashed = text.replace(/\s+/g, '');
+  let best: PhysicsFormula | null = null;
+  let bestScore = 0;
+  let tied: PhysicsFormula[] = [];
+  for (const f of PHYSICS_FORMULAS) {
+    const covered = f.vars.filter((v) => v.key in assignments).length;
+    let score = covered * 10;
+    if (covered === f.vars.length - 1) score += 15;
+    if (squashed.includes(f.plain.replace(/\s+/g, ''))) score += 200;
+    if (f.keyword.test(text)) score += 25;
+    if (score > bestScore) {
+      bestScore = score;
+      best = f;
+      tied = [f];
+    } else if (score === bestScore && score > 0) {
+      tied.push(f);
+    }
+  }
+  if (!best || bestScore === 0) {
+    return { ok: false, error: 'this sentence names no formula the offline engine owns', needsConfirmation: true, question: 'কোন সূত্রটি ব্যবহার করব, এবং কোন রাশিটি বের করব? / which formula, and which quantity?' };
+  }
+  if (tied.length > 1) {
+    const named = tied.filter((f) => scanTarget(f, src, assignments, true) !== null);
+    if (named.length === 1) best = named[0];
+    else {
+      return { ok: false, error: `"${raw.trim()}" fits more than one formula`, needsConfirmation: true, question: 'কোন রাশিটি বের করব? / which quantity should I find?' };
+    }
+  }
+
+  const formula = best;
+  const values: Record<string, number> = {};
+  for (const v of formula.vars) if (v.key in assignments) values[v.key] = assignments[v.key];
+
+  const target = scanTarget(formula, src, values, true) ?? scanTarget(formula, src, values, false);
+  if (!target) {
+    return { ok: false, error: 'no single quantity to find', needsConfirmation: true, question: 'কোন রাশিটি বের করব? / which quantity should I find?' };
+  }
+
+  const steps: MathStep[] = [{ latex: plainToLatex(formula.plain), note: 'formula' }];
+  if (formula.vars.some((v) => v.key === 'g') && target !== 'g' && !('g' in values)) {
+    values.g = 9.8;
+    steps.push({ latex: 'g = 9.8\\;\\text{m/s}^{2}', note: 'take g' });
+  }
+
+  const missing = formula.vars.map((v) => v.key).filter((k) => k !== target && !(k in values));
+  if (missing.length > 0) {
+    const names = missing.map((k) => `${k} (${formula.vars.find((v) => v.key === k)?.en ?? k})`).join(', ');
+    return { ok: false, error: `missing values: ${names}`, needsConfirmation: true, question: `এর মান জানা দরকার: ${names} / I still need ${names}` };
+  }
+
+  const value = formula.solve[target](values);
+  if (value === null || !Number.isFinite(value)) {
+    return { ok: false, error: 'the given values do not determine this quantity' };
+  }
+
+  const known: Record<string, string> = {};
+  for (const k of Object.keys(values)) known[k] = fmt(values[k]);
+  steps.push({ latex: plainToLatex(substitutePlain(formula.plain, known)), note: 'given values' });
+  const v = formula.vars.find((x) => x.key === target)!;
+  const unit = v.unit ? `\\;\\text{${v.unit}}` : '';
+  const resultLatex = `${plainToLatex(target)} = ${fmt(value)}${unit}`;
+  return { ok: true, outcome: { op: 'physics', title: formula.en, steps, resultLatex } };
+}
+
+/* ------------------------------------------------------------------ chemistry */
+
+/** Element counts of a formula such as H2O, Ca(OH)2 or Al2(SO4)3; null when it is not a formula. */
+export function parseFormula(raw: string): Map<string, number> | null {
+  const s = scienceNormalise(raw).replace(/^\d+(?:\.\d+)?\s*/, '').replace(/\s+/g, '');
+  if (!s) return null;
+  let i = 0;
+  const readNumber = (): number => {
+    let str = '';
+    while (i < s.length && /[0-9]/.test(s[i])) str += s[i++];
+    return str ? Number(str) : 1;
+  };
+  const parseSeq = (): Map<string, number> | null => {
+    const out = new Map<string, number>();
+    while (i < s.length && s[i] !== ')') {
+      if (s[i] === '(') {
+        i++;
+        const inner = parseSeq();
+        if (!inner || s[i] !== ')') return null;
+        i++;
+        const mult = readNumber();
+        for (const [el, n] of inner) out.set(el, (out.get(el) ?? 0) + n * mult);
+      } else {
+        const el = /^([A-Z][a-z]?)/.exec(s.slice(i));
+        if (!el) return null;
+        i += el[0].length;
+        const mult = readNumber();
+        out.set(el[1], (out.get(el[1]) ?? 0) + mult);
+      }
+    }
+    return out;
+  };
+  const result = parseSeq();
+  if (!result || i !== s.length || result.size === 0) return null;
+  return result;
+}
+
+function gcdBig(a: bigint, b: bigint): bigint {
+  let x = a < 0n ? -a : a;
+  let y = b < 0n ? -b : b;
+  while (y) {
+    const t = x % y;
+    x = y;
+    y = t;
+  }
+  return x === 0n ? 1n : x;
+}
+const lcmBig = (a: bigint, b: bigint): bigint => (a / gcdBig(a, b)) * b;
+
+function rref(mat: Frac[][], rows: number, cols: number): { rref: Frac[][]; pivots: number[] } {
+  const m = mat.map((r) => r.slice());
+  const pivots: number[] = [];
+  let row = 0;
+  for (let col = 0; col < cols && row < rows; col++) {
+    let sel = -1;
+    for (let r = row; r < rows; r++) {
+      if (!m[r][col].isZero()) {
+        sel = r;
+        break;
+      }
+    }
+    if (sel === -1) continue;
+    [m[row], m[sel]] = [m[sel], m[row]];
+    const pivot = m[row][col];
+    for (let c = 0; c < cols; c++) m[row][c] = m[row][c].div(pivot);
+    for (let r = 0; r < rows; r++) {
+      if (r === row) continue;
+      const factor = m[r][col];
+      if (factor.isZero()) continue;
+      for (let c = 0; c < cols; c++) m[r][c] = m[r][c].sub(factor.mul(m[row][c]));
+    }
+    pivots.push(col);
+    row++;
+  }
+  return { rref: m, pivots };
+}
+
+function integerCoefficients(vec: Frac[]): number[] | null {
+  let l = 1n;
+  for (const f of vec) l = lcmBig(l, f.d);
+  const ints = vec.map((f) => f.n * (l / f.d));
+  let g = 0n;
+  for (const n of ints) g = gcdBig(g, n);
+  if (g === 0n) return null;
+  const out = ints.map((n) => Number(n / g));
+  if (out.every((n) => n < 0)) return out.map((n) => -n);
+  return out.every((n) => n > 0) ? out : null;
+}
+
+const speciesLatex = (s: string): string => `\\mathrm{${s.replace(/(\d+)/g, '_{$1}')}}`;
+
+export function balanceEquation(raw: string): ScienceResult {
+  const cleaned = scienceNormalise(raw);
+  const match = cleaned.match(/[A-Za-z0-9()]+\s*(?:\+\s*[A-Za-z0-9()]+)*\s*=\s*[A-Za-z0-9()]+\s*(?:\+\s*[A-Za-z0-9()]+)*/);
+  if (!match) return { ok: false, error: 'no chemical equation found (use "A + B = C")' };
+  const equation = match[0];
+  if (!/[A-Z]/.test(equation)) return { ok: false, error: 'no element symbols found in the equation' };
+
+  const [left, right] = equation.split('=');
+  if (!left || !right) return { ok: false, error: 'a chemical equation needs both sides of "="' };
+  const leftSpecies = left.split('+').map((s) => s.trim()).filter(Boolean);
+  const rightSpecies = right.split('+').map((s) => s.trim()).filter(Boolean);
+
+  const species = [...leftSpecies, ...rightSpecies];
+  const counts: Array<Map<string, number>> = [];
+  for (const sp of species) {
+    const parsed = parseFormula(sp);
+    if (!parsed) return { ok: false, error: `"${sp}" is not a chemical formula` };
+    counts.push(parsed);
+  }
+
+  const elements = Array.from(new Set(counts.flatMap((c) => Array.from(c.keys()))));
+  const rows = elements.length;
+  const cols = species.length;
+  const matrix: Frac[][] = Array.from({ length: rows }, () => Array.from({ length: cols }, () => Frac.ZERO));
+  for (let s = 0; s < cols; s++) {
+    const sign = s < leftSpecies.length ? 1 : -1;
+    for (const [el, n] of counts[s]) {
+      matrix[elements.indexOf(el)][s] = new Frac(sign * n);
+    }
+  }
+
+  const { rref: reduced, pivots } = rref(matrix, rows, cols);
+  const freeCols = Array.from({ length: cols }, (_, c) => c).filter((c) => !pivots.includes(c));
+  if (freeCols.length === 0) return { ok: false, error: 'this equation has no non-zero balance' };
+  if (freeCols.length > 1) return { ok: false, error: 'this reaction has more than one independent balance; choose the products first' };
+
+  const free = freeCols[0];
+  const vec = Array.from({ length: cols }, () => Frac.ZERO);
+  vec[free] = Frac.ONE;
+  pivots.forEach((pc, r) => {
+    let sum = Frac.ZERO;
+    for (let c = 0; c < cols; c++) {
+      if (c === pc) continue;
+      if (!reduced[r][c].isZero()) sum = sum.add(reduced[r][c].mul(vec[c]));
+    }
+    vec[pc] = sum.neg();
+  });
+
+  const coefficients = integerCoefficients(vec);
+  if (!coefficients) return { ok: false, error: 'could not find all-positive integer coefficients for this reaction' };
+
+  const side = (list: string[], offset: number): string =>
+    list
+      .map((sp, i) => {
+        const k = coefficients[offset + i];
+        return `${k === 1 ? '' : k}${speciesLatex(sp)}`;
+      })
+      .join(' + ');
+
+  const balanced = `${side(leftSpecies, 0)} \\rightarrow ${side(rightSpecies, leftSpecies.length)}`;
+  const original = `${leftSpecies.map(speciesLatex).join(' + ')} \\rightarrow ${rightSpecies.map(speciesLatex).join(' + ')}`;
+  const steps: MathStep[] = [
+    { latex: original, note: 'given reaction' },
+    { latex: balanced, note: 'balanced equation' },
+  ];
+  return { ok: true, outcome: { op: 'balance', title: 'Chemical equation', steps, resultLatex: balanced } };
+}
+
+/* ------------------------------------------------------------------ glossary */
+
+interface GlossaryEntry {
+  key: string;
+  aliases: string[];
+  bn: string;
+  en: string;
+}
+
+export const GLOSSARY: GlossaryEntry[] = [
+  { key: 'cell', aliases: ['cell', 'কোষ'], bn: 'কোষ জীবদেহের ক্ষুদ্রতম গঠনগত ও কার্যকরী একক।', en: 'The cell is the basic structural and functional unit of life.' },
+  { key: 'tissue', aliases: ['tissue', 'টিস্যু', 'কলা'], bn: 'একই ধরনের কোষের সমষ্টিকে টিস্যু বা কলা বলে।', en: 'A tissue is a group of similar cells performing a common function.' },
+  { key: 'photosynthesis', aliases: ['photosynthesis', 'সালোকসংশ্লেষণ', 'সালোকসংশ্লেষ'], bn: 'সবুজ উদ্ভিদ সূর্যালোক ও ক্লোরোফিলের সাহায্যে CO₂ ও পানি থেকে শর্করা তৈরি করে; এ প্রক্রিয়াকে সালোকসংশ্লেষণ বলে।', en: 'Photosynthesis is how green plants use sunlight and chlorophyll to make glucose from carbon dioxide and water.' },
+  { key: 'respiration', aliases: ['respiration', 'শ্বসন'], bn: 'কোষে খাদ্য জারিত হয়ে শক্তি উৎপন্ন করার প্রক্রিয়াকে শ্বসন বলে।', en: 'Respiration is the process by which cells oxidise food to release energy.' },
+  { key: 'osmosis', aliases: ['osmosis', 'অভিস্রবণ'], bn: 'অর্ধভেদ্য পর্দার মাধ্যমে দ্রাবকের উচ্চ ঘনত্ব থেকে নিম্ন ঘনত্বের দিকে প্রবাহকে অভিস্রবণ বলে।', en: 'Osmosis is the movement of solvent through a semi-permeable membrane from higher to lower solvent concentration.' },
+  { key: 'diffusion', aliases: ['diffusion', 'ব্যাপন'], bn: 'উচ্চ ঘনত্ব থেকে নিম্ন ঘনত্বের দিকে অণুর ছড়িয়ে পড়াকে ব্যাপন বলে।', en: 'Diffusion is the spreading of particles from a region of higher to lower concentration.' },
+  { key: 'mitosis', aliases: ['mitosis', 'মাইটোসিস'], bn: 'একটি কোষ ভাগ হয়ে দুটি সমগুণ ক্রোমোজোমবিশিষ্ট কোষ সৃষ্টি করলে তাকে মাইটোসিস বলে।', en: 'Mitosis is cell division producing two daughter cells with the same chromosome number as the parent.' },
+  { key: 'meiosis', aliases: ['meiosis', 'মায়োসিস'], bn: 'যে বিভাজনে ক্রোমোজোমের সংখ্যা অর্ধেক হয় তাকে মায়োসিস বলে।', en: 'Meiosis is cell division that halves the chromosome number to form gametes.' },
+  { key: 'dna', aliases: ['dna', 'ডিএনএ'], bn: 'DNA হলো বংশগতির বাহক, ডিঅক্সিরাইবোনিউক্লিক অ্যাসিড।', en: 'DNA (deoxyribonucleic acid) carries genetic information.' },
+  { key: 'enzyme', aliases: ['enzyme', 'এনজাইম'], bn: 'জৈব অনুঘটক যা জীবদেহে রাসায়নিক বিক্রিয়ার গতি বাড়ায়।', en: 'An enzyme is a biological catalyst that speeds up reactions in living cells.' },
+  { key: 'acid', aliases: ['acid', 'অ্যাসিড', 'অম্ল'], bn: 'যে পদার্থ জলীয় দ্রবণে H⁺ আয়ন দেয় এবং নীল লিটমাসকে লাল করে।', en: 'An acid releases hydrogen ions (H+) in water and turns blue litmus red.' },
+  { key: 'base', aliases: ['base', 'বেস', 'ক্ষার'], bn: 'যে পদার্থ জলীয় দ্রবণে OH⁻ আয়ন দেয় এবং লাল লিটমাসকে নীল করে।', en: 'A base releases hydroxide ions (OH-) in water and turns red litmus blue.' },
+  { key: 'salt', aliases: ['salt', 'লবণ'], bn: 'অ্যাসিড ও ক্ষারের প্রশমনে সৃষ্ট যৌগকে লবণ বলে।', en: 'A salt is the compound formed when an acid is neutralised by a base.' },
+  { key: 'ph', aliases: ['ph', 'পিএইচ'], bn: 'কোনো দ্রবণের অম্লতা বা ক্ষারত্ব পরিমাপক মাত্রা (০–১৪)।', en: 'pH is a scale (0–14) measuring how acidic or basic a solution is.' },
+  { key: 'valency', aliases: ['valency', 'যোজনী'], bn: 'কোনো মৌলের একটি পরমাণু যতগুলো হাইড্রোজেন পরমাণুর সঙ্গে যুক্ত হতে পারে, তাকে তার যোজনী বলে।', en: 'Valency is the combining power of an element, i.e. how many hydrogen atoms one atom of it can bond with.' },
+  { key: 'oxidation', aliases: ['oxidation', 'জারণ'], bn: 'যে বিক্রিয়ায় কোনো পদার্থ ইলেকট্রন হারায় বা অক্সিজেন যুক্ত হয়, তাকে জারণ বলে।', en: 'Oxidation is the loss of electrons, or the addition of oxygen, in a reaction.' },
+  { key: 'reduction', aliases: ['reduction', 'বিজারণ'], bn: 'যে বিক্রিয়ায় কোনো পদার্থ ইলেকট্রন পায় বা হাইড্রোজেন যুক্ত হয়, তাকে বিজারণ বলে।', en: 'Reduction is the gain of electrons, or the addition of hydrogen, in a reaction.' },
+  { key: 'catalyst', aliases: ['catalyst', 'অনুঘটক'], bn: 'যে পদার্থ বিক্রিয়ার গতি পরিবর্তন করে কিন্তু বিক্রিয়ায় ক্ষয় হয় না, তাকে অনুঘটক বলে।', en: 'A catalyst changes the rate of a reaction without being consumed.' },
+  { key: 'mole', aliases: ['mole', 'মোল'], bn: '৬.০২২×১০²³ সংখ্যক কণার পরিমাণকে এক মোল বলে (অ্যাভোগাড্রো সংখ্যা)।', en: "One mole contains 6.022×10²³ particles (Avogadro's number)." },
+  { key: 'inertia', aliases: ['inertia', 'জড়তা'], bn: 'বাহ্যিক বল প্রয়োগ না করলে বস্তু নিজের অবস্থা পরিবর্তন করতে না চাওয়ার প্রবণতাকে জড়তা বলে।', en: 'Inertia is the tendency of an object to resist a change in its state of motion unless a force acts.' },
+  { key: 'force', aliases: ['force', 'বল'], bn: 'যে বাহ্যিক কারণ বস্তুর স্থিতি বা গতির পরিবর্তন ঘটায় তাকে বল বলে; একক নিউটন (N)।', en: "A force changes or tends to change an object's state of rest or motion; the SI unit is the newton (N)." },
+  { key: 'velocity', aliases: ['velocity', 'বেগ'], bn: 'নির্দিষ্ট দিকে একক সময়ে সরণকে বেগ বলে; একক m/s।', en: 'Velocity is displacement per unit time in a given direction; the SI unit is m/s.' },
+  { key: 'acceleration', aliases: ['acceleration', 'ত্বরণ'], bn: 'একক সময়ে বেগের পরিবর্তনের হারকে ত্বরণ বলে; একক m/s²।', en: 'Acceleration is the rate of change of velocity; the SI unit is m/s².' },
+  { key: 'work', aliases: ['work', 'কাজ'], bn: 'বল প্রয়োগে বলের দিকে বস্তুর সরণ ঘটলে সম্পন্ন কাজ = বল × সরণ; একক জুল (J)।', en: 'Work is done when a force moves an object along its direction; work = force × displacement, in joules (J).' },
+  { key: 'energy', aliases: ['energy', 'শক্তি'], bn: 'কাজ করার সামর্থ্যকে শক্তি বলে; একক জুল (J)।', en: 'Energy is the capacity to do work; the SI unit is the joule (J).' },
+  { key: 'power', aliases: ['power', 'ক্ষমতা'], bn: 'একক সময়ে সম্পন্ন কাজের হারকে ক্ষমতা বলে; একক ওয়াট (W)।', en: 'Power is the rate of doing work; the SI unit is the watt (W).' },
+  { key: 'density', aliases: ['density', 'ঘনত্ব'], bn: 'একক আয়তনের ভরকে ঘনত্ব বলে; একক kg/m³।', en: 'Density is mass per unit volume; the SI unit is kg/m³.' },
+  { key: 'ohms-law', aliases: ["ohm's law", 'ohms law', 'ওহমের সূত্র', 'ওহম সূত্র'], bn: 'স্থির তাপমাত্রায় পরিবাহীর মধ্য দিয়ে প্রবাহ তার প্রান্তীয় বিভব পার্থক্যের সমানুপাতিক (V = IR)।', en: 'At constant temperature, current through a conductor is proportional to the potential difference across it (V = IR).' },
+  { key: 'wave', aliases: ['wave', 'তরঙ্গ'], bn: 'যে আন্দোলন মাধ্যমের কণার মাধ্যমে শক্তি এক স্থান থেকে অন্য স্থানে নিয়ে যায় তাকে তরঙ্গ বলে।', en: 'A wave is a disturbance that transfers energy from one place to another through a medium.' },
+  { key: 'frequency', aliases: ['frequency', 'কম্পাঙ্ক'], bn: 'একক সময়ে সম্পূর্ণ কম্পনের সংখ্যাকে কম্পাঙ্ক বলে; একক হার্জ (Hz)।', en: 'Frequency is the number of complete oscillations per second; the SI unit is the hertz (Hz).' },
+  { key: 'refraction', aliases: ['refraction', 'প্রতিসরণ'], bn: 'আলো এক মাধ্যম থেকে অন্য মাধ্যমে তির্যকভাবে গেলে দিক পরিবর্তন করে; এ ঘটনাকে প্রতিসরণ বলে।', en: 'Refraction is the bending of light as it passes obliquely from one medium into another.' },
+  { key: 'ratio', aliases: ['ratio', 'অনুপাত'], bn: 'দুটি সমজাতীয় রাশির তুলনাকে অনুপাত বলে।', en: 'A ratio compares two quantities of the same kind.' },
+  { key: 'proportion', aliases: ['proportion', 'সমানুপাত'], bn: 'দুটি অনুপাত সমান হলে তাকে সমানুপাত বলে।', en: 'A proportion is an equality of two ratios.' },
+  { key: 'percentage', aliases: ['percentage', 'শতকরা'], bn: 'কোনো রাশিকে ১০০-এর ভগ্নাংশ হিসেবে প্রকাশ করাকে শতকরা বলে।', en: 'Percentage expresses a quantity as a fraction of 100.' },
+  { key: 'polynomial', aliases: ['polynomial', 'বহুপদী', 'বহুপদ'], bn: 'এক বা একাধিক পদবিশিষ্ট বীজগাণিতিক রাশি, যেখানে চলকের ঘাত অঋণাত্মক পূর্ণসংখ্যা।', en: 'A polynomial is an algebraic expression with non-negative integer powers of the variable.' },
+  { key: 'quadratic', aliases: ['quadratic equation', 'দ্বিঘাত সমীকরণ'], bn: 'ax²+bx+c=0 (a≠0) আকারের সমীকরণকে দ্বিঘাত সমীকরণ বলে।', en: 'A quadratic equation has the form ax²+bx+c=0 with a≠0.' },
+  { key: 'discriminant', aliases: ['discriminant', 'নিশ্চায়ক'], bn: 'দ্বিঘাত সমীকরণ ax²+bx+c=0-এ Δ=b²−4ac-কে নিশ্চায়ক বলে; এর চিহ্নে মূলের প্রকৃতি বোঝা যায়।', en: 'In ax²+bx+c=0, the discriminant Δ=b²−4ac tells the nature of the roots.' },
+  { key: 'logarithm', aliases: ['logarithm', 'লগারিদম'], bn: 'যদি aˣ=b হয়, তবে x=logₐb; এখানে x-কে b-এর a-ভিত্তিক লগারিদম বলে।', en: 'If aˣ=b then x=logₐb, the logarithm of b to base a.' },
+  { key: 'arithmetic-progression', aliases: ['arithmetic progression', 'সমান্তর ধারা', 'ap'], bn: 'যে ধারায় পরপর পদগুলোর পার্থক্য ধ্রুবক থাকে তাকে সমান্তর ধারা বলে।', en: 'An arithmetic progression is a sequence with a constant difference between consecutive terms.' },
+  { key: 'set', aliases: ['set', 'সেট'], bn: 'সুনির্দিষ্ট ও সুচিহ্নিত বস্তুর সমাবেশকে সেট বলে।', en: 'A set is a well-defined collection of distinct objects.' },
+  { key: 'function', aliases: ['function', 'ফাংশন'], bn: 'এক সেটের প্রতিটি উপাদানকে অন্য সেটের ঠিক একটি উপাদানের সঙ্গে যুক্ত করার নিয়মকে ফাংশন বলে।', en: 'A function assigns each element of one set exactly one element of another.' },
+  { key: 'trigonometry', aliases: ['trigonometry', 'ত্রিকোণমিতি'], bn: 'ত্রিভুজের বাহু ও কোণের সম্পর্ক নিয়ে যে শাখা আলোচনা করে।', en: 'Trigonometry studies the relationships between the sides and angles of triangles.' },
+  { key: 'noun', aliases: ['noun', 'বিশেষ্য'], bn: 'কোনো ব্যক্তি, বস্তু, স্থান বা ভাবের নাম বোঝায় যে শব্দ।', en: 'A noun names a person, place, thing or idea.' },
+  { key: 'verb', aliases: ['verb', 'ক্রিয়া'], bn: 'কোনো কাজ, অবস্থা বা ঘটনা বোঝায় যে শব্দ।', en: 'A verb expresses an action, occurrence or state of being.' },
+  { key: 'adjective', aliases: ['adjective', 'বিশেষণ'], bn: 'বিশেষ্য বা সর্বনামের দোষ, গুণ বা অবস্থা বর্ণনা করে যে শব্দ।', en: 'An adjective describes or modifies a noun or pronoun.' },
+  { key: 'adverb', aliases: ['adverb', 'ক্রিয়া বিশেষণ'], bn: 'ক্রিয়া, বিশেষণ বা অন্য ক্রিয়া-বিশেষণের ধরন বর্ণনা করে যে শব্দ।', en: 'An adverb modifies a verb, an adjective or another adverb.' },
+  { key: 'simile', aliases: ['simile', 'উপমা'], bn: 'like/as দিয়ে দুই ভিন্ন জিনিসের সরাসরি তুলনা।', en: "A simile compares two different things directly using 'like' or 'as'." },
+  { key: 'metaphor', aliases: ['metaphor', 'রূপক'], bn: 'like/as ছাড়া এক জিনিসকে অন্য জিনিস বলে দেখানো।', en: "A metaphor states one thing is another without using 'like' or 'as'." },
+  { key: 'personification', aliases: ['personification', 'ব্যক্তি-আরোপ'], bn: 'নির্জীব বস্তু বা ভাবকে মানুষের গুণ দিয়ে বর্ণনা করা।', en: 'Personification gives human qualities to non-human things or ideas.' },
+  { key: 'active-voice', aliases: ['active voice', 'কর্তৃবাচ্য'], bn: 'যেখানে subject নিজেই কাজটি করে।', en: 'In the active voice, the subject performs the action.' },
+  { key: 'passive-voice', aliases: ['passive voice', 'কর্মবাচ্য'], bn: 'যেখানে subject-এর ওপর কাজটি করা হয়।', en: 'In the passive voice, the subject receives the action.' },
+  { key: 'tense', aliases: ['tense', 'কাল'], bn: 'ক্রিয়া কখন ঘটেছে তা যে রূপভেদে বোঝায়।', en: 'Tense shows the time of an action.' },
+  { key: 'bakya', aliases: ['বাক্য', 'sentence'], bn: 'পরস্পর সম্পর্কযুক্ত শব্দসমষ্টি যা সম্পূর্ণ অর্থ প্রকাশ করে।', en: 'A sentence is a group of related words expressing a complete thought.' },
+  { key: 'karok', aliases: ['কারক'], bn: 'বাক্যে ক্রিয়ার সঙ্গে বিশেষ্যের সম্পর্ককে কারক বলে।', en: 'Karaka is the relation of a noun to the verb in a sentence.' },
+  { key: 'samas', aliases: ['সমাস'], bn: 'একাধিক পদের এক পদে মিলনের প্রক্রিয়াকে সমাস বলে।', en: 'Samas is the process of combining several words into one compound word.' },
+  { key: 'sandhi', aliases: ['সন্ধি'], bn: 'দুটি ধ্বনি বা পদের মিলনকে সন্ধি বলে।', en: 'Sandhi is the joining of two sounds or words.' },
+  { key: 'uposorgo', aliases: ['উপসর্গ'], bn: 'যে অব্যয় শব্দের আগে যুক্ত হয়ে অর্থ পরিবর্তন করে।', en: 'An upasarga (prefix) is a particle added before a word that changes its meaning.' },
+  { key: 'prottoy', aliases: ['প্রত্যয়'], bn: 'যে অংশ শব্দের পরে যুক্ত হয়ে নতুন শব্দ গঠন করে।', en: 'A pratyaya (suffix) is a part added after a word to form a new word.' },
+  { key: 'alongkar', aliases: ['অলংকার'], bn: 'ভাষাকে সুন্দর ও হৃদয়স্পর্শী করার উপকরণকে অলংকার বলে।', en: 'Alamkara is a rhetorical device that beautifies language.' },
+  { key: 'chhondo', aliases: ['ছন্দ'], bn: 'কবিতার শব্দগুচ্ছের নিয়মিত ও সুরম্য বিন্যাসকে ছন্দ বলে।', en: 'Chhanda is the rhythmic, patterned arrangement of words in poetry.' },
+];
+
+function cleanTerm(raw: string): string {
+  return raw
+    .replace(/[?।.!]+$/g, '')
+    .replace(/^(?:what is|what's|define|the)\s+/i, '')
+    .replace(/\s+(?:এর|er)$/i, '')
+    .trim();
+}
+
+export function lookupDefinition(term: string): GlossaryEntry | null {
+  const t = cleanTerm(term).toLowerCase();
+  if (!t) return null;
+  return GLOSSARY.find((g) => g.aliases.some((a) => a.toLowerCase() === t)) ?? null;
+}
+
+/* ------------------------------------------------------------------ intent detection */
+
+const BALANCE_VERB = /(সমান|সমতা|ভারসাম্য|balance|সমন্বয়)/u;
+const DEFINE_WORD = /(সংজ্ঞা|কাকে বলে|define|definition of)/u;
+
+function detectChemistry(text: string, raw: string): ScienceIntent | null {
+  const normal = scienceNormalise(raw);
+  const arrow = /(->|→|⟶)/.test(raw);
+  const eq = normal.match(/[A-Za-z0-9()]+\s*(?:\+\s*[A-Za-z0-9()]+)*\s*=\s*[A-Za-z0-9()]+\s*(?:\+\s*[A-Za-z0-9()]+)*/);
+  if (!eq) return null;
+  if (!BALANCE_VERB.test(text) && !arrow) return null;
+  if (!eq[0].includes('+') || !/[A-Z]/.test(eq[0])) return null;
+  return { op: 'balance', input: raw };
+}
+
+function detectDefine(raw: string): ScienceIntent | null {
+  let term: string | null = null;
+  let explicit = false;
+  let m = /define\s+(.+)$/i.exec(raw.trim());
+  if (m) {
+    term = m[1];
+    explicit = true;
+  }
+  if (!term) {
+    m = /definition of\s+(.+)$/i.exec(raw.trim());
+    if (m) {
+      term = m[1];
+      explicit = true;
+    }
+  }
+  if (!term) {
+    m = /(?:what is|what's)\s+(.+)$/i.exec(raw.trim());
+    if (m) term = m[1];
+  }
+  if (!term) {
+    m = /(.+?)\s*(?:এর\s*)?(?:সংজ্ঞা|কাকে বলে)/u.exec(raw.trim());
+    if (m) {
+      term = m[1];
+      explicit = true;
+    }
+  }
+  if (!term) {
+    m = /(.+?)\s*(?:কী|কি)\s*$/u.exec(raw.trim());
+    if (m) term = m[1];
+  }
+  if (!term) return null;
+  const cleaned = cleanTerm(term);
+  if (!cleaned) return null;
+  if (!explicit && !DEFINE_WORD.test(raw) && !lookupDefinition(cleaned)) return null;
+  return { op: 'define', input: cleaned };
+}
+
+/** One entry point the intent parser calls; null when the sentence is not a science command. */
+export function detectScience(raw: string): ScienceIntent | null {
+  const text = scienceNormalise(raw).toLowerCase();
+  return detectChemistry(text, raw) ?? detectDefine(raw) ?? (detectPhysics(text, raw) ? { op: 'physics', input: raw } : null);
+}

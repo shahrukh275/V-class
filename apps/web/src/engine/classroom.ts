@@ -10,6 +10,7 @@ import type { Action, ActionResult, AvatarPose, AvatarState, BoardObject, BoardT
 import { BOARD_WIDTH, BOARD_HEIGHT } from './types';
 import { WritingMachine } from './writing';
 import { validateRemoteAction, type RemoteIntent, type RemoteMath } from './ai-client';
+import { balanceEquation, lookupDefinition, solvePhysics, type ScienceOp } from './science';
 
 /** LaTeX → short readable text for teacher-facing messages (never shown to students). */
 export function plainFromLatex(latex: string): string {
@@ -692,6 +693,8 @@ export class Classroom {
       }
       case 'MATH':
         return this.runMathAction(action.op, action.input);
+      case 'SCIENCE':
+        return this.runScienceAction(action.op, action.input);
       case 'SET_LANG': {
         this.lang = action.lang;
         return { ok: true, action, message: `language: ${action.lang}` };
@@ -837,6 +840,43 @@ export class Classroom {
     if (this.log.length > 200) this.log.shift();
     this.emit();
     return { results: [result], parse: local.parse, escalated: true };
+  }
+
+  /**
+   * Deterministic Class 9 science. Physics and chemistry reuse `writeOutcome`, so a formula or a
+   * balanced equation lands on the board exactly like a maths solution. A definition is prose, so it
+   * is written as a text object. Nothing is invented: an unknown word or an ambiguous formula refuses.
+   */
+  runScienceAction(op: ScienceOp, input: string): ActionResult {
+    const action: Action = { kind: 'SCIENCE', op, input };
+    if (op === 'define') {
+      const entry = lookupDefinition(input);
+      if (!entry) {
+        return {
+          ok: false,
+          action,
+          message: `glossary: "${input}" is not in the offline glossary — no guessing`,
+          needsConfirmation: true,
+        };
+      }
+      const full = this.budgetRefusal();
+      if (full) return { ok: false, action, message: full };
+      const body = this.lang === 'en' ? entry.en : entry.bn;
+      const obj = this.board.add({ type: 'text', text: `${entry.key}: ${body}`, label: entry.key, x: 70, w: 1000, h: 96 });
+      this.selection = [obj.id];
+      this.writing.setCursor(obj.id);
+      this.setPose('write', 1200);
+      this.emit();
+      return { ok: true, action, message: `definition: ${entry.key}`, createdObjectId: obj.id };
+    }
+    if (op === 'balance') {
+      const result = balanceEquation(input);
+      if (!result.ok) return { ok: false, action, message: `chemistry: ${result.error}` };
+      return this.writeOutcome(result.outcome, action);
+    }
+    const result = solvePhysics(input);
+    if (!result.ok) return { ok: false, action, message: `physics: ${result.error}`, needsConfirmation: result.needsConfirmation };
+    return this.writeOutcome(result.outcome, action);
   }
 
   runMathAction(op: Extract<Action, { kind: 'MATH' }>['op'], input: string | null): ActionResult {

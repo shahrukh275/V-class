@@ -10,6 +10,7 @@
 import { normaliseUtterance } from './intent';
 import { runMath } from './math';
 import { plotFunction } from './math/plot';
+import type { ScienceOp } from './science';
 import type { Action, Lang, ShapeKind } from './types';
 
 export const COMMAND_SCHEMA_VERSION = 1;
@@ -34,6 +35,7 @@ export type CommandActionSpec =
   | { kind: 'SET_LANG'; lang: Lang }
   | { kind: 'SET_DICTATION'; on: boolean }
   | { kind: 'MATH'; op: MathOp; input: string | null }
+  | { kind: 'SCIENCE'; op: ScienceOp; input: string }
   | { kind: 'TEACH'; text: string };
 
 export type CommandMode = 'COMMAND' | 'DEMONSTRATION' | 'DICTATION';
@@ -215,6 +217,18 @@ function validateAction(value: unknown, errors: string[], warnings: string[]): C
       }
       return { kind: 'MATH', op: raw.op as MathOp, input };
     }
+    case 'SCIENCE': {
+      if (raw.op !== 'physics' && raw.op !== 'balance' && raw.op !== 'define') {
+        errors.push('SCIENCE needs an operation: physics, balance or define');
+        return null;
+      }
+      const input = asText(raw.input, MAX_INPUT);
+      if (!input) {
+        errors.push('SCIENCE needs the sentence to solve, e.g. "F বের করো m=5 a=2"');
+        return null;
+      }
+      return { kind: 'SCIENCE', op: raw.op, input };
+    }
     case 'TEACH': {
       const text = asText(raw.text, MAX_INPUT);
       if (text === null || !text) {
@@ -362,6 +376,8 @@ export function commandToAction(spec: CommandActionSpec): Action {
       return { kind: 'SET_DICTATION', on: spec.on };
     case 'MATH':
       return { kind: 'MATH', op: spec.op, input: spec.input };
+    case 'SCIENCE':
+      return { kind: 'SCIENCE', op: spec.op, input: spec.input };
     case 'TEACH':
       return { kind: 'TEACH', text: spec.text };
     default:
@@ -389,6 +405,8 @@ export function describeAction(spec: CommandActionSpec, lang: Lang = 'bn'): stri
       return bn ? (spec.on ? 'সব বলা বোর্ডে লেখা হবে' : 'শুধু নির্দিষ্ট লেখা বোর্ডে যাবে') : spec.on ? 'everything said is written' : 'only explicit writing reaches the board';
     case 'MATH':
       return bn ? `${spec.op}${spec.input ? ` (${spec.input})` : ''} চালাবে` : `runs ${spec.op}${spec.input ? ` on ${spec.input}` : ''}`;
+    case 'SCIENCE':
+      return bn ? `${spec.op} বোর্ডে সমাধান করবে (${spec.input})` : `solves ${spec.op} on the board (${spec.input})`;
     case 'TEACH':
       return bn ? `ক্লাসকে বলবে: "${spec.text}"` : `tells the class: "${spec.text}"`;
     default:

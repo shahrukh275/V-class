@@ -80,7 +80,13 @@ sees in sync.
   `services/ai`; `AiService` prefers `python/python.exe` beside the server. CI artifact run
   `52233584861` contains `python/python.exe`, SymPy and `services/ai/vclass_ai/server.py`; it is still
   unsigned and not launched on real Windows.
-- **Verified**: 537 web tests in 42 files, 49 Pytest cases (`services/ai`), 28 Go gateway tests
+- **Class 9 science pack** (`apps/web/src/engine/science.ts`, ADR-058): 14 physics formulas each solved
+  for every symbol with SI units, a single-balance integer chemical-equation balancer, and a ~60-entry
+  bilingual glossary. It is wired into `intent.ts` (bn/en/mixed, before the generic maths verbs) and
+  `classroom.ts` (`SCIENCE` action → `writeOutcome`/text object). Deterministic and offline; it refuses
+  anything outside its table. English/Bangla literature essays are not attempted.
+- **Verified**: 567 web tests in 43 files (558 green here; the 9 `session-store` cases need a built Rust
+  server), 49 Pytest cases (`services/ai`), 28 Go gateway tests
   (`go test ./...` in `services/gateway`) and 43 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
@@ -106,7 +112,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 537 tests: engine, intent, maths (incl. two-unknown pairs), board, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 567 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/chemistry/glossary), board, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 
@@ -124,6 +130,11 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
 - The avatar box is **80% of `BOARD_HEIGHT`**, anchored at `y = BOARD_HEIGHT` (feet on the floor). At
   100% the head leaves the board whenever the avatar stands above the floor; the 3D canvas is wider than
   the box (260%) so a raised writing arm is not clipped. ADR-036 has the amendment.
+- The Class 9 science pack (`src/engine/science.ts`) is matched in `intent.ts` **before** the generic
+  maths verbs, because "calculate force m=5 a=2" would otherwise be read as a plain evaluate. It only
+  fires on a find verb plus a formula keyword/assignment (physics), a balance verb/arrow plus `+` and an
+  element symbol (chemistry), or a glossary term; ordinary algebra must fall through to the maths engine.
+  Never let it guess: an unknown word or an ambiguous formula must ask.
 - Maths: `parseEquation` → polynomial → `solver.ts`. Deterministic only; the solver never guesses.
   "solve it" resolves against `Classroom.problem` (the teacher's own statement), not the last
   equation-shaped object — an answer line has two `=` signs.

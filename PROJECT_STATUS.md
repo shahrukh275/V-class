@@ -8,7 +8,7 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 537 web tests in 42 files, 28 Go gateway tests and 43 Rust
+Latest local verification after these changes: 567 web tests in 43 files (558 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
 tests pass; Python tests need SymPy and run in CI.
 
 ## Milestone 58 — exact GCD, LCM and percentage helpers (2026-12-27)
@@ -1014,3 +1014,24 @@ than trust in earlier status reports. This is that audit, section by section, at
 | ২৭ | Known limitations | `KNOWN_LIMITATIONS.md`, kept current with every milestone. |
 | ২৮ | First test computer | Not done: no CPU model, RAM usage, storage, microphone or benchmark has been observed on the teacher's machine. This is the single largest gap in evidence. |
 | ২৯ | Final goal | Not reached; the classroom, board and lessons are real, the speaking teacher and remote class are not. |
+
+## Milestone 32 — Class 9 NCTB science pack (2026-12-28)
+
+- **`apps/web/src/engine/science.ts`** (ADR-058): a deterministic, offline pack for the Class 9 subjects:
+  - **physics**: 14 NCTB formulas (`v = u + at`, `s = ut + ½at²`, `v² = u² + 2as`, `F = ma`, `W = Fs`,
+    `P = W/t`, `K = ½mv²`, `U = mgh`, `V = IR`, `P = VI`, `H = I²Rt`, `ρ = m/V`, `v = fλ`, `T = 1/f`),
+    each with an explicit inverse for every symbol and an SI unit on the answer;
+  - **chemistry**: a single-balance integer balancer over element counts, including parentheses
+    (`Ca(OH)2`, `Al2(SO4)3`);
+  - **glossary**: ~60 bilingual (bn+en) definitions for physics, chemistry, biology, general/higher
+    maths, English grammar/literary terms and Bangla grammar terms.
+- Wired into `intent.ts` before the generic maths verbs and into `classroom.ts` as the `SCIENCE` action;
+  physics/chemistry reuse `writeOutcome`, a definition is written as a text object. bn / en / mixed
+  phrasings are detected (`বল বের করো m=5 a=2`, `force বের করো m=5 a=2`, `find force m=5 a=2`).
+- Nothing is guessed: an unknown word, a formula not in the table, or a reaction with more than one
+  independent balance is refused with a question.
+- Tests: web **558 green / 43 files** (30 new in `tests/science.test.ts`); `tsc --noEmit` and
+  `npm run build` clean; `scripts/check-free.mjs` passes. C++/Rust/Go/Python keep their existing roles;
+  no rewrite was needed for this curated table (see `KNOWN_LIMITATIONS.md`).
+- **Not done**: bundled Bengali ASR/TTS, English/Bangla literature solving, redox/charge balancing,
+  molar mass, and 3D subject simulations. Voice reaches the pack only through a browser transcript.

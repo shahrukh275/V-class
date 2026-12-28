@@ -1279,3 +1279,30 @@ source. A future swap still needs a profile, a benchmark, tests and an ADR.
 **Rejected.** Blindly rewriting Rust/Go/Python to satisfy a language label; C++→WASM for the browser audio
 loop (measured slower); deleting the Rust security boundary or the Go gateway; moving browser board state
 behind an HTTP hop; tracking generated JS beside its TS source.
+
+## ADR-058 — A deterministic Class 9 science pack in the offline engine
+
+**Context.** The owner wants Class 9 NCTB teaching (English, Bangla, General/Higher Mathematics,
+Physics, Chemistry, Biology) driven by voice commands in Bangla, English and mixed speech. Most of the
+textbook questions that have a single checkable answer are formulas, balanced chemical equations and
+definitions. The existing maths engine already owns exact algebra; the speech path already turns a
+transcript into an `Action`. A model must not compute the answer (invariant 2).
+
+**Decision.** Add `apps/web/src/engine/science.ts`, a pure table-driven module with three deterministic
+operations: physics formula solving (14 NCTB formulas, each solved for every symbol, SI units),
+single-balance chemical-equation integer solving (element-count matrix → RREF → smallest integer null
+vector, including parentheses), and a curated bilingual glossary (~60 terms). Add one `SCIENCE` action;
+`intent.ts` matches it before the generic maths verbs, and `classroom.ts` writes the result through the
+existing `writeOutcome` (physics/chemistry) or as a text object (definition). Anything outside the table
+is refused with a question. The work stays in TypeScript because it must run offline and instantly in the
+teacher's browser; no C++/Rust/Go/Python rewrite is added, so those layers keep ADR-057's roles.
+
+**Consequences.** Physics answers are decimal (√ and ½ are not rational), unlike the exact algebra
+engine. Chemistry needs a single independent balance; redox/charges and molar mass are future work.
+English/Bangla literature comprehension is not attempted (not deterministic). Voice still depends on a
+browser-produced transcript because no ASR model ships. 30 new tests pin every formula, the balancer and
+the bn/en/mixed intent paths.
+
+**Rejected.** Letting an LLM compute or invent the answer; a per-subject process in another language for
+a table of pure functions; guessing an ambiguous formula or an unbalancable reaction; claiming full NCTB
+coverage from a curated table.

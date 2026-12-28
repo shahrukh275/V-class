@@ -769,3 +769,31 @@ V-Class এমন একটি সফটওয়্যার হবে যে�
 9. Institution/B2B—পরবর্তী ধাপ।
 
 **এই নথি একটি পূর্ণাঙ্গ requirements baseline। এটি নিজে থেকে কোনো feature implement বা benchmark করে না; implementation status আলাদা evidence দিয়ে হালনাগাদ করতে হবে।**
+
+## পরিশিষ্ট C — বাস্তবায়ন অবস্থা হালনাগাদ (২০২৬-১২-২৮)
+
+> এই নথিটি requirement baseline; নিচের অংশ implementation evidence, যা code ও test দিয়ে যাচাই করা।
+> বিস্তারিত ও commit SHA: `PROJECT_STATUS.md` (Milestone 32) ও `docs/03-architecture/decision-log.md` (ADR-058)।
+
+**নতুন যা বাস্তবায়িত হয়েছে — Class 9 NCTB science pack (`apps/web/src/engine/science.ts`)**
+
+- **পদার্থবিজ্ঞান:** ১৪টি সূত্র (`v = u + at`, `s = ut + ½at²`, `v² = u² + 2as`, `F = ma`, `W = Fs`,
+  `P = W/t`, `K = ½mv²`, `U = mgh`, `V = IR`, `P = VI`, `H = I²Rt`, `ρ = m/V`, `v = fλ`, `T = 1/f`) —
+  প্রতিটি রাশির জন্য আলাদা inverse, উত্তরে SI একক। বাংলা/ইংরেজি/মিশ্র কমান্ড কাজ করে
+  (`বল বের করো m=5 a=2`, `force বের করো m=5 a=2`, `find force m=5 a=2`)।
+- **রসায়ন:** element-count matrix থেকে একক-ভারসাম্য integer সমীকরণ (বracket সহ `Ca(OH)2`, `Al2(SO4)3`)।
+  `H2 + O2 = H2O সমান করো` লিখে সন্তুলিত সমীকরণ বোর্ডে যায়।
+- **শব্দকোষ:** প্রায় ৬০টি দ্বিভাষিক (bn+en) সংজ্ঞা — পদার্থ/রসায়ন/জীববিজ্ঞান, সাধারণ ও উচ্চতর গণিত,
+  ইংরেজি ব্যাকরণ/অলংকার, বাংলা ব্যাকরণ। `কোষ কী`, `define cell` — দুইভাবেই চলে।
+- **নীতি:** ভুল হলে অনুমান নয়, প্রশ্ন করে। সারণির বাইরের সূত্র, একাধিক ভারসাম্যের বিক্রিয়া বা
+  অজানা শব্দ প্রত্যাখ্যান করা হয়।
+- **Evidence:** `tests/science.test.ts`-এ ৩০টি নতুন test; web **৫৫৮ সবুজ / ৪৩ ফাইল**; `tsc --noEmit`,
+  `npm run build` ও free-only gate পরিষ্কার।
+
+**এখনো যা করা হয়নি (এবং "সম্পূর্ণ" বলে দাবি করা হবে না)**
+
+- bundled বাংলা ASR/TTS মডেল নেই; ভয়েস কেবল ব্রাউজার transcript-এর মাধ্যমে পৌঁছায়, তাই বাংলা
+  recognition quality অমাপা।
+- ইংরেজি/বাংলা সাহিত্যের comprehension, essay বা open-ended প্রশ্ন determinant নয় — সমাধান করা হয় না।
+- redox/charge balancing, molar mass, 3D subject simulation (circuit, molecular, anatomy) এখনো নেই।
+- accounts, proctoring, TURN/SFU, bundled offline model — আগের মতোই বাকি (দেখুন `KNOWN_LIMITATIONS.md`)।
