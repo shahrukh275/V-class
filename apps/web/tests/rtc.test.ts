@@ -234,3 +234,37 @@ describe('the student camera link (ADR-046)', () => {
     expect(newPeerId()).not.toBe(id);
   });
 });
+
+import { iceServers } from '../src/engine/rtc';
+
+describe('ICE configuration (TURN foundation)', () => {
+  it('keeps a LAN classroom host-only', () => {
+    expect(iceServers('192.168.0.10', { stunUrl: 'stun:x' })).toEqual([]);
+    expect(iceServers('localhost', { turnUrl: 'turn:x' })).toEqual([]);
+  });
+
+  it('adds STUN and a configured TURN relay for a public classroom', () => {
+    expect(
+      iceServers('class.example.com', {
+        stunUrl: 'stun:stun.example.com:3478',
+        turnUrl: 'turn:turn.example.com:3478?transport=udp,turns:turn.example.com:5349?transport=tcp',
+        turnUsername: 'teacher',
+        turnCredential: 'short-lived',
+      }),
+    ).toEqual([
+      { urls: 'stun:stun.example.com:3478' },
+      {
+        urls: [
+          'turn:turn.example.com:3478?transport=udp',
+          'turns:turn.example.com:5349?transport=tcp',
+        ],
+        username: 'teacher',
+        credential: 'short-lived',
+      },
+    ]);
+  });
+
+  it('does not invent a TURN server when none is configured', () => {
+    expect(iceServers('class.example.com', { stunUrl: 'stun:x' })).toEqual([{ urls: 'stun:x' }]);
+  });
+});

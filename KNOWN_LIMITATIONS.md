@@ -30,7 +30,9 @@ Real limits of the code in this repository today, not roadmap wishes.
    and the student's camera/microphone back to the teacher; the teacher can mute either student track and can
    mute their own camera/voice (ADR-050). The teacher can record their own camera and microphone locally
    (ADR-052); student video is not recorded. LAN peers use host candidates; a non-private
-   gateway adds a free STUN server, but there is **no TURN/SFU**, so a strict NAT can still fail. Camera and
+   gateway adds a free STUN server; a public build can add TURN through `VITE_TURN_URL` and the
+   `deploy/media` compose file, but the TURN/SFU deployment has not been run here and the web client still
+   uses the browser mesh. A strict NAT can still fail without TURN. Camera and
    microphone capture need a secure context (localhost or HTTPS). Share definitions persist beside the
    classroom database; a restart ends live streams and invalidates tickets, but the teacher can reopen an
    unexpired share from its existing link (password is still required where configured). The Go gateway
@@ -73,16 +75,19 @@ Real limits of the code in this repository today, not roadmap wishes.
     removes blur, shadows and long transitions, and off-screen objects are culled; no frame time has
     been measured on real hardware.
 14. **The offline speech models are planned, not present.** Browser speech recognition can provide text
-   where the host exposes it, but no recogniser or TTS model is bundled, downloadable, or managed by the
-   app. `engine/vad.ts` is model-free speech activity detection, not transcription. `ModelsCard` reports
+   where the host exposes it, but no recogniser or neural TTS model is bundled, downloadable, or managed
+   by the app. `SpeechCard` uses the host browser/OS voice, which may have no Bengali voice and does not
+   lip-sync. `vclass_ai/benchmark.py` measures WER/CER once a model and corpus exist; it is not a model.
+   `engine/vad.ts` is model-free speech activity detection, not transcription. `ModelsCard` reports
    candidate size/memory/licence estimates only. No automatic updates or crash reporting.
 15. **No installer for macOS or Linux.** Build the web app and run `vclass-server` from source; there is no
     `.app`, `.deb`, `.AppImage` or signed installer.
 
 ## Verification gaps
 
-16. Remote classrooms, public-internet NAT/TURN, real LAN latency, multi-shard load beyond unit tests,
-    penetration testing and accessibility audits are **not** done. `TESTING.md` lists exactly what is and is not covered.
+16. Remote classrooms, a running TURN/SFU tier, real LAN latency, 100-student media load, penetration
+    testing and accessibility audits are **not** done. The `deploy/media` compose file was config-checked
+    and LiveKit started locally, but no browser joined it and no load test ran. `TESTING.md` lists exactly what is and is not covered.
 
 ## Class materials and recordings
 

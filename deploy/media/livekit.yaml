@@ -1,0 +1,15 @@
+# Development key. Replace it and keep the secret out of git before exposing this server.
+port: 7880
+rtc:
+  tcp_port: 7881
+  udp_port: 7882
+  use_external_ip: true
+keys:
+  devkey: secret
+room:
+  empty_timeout: 300
+  max_participants: 120
+# TURN is provided by the coturn service in docker-compose.yml. LiveKit's embedded TURN
+# needs a TLS certificate, so it stays off here.
+turn:
+  enabled: false

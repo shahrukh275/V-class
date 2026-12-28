@@ -866,3 +866,15 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194
   .stage { width: 100%; max-width: none; border: 0; box-shadow: none; }
   .board-svg { width: 100%; height: auto; }
 }
+
+.speech-card textarea {
+  width: 100%;
+  resize: vertical;
+  background: #0d1728;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--text);
+  padding: 8px 10px;
+  font: inherit;
+}
+.speech-note { color: #9fb3c8; }

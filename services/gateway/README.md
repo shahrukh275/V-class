@@ -127,11 +127,25 @@ The feed is link-scoped. With `--data` its metadata and file blobs are snapshott
 virus scan, no image re-encode, and the snapshot is local to one gateway. Treat it as a classroom notice
 board and submission tray, not a gradebook or an evidence store.
 
+## SFU token (optional media tier)
+
+When `VCLASS_LIVEKIT_URL`, `VCLASS_LIVEKIT_KEY` and `VCLASS_LIVEKIT_SECRET` are set, the gateway mints a
+short-lived LiveKit JWT:
+
+| Method | Path | Who |
+|---|---|---|
+| `GET` | `/api/gateway/sfu/token?room={room}&identity={id}` | teacher or student |
+
+A teacher token gets `canPublish: true`; a student gets subscribe-only (`canPublish: false`). Without a
+teacher token the route still answers, but the grant is read-only. If the three variables are unset the
+route returns `503`. `deploy/media/` has a coturn + LiveKit compose file. The browser client still uses the
+mesh, so this is a token/deployment foundation, not a 100-student media path yet.
+
 ## Honest limits
 
-- **No TURN server.** Internet WebRTC uses a free STUN server for discovery; symmetric NAT or a strict
-  firewall still needs a self-hosted TURN (coturn) or an SFU. Without it, media may fail even though the
-  board and quiz work.
+- **No running TURN/SFU tier.** Internet WebRTC uses a free STUN server for discovery, and a public build
+  can add TURN through `VITE_TURN_*`; `deploy/media/` has configs, but no TURN/SFU container was exercised
+  here and the web client still uses the browser mesh. Symmetric NAT can still fail without a deployed TURN.
 - **The gateway is stateless for routing; quiz/feed snapshots are local.** Without `--data` they are in
   memory. With `--data` they survive a restart on that gateway, but another replica does not see them. Use
   sticky sessions or move the stores to Redis/Postgres/object storage before running several replicas.

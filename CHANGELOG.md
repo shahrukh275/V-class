@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.14 — 2026-12-27
+
+### Added
+- **TTS card**: browser/OS speech synthesis for the virtual teacher; no bundled neural voice.
+- **ASR benchmark harness**: reproducible WER/CER scoring with strict manifest/hypothesis validation.
+- **TURN + SFU foundation**: configurable TURN ICE servers, coturn/LiveKit compose files, and a
+  gateway LiveKit token route that grants publish only to a teacher token.
+
+### Tests
+- 506 web tests in 37 files; 28 Go gateway tests; 36 Python tests.
+
 ## 0.1.13 — 2026-12-27
 
 ### Added

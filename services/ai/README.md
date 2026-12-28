@@ -42,8 +42,25 @@ Operations: `solve`, `system`, `simplify`, `expand`, `factor`, `evaluate`, `diff
 - **Proposes, never executes**: `/intent` returns an action *shape*; the classroom re-validates it.
 - **Loopback only**: bound to `127.0.0.1`; the launcher's proxy refuses any peer that is not on this machine.
 
+## ASR benchmark (no model bundled)
+
+`vclass_ai/benchmark.py` scores a hypotheses file against a Bengali/English manifest and reports
+**WER** and **CER**. It is a harness, not a recogniser: the repository still has no weights or corpus.
+
+```bash
+python3 -m vclass_ai.benchmark \
+  --manifest eval/bn-math/manifest.jsonl \
+  --hypotheses out/whisper-bn.jsonl \
+  --out out/bn-math-report.json
+```
+
+Manifest rows: `{"id":"u1","audio":"u1.wav","transcript":"আজ আমরা ভগ্নাংশ শিখব"}`.
+Hypothesis rows: `{"id":"u1","transcript":"আজ আমরা ভগ্নাংশ শিখব"}`. A missing hypothesis is an
+error, not a silent zero. The report names the harness so a WER claim cannot be mistaken for a bundled
+model.
+
 ## Tests
 
 ```bash
-cd services/ai && python3 -m pytest -q      # 29 tests
+cd services/ai && python3 -m pytest -q      # 36 tests
 ```

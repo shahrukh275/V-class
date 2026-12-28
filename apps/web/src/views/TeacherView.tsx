@@ -21,6 +21,7 @@ import { ReplayPanel } from '../components/ReplayPanel';
 import { SystemCard } from '../components/SystemCard';
 import { ModelsCard } from '../components/ModelsCard';
 import { VoicePanel } from '../components/VoicePanel';
+import { SpeechCard } from '../components/SpeechCard';
 import { TeacherCamera } from '../components/TeacherCamera';
 import { ObjectTools } from '../components/ObjectTools';
 import { createTape } from '../replay';
@@ -122,8 +123,7 @@ export function TeacherView() {
   const relay = useRef<Publisher | null>(null);
   const tape = useRef(createTape(300));
   const recognition = useRef<{ stop: () => void } | null>(null);
-  // the virtual teacher never speaks: the class hears the real teacher's microphone, relayed by
-  // VoicePanel, so there is deliberately no speech-synthesis call here.
+  // The virtual teacher's optional voice is browser/OS TTS (SpeechCard); no neural voice model ships.
   // the hardware profile sets the board's budget (ADR-028): fetch it once, and lift the limit when
   // no server answers (a plain browser tab on a strong machine must not be capped by a guess)
   useEffect(() => {
@@ -644,6 +644,7 @@ export function TeacherView() {
             <ModelsCard />
           <TeacherCamera />
           <RecordingPanel />
+          <SpeechCard lang={classroom.lang} />
           <VoicePanel
             recognitionLang={classroom.lang === 'en' ? 'en-US' : 'bn-BD'}
             onUtterance={(text) => {

@@ -50,6 +50,7 @@ type gateway struct {
 	defaultShard  string
 	assessment    *Assessment
 	feed          *Feed
+	sfu           *SFU
 }
 
 func main() {
@@ -124,7 +125,7 @@ func New(cfg Config) (*gateway, error) {
 	if err != nil {
 		return nil, err
 	}
-	g := &gateway{shards: map[string]*shard{}, teacherShards: map[string]string{}, assessment: assessment, feed: feed}
+	g := &gateway{shards: map[string]*shard{}, teacherShards: map[string]string{}, assessment: assessment, feed: feed, sfu: NewSFUFromEnv()}
 	for _, config := range shardConfigs {
 		if err := validShard(config); err != nil {
 			return nil, err
@@ -186,6 +187,17 @@ func newShard(config ShardConfig) (*shard, error) {
 func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(r.URL.Path, "/api/gateway/room/") {
 		g.feed.ServeHTTP(w, r, func(req *http.Request) bool {
+			_, ok := g.authorizedShard(req)
+			return ok
+		})
+		return
+	}
+	if r.URL.Path == "/api/gateway/sfu/token" {
+		if g.sfu == nil {
+			http.Error(w, "LiveKit is not configured", http.StatusServiceUnavailable)
+			return
+		}
+		g.sfu.ServeHTTP(w, r, func(req *http.Request) bool {
 			_, ok := g.authorizedShard(req)
 			return ok
 		})

@@ -37,11 +37,11 @@ removed after the Rust server passed its tests (ADR-048).
 | Local server | Rust + Axum/Tokio | C++, Go, Node | MIT/Apache-2.0 | yes | C++ would remove memory safety from the security boundary; Go adds a second runtime to a single-teacher local server; Node was deleted |
 | Online gateway | Go stdlib `net/http` + `httputil.ReverseProxy` | Gin, Fiber, chi, Rust, C++ | BSD-3-Clause (Go) | yes | stdlib already does routing, SSE proxy, token mapping and bounded uploads; a framework adds dependency surface, not measured latency |
 | Realtime board | SSE + HTTP POST, one publisher per room | WebSocket hub, Centrifugo, Socket.IO | MIT (our code) | yes | SSE reconnects through proxies, works with the Rust relay, and the newest snapshot is the only thing that matters; WebSocket would add a second framing/ordering model |
-| Two-way media | Browser WebRTC mesh + SSE signalling mailbox | LiveKit, mediasoup, Janus, Jitsi, custom SFU | browser-native | yes (target) | mesh is honest for a small class; 100+ cameras need an SFU. LiveKit (Apache-2.0) is the target, not shipped |
-| TURN | not shipped | coturn, LiveKit embedded TURN, managed TURN | BSD/Apache-2.0 | yes (target) | strict NAT/firewall needs a relay; no TURN is deployed yet |
+| Two-way media | Browser WebRTC mesh + SSE signalling mailbox | LiveKit, mediasoup, Janus, Jitsi, custom SFU | browser-native | yes (target) | mesh is honest for a small class; 100+ cameras need an SFU. `deploy/media` + the gateway SFU token route are the foundation; no browser joins LiveKit yet |
+| TURN | configurable `VITE_TURN_*` + `deploy/media` coturn compose | coturn, LiveKit embedded TURN, managed TURN | BSD/Apache-2.0 | yes (target) | strict NAT/firewall needs a relay; the config exists, but no TURN deployment or load test ran |
 | AI service | Python + SymPy (optional sidecar) | Rust/C++ symbolic engine, ONNX-only | BSD-3 (SymPy) | yes | SymPy is exact for cubics/calculus/pairs; the offline TypeScript engine keeps working with the sidecar stopped |
-| ASR | Browser Speech API (host-dependent) | faster-whisper, whisper.cpp, IndicConformer, Vosk, cloud STT | browser/vendor | partial | no bundled Bengali model; Bengali WER is unmeasured. Cloud STT would violate the no-paid-API rule |
-| TTS | none | IndicF5, Kokoro/Piper, cloud TTS | — | target | no bundled Bengali voice; non-commercial models are prohibited (`docs/01-discovery/licensing-matrix.md`) |
+| ASR | Browser Speech API (host-dependent) + WER/CER harness | faster-whisper, whisper.cpp, IndicConformer, Vosk, cloud STT | browser/vendor | partial | no bundled Bengali model; `vclass_ai/benchmark.py` measures WER/CER when a model/corpus exists. Cloud STT would violate the no-paid-API rule |
+| TTS | browser/OS `speechSynthesis` (`SpeechCard`) | IndicF5, Kokoro/Piper, cloud TTS | browser/vendor | partial | no bundled Bengali voice and no viseme timeline; non-commercial models are prohibited (`docs/01-discovery/licensing-matrix.md`) |
 | Local database | SQLite via `rusqlite` in Rust | PostgreSQL, DuckDB | MIT | yes | one file per classroom, crash recovery and offline restore already work |
 | Remote database | PostgreSQL 17 schema | MySQL, CockroachDB | permissive | target | the schema is verified; no remote runtime store is wired into the gateway yet |
 | Cache/lease | in-process Rust/Go maps | Valkey/Redis | BSD-3 | target | one gateway replica needs no external cache; multiple replicas will need it |
@@ -79,7 +79,7 @@ language label:
 
 | Target | What is needed | Current state |
 |---|---|---|
-| 100+ students in one class | SFU (LiveKit/mediasoup) + TURN, simulcast/adaptive layers, audio mixing/forwarding; SSE board is fine | browser WebRTC mesh + SSE; no TURN/SFU; ADPCM audio is ~4× smaller than PCM16 but still not an SFU |
+| 100+ students in one class | SFU (LiveKit/mediasoup) + TURN, simulcast/adaptive layers, audio mixing/forwarding; SSE board is fine | browser WebRTC mesh + SSE; TURN config and a LiveKit token/deploy scaffold exist, but no SfuLink or load test; ADPCM audio is ~4× smaller than PCM16 but still not an SFU |
 | 100,000 teachers | many Go gateway replicas + many Rust shards, sticky/room routing, external session/quiz/feed store | gateway route file and sharded rooms; quiz/feed snapshots are per-gateway directories; no shared multi-replica store |
 | 1,000,000 students | SFU/TURN fleet, CDN/edge for static, sharded board fan-out, Postgres/Valkey, object storage, load tests | not tested; docs treat this as a fleet target |
 | Separate rooms with different boards | room-scoped classroom state and publisher leases; one teacher window per room today | gateway shards rooms and feed/quiz are room-keyed; board/resume is per classroom file |

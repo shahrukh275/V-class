@@ -1,0 +1,28 @@
+# Self-hosted media tier for a public classroom. Free software only (coturn BSD, LiveKit Apache-2.0).
+# This file is a deployment starting point; the web client still uses the browser mesh unless
+# VITE_SFU_URL + the gateway token route are wired in.
+services:
+  livekit:
+    image: livekit/livekit-server:v1.9.0
+    command: --config /etc/livekit.yaml
+    restart: unless-stopped
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "7882:7882/udp"
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml:ro
+
+  turn:
+    image: coturn/coturn:4.6.3
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - -n
+      - --log-file=stdout
+      - --min-port=49160
+      - --max-port=49200
+      - --lt-cred-mech
+      - --fingerprint
+      - --realm=vclass.local
+      - --user=${TURN_USER:-vclass}:${TURN_PASSWORD:-change-me}

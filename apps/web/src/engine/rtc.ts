@@ -3,8 +3,8 @@ import { pollRtc, postRtc, type RelayConfig, type RtcSignal } from '../relay';
 /**
  * WebRTC glue for the teacher's camera.
  *
- * A LAN classroom uses host candidates only; a public gateway adds a free STUN server, with no TURN
- * and no paid service. The teacher answers a student's offer and polls the relay for offers/ICE; the
+ * A LAN classroom uses host candidates only; a public gateway adds STUN and, when configured through
+ * `VITE_TURN_*`, a TURN relay. The teacher answers a student's offer and polls the relay for offers/ICE; the
  * student posts one offer and receives the answer over the board stream. A student retries a fresh
  * offer until a peer connection is up, so starting the camera after a student joined still works.
  */
@@ -14,13 +14,20 @@ export const LAN_RTC_CONFIG: RTCConfiguration = { iceServers: [] };
 /**
  * Internet peers need a STUN server to discover their public address; a LAN-only classroom must
  * not depend on one. The gateway is served from a public origin, so a non-private hostname uses
- * the free public STUN service; a self-hosted deployment can override it with VITE_STUN_URL.
+ * the free public STUN service; a self-hosted deployment can override it with VITE_STUN_URL and
+ * add a TURN relay with VITE_TURN_URL/USERNAME/CREDENTIAL.
  */
-const STUN_URL = (import.meta.env?.VITE_STUN_URL as string | undefined) || 'stun:stun.l.google.com:19302';
+const DEFAULT_STUN_URL = 'stun:stun.l.google.com:19302';
 
-export function rtcConfiguration(): RTCConfiguration {
-  const host = globalThis.location?.hostname ?? '';
-  const privateHost =
+export interface IceSettings {
+  stunUrl?: string;
+  turnUrl?: string;
+  turnUsername?: string;
+  turnCredential?: string;
+}
+
+function isPrivateHost(host: string): boolean {
+  return (
     !host ||
     host === 'localhost' ||
     host === '127.0.0.1' ||
@@ -28,8 +35,40 @@ export function rtcConfiguration(): RTCConfiguration {
     host.startsWith('10.') ||
     host.startsWith('192.168.') ||
     /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
-    host.endsWith('.local');
-  return privateHost ? LAN_RTC_CONFIG : { iceServers: [{ urls: STUN_URL }] };
+    host.endsWith('.local')
+  );
+}
+
+/** LAN stays host-only; a public classroom gets STUN and, when configured, a TURN relay. */
+export function iceServers(host: string, settings: IceSettings): RTCIceServer[] {
+  if (isPrivateHost(host)) return [];
+  const servers: RTCIceServer[] = [];
+  if (settings.stunUrl) servers.push({ urls: settings.stunUrl });
+  if (settings.turnUrl) {
+    const urls = settings.turnUrl.split(',').map((url) => url.trim()).filter(Boolean);
+    if (urls.length) {
+      servers.push({
+        urls,
+        ...(settings.turnUsername ? { username: settings.turnUsername } : {}),
+        ...(settings.turnCredential ? { credential: settings.turnCredential } : {}),
+      });
+    }
+  }
+  return servers;
+}
+
+function envIceSettings(): IceSettings {
+  const env = (import.meta.env ?? {}) as Record<string, string | undefined>;
+  return {
+    stunUrl: env.VITE_STUN_URL || DEFAULT_STUN_URL,
+    turnUrl: env.VITE_TURN_URL,
+    turnUsername: env.VITE_TURN_USERNAME,
+    turnCredential: env.VITE_TURN_CREDENTIAL,
+  };
+}
+
+export function rtcConfiguration(): RTCConfiguration {
+  return { iceServers: iceServers(globalThis.location?.hostname ?? '', envIceSettings()) };
 }
 
 export interface PeerLike {
