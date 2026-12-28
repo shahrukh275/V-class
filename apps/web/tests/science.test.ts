@@ -327,3 +327,37 @@ describe('General and Higher Mathematics formulas', () => {
     if (r.ok) expect(r.outcome.resultLatex).toContain('p = 50');
   });
 });
+
+describe('reference coverage across the Class 9 subjects', () => {
+  const cases: [string, string][] = [
+    ['pronoun', 'stands in place'],
+    ['voice', 'subject'],
+    ['সন্ধি', 'সন্ধি'],
+    ['blood', 'রক্ত'],
+    ['periodic table', 'atomic number'],
+    ['গুণোত্তর ধারা', 'গুণোত্তর'],
+    ['গড়', 'sum'],
+  ];
+  for (const [term, needle] of cases) {
+    it(`knows ${term}`, () => {
+      const entry = lookupDefinition(term);
+      expect(entry).not.toBeNull();
+      expect(`${entry?.bn} ${entry?.en}`).toContain(needle);
+    });
+  }
+
+  it('detects an English "what is a ..." definition', () => {
+    expect(first('what is a neuron')).toMatchObject({ kind: 'SCIENCE', op: 'define', input: 'neuron' });
+  });
+
+  it('detects a Bangla grammar definition', () => {
+    expect(first('সমাস কী')).toMatchObject({ kind: 'SCIENCE', op: 'define', input: 'সমাস' });
+  });
+
+  it('writes a biology definition to the board', () => {
+    const c = new Classroom();
+    const { results } = c.say('what is a neuron');
+    expect(results[0].ok).toBe(true);
+    expect(c.board.live()[0].text).toContain('neuron:');
+  });
+});

@@ -8,7 +8,7 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 587 web tests in 44 files (578 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
+Latest local verification after these changes: 597 web tests in 44 files (588 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
 tests pass; Python tests need SymPy and run in CI.
 
 ## Milestone 58 — exact GCD, LCM and percentage helpers (2026-12-27)
@@ -1053,3 +1053,24 @@ than trust in earlier status reports. This is that audit, section by section, at
   `tsc`, `npm run build` and the free-only gate are clean.
 - **Still not done**: bundled Bengali ASR/TTS, English/Bangla literature comprehension, redox/charge
   balancing, 3D subject simulations. No claim of full NCTB coverage.
+
+## Milestone 34 — Subject reference breadth across English, Bangla, Biology and Higher Math (2026-12-28)
+
+- **Glossary grew to ~130 bilingual entries** covering all seven listed subjects:
+  - **English** grammar and literary terms: parts of speech, subject/predicate, phrase/clause, narration,
+    degree, article, punctuation, synonym/antonym, simile/metaphor, alliteration, hyperbole, irony,
+    theme, protagonist;
+  - **Bangla** grammar and literature: বচন, লিঙ্গ, পুরুষ, ক্রিয়ার কাল, বাচ্য, বাগধারা, প্রবাদ,
+    সমার্থক/বিপরীত, উপমা, রূপক, কবিতা, গল্প, নাটক, প্রবন্ধ, জীবনী;
+  - **Biology**: blood, heart, neuron, ecosystem, food chain, chromosome, gene, hormone, vitamin,
+    digestion, excretion;
+  - **Chemistry**: ionic/covalent bond, periodic table, atomic number, isotope, mixture, compound,
+    solution, neutralisation, electrolyte;
+  - **Higher/General Maths**: geometric progression, matrix, determinant, permutation, combination,
+    probability, limit, average, profit/loss, simple interest, unitary method.
+- `define` / `what is a …` / `… কী` works in bn, en and mixed; leading English articles (a/an/the) are
+  stripped before lookup, and an unknown term is still refused.
+- Tests: web **588 green / 44 files** (57 in `science.test.ts`); `tsc`, `npm run build` and the
+  free-only gate are clean.
+- **Still not done**: literature comprehension, essays, voice/narration *sentence transformation* and
+  open-ended answers are not attempted — the glossary answers "what is X", not "rewrite this sentence".
