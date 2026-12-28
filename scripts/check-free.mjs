@@ -27,6 +27,7 @@ export const FREE_DEV = {
   '@types/react-dom': 'MIT',
   '@types/three': 'MIT',
   '@vitejs/plugin-react': 'MIT',
+  jsdom: 'MIT',
   typescript: 'Apache-2.0',
   vite: 'MIT',
   vitest: 'MIT',

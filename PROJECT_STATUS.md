@@ -1,6 +1,6 @@
 # V-Class — Project Status
 
-Updated: 2026-12-27 (milestone 46)
+Updated: 2026-12-27 (milestone 47)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 Current code notes after the milestone log: browser speech recognition feeds finalized transcripts to the
@@ -8,8 +8,16 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 497 web tests in 36 files, 23 Go gateway tests and 42 Rust
+Latest local verification after these changes: 501 web tests in 37 files, 23 Go gateway tests and 42 Rust
 tests pass; Python tests need SymPy and run in CI.
+
+## Milestone 47 — pictures on the board and SVG export (2026-12-27)
+
+The teacher can now import a local PNG/JPEG/WebP as a board object. Only a raster data URL is accepted
+(2 MB cap); a remote URL would break offline use and SVG can carry script, so both are refused. The
+picture is a normal `BoardObject` with geometry, z-order, label, undo and snapshot support, and the
+spoken noun “ছবি” erases it. “Export SVG” downloads the visible board with selection handles, rubber
+bands and rotate knobs stripped. PDF page import and PDF/PNG export are still missing.
 
 ## Milestone 46 — the last JavaScript product file becomes TypeScript; no blind language swap (2026-12-27)
 
@@ -119,7 +127,7 @@ owns a room notice board and a private student inbox (`services/gateway/feed.go`
 **Verified here.** `go vet ./...`, `go test ./...` and `go build ./...` pass with 19 gateway tests; the
 live smoke run posted a teacher message, read it from the public feed, posted a student link, saw it only
 in the token-protected inbox, uploaded a PDF (public) and a PNG (private), downloaded both with the right
-headers, and got `401` for the private file without the token. 497 web tests in 36 files pass; `tsc
+headers, and got `401` for the private file without the token. 501 web tests in 37 files pass; `tsc
 --noEmit` and `npm run build` pass. Not verified: a real two-device exam-camera session, a full
 class-recording capture including students (there is no SFU), virus scanning/image re-encode, or
 100,000-teacher/1,000,000-student load. At this milestone the feed was in memory; milestone 44 adds

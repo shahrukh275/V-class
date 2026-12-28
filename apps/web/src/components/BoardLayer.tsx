@@ -208,6 +208,22 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
             style={interactive ? { cursor: 'grab' } : undefined}
             className="board-object"
           >
+            {obj.type === 'image' && obj.image && (
+              <g>
+                <title>{obj.image.alt}</title>
+                <rect x={x} y={y} width={w} height={h} fill="#ffffff" stroke="rgba(18,38,58,0.18)" strokeWidth={1} rx={6} />
+                <image
+                  href={obj.image.src}
+                  x={x}
+                  y={y}
+                  width={w}
+                  height={h}
+                  preserveAspectRatio="xMidYMid meet"
+                  style={{ pointerEvents: 'none' }}
+                />
+              </g>
+            )}
+
             {obj.type === 'shape' && obj.shape && (
               <ShapeBody shape={obj.shape} x={x} y={y} w={w} h={h} ink={obj.style.ink || ink} width={obj.style.width} lang={lang} />
             )}

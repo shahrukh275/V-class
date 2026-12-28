@@ -676,3 +676,36 @@ describe('grouping, locking and stacking a diagram (ADR-045)', () => {
     expect(classroom.board.live().find((o) => o.id === one.id)?.geometry.x).toBe(110);
   });
 });
+
+describe('imported pictures (P1 board gap)', () => {
+  const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=';
+
+  it('adds a local picture and keeps it through a snapshot', () => {
+    const c = new Classroom();
+    const obj = c.addImage(PNG, 'triangle diagram');
+    expect(obj?.type).toBe('image');
+    expect(obj?.image).toEqual({ src: PNG, alt: 'triangle diagram' });
+    expect(c.selected).toEqual([obj?.id]);
+
+    const restored = new Classroom();
+    restored.load(c.snapshot());
+    expect(restored.board.live()[0].image?.src).toBe(PNG);
+    expect(restored.board.live()[0].label).toBe('triangle diagram');
+  });
+
+  it('refuses a remote URL or an SVG, so a saved lesson stays offline and script-free', () => {
+    const c = new Classroom();
+    expect(c.addImage('https://example.com/a.png', 'remote')).toBeNull();
+    expect(c.addImage('data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=', 'svg')).toBeNull();
+    expect(c.board.live()).toHaveLength(0);
+  });
+
+  it('lets the teacher erase a picture by the noun they spoke', () => {
+    const c = new Classroom();
+    const obj = c.addImage(PNG, 'diagram');
+    expect(obj).not.toBeNull();
+    const result = c.say('ছবিটা মুছে দাও');
+    expect(result.results[0].ok).toBe(true);
+    expect(c.board.live()).toHaveLength(0);
+  });
+});

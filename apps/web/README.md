@@ -12,7 +12,7 @@ device joins over the LAN; with the Go gateway, a class can run across the inter
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 497 unit tests, 36 files (engine, intent, maths, board, sync, replay, lipsync, rig3d, rtc, assessment, room feed)
+npm test         # 501 unit tests, 37 files (engine, intent, maths, board, sync, replay, lipsync, rig3d, rtc, assessment, room feed)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -43,6 +43,8 @@ npm run preview    # serve the build
 | Align a selection (6 edges/centres) and distribute even gaps (3+) | works, one undo step | `Board.align`, `Board.distribute`, `ObjectTools` |
 | Sliding writing surface (a full board scrolls, never overwrites) | works | `Board.reveal` |
 | Object model: id, version, z-order, label, geometry | works | `src/engine/board.ts` |
+| Local picture import (PNG/JPEG/WebP data URL, 2 MB cap) | works; remote URLs and SVG are refused | `Classroom.addImage`, `BoardLayer` |
+| Export the visible board as SVG | works; editor handles are stripped | `src/board-export.ts` |
 | Stylised virtual teacher: idle / walk / write / erase / point, facing board or students | works; it never speaks (ADR-041) | `src/components/AvatarLayer.tsx` |
 | Students hear the real teacher over the LAN relay | works when the teacher's mic is on and a relay is configured; PCM16 by default, C++ ADPCM when the student asks for `?codec=adpcm`, no WebRTC | `src/engine/audio.ts`, `VoicePanel`, `StudentAudio`, `crates/vclass-server/src/relay.rs` |
 | Student window keeps up with the teacher | works, verified in two real windows | `src/sync.ts` |
@@ -142,7 +144,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-497 tests in 36 files:
+501 tests in 37 files:
 
 | File | Tests | Covers |
 |---|---|---|
@@ -153,7 +155,7 @@ npm test
 | `math.test.ts` | 22 | parser and solver: signs, fractions, no duplicated steps |
 | `spoken.test.ts` | 13 | spoken Bengali maths ("দুই এক্স যোগ পাঁচ সমান সাত"), prose around a maths run |
 | `system.test.ts` | 8 | two-unknown pairs: coefficients, fractions, parallel and coincident lines |
-| `board.test.ts` | 52 | object model, history, labels, move/resize, groups, lock, stacking, align/distribute |
+| `board.test.ts` | 55 | object model, history, labels, move/resize, groups, lock, stacking, align/distribute, imported pictures |
 | `writing.test.ts` | 6 | cursor across pause and resume |
 | `replay.test.ts` | 5 | tape capture, thinning, first and last frame kept exactly |
 | `share.test.ts` | 7 | link encoding, password, expiry |

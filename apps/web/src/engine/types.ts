@@ -4,7 +4,7 @@ import type { PlotSpec } from './math/plot';
 export type Lang = 'bn' | 'en' | 'mixed';
 export type BoardTheme = 'white' | 'black';
 
-export type BoardObjectType = 'text' | 'equation' | 'shape' | 'plot';
+export type BoardObjectType = 'text' | 'equation' | 'shape' | 'plot' | 'image';
 
 export type ShapeKind = 'line' | 'arrow' | 'rect' | 'circle' | 'triangle' | 'numberline';
 
@@ -30,6 +30,8 @@ export interface BoardObject {
   type: BoardObjectType;
   /** sampled curve and window, for plot objects (see engine/math/plot.ts) */
   plot?: PlotSpec | null;
+  /** imported image as a data URL; never a remote URL, so a saved lesson stays offline */
+  image?: { src: string; alt: string } | null;
   /** plain text (text objects) or the original expression (equation objects) */
   text: string;
   /** KaTeX source for equation objects */

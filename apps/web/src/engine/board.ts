@@ -9,6 +9,7 @@ export type DistributeAxis = 'horizontal' | 'vertical';
 export interface NewObjectInput {
   type: BoardObjectType;
   plot?: PlotSpec | null;
+  image?: { src: string; alt: string } | null;
   text?: string;
   latex?: string | null;
   shape?: ShapeKind | null;
@@ -144,7 +145,8 @@ export class Board {
       latex: input.latex ?? null,
       shape: input.shape ?? null,
       plot: input.plot ?? null,
-      label: input.label ?? (input.text ? deriveLabel(input.text) : ''),
+      image: input.image ?? null,
+      label: input.label ?? (input.text ? deriveLabel(input.text) : input.image?.alt ?? ''),
       geometry: {
         x: input.x ?? 80,
         y: input.y ?? this.nextY(),
@@ -222,6 +224,7 @@ export class Board {
       latex: obj.latex,
       shape: obj.shape,
       plot: obj.plot,
+      image: obj.image,
       label: obj.label,
       x: clamp(obj.geometry.x + dx, 0, BOARD_WIDTH - obj.geometry.w),
       y: clamp(obj.geometry.y + dy, 0, BOARD_HEIGHT - obj.geometry.h),

@@ -24,6 +24,7 @@ import { VoicePanel } from '../components/VoicePanel';
 import { TeacherCamera } from '../components/TeacherCamera';
 import { ObjectTools } from '../components/ObjectTools';
 import { createTape } from '../replay';
+import { downloadBoardSvg } from '../board-export';
 
 const QUICK: { label: string; action: Parameters<Classroom['apply']>[0] }[] = [
   { label: 'শুরু / Start', action: { kind: 'WRITING_START' } },
@@ -370,6 +371,29 @@ export function TeacherView() {
     setSavingState(`Loaded ${rec.title}`);
   };
 
+  const importImage = (input: HTMLInputElement) => {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
+      setSavingState('PNG, JPEG বা WebP দিন · use a PNG, JPEG or WebP image');
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setSavingState('ছবিটি ২ MB-এর বেশি · image is larger than 2 MB');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const src = typeof reader.result === 'string' ? reader.result : '';
+      const alt = file.name.replace(/\.[^.]+$/, '');
+      const obj = classroom.addImage(src, alt);
+      setSavingState(obj ? `ছবি যোগ হয়েছে · image added (${obj.id})` : 'ছবি যোগ করা যায়নি · image not added');
+    };
+    reader.onerror = () => setSavingState('ছবি পড়া যায়নি · could not read the image');
+    reader.readAsDataURL(file);
+  };
+
   const remove = async (id: string, title: string) => {
     try {
       await deleteSession(id);
@@ -378,6 +402,17 @@ export function TeacherView() {
     } catch (e) {
       setSavingState(`Delete failed: ${(e as Error).message}`);
     }
+  };
+
+  const exportBoard = () => {
+    const svg = document.querySelector<SVGSVGElement>('.board-svg');
+    if (!svg) {
+      setSavingState('বোর্ড পাওয়া যায়নি · board not found');
+      return;
+    }
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    downloadBoardSvg(svg, `v-class-board-${stamp}.svg`);
+    setSavingState('বোর্ড SVG নামানো হয়েছে · board exported as SVG');
   };
 
   const writing = classroom.writing.state;
@@ -421,6 +456,13 @@ export function TeacherView() {
           <a className="ghost" href="?view=student" target="vclass-student" rel="noreferrer">
             Open student view
           </a>
+          <button className="ghost" onClick={exportBoard} title="Download the visible board as an SVG">
+            Export SVG
+          </button>
+          <label className="ghost file-button" title="Import a PNG, JPEG or WebP picture onto the board">
+            ছবি · Image
+            <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => importImage(e.currentTarget)} />
+          </label>
           <button className="ghost" onClick={save}>Save</button>
         </div>
       </header>

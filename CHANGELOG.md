@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.11 — 2026-12-27
+
+### Added
+- **Board pictures**: the teacher can import a local PNG/JPEG/WebP (2 MB cap, data URL only; remote URLs
+  and SVG are refused) and the picture syncs, saves, restores and erases by “ছবিটা মুছে দাও”.
+- **Board SVG export**: “Export SVG” downloads the visible board with editor handles stripped.
+- `jsdom` is a dev-only test dependency (MIT) for the export test.
+
+### Tests
+- 501 web tests in 37 files.
+
 ## 0.1.10 — 2026-12-27
 
 ### Changed

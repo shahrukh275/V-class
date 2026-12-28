@@ -17,6 +17,7 @@ export interface ObjectNoun {
 
 export const OBJECT_NOUNS: ObjectNoun[] = [
   { word: 'গ্রাফ', re: /গ্রাফ|লেখচিত্র|graph/u, matches: (o) => o.type === 'plot' },
+  { word: 'ছবি', re: /ছবি|চিত্র|image|picture/iu, matches: (o) => o.type === 'image' },
   { word: 'বৃত্ত', re: /বৃত্ত|গোল|circle/u, matches: (o) => o.type === 'shape' && o.shape === 'circle' },
   { word: 'ত্রিভুজ', re: /ত্রিভুজ|triangle/u, matches: (o) => o.type === 'shape' && o.shape === 'triangle' },
   { word: 'আয়ত', re: /আয়ত|চতুর্ভুজ|rectangle|square/u, matches: (o) => o.type === 'shape' && o.shape === 'rect' },

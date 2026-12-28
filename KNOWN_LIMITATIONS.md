@@ -51,7 +51,7 @@ Real limits of the code in this repository today, not roadmap wishes.
    (±15° / 90°), copy, copy/paste, ink colour, highlight and text size, over one object or a shift-clicked
    selection, one object has a **rotate handle** to drag (ADR-037), and a multi-selection can be **aligned**
    (left / centre / right / top / middle / bottom) or **distributed** with even gaps (ADR-040). What is still
-   absent: rotating a multi-selection by handle (buttons only), tables, matrices, and PDF or image import.
+   present: local PNG/JPEG/WebP image import (2 MB cap, data URL only) and SVG export of the visible board. absent: PDF page import, PDF/PNG export, tables, matrices, and rotating a multi-selection by handle (buttons only).
    Grouping/ungrouping, locking and front/back are in (ADR-045); a real number line (`shape: numberline`,
    ticks -5..5) is drawn by the default command. Groups do not nest, and a group with a locked member refuses
    to move as a whole. Dragging still moves one object at a time and a rubber band cannot add to a

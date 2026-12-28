@@ -145,6 +145,39 @@ export class Classroom {
     return copy.id;
   }
 
+  /**
+   * Import a picture onto the board. Only a local raster data URL is accepted: a remote URL would
+   * stop working offline, and SVG can carry script. The cap keeps a saved classroom file small.
+   */
+  addImage(src: string, alt = 'ছবি'): BoardObject | null {
+    if (!/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(src)) {
+      this.note('ছবি হিসেবে PNG, JPEG বা WebP দিন · image must be a local PNG, JPEG or WebP', 'error');
+      return null;
+    }
+    if (src.length > 3_000_000) {
+      this.note('ছবিটি খুব বড় · image is too large (max about 2 MB)', 'error');
+      return null;
+    }
+    const full = this.budgetRefusal();
+    if (full) {
+      this.note(full, 'error');
+      return null;
+    }
+    const images = this.board.live().filter((o) => o.type === 'image').length;
+    const obj = this.board.add({
+      type: 'image',
+      image: { src, alt },
+      label: alt || 'ছবি',
+      x: 120 + (images % 3) * 50,
+      y: 180 + images * 40,
+      w: 480,
+      h: 320,
+    });
+    this.selection = [obj.id];
+    this.emit();
+    return obj;
+  }
+
   /** Copy and paste are the same gesture with different offsets, so the pasted copy keeps moving. */
   private pasteCount = 0;
 
