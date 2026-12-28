@@ -103,6 +103,19 @@ describe('the written answer script', () => {
     expect(latexes(c)).toContain('= 1.2\\;\\text{cm}');
   });
 
+  it('dictated lines are written one by one, math lines as mathematics', () => {
+    const c = new Classroom();
+    c.apply({ kind: 'WRITING_START' });
+    const lines = ['আমরা জানি,', '1/f = 1/v + 1/c', 'f = v*c/(v+c)', '= 2*3/(2+3)', '= 6/5', '= 1.2', 'f এর মান 1.2 cm'];
+    for (const l of lines) c.apply({ kind: 'DICTATE', text: l });
+    const objs = c.board.live();
+    expect(objs.length).toBe(7);
+    expect(objs[0].type).toBe('text');
+    expect(objs[1].latex).toBe('\\frac{1}{f} = \\frac{1}{v} + \\frac{1}{c}');
+    expect(objs[3].latex).toBe('= \\frac{2 \\cdot 3}{2 + 3}');
+    expect(objs[6].type).toBe('text');
+  });
+
   it('saying it twice does not write a second script', () => {
     const c = new Classroom();
     c.say('W বের করো F=5 s=2');

@@ -5,6 +5,7 @@ import { looksMathematical, runMath, type MathOp, type MathOutcome } from './mat
 import { parseTwoVar, solvePair, twoVarLatex } from './math/system';
 import { parseEquationWithVar, parseExpressionWithVar } from './math/parser';
 import { polyToLatex } from './math/poly';
+import { spokenMathToLatex } from './math/dictate';
 import { plotFunction } from './math/plot';
 import type { Action, ActionResult, AvatarPose, AvatarState, BoardObject, BoardTheme, ClassroomSnapshot, Lang } from './types';
 import { BOARD_WIDTH, BOARD_HEIGHT } from './types';
@@ -800,17 +801,33 @@ export class Classroom {
   }
 
   private toEquation(raw: string): string | null {
-    if (!looksMathematical(raw)) return null;
+    const trimmed = raw.trim();
+    // "a = 2, 3" is a list of roots, not a product: keep it as a written line
+    if (/,\s*\S/.test(trimmed)) return null;
+    const generic = (): string | null => spokenMathToLatex(trimmed);
+    if (!looksMathematical(trimmed)) {
+      // a teacher may dictate a continuation line that starts with "="
+      if (/^=/.test(trimmed) || (trimmed.includes('=') && /[0-9]/.test(trimmed))) return generic();
+      return null;
+    }
     try {
-      if (raw.includes('=')) {
-        const { lhs, rhs, v } = parseEquationWithVar(raw);
+      if (trimmed.includes('=')) {
+        const { lhs, rhs, v } = parseEquationWithVar(trimmed);
         return `${polyToLatex(lhs, v)} = ${polyToLatex(rhs, v)}`;
       }
-      const parsed = parseExpressionWithVar(raw);
+      const parsed = parseExpressionWithVar(trimmed);
       return polyToLatex(parsed.poly, parsed.v);
     } catch {
+      // two-letter equations keep their compact form (2x+3y), fractions and products use the generic renderer
+      const letters = new Set(trimmed.toLowerCase().match(/[a-z]/g) ?? []);
+      if (letters.size > 1) {
+        const two = twoVarLatex(trimmed);
+        if (two) return two;
+      }
+      const line = generic();
+      if (line) return line;
       // a line with two unknowns is not a polynomial in one variable, but it still belongs on the board
-      return twoVarLatex(raw);
+      return twoVarLatex(trimmed);
     }
   }
 
