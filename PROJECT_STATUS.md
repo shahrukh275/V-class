@@ -1,6 +1,6 @@
 # V-Class — Project Status
 
-Updated: 2026-12-27 (milestone 50)
+Updated: 2026-12-27 (milestone 53)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 Current code notes after the milestone log: browser speech recognition feeds finalized transcripts to the
@@ -8,8 +8,17 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 512 web tests in 39 files, 28 Go gateway tests and 43 Rust
+Latest local verification after these changes: 516 web tests in 40 files, 28 Go gateway tests and 43 Rust
 tests pass; Python tests need SymPy and run in CI.
+
+## Milestone 53 — text visemes, corpus builder and offline ASR adapter (2026-12-27)
+`engine/visemes.ts` turns spoken text into a deterministic Bengali/English mouth timeline; `SpeechCard`
+drives the shared avatar mouth from it while the browser/OS voice speaks. It is an estimate, not a
+phoneme aligner, and the card says so. `vclass_ai/corpus.py` builds a JSONL manifest from Common Voice
+and refuses to call it five hours until the durations add up; `benchmark.py` now reports audio hours and
+`--require-hours` blocks a WER report from a short corpus. `vclass_ai/asr.py` is a narrow offline
+whisper.cpp adapter (audio + model in, transcript out) for a machine that installs the MIT binary and
+weights. No ASR/TTS weights or Bengali corpus audio ship, and no WER number is claimed.
 
 ## Milestone 52 — bundled Windows Python/SymPy (2026-12-27)
 
@@ -47,7 +56,7 @@ Gap-audit items 3 and 4 are **started, not finished**:
   `?publish=1` when that student joins with a camera/mic. The web client now tries the SFU and falls
   back to the mesh; no 100-student load test ran.
 
-Tests: 512 web in 39 files, 28 Go gateway, 36 Python. LiveKit 1.9.0 started locally from the config and
+Tests: 516 web in 40 files, 28 Go gateway, 46 Python. LiveKit 1.9.0 started locally from the config and
 the gateway token route answered against it; coturn was not run and no browser joined LiveKit.
 
 ## Milestone 49 — server-enforced quiz/exam timer (2026-12-27)
@@ -180,7 +189,7 @@ owns a room notice board and a private student inbox (`services/gateway/feed.go`
 **Verified here.** `go vet ./...`, `go test ./...` and `go build ./...` pass with 19 gateway tests; the
 live smoke run posted a teacher message, read it from the public feed, posted a student link, saw it only
 in the token-protected inbox, uploaded a PDF (public) and a PNG (private), downloaded both with the right
-headers, and got `401` for the private file without the token. 512 web tests in 39 files pass; `tsc
+headers, and got `401` for the private file without the token. 516 web tests in 40 files pass; `tsc
 --noEmit` and `npm run build` pass. Not verified: a real two-device exam-camera session, a full
 class-recording capture including students (there is no SFU), virus scanning/image re-encode, or
 100,000-teacher/1,000,000-student load. At this milestone the feed was in memory; milestone 44 adds
@@ -972,7 +981,7 @@ than trust in earlier status reports. This is that audit, section by section, at
 | ২৩ | Copyright and licensing | Third-party notices for bundled code; every AI model candidate carries a licence status; the non-commercial TTS is never recommended. |
 | ২৪ | Repository discipline | `main` only by request; no branches or PRs; every change documented (ADR 029–033) with tests and CI evidence. |
 | ২৫ | Phased implementation | Phases 1–3 largely built, 5 and 6 partly, 4 and 8–11 not. See the milestones above for evidence. |
-| ২৬ | Acceptance criteria | Web 512, Rust 43, AI 36 tests pass; installer acceptance and real-machine performance **not** verified. |
+| ২৬ | Acceptance criteria | Web 516, Rust 43, AI 46 tests pass; installer acceptance and real-machine performance **not** verified. |
 | ২৭ | Known limitations | `KNOWN_LIMITATIONS.md`, kept current with every milestone. |
 | ২৮ | First test computer | Not done: no CPU model, RAM usage, storage, microphone or benchmark has been observed on the teacher's machine. This is the single largest gap in evidence. |
 | ২৯ | Final goal | Not reached; the classroom, board and lessons are real, the speaking teacher and remote class are not. |

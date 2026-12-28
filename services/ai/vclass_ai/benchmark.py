@@ -51,6 +51,8 @@ def character_error_rate(reference: str, hypothesis: str) -> float:
 class Utterance:
     id: str
     transcript: str
+    audio: str = ""
+    duration_sec: float = 0.0
 
 
 def read_jsonl(path: Path) -> list[dict]:
@@ -81,7 +83,20 @@ def load_manifest(path: Path) -> list[Utterance]:
         if uid in seen:
             raise ValueError(f"{path}: duplicate id {uid}")
         seen.add(uid)
-        out.append(Utterance(uid, transcript))
+        duration = 0.0
+        for key in ("durationSec", "duration_sec", "duration_ms", "duration"):
+            if row.get(key) in (None, ""):
+                continue
+            try:
+                duration = float(row[key])
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"{path}: invalid duration for {uid}") from exc
+            if duration < 0:
+                raise ValueError(f"{path}: duration must not be negative for {uid}")
+            if key in ("duration_ms", "duration"):
+                duration /= 1000
+            break
+        out.append(Utterance(uid, transcript, str(row.get("audio") or ""), duration))
     if not out:
         raise ValueError(f"{path}: manifest is empty")
     return out
@@ -93,6 +108,7 @@ def score(manifest: list[Utterance], hypotheses: dict[str, str]) -> dict:
     total_word_errors = 0.0
     total_chars = 0
     total_char_errors = 0.0
+    total_duration = 0.0
     missing: list[str] = []
     for item in manifest:
         if item.id not in hypotheses:
@@ -105,6 +121,7 @@ def score(manifest: list[Utterance], hypotheses: dict[str, str]) -> dict:
         row_cer = character_error_rate(item.transcript, hyp)
         total_words += words
         total_chars += chars
+        total_duration += item.duration_sec
         total_word_errors += row_wer * words
         total_char_errors += row_cer * chars
         rows.append({"id": item.id, "wer": round(row_wer, 6), "cer": round(row_cer, 6)})
@@ -113,6 +130,7 @@ def score(manifest: list[Utterance], hypotheses: dict[str, str]) -> dict:
     return {
         "utterances": len(rows),
         "words": total_words,
+        "hours": round(total_duration / 3600, 6),
         "wer": round(total_word_errors / total_words, 6) if total_words else 0.0,
         "cer": round(total_char_errors / total_chars, 6) if total_chars else 0.0,
         "perUtterance": rows,
@@ -120,14 +138,24 @@ def score(manifest: list[Utterance], hypotheses: dict[str, str]) -> dict:
     }
 
 
+def require_hours(manifest: list[Utterance], hours: float) -> None:
+    if hours <= 0:
+        return
+    total = sum(item.duration_sec for item in manifest)
+    if total < hours * 3600:
+        raise ValueError(f"manifest has {total / 3600:.2f} h; {hours:.2f} h are required for a WER claim")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Score ASR hypotheses against a Bengali/English manifest.")
-    parser.add_argument("--manifest", type=Path, required=True, help="JSONL with {id, transcript, audio}")
+    parser.add_argument("--manifest", type=Path, required=True, help="JSONL with {id, transcript, audio, durationSec}")
     parser.add_argument("--hypotheses", type=Path, required=True, help="JSONL with {id, transcript}")
     parser.add_argument("--out", type=Path, help="write the JSON report here instead of stdout")
+    parser.add_argument("--require-hours", type=float, default=0.0, help="refuse a WER report below this many audio hours")
     args = parser.parse_args(argv)
     try:
         manifest = load_manifest(args.manifest)
+        require_hours(manifest, args.require_hours)
         hypotheses = {}
         for row in read_jsonl(args.hypotheses):
             uid = str(row.get("id", "")).strip()

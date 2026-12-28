@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.17 — 2026-12-27
+
+### Added
+- **Text visemes**: `engine/visemes.ts` builds a deterministic Bengali/English mouth timeline; `SpeechCard`
+  drives the shared avatar mouth while the browser/OS voice speaks. Approximate, not phoneme alignment.
+- **Common Voice corpus builder**: `vclass_ai/corpus.py` writes a JSONL manifest and refuses to call a
+  short corpus five hours; `benchmark.py` reports audio hours and `--require-hours` blocks a premature WER.
+- **Offline ASR adapter**: `vclass_ai/asr.py` wraps whisper.cpp with explicit `AsrUnavailable` errors;
+  no weights ship.
+
+### Tests
+- 516 web tests in 40 files; 46 Python tests (new corpus, ASR and hour-gate cases).
+
 ## 0.1.16 — 2026-12-27
 
 ### Added

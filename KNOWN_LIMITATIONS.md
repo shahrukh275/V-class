@@ -9,11 +9,11 @@ Real limits of the code in this repository today, not roadmap wishes.
    browser-vendor network service; Bengali accuracy and availability in the packaged browser window are unmeasured.
    The installed app's own microphone/VAD meter detects speech but is not an ASR engine. Typing remains
    the reliable offline path.
-2. **The virtual teacher does not speak, and no TTS ships.** The automatic browser speech synthesis was
-   removed from the teacher view (ADR-041): the class hears the **real** teacher's microphone, relayed over
-   the LAN (see item 5). No self-hosted or bundled Bengali TTS model ships. The avatar's mouth does follow
-   the relayed voice by an energy envelope (ADR-042: 16 kHz RMS → smoothed openness), but there are no
-   phoneme visemes and no measured audio-envelope accuracy on real devices.
+2. **No neural TTS ships; SpeechCard uses the host voice.** The class hears the **real** teacher's
+   microphone over the LAN (see item 5). A teacher can type a sentence into `SpeechCard`, which speaks it
+   with the browser/OS voice and drives the avatar mouth from `engine/visemes.ts`. That timeline is a
+   deterministic text estimate, not phoneme alignment; no measured lip-sync offset or Bengali voice quality
+   is claimed. The relayed voice still uses the energy envelope (ADR-042).
 3. **The avatar is a stylised human**, not a photorealistic model (ADR-026). The default is a 2D SVG figure
    with human proportions and a face (ADR-036); a low-poly 3D figure (ADR-043, Three.js, lazy chunk) replaces
    it by default where WebGL2 exists, and is not photoreal either. Neither is a scanned teacher or a likeness.
@@ -77,12 +77,13 @@ Real limits of the code in this repository today, not roadmap wishes.
     slow machine a heavy board can still feel slow long before the ceiling. The `low` profile also
     removes blur, shadows and long transitions, and off-screen objects are culled; no frame time has
     been measured on real hardware.
-14. **The offline speech models are planned, not present.** Browser speech recognition can provide text
-   where the host exposes it, but no recogniser or neural TTS model is bundled, downloadable, or managed
-   by the app. `SpeechCard` uses the host browser/OS voice, which may have no Bengali voice and does not
-   lip-sync. `vclass_ai/benchmark.py` measures WER/CER once a model and corpus exist; it is not a model.
-   `engine/vad.ts` is model-free speech activity detection, not transcription. `ModelsCard` reports
-   candidate size/memory/licence estimates only. No automatic updates or crash reporting.
+14. **No ASR/TTS weights or Bengali corpus audio ship.** Browser speech recognition provides text where
+   the host exposes it. `vclass_ai/asr.py` is an offline whisper.cpp adapter but raises `AsrUnavailable`
+   until an operator installs the MIT binary and weights. `vclass_ai/corpus.py` builds a Common Voice
+   manifest and refuses a short corpus; `benchmark.py` measures WER/CER and reports audio hours, with
+   `--require-hours 5` for a publishable number. No WER number has been published. `SpeechCard` uses the
+   host browser/OS voice and approximate text visemes, not a neural voice. `ModelsCard` reports candidate
+   estimates only. `engine/vad.ts` is model-free speech activity detection, not transcription.
 15. **No installer for macOS or Linux.** Build the web app and run `vclass-server` from source; there is no
     `.app`, `.deb`, `.AppImage` or signed installer.
 

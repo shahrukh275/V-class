@@ -21,7 +21,8 @@ ignoring `--app` on Windows.
 | Data preservation | script review | uninstall removes `$INSTDIR` and shortcuts, never `%USERPROFILE%\.vclass` |
 | Browser candidates | `cargo test -p vclass-server app_launch_asks_for_a_chromium_app_window` | app launch passes `--app=URL`; non-app launch does not |
 | Full gates | `cargo test -p vclass-server`, `cargo test -p vclass-core`, `go test ./...` | 12 server + 31 core Rust, 28 Go; green |
-| Web | `npx tsc --noEmit`, `npx vitest run` | 512 tests in 39 files; green |
+| Web | `npx tsc --noEmit`, `npx vitest run` | 516 tests in 40 files; green |
+| Bengali ASR WER/CER | `services/ai` tests + `docs/06-delivery/test-reports/bengali-asr.md` | harness and 5-hour manifest gate tested; **no WER number published** because no model or corpus ships |
 | Windows CI | `release-windows` run 52233584861 on `d125f36` | `V-Class-Setup-x64.exe` 29 MB and the portable zip 44 MB, 4,380 entries; verified `python/python.exe`, `python/Lib/site-packages/sympy`, `services/ai/vclass_ai/server.py`, `web/index.html` inside the zip |
 
 Not verified: running `V-Class-Setup-x64.exe` on real Windows, launching it after install, uninstalling it,
@@ -58,7 +59,7 @@ codec itself and the TypeScript decoder; a two-window listening test was **not**
 | TypeScript decoder | `npx vitest run tests/audio.test.ts` with a hand-built header | 2 samples at the expected predictor; malformed frames null |
 | Live SSE, ADPCM viewer | share → cookie → `GET .../stream?codec=adpcm`, then `POST .../audio` with a 960-sample PCM frame | `event: audio` arrived with `"codec":"adpcm"`; 1 viewer; `seq` matched |
 | Live SSE, old PCM viewer | second stream without the query, same audio POST | `"codec":"pcm"` with the original base64 PCM; the two viewers did not share a codec |
-| Full gates | `npx tsc --noEmit`, `npm test`, `cargo test`, `go test ./...`, `node scripts/check-free.mjs .` | 512 web in 39 files, 43 Rust, 28 Go; all green |
+| Full gates | `npx tsc --noEmit`, `npm test`, `cargo test`, `go test ./...`, `node scripts/check-free.mjs .` | 516 web in 40 files, 43 Rust, 28 Go; all green |
 
 Not verified: a real two-window browser listening test with `?codec=adpcm`, perceived quality on a
 low-end phone, and whether the 4× reduction is enough for a 100-student class (it is not the SFU/TURN
@@ -82,7 +83,7 @@ upstream was not involved in these checks.
 | Student photo | multipart PNG without token | `200`, private; file without token `401`, with teacher token `200` `image/png` |
 | Bad file | text upload | `415`; SVG is not in the allow-list |
 | Exam camera flag | publish `mode: "exam"`, answer without/with `camera` | `400 exam answers need the camera on` / `200` |
-| Tests | `go vet`, `go test -count=1 ./...`, `npx tsc --noEmit`, `npm test`, `npm run build` | 28 Go, 512 web in 39 files, 43 Rust; all green |
+| Tests | `go vet`, `go test -count=1 ./...`, `npx tsc --noEmit`, `npm test`, `npm run build` | 28 Go, 516 web in 40 files, 43 Rust; all green |
 
 Not verified: a real two-device exam camera, a full class recording including student video, virus scanning
 or image re-encode, and 100,000-teacher/1,000,000-student load. The exam camera gate is a UI rule, not

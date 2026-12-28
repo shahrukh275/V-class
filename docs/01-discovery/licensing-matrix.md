@@ -64,6 +64,8 @@ avatar approach is gated by a dependency most teams never read.
 | Model | Task | Licence | Commercial OK | Decision | Verified |
 |---|---|---|---|---|---|
 | `openai/whisper-large-v3` | ASR en/mixed | **Apache-2.0** | yes | **ADOPT** (candidate A) | API 2026-12-26 |
+| whisper.cpp | offline ASR runtime | **MIT** | yes | **ADOPT** (adapter only; weights separate) | API 2026-12-27 |
+| Mozilla Common Voice (Bengali) | ASR corpus / WER | **CC0** | yes | **ADOPT** (operator downloads; audio not committed) | API 2026-12-27 |
 | `ai4bharat/indic-conformer-600m-multilingual` | ASR bn/Indic | **MIT** (gated) | yes | **ADOPT** (candidate B, benchmark) | API 2026-12-26 |
 | `ai4bharat/IndicF5` | TTS bn/Indic | **MIT** (gated) | yes | **ADOPT** (bn TTS) | API 2026-12-26 |
 | `speechbrain/spkrec-ecapa-voxceleb` | speaker embedding | **Apache-2.0** | yes | **ADOPT** | API 2026-12-26 |

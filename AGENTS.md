@@ -80,7 +80,7 @@ sees in sync.
   `services/ai`; `AiService` prefers `python/python.exe` beside the server. CI artifact run
   `52233584861` contains `python/python.exe`, SymPy and `services/ai/vclass_ai/server.py`; it is still
   unsigned and not launched on real Windows.
-- **Verified**: 512 web tests in 39 files, 36 Pytest cases (`services/ai`), 28 Go gateway tests
+- **Verified**: 516 web tests in 40 files, 46 Pytest cases (`services/ai`), 28 Go gateway tests
   (`go test ./...` in `services/gateway`) and 43 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
@@ -106,7 +106,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 512 tests: engine, intent, maths (incl. two-unknown pairs), board, replay, share, relay, lipsync, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 516 tests: engine, intent, maths (incl. two-unknown pairs), board, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 

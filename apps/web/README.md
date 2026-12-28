@@ -12,7 +12,7 @@ device joins over the LAN; with the Go gateway, a class can run across the inter
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 512 unit tests, 39 files (engine, intent, maths, board, sync, replay, lipsync, rig3d, rtc, assessment, room feed)
+npm test         # 516 unit tests, 40 files (engine, intent, maths, board, sync, replay, lipsync, visemes, rig3d, rtc, assessment, room feed)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -38,7 +38,7 @@ npm run preview    # serve the build
 | Private student messages/links and exam-paper photos | works on loopback; teacher token required to read | `StudentFeed`, `services/gateway/feed.go` |
 | Exam camera gate | UI gate plus `camera: true`; submit stays disabled until a video track is active; the classroom media link auto-joins so the teacher can see it | `StudentQuiz`, `StudentVideo`, `services/gateway/assessment.go` |
 | Teacher local recording (camera+mic or screen+mic) | works where `MediaRecorder` exists; downloads a WebM; student video is not recorded separately | `RecordingPanel` |
-| Virtual teacher voice | browser/OS speech synthesis through `SpeechCard`; no bundled neural voice and no viseme lip-sync | `SpeechCard`, `engine/speech.ts` |
+| Virtual teacher voice | browser/OS speech synthesis through `SpeechCard`; the mouth follows an approximate text viseme timeline; no bundled neural voice and no measured lip-sync | `SpeechCard`, `engine/speech.ts`, `engine/visemes.ts` |
 | Selective erase of one named object | works (`"ABC মুছে দাও"`) | `Board.findByLabel` |
 | Undo / redo over object snapshots | works | `src/engine/board.ts` |
 | Align a selection (6 edges/centres) and distribute even gaps (3+) | works, one undo step | `Board.align`, `Board.distribute`, `ObjectTools` |
@@ -69,9 +69,10 @@ Read this before trusting a demo.
    cloud-backed, so it needs a network). Offline, the teacher types into the same box; the intent and
    board paths are identical. A local Whisper/IndicConformer bridge is the next infrastructure step
    (`docs/03-architecture/ai-pipeline.md`).
-4. **The virtual teacher is silent; there is no TTS.** Automatic browser speech synthesis was removed
-   (ADR-041). The class hears the real teacher's own microphone, not a computer voice. No bundled Bengali
-   TTS model ships. The mouth follows that voice through an energy envelope (ADR-042: RMS → smoothed
+4. **No neural TTS ships.** Automatic speech synthesis was removed (ADR-041); the class hears the real
+   teacher's microphone. A teacher can type a sentence into `SpeechCard`, which uses the browser/OS voice
+   and drives approximate text visemes. No bundled Bengali TTS model ships. The relayed voice still drives
+   the mouth through an energy envelope (ADR-042: RMS → smoothed
    openness), so the silent figure mimes the teacher the student hears; there are no phoneme visemes and no
    on-device measurement. The arm now aims at the line just written or the pointed object with a planar
    two-bone solve and puts the marker in that hand (ADR-044); it does not reach a distant line and has no
@@ -147,7 +148,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-512 tests in 39 files:
+516 tests in 40 files:
 
 | File | Tests | Covers |
 |---|---|---|
@@ -163,6 +164,7 @@ npm test
 | `replay.test.ts` | 5 | tape capture, thinning, first and last frame kept exactly |
 | `share.test.ts` | 7 | link encoding, password, expiry |
 | `lipsync.test.ts` | 5 | RMS → mouth openness, attack vs release, clamping, store subscribe/reset |
+| `visemes.test.ts` | 4 | Bengali/English text timeline, gaps, tail, unit cap, sampling outside the timeline |
 | `rig3d.test.ts` | 10 | 3D pose: yaw/turn, mouth clamp, blink window, opposite legs, write arm, arm aim, hostile input |
 | `rtc.test.ts` | 11 | WebRTC teacher answers, ICE, bye, student offer/answer/track, peer id, two-way student stream, teacher mute control, TURN ICE |
 | `sfu.test.ts` | 5 | gateway token fetch, teacher credential, read-only vs camera publish, 503 and wrong-room fallback |

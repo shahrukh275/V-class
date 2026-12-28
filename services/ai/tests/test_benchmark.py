@@ -8,6 +8,7 @@ from vclass_ai.benchmark import (
     character_error_rate,
     load_manifest,
     normalise,
+    require_hours,
     score,
     word_error_rate,
 )
@@ -64,3 +65,24 @@ def test_manifest_rejects_duplicate_ids(tmp_path: Path):
     )
     with pytest.raises(ValueError, match="duplicate"):
         load_manifest(path)
+
+
+def test_manifest_duration_and_hour_gate(tmp_path: Path):
+    path = tmp_path / "manifest.jsonl"
+    path.write_text(
+        "\n".join(
+            json.dumps(row)
+            for row in [
+                {"id": "u1", "transcript": "এক", "audio": "a.wav", "durationSec": 1800},
+                {"id": "u2", "transcript": "দুই", "audio": "b.wav", "durationSec": 1800},
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    manifest = load_manifest(path)
+    assert manifest[0].duration_sec == 1800
+    assert score(manifest, {"u1": "এক", "u2": "দুই"})["hours"] == 1.0
+    require_hours(manifest, 1.0)
+    with pytest.raises(ValueError, match="required"):
+        require_hours(manifest, 5.0)

@@ -18,9 +18,8 @@ python3 -m vclass_ai.server --port 8790
 curl -s http://127.0.0.1:8790/health
 ```
 
-The launcher (`node apps/desktop/server.mjs`) starts it automatically when Python and SymPy are installed,
-proxies it at `/api/ai/*` for the teacher's browser only, and prints `AI service: not started — <reason>`
-when they are not. `--no-ai` skips it.
+The Rust server starts it automatically when Python and SymPy are installed and proxies it at `/api/ai/*`
+for the teacher's browser only; `--no-ai` skips it. The Windows installer carries a bundled Python + SymPy.
 
 ## API
 
@@ -54,13 +53,32 @@ python3 -m vclass_ai.benchmark \
   --out out/bn-math-report.json
 ```
 
-Manifest rows: `{"id":"u1","audio":"u1.wav","transcript":"আজ আমরা ভগ্নাংশ শিখব"}`.
+Manifest rows: `{"id":"u1","audio":"u1.wav","transcript":"আজ আমরা ভগ্নাংশ শিখব","durationSec":4.2}`.
 Hypothesis rows: `{"id":"u1","transcript":"আজ আমরা ভগ্নাংশ শিখব"}`. A missing hypothesis is an
-error, not a silent zero. The report names the harness so a WER claim cannot be mistaken for a bundled
-model.
+error, not a silent zero. `--require-hours 5` refuses to publish a WER report from a shorter corpus.
+The report names the harness so a WER claim cannot be mistaken for a bundled model.
+
+Build a manifest from a downloaded Common Voice Bengali release (audio is not committed):
+
+```bash
+python3 -m vclass_ai.corpus --validated cv-bn/validated.tsv --clips cv-bn/clips \
+  --out eval/bn-math/manifest.jsonl --hours 5
+```
+
+## Offline ASR adapter (weights not bundled)
+
+`vclass_ai/asr.py` calls a whisper.cpp binary when one is installed:
+
+```bash
+VCLASS_ASR_BIN=/opt/whisper.cpp/build/bin/whisper-cli \
+  python3 -m vclass_ai.asr --audio u1.wav --model ggml-small.bin --lang bn
+```
+
+It raises `AsrUnavailable` when the binary, model or transcript is missing; it does not guess. The
+whisper.cpp binary and Whisper weights are MIT, but no weights ship here.
 
 ## Tests
 
 ```bash
-cd services/ai && python3 -m pytest -q      # 36 tests
+cd services/ai && python3 -m pytest -q      # 46 tests
 ```
