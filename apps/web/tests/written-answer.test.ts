@@ -116,6 +116,32 @@ describe('the written answer script', () => {
     expect(objs[6].type).toBe('text');
   });
 
+  it('the lens example is written line by line exactly as dictated', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    for (const line of ['আমরা জানি,', '1/f = 1/v + 1/c', 'f = v*c/(v+c)', '= 2*3/(2+3)', '= 6/5', '= 30', 'f এর মাণ 30']) {
+      c.say(line);
+    }
+    expect(c.board.live().map((o) => o.latex ?? o.text)).toEqual([
+      'আমরা জানি,',
+      '\\frac{1}{f} = \\frac{1}{v} + \\frac{1}{c}',
+      'f = \\frac{v \\cdot c}{v + c}',
+      '= \\frac{2 \\cdot 3}{2 + 3}',
+      '= \\frac{6}{5}',
+      '= 30',
+      'f এর মাণ 30',
+    ]);
+  });
+
+  it('a dictation verb is not written on the board', () => {
+    const c = new Classroom();
+    c.say('লিখছি।');
+    c.say('লিখো আমরা জানি');
+    expect(c.board.live()[0].text).toBe('আমরা জানি');
+    c.say('write a square minus five a plus six');
+    expect(c.board.live()[1].latex).toBe('a^{2} - 5a + 6');
+  });
+
   it('a mixed-language spoken fraction is written as an equation', () => {
     const c = new Classroom();
     c.say('লিখছি।');

@@ -116,7 +116,9 @@ sees in sync.
   chalk-white ink, chalk dust, wooden frame) and a snapshot without a theme restores to black;
   `সাদা বোর্ড`/`whiteboard` switches to white and `কালো বোর্ড`/`blackboard` back. Lines still stack in
   one left column, so it reads like a normal board.
-- **Verified**: 699 web tests in 50 files (690 green here; the 9 `session-store` cases need a built Rust
+- **A dictation verb is not board content.** `লিখো`/`লেখো`/`write`/`note down` at the start of a sentence is
+  stripped before dictation (`লিখো আমরা জানি` → `আমরা জানি`); without that the verb itself was written.
+- **Verified**: 701 web tests in 50 files (692 green here; the 9 `session-store` cases need a built Rust
   server), 57 Pytest cases (`services/ai`; the 8 `test_science.py` cases run without SymPy), 28 Go gateway tests
   (`go test ./...` in `services/gateway`) and 43 Rust workspace tests (`cargo test`, core + server) plus 1
   new `/science` allow-list test that could not be compiled here (no `cargo` in this workspace); teacher→student
@@ -144,7 +146,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 699 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 701 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 

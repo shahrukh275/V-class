@@ -8,7 +8,7 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 699 web tests in 50 files (690 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
+Latest local verification after these changes: 701 web tests in 50 files (692 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
 tests pass; Python tests need SymPy and run in CI.
 
 ## Milestone 58 — exact GCD, LCM and percentage helpers (2026-12-27)
@@ -1258,3 +1258,11 @@ than trust in earlier status reports. This is that audit, section by section, at
   `tsc`, build and free gate clean.
 - **Still not done**: handwriting-style glyphs (the bundled Bengali font is a print face), per-line chalk
   jitter.
+
+## Milestone 51 — The lens example, dictated line by line (2026-12-28)
+
+- **Exact sample pinned as a test**: `আমরা জানি,` → `1/f = 1/v + 1/c` → `f = v*c/(v+c)` → `= 2*3/(2+3)`
+  → `= 6/5` → `= 30` → `f এর মাণ 30` writes seven lines, each from one spoken sentence, nothing automatic.
+- **Fixed**: a leading dictation verb (`লিখো`, `লেখো`, `write`, `note down`) was written onto the board;
+  it is now stripped, so the line reads like a normal board.
+- Tests: **15 `written-answer.test.ts` cases**; web **692 green / 50 files**; `tsc`, build and free gate clean.

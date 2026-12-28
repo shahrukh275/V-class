@@ -440,7 +440,8 @@ export function parseUtterance(raw: string, ctx: ParseContext): ParseResult {
 
   // 13. dictation only while a writing task is active
   if (writingActive) {
-    const written = spokenMath(raw);
+    // "লিখো 2x+3" dictates the content, never the verb
+    const written = spokenMath(raw.replace(/^\s*(?:লিখো|লেখো|লিখ|লিখে রাখো|লিখে দাও|write|note down)\s*[:,-]?\s*/iu, ''));
     return done(
       [{ kind: 'DICTATE', text: written.text }],
       0.8,
