@@ -101,9 +101,9 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
     onSelectRect?.(rect);
   };
 
-  const ink = theme === 'white' ? '#12263a' : '#f3f6f9';
-  const grid = theme === 'white' ? 'rgba(18,38,58,0.07)' : 'rgba(243,246,249,0.10)';
-  const surface = theme === 'white' ? '#fbfaf6' : '#12313a';
+  const ink = theme === 'white' ? '#12263a' : '#f7f7ef';
+  const grid = theme === 'white' ? 'rgba(18,38,58,0.07)' : 'rgba(247,247,239,0.09)';
+  const surface = theme === 'white' ? '#fbfaf6' : '#1e3b32';
 
   return (
     <svg
@@ -127,9 +127,25 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
         <pattern id="board-grid" width="40" height="40" patternUnits="userSpaceOnUse">
           <path d="M 40 0 L 0 0 0 40" fill="none" stroke={grid} strokeWidth="1" />
         </pattern>
+        <radialGradient id="board-dust" cx="50%" cy="45%" r="70%">
+          <stop offset="0%" stopColor="rgba(255,255,255,0.05)" />
+          <stop offset="100%" stopColor="rgba(255,255,255,0)" />
+        </radialGradient>
       </defs>
       <rect width={BOARD_WIDTH} height={BOARD_HEIGHT} fill={surface} />
       <rect width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="url(#board-grid)" />
+      {theme === 'black' && <rect width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="url(#board-dust)" />}
+      <rect
+        x={7}
+        y={7}
+        width={BOARD_WIDTH - 14}
+        height={BOARD_HEIGHT - 14}
+        fill="none"
+        stroke={theme === 'white' ? '#d8d3c4' : '#6b4b2a'}
+        strokeWidth={14}
+        rx={6}
+        pointerEvents="none"
+      />
 
       {(() => {
         if (!interactive || selected.length !== 1) return null;

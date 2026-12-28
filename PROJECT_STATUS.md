@@ -8,7 +8,7 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 698 web tests in 50 files (689 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
+Latest local verification after these changes: 699 web tests in 50 files (690 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
 tests pass; Python tests need SymPy and run in CI.
 
 ## Milestone 58 — exact GCD, LCM and percentage helpers (2026-12-27)
@@ -1244,3 +1244,17 @@ than trust in earlier status reports. This is that audit, section by section, at
 - Tests: **17 `spoken.test.ts`** + **13 `written-answer.test.ts`** cases; web **689 green / 50 files**;
   `tsc`, build and free gate clean.
 - **Still not done**: parentheses spoken as a pair without bracket words, Bengali numerals inside a formula.
+
+## Milestone 50 — The board looks like a school blackboard (2026-12-28)
+
+- **Default look**: `boardTheme` is `black` for a new classroom and for a snapshot without a theme; the
+  surface is deep green (`#1e3b32`), the ink chalk white (`#f7f7ef`), with a soft chalk-dust gradient and
+  a wooden frame drawn inside the board.
+- **Voice switch**: `সাদা বোর্ড`/`whiteboard` and `কালো বোর্ড`/`blackboard` map to `SET_BOARD_THEME`;
+  the teacher view toggle still works.
+- **Layout unchanged**: lines stack in one left column with the sliding surface, so the result reads like
+  a normal board rather than scattered cards.
+- Tests: **60 `classroom.test.ts` cases** (new default + voice switch); web **690 green / 50 files**;
+  `tsc`, build and free gate clean.
+- **Still not done**: handwriting-style glyphs (the bundled Bengali font is a print face), per-line chalk
+  jitter.

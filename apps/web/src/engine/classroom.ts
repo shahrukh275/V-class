@@ -92,7 +92,7 @@ export class Classroom {
   readonly board = new Board();
   readonly writing = new WritingMachine();
   lang: Lang = 'bn';
-  boardTheme: BoardTheme = 'white';
+  boardTheme: BoardTheme = 'black';
   /** true: everything said while writing goes to the board. false: only explicit board markers write. */
   dictationMode = true;
   /** write a solution one line at a time, on the teacher's cue */
@@ -278,7 +278,7 @@ export class Classroom {
     this.writing.load(s.writing);
     this.problem = s.problem ?? null;
     this.dictationMode = s.dictation ?? true;
-    this.boardTheme = s.boardTheme === 'black' ? 'black' : 'white';
+    this.boardTheme = s.boardTheme === 'white' ? 'white' : 'black';
     this.pending = null;
     this.emit();
   }
@@ -719,6 +719,10 @@ export class Classroom {
           return { ok: true, action, message: `${n} line(s) written` };
         }
         return { ok: true, action, message: 'step-by-step on — say next line' };
+      }
+      case 'SET_BOARD_THEME': {
+        this.setBoardTheme(action.theme);
+        return { ok: true, action, message: action.theme === 'black' ? 'blackboard' : 'whiteboard' };
       }
       case 'NEXT_LINE': {
         const line = this.pendingLines.shift();

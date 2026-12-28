@@ -117,6 +117,17 @@ describe('acceptance Test F — teacher authority and safety', () => {
   });
 });
 
+describe('board look', () => {
+  it('defaults to the school blackboard and switches by voice', () => {
+    const c = new Classroom();
+    expect(c.boardTheme).toBe('black');
+    c.say('সাদা বোর্ড');
+    expect(c.boardTheme).toBe('white');
+    c.say('কালো বোর্ড');
+    expect(c.boardTheme).toBe('black');
+  });
+});
+
 describe('snapshot round-trip', () => {
   it('restores board, avatar, language and writing state', () => {
     const c = new Classroom();
@@ -144,7 +155,7 @@ describe('snapshot round-trip', () => {
     const restored = new Classroom();
     restored.load(snapshot);
 
-    expect(restored.boardTheme).toBe('white');
+    expect(restored.boardTheme).toBe('black');
   });
 });
 

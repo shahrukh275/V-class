@@ -150,6 +150,8 @@ export type Action =
   | { kind: 'STEP_MODE'; on: boolean }
   /** write the next queued line of a step-by-step solution */
   | { kind: 'NEXT_LINE' }
+  /** whiteboard or the school blackboard look */
+  | { kind: 'SET_BOARD_THEME'; theme: BoardTheme }
   | { kind: 'UNKNOWN'; text: string };
 
 export type ActionResult =

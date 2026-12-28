@@ -112,7 +112,11 @@ sees in sync.
 - **Mixed spoken maths is normalised before dictation.** `spoken.ts` maps `by`/`বাই` to `/`, `into` to `*`,
   bracket words, square, and English/Bengali letter names (`ef`/`এফ` → f, `vee`/`ভি` → v). A symbolic
   candidate with no digit is accepted when it contains `=`, `/`, `^` or a digit; prose is left untouched.
-- **Verified**: 698 web tests in 50 files (689 green here; the 9 `session-store` cases need a built Rust
+- **The board opens as a school blackboard.** `boardTheme` defaults to `black` (deep-green surface,
+  chalk-white ink, chalk dust, wooden frame) and a snapshot without a theme restores to black;
+  `সাদা বোর্ড`/`whiteboard` switches to white and `কালো বোর্ড`/`blackboard` back. Lines still stack in
+  one left column, so it reads like a normal board.
+- **Verified**: 699 web tests in 50 files (690 green here; the 9 `session-store` cases need a built Rust
   server), 57 Pytest cases (`services/ai`; the 8 `test_science.py` cases run without SymPy), 28 Go gateway tests
   (`go test ./...` in `services/gateway`) and 43 Rust workspace tests (`cargo test`, core + server) plus 1
   new `/science` allow-list test that could not be compiled here (no `cargo` in this workspace); teacher→student
@@ -140,7 +144,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 698 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 699 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 

@@ -80,6 +80,8 @@ const DICTATION_ON = /(যা বলছি তাই লেখো|যা বল�
 const STEP_OFF = /(একসাথে লিখো|একবারে লিখো|সব লিখো|write (?:it )?all|all at once|whole solution)/u;
 const STEP_ON = /(ধাপে ধাপে|এক লাইন করে|একটি একটি করে|লাইন করে লিখো|line by line|step by step|one line at a time)/u;
 const NEXT_LINE = /(পরের লাইন|পরবর্তী লাইন|next line|continue the solution)/u;
+const BLACKBOARD = /(কালো বোর্ড|কালচে বোর্ড|black ?board)/u;
+const WHITEBOARD = /(সাদা বোর্ড|white ?board)/u;
 
 /** A teacher addressing the class: never board content. */
 const ADDRESSING_CLASS = /(তোমরা|আপনারা|ছাত্রছাত্রীরা|শিক্ষার্থীরা|students|everyone|did you all|can you all)/u;
@@ -295,6 +297,8 @@ export function parseUtterance(raw: string, ctx: ParseContext): ParseResult {
   if (has(text, STEP_ON)) return done([{ kind: 'STEP_MODE', on: true }], 0.9, 'step-by-step mode on', 'action');
   if (has(text, STEP_OFF)) return done([{ kind: 'STEP_MODE', on: false }], 0.9, 'step-by-step mode off', 'action');
   if (has(text, NEXT_LINE)) return done([{ kind: 'NEXT_LINE' }], 0.9, 'next line', 'action');
+  if (has(text, BLACKBOARD)) return done([{ kind: 'SET_BOARD_THEME', theme: 'black' }], 0.9, 'blackboard', 'action');
+  if (has(text, WHITEBOARD)) return done([{ kind: 'SET_BOARD_THEME', theme: 'white' }], 0.9, 'whiteboard', 'action');
 
   // 2. finishing a writing task beats pausing it
   if (has(text, STOP)) return done([{ kind: 'WRITING_STOP' }], 0.95, 'teacher finished writing', 'action');

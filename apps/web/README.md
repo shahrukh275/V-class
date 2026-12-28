@@ -12,7 +12,7 @@ device joins over the LAN; with the Go gateway, a class can run across the inter
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 698 unit tests, 50 files (engine, intent, maths, science, board, sync, replay, lipsync, visemes, rig3d, rtc, assessment, room feed)
+npm test         # 699 unit tests, 50 files (engine, intent, maths, science, board, sync, replay, lipsync, visemes, rig3d, rtc, assessment, room feed)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -31,6 +31,7 @@ npm run preview    # serve the build
 | Higher/General Mathematics calculators: trigonometry, logarithms, AP/GP, nPr/nCr, probability | deterministic and offline; `sin 30`, `log base 2 of 8`, `সমান্তর ধারার ১০তম পদ a=2 d=3`, `ncr 5 2`, `সম্ভাবনা ৩ ১০`; a non-standard angle or a non-integer logarithm is refused or shown as an approximation | `src/engine/higher.ts`, `science.ts` |
 | Chemistry numerics: gas law (PV = nRT) and percentage composition | deterministic and offline; `gas law P=1atm V=24.9L n=1`, `T=27C`, `percentage of O in H2O`, `H2O তে H এর শতকরা পরিমাণ`; converts Pa/kPa/atm/mmHg, m³/L/mL and K/°C, and reports SI plus atm/L/°C; two or four gas values are refused | `src/engine/science.ts` |
 | NCTB-style written answer on the board | every solution is written as a student fills the answer script: প্রশ্ন/Question → আমরা জানি,/We know, → the formula → its rearranged form → `=` substitution lines → every arithmetic step → উত্তর/Answer → the sentence `f-এর মান …`, in the class language; repeated commands do not write a second script | `src/engine/classroom.ts` (`writeOutcome`) |
+| School blackboard look by default | deep-green board, chalk-white ink, chalk dust and a wooden frame; `সাদা বোর্ড`/`whiteboard` and `কালো বোর্ড`/`blackboard` switch it | `src/components/BoardLayer.tsx`, `classroom.ts` |
 | Mixed-language spoken maths | `one by f equals one by v plus one by c` / `এক বাই এফ সমান এক বাই ভি যোগ এক বাই সি` → `1/f = 1/v + 1/c`; `a square minus five a plus six` → `a^2-5a+6`; `by` = fraction, `into` = product, letter names in bn/en | `src/engine/spoken.ts` |
 | Dictated maths is written as maths | `1/f = 1/v + 1/c`, `f = v*c/(v+c)`, `= 2*3/(2+3)`, `= 6/5` each become an equation line (fractions, products, leading `=`); prose stays text | `src/engine/math/dictate.ts`, `classroom.ts` |
 | One line at a time (teacher-paced) | `ধাপে ধাপে লিখো` / `step by step` turns it on: only the first line is written and the rest wait; `পরের লাইন` / `next line` writes one more; `সব লিখো` / `write it all` flushes the rest | `src/engine/classroom.ts` (`STEP_MODE`, `NEXT_LINE`) |
@@ -175,14 +176,14 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-698 tests in 50 files (689 green here; the 9 `session-store` cases are skipped without a built Rust server):
+699 tests in 50 files (690 green here; the 9 `session-store` cases are skipped without a built Rust server):
 
 | File | Tests | Covers |
 |---|---|---|
 | `intent.test.ts` | 29 | Bengali/English/mixed utterances, ambiguity guards, mode separation |
 | `speech-control.test.ts` | 53 | the speech-control matrix: start/pause/resume/finish, teacher-vs-explanation |
 | `writing-machine.test.ts` | 34 | the five writing states and every transition |
-| `classroom.test.ts` | 57 | dictation, commands, erase, undo, persistence, sliding board, "solve it" against the teacher's own problem, simultaneous equations |
+| `classroom.test.ts` | 60 | dictation, commands, erase, undo, persistence, sliding board, "solve it" against the teacher's own problem, simultaneous equations |
 | `math.test.ts` | 22 | parser and solver: signs, fractions, no duplicated steps |
 | `science.test.ts` | 57 | physics + maths formulas (all symbols), chemical balancing incl. parentheses, molar mass, bilingual glossary, bn/en/mixed intent, board integration |
 | `ai-science.test.ts` | 3 | the Python `/science` route: accepts a shaped outcome, rejects 502 and malformed data |
@@ -192,7 +193,7 @@ npm test
 | `physics-extra.test.ts` | 16 | momentum, heat (Q=mcΔT), lens (1/f=1/v+1/u), moles (n=m/M), molarity (C=n/V), each solved for its symbols; lens/velocity disambiguation; board write |
 | `chem-numeric.test.ts` | 16 | gas law PV=nRT for P/V/n/T in SI and with atm/L/°C; percentage composition (H and O in H2O); bn/en detection; unknown unit, two/four values refused; board write |
 | `written-answer.test.ts` | 13 | board written as an answer script: প্রশ্ন/Question, আমরা জানি,/We know,, `=` step lines, উত্তর/Answer in bn and en; chemistry and higher maths use it; the lens chain shows every arithmetic step and the final sentence; re-saying writes nothing |
-| `spoken.test.ts` | 13 | spoken Bengali maths ("দুই এক্স যোগ পাঁচ সমান সাত"), prose around a maths run |
+| `spoken.test.ts` | 17 | spoken Bengali maths ("দুই এক্স যোগ পাঁচ সমান সাত"), prose around a maths run |
 | `system.test.ts` | 8 | two-unknown pairs: coefficients, fractions, parallel and coincident lines |
 | `board.test.ts` | 55 | object model, history, labels, move/resize, groups, lock, stacking, align/distribute, imported pictures |
 | `writing.test.ts` | 6 | cursor across pause and resume |
