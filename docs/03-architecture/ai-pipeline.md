@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Date | 2026-12-26 |
-| Status | Design + targets. **No benchmark has been run.** Every number below is a target or an assumption, labelled as such. |
+| Status | Design + targets. **No benchmark has been run.** Every number below is a target or an assumption, labelled as such. Implemented today: browser Speech API (default) and an optional whisper.cpp `POST /asr` route with a short WAV; no weights are bundled. |
 | Service | `services/ai` (Python/FastAPI + gRPC, workers with GPU or CPU profiles) |
 
 ---

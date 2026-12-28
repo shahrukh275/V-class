@@ -16,7 +16,7 @@ use axum::response::Response;
 use crate::{is_loopback, json_response, Ctx};
 
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(12);
-const MAX_BODY: usize = 64 * 1024;
+const MAX_BODY: usize = 5 * 1024 * 1024;
 
 pub struct AiService {
     pub base: String,
@@ -110,6 +110,12 @@ fn python_from(repo: &StdPath, explicit: Option<String>) -> String {
     }
 }
 
+/// The only routes the loopback proxy forwards. Keep this list explicit: an unknown path is a 404,
+/// not a generic tunnel to anything the Python service might add later.
+fn allowed_route(route: &str) -> bool {
+    matches!(route, "/health" | "/math" | "/intent" | "/asr")
+}
+
 pub async fn ai_handler(
     State(ctx): State<Ctx>,
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
@@ -118,7 +124,7 @@ pub async fn ai_handler(
     body: axum::body::Bytes,
 ) -> Response {
     let route = format!("/{}", path.trim_start_matches('/'));
-    if !matches!(route.as_str(), "/health" | "/math" | "/intent") {
+    if !allowed_route(&route) {
         return json_response(
             StatusCode::NOT_FOUND,
             &serde_json::json!({"ok": false, "error": "unknown AI route"}),
@@ -201,6 +207,14 @@ fn _headers(_headers: &HeaderMap) {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_known_ai_routes_are_forwarded() {
+        assert!(allowed_route("/health"));
+        assert!(allowed_route("/asr"));
+        assert!(!allowed_route("/admin"));
+        assert!(!allowed_route("/asr/extra"));
+    }
 
     #[test]
     fn prefers_a_bundled_python_beside_the_server() {

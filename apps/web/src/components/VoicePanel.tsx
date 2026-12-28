@@ -5,6 +5,8 @@ import { createRecognitionController } from '../engine/recognition';
 import { downsample, encodeFrame, rms } from '../engine/audio';
 import { pushMouthLevel, resetMouth, rmsToMouth } from '../engine/lipsync';
 import { publishAudio, readRelayConfig } from '../relay';
+import { aiBaseFrom } from '../engine/ai-client';
+import { transcribeOffline, WavRecorder } from '../engine/offline-asr';
 
 /**
  * The microphone, honestly.
@@ -23,7 +25,11 @@ export function VoicePanel({
   const [state, setState] = useState<ListenState>(EMPTY_LISTEN);
   const [error, setError] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
+  const [asrState, setAsrState] = useState<'idle' | 'recording' | 'sending'>('idle');
+  const [asrNote, setAsrNote] = useState<string | null>(null);
   const mutedRef = useRef(false);
+  const recorderRef = useRef<WavRecorder | null>(null);
+  const asrTimerRef = useRef<number | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const contextRef = useRef<AudioContext | null>(null);
   const timerRef = useRef<number | null>(null);
@@ -49,6 +55,11 @@ export function VoicePanel({
   }
 
   const stop = () => {
+    if (asrTimerRef.current !== null) window.clearTimeout(asrTimerRef.current);
+    asrTimerRef.current = null;
+    const recorder = recorderRef.current;
+    recorderRef.current = null;
+    if (recorder) void recorder.stop().catch(() => {});
     if (timerRef.current !== null) window.clearInterval(timerRef.current);
     timerRef.current = null;
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -132,6 +143,50 @@ export function VoicePanel({
     }
   };
 
+  const finishOffline = async (base: string) => {
+    if (asrTimerRef.current !== null) window.clearTimeout(asrTimerRef.current);
+    asrTimerRef.current = null;
+    const recorder = recorderRef.current;
+    recorderRef.current = null;
+    if (!recorder) return;
+    setAsrState('sending');
+    try {
+      const blob = await recorder.stop();
+      const result = await transcribeOffline(base, blob, recognitionLang === 'en-US' ? 'en' : 'bn');
+      if (result.ok) {
+        setAsrNote(`offline ASR: ${result.text} · ${result.latencyMs} ms`);
+        onUtteranceRef.current?.(result.text);
+      } else {
+        setAsrNote(`offline ASR: ${result.error}`);
+      }
+    } catch (err) {
+      setAsrNote(`offline ASR: ${err instanceof Error ? err.message : 'recording failed'}`);
+    } finally {
+      setAsrState('idle');
+    }
+  };
+
+  const startOffline = async () => {
+    if (asrState !== 'idle') return;
+    const base = aiBaseFrom(window.location.search, document);
+    if (!base) {
+      setAsrNote('offline ASR needs the local AI service (?ai=/api/ai or 127.0.0.1:8790)');
+      return;
+    }
+    const recorder = new WavRecorder();
+    recorderRef.current = recorder;
+    setAsrNote('recording 8 seconds for offline ASR…');
+    setAsrState('recording');
+    try {
+      await recorder.start();
+      asrTimerRef.current = window.setTimeout(() => void finishOffline(base), 8000);
+    } catch (err) {
+      recorderRef.current = null;
+      setAsrState('idle');
+      setAsrNote(`offline ASR microphone: ${err instanceof Error ? err.message : 'could not open'}`);
+    }
+  };
+
   const relaying = Boolean(readRelayConfig()?.token);
 
   return (
@@ -168,6 +223,14 @@ export function VoicePanel({
         <span className="voice-count">
           {state.utterances} utterance(s) · last {state.lastSpeechMs} ms
         </span>
+      </div>
+      <div className="voice-row">
+        <button type="button" disabled={asrState !== 'idle'} onClick={() => void startOffline()}>
+          {asrState === 'recording' ? '🎙 ৮ সেকেন্ড শুনছি…' : asrState === 'sending' ? 'offline ASR…' : '🎙 offline ASR (৮ সেকেন্ড)'}
+        </button>
+        <small>
+          {asrNote ?? 'whisper.cpp model থাকলে local sidecar দিয়ে চলে; model bundled নয় · needs VCLASS_ASR_MODEL, no cloud.'}
+        </small>
       </div>
       <div className="voice-meter" role="img" aria-label={`level ${Math.round(state.level * 100)} percent`}>
         <div className="voice-meter-fill" style={{ width: `${Math.round(state.level * 100)}%` }} />

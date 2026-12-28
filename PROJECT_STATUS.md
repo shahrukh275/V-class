@@ -8,8 +8,16 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 527 web tests in 41 files, 28 Go gateway tests and 43 Rust
+Latest local verification after these changes: 531 web tests in 42 files, 28 Go gateway tests and 43 Rust
 tests pass; Python tests need SymPy and run in CI.
+
+## Milestone 55 — offline ASR route and teacher recording (2026-12-27)
+The optional AI sidecar now exposes `POST /asr` for a 16 kHz WAV and the teacher view records an
+8-second clip from the microphone, posts it through the loopback proxy, and feeds the transcript into
+the same intent/validation path. No model ships: without `VCLASS_ASR_MODEL` the route says so, and
+whisper.cpp remains an operator-installed dependency. The Rust proxy allows `/asr` and a 5 MB request
+for this path only; the AI route is still loopback-only. Tests cover the WAV header, the client
+contract, the configured/unconfigured route and the proxy allow-list.
 
 ## Milestone 54 — both-sides algebra from speech and the maths panel (2026-12-27)
 `MATH` now has exact `add`, `subtract`, `multiply`, `divide` and `square` operations applied to both
@@ -63,7 +71,7 @@ Gap-audit items 3 and 4 are **started, not finished**:
   `?publish=1` when that student joins with a camera/mic. The web client now tries the SFU and falls
   back to the mesh; no 100-student load test ran.
 
-Tests: 527 web in 41 files, 28 Go gateway, 46 Python. LiveKit 1.9.0 started locally from the config and
+Tests: 531 web in 42 files, 28 Go gateway, 49 Python. LiveKit 1.9.0 started locally from the config and
 the gateway token route answered against it; coturn was not run and no browser joined LiveKit.
 
 ## Milestone 49 — server-enforced quiz/exam timer (2026-12-27)
@@ -196,7 +204,7 @@ owns a room notice board and a private student inbox (`services/gateway/feed.go`
 **Verified here.** `go vet ./...`, `go test ./...` and `go build ./...` pass with 19 gateway tests; the
 live smoke run posted a teacher message, read it from the public feed, posted a student link, saw it only
 in the token-protected inbox, uploaded a PDF (public) and a PNG (private), downloaded both with the right
-headers, and got `401` for the private file without the token. 527 web tests in 41 files pass; `tsc
+headers, and got `401` for the private file without the token. 531 web tests in 42 files pass; `tsc
 --noEmit` and `npm run build` pass. Not verified: a real two-device exam-camera session, a full
 class-recording capture including students (there is no SFU), virus scanning/image re-encode, or
 100,000-teacher/1,000,000-student load. At this milestone the feed was in memory; milestone 44 adds
@@ -456,7 +464,7 @@ Shell: installable PWA, offline app shell, bundled OFL Bengali font.
 
 | Area | State | Gap |
 |---|---|---|
-| Speech input | browser Speech API only | no self-hosted ASR (Whisper/Sherpa), so Bengali accuracy is unmeasured |
+| Speech input | browser Speech API by default; optional whisper.cpp `POST /asr` | model not bundled and Bengali accuracy is unmeasured |
 | Student sync | `BroadcastChannel`, same machine | no LAN or internet transport |
 | Sharing | launcher share sessions: independent room, scrypt password, expiry, revocable, ticket-gated stream; definitions persist beside the classroom DB | no accounts or per-student identity; restart ends streams and invalidates tickets but existing links can rejoin; cross-origin student pages cannot use the ticket cookie; portable payload links remain unrevocable |
 | Maths | offline engine: single unknown of any letter, linear/quadratic solving, factoring, statistics, exact polynomial plots to degree 6; with the optional AI service: cubics, calculus, equation pairs, substitution | non-polynomial functions, spoken x-ranges/zoom, trigonometry, numerical methods |
@@ -988,7 +996,7 @@ than trust in earlier status reports. This is that audit, section by section, at
 | ২৩ | Copyright and licensing | Third-party notices for bundled code; every AI model candidate carries a licence status; the non-commercial TTS is never recommended. |
 | ২৪ | Repository discipline | `main` only by request; no branches or PRs; every change documented (ADR 029–033) with tests and CI evidence. |
 | ২৫ | Phased implementation | Phases 1–3 largely built, 5 and 6 partly, 4 and 8–11 not. See the milestones above for evidence. |
-| ২৬ | Acceptance criteria | Web 527, Rust 43, AI 46 tests pass; installer acceptance and real-machine performance **not** verified. |
+| ২৬ | Acceptance criteria | Web 531, Rust 43, AI 49 tests pass; installer acceptance and real-machine performance **not** verified. |
 | ২৭ | Known limitations | `KNOWN_LIMITATIONS.md`, kept current with every milestone. |
 | ২৮ | First test computer | Not done: no CPU model, RAM usage, storage, microphone or benchmark has been observed on the teacher's machine. This is the single largest gap in evidence. |
 | ২৯ | Final goal | Not reached; the classroom, board and lessons are real, the speaking teacher and remote class are not. |

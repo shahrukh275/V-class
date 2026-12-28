@@ -1,5 +1,6 @@
 """The service over real HTTP: health, maths, intent, and a closed door for anything else."""
 
+import base64
 import json
 import threading
 import urllib.error
@@ -9,6 +10,7 @@ from http.server import ThreadingHTTPServer
 import pytest
 
 from vclass_ai import server
+from vclass_ai.asr import AsrResult
 
 
 @pytest.fixture()
@@ -68,3 +70,37 @@ def test_origin_outside_loopback_gets_no_cors_approval(base_url):
     request = urllib.request.Request(f"{base_url}/health", headers={"Origin": "https://example.com"})
     with urllib.request.urlopen(request, timeout=10) as response:
         assert response.headers.get("Access-Control-Allow-Origin") is None
+
+def test_asr_without_a_model_says_how_to_configure_it(base_url):
+    data = post(f"{base_url}/asr", {"audioBase64": base64.b64encode(b"RIFF").decode(), "language": "bn"})
+    assert data["ok"] is False
+    assert "VCLASS_ASR_MODEL" in data["error"]
+
+
+def test_asr_transcribes_an_uploaded_wav(base_url, tmp_path, monkeypatch):
+    model = tmp_path / "ggml-small.bin"
+    model.write_bytes(b"model")
+    monkeypatch.setenv("VCLASS_ASR_MODEL", str(model))
+    seen = {}
+
+    def fake(audio, model_path, *, language="bn"):
+        seen["audio"] = audio.read_bytes()
+        seen["model"] = model_path
+        return AsrResult(text="আমি লিখছি", language=language, model=str(model_path), latency_ms=12)
+
+    monkeypatch.setattr(server.asr, "transcribe", fake)
+    data = post(
+        f"{base_url}/asr",
+        {"audioBase64": base64.b64encode(b"RIFFdata").decode(), "mime": "audio/wav", "language": "bn"},
+    )
+    assert data == {"ok": True, "text": "আমি লিখছি", "language": "bn", "latencyMs": 12}
+    assert seen["audio"] == b"RIFFdata"
+
+
+def test_asr_rejects_invalid_base64_and_wrong_mime(base_url):
+    with pytest.raises(urllib.error.HTTPError) as error:
+        post(f"{base_url}/asr", {"audioBase64": "not base64!"})
+    assert error.value.code == 400
+    with pytest.raises(urllib.error.HTTPError) as error:
+        post(f"{base_url}/asr", {"audioBase64": base64.b64encode(b"RIFF").decode(), "mime": "video/mp4"})
+    assert error.value.code == 415

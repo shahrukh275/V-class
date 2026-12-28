@@ -11,6 +11,8 @@ A WER table without both would be a guess, so this report states the block inste
 | WER/CER scorer | `services/ai/vclass_ai/benchmark.py` | token/character Levenshtein, strict missing-hypothesis error, audio-hours report, `--require-hours` gate |
 | 5-hour manifest builder | `services/ai/vclass_ai/corpus.py` | Common Voice TSV → JSONL, whole clips, duration total; refuses a short corpus |
 | Offline adapter | `services/ai/vclass_ai/asr.py` | audio + whisper.cpp model → transcript; raises instead of inventing text |
+| HTTP route | `POST /asr` in `vclass_ai/server.py` | loopback-only WAV upload, configured/unconfigured responses, 3 MB cap |
+| Teacher recording | `VoicePanel`, `engine/offline-asr.ts` | 8 s 16 kHz WAV, then the same intent/validation path |
 
 ## Reproduce (operator supplies the data)
 

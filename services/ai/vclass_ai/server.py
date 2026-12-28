@@ -7,18 +7,23 @@ validates, and mathematics comes back as text the board renders.
 
 from __future__ import annotations
 
+import base64
 import json
+import os
 import sys
+import tempfile
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
 import sympy as sp
 
-from . import intent, math_engine
+from . import asr, intent, math_engine
 
-MAX_BODY = 64 * 1024
+MAX_BODY = 5 * 1024 * 1024
+MAX_AUDIO_BYTES = 3 * 1024 * 1024
 LOOPBACK_ORIGIN = ("http://127.0.0.1", "http://localhost")
 
 
@@ -28,6 +33,14 @@ def _allowed_origin(origin: str | None) -> str | None:
     if origin.startswith(LOOPBACK_ORIGIN):
         return origin
     return None
+
+
+def _asr_model() -> Path | None:
+    raw = os.environ.get("VCLASS_ASR_MODEL", "").strip()
+    if not raw:
+        return None
+    path = Path(raw).expanduser()
+    return path if path.is_file() else None
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -89,6 +102,7 @@ class Handler(BaseHTTPRequestHandler):
                     "sympy": sp.__version__,
                     "ops": list(math_engine.OPS),
                     "intent": True,
+                    "asr": _asr_model() is not None,
                 }
             )
             return
@@ -119,6 +133,64 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/intent":
             proposal = intent.classify(str(data.get("text") or ""))
             self._json({"ok": True, "action": proposal})
+            return
+
+        if path == "/asr":
+            raw = data.get("audioBase64")
+            if not isinstance(raw, str) or not raw:
+                self._json({"ok": False, "error": "audioBase64 is required"}, HTTPStatus.BAD_REQUEST)
+                return
+            try:
+                audio_bytes = base64.b64decode(raw, validate=True)
+            except ValueError:
+                self._json({"ok": False, "error": "audioBase64 is not valid base64"}, HTTPStatus.BAD_REQUEST)
+                return
+            if not audio_bytes:
+                self._json({"ok": False, "error": "the audio is empty"}, HTTPStatus.BAD_REQUEST)
+                return
+            if len(audio_bytes) > MAX_AUDIO_BYTES:
+                self._json({"ok": False, "error": "the audio is too large"}, HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+                return
+            if str(data.get("mime") or "audio/wav").lower() not in ("audio/wav", "audio/x-wav"):
+                self._json({"ok": False, "error": "offline ASR accepts 16 kHz WAV only"}, HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
+                return
+            language = str(data.get("language") or "bn").lower()
+            if language not in ("bn", "en"):
+                self._json({"ok": False, "error": "language must be bn or en"}, HTTPStatus.BAD_REQUEST)
+                return
+            model = _asr_model()
+            if model is None:
+                self._json(
+                    {
+                        "ok": False,
+                        "error": "offline ASR is not configured; set VCLASS_ASR_MODEL to a whisper.cpp model file",
+                    }
+                )
+                return
+            handle = tempfile.NamedTemporaryFile(prefix="vclass-asr-", suffix=".wav", delete=False)
+            handle.write(audio_bytes)
+            handle.close()
+            try:
+                result = asr.transcribe(Path(handle.name), model, language=language)
+            except asr.AsrUnavailable as error:
+                self._json({"ok": False, "error": str(error)})
+                return
+            except Exception:
+                self._json({"ok": False, "error": "the offline recogniser failed"})
+                return
+            finally:
+                try:
+                    os.unlink(handle.name)
+                except OSError:
+                    pass
+            self._json(
+                {
+                    "ok": True,
+                    "text": result.text,
+                    "language": result.language,
+                    "latencyMs": result.latency_ms,
+                }
+            )
             return
 
         self._json({"ok": False, "error": "not found"}, HTTPStatus.NOT_FOUND)

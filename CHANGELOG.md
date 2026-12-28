@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.19 — 2026-12-27
+### Added
+- **Offline ASR route**: `POST /asr` accepts a 16 kHz WAV, calls an operator-installed whisper.cpp
+  model, and returns text through the same validator as browser speech. `VoicePanel` records 8 s and
+  shows a clear configuration error when no model exists. Rust proxies `/asr` for loopback only.
+### Tests
+- 531 web tests in 42 files; 49 Python.
 ## 0.1.18 — 2026-12-27
 
 ### Added
@@ -7,7 +14,7 @@
   spoken operand; Bengali and English phrases map to one validated action and custom commands can use them.
 
 ### Tests
-- 527 web tests in 41 files; 46 Python.
+- 531 web tests in 41 files; 49 Python.
 
 ## 0.1.17 — 2026-12-27
 
@@ -22,7 +29,7 @@
   no weights ship.
 
 ### Tests
-- 527 web tests in 41 files; 46 Python tests (new corpus, ASR and hour-gate cases).
+- 531 web tests in 41 files; 49 Python tests (new corpus, ASR and hour-gate cases).
 
 ## 0.1.16 — 2026-12-27
 

@@ -20,6 +20,7 @@ curl -s http://127.0.0.1:8790/health
 
 The Rust server starts it automatically when Python and SymPy are installed and proxies it at `/api/ai/*`
 for the teacher's browser only; `--no-ai` skips it. The Windows installer carries a bundled Python + SymPy.
+An installed whisper.cpp binary and model are optional; see the ASR route below.
 
 ## API
 
@@ -28,6 +29,7 @@ for the teacher's browser only; `--no-ai` skips it. The Windows installer carrie
 | `GET /health` | — | `{"ok":true,"service":"vclass-ai","sympy":"1.14.0","ops":[…]}` |
 | `POST /math` | `{"op":"solve","input":"x^2 + 5x + 6 = 0"}` | `{"ok":true,"outcome":{op,title,steps[{latex,note}],resultLatex}}` |
 | `POST /intent` | `{"text":"এই রাশিটির সমাকলন করো x^2 + 1"}` | `{"ok":true,"action":{"kind":"MATH","op":"integrate","input":"x^2 + 1"}}` |
+| `POST /asr` | `{"audioBase64":"…","mime":"audio/wav","language":"bn"}` | `{"ok":true,"text":"…","language":"bn","latencyMs":…}` or `{"ok":false,"error":"…"}` |
 
 Operations: `solve`, `system`, `simplify`, `expand`, `factor`, `evaluate`, `differentiate`, `integrate`.
 
@@ -65,20 +67,24 @@ python3 -m vclass_ai.corpus --validated cv-bn/validated.tsv --clips cv-bn/clips 
   --out eval/bn-math/manifest.jsonl --hours 5
 ```
 
-## Offline ASR adapter (weights not bundled)
+## Offline ASR route (weights not bundled)
 
-`vclass_ai/asr.py` calls a whisper.cpp binary when one is installed:
+`vclass_ai/asr.py` calls a whisper.cpp binary when one is installed. The service exposes it at
+`POST /asr`; the teacher view records an 8-second 16 kHz WAV and sends it through `/api/ai/asr`:
 
 ```bash
-VCLASS_ASR_BIN=/opt/whisper.cpp/build/bin/whisper-cli \
-  python3 -m vclass_ai.asr --audio u1.wav --model ggml-small.bin --lang bn
+export VCLASS_ASR_BIN=/opt/whisper.cpp/build/bin/whisper-cli
+export VCLASS_ASR_MODEL=/opt/whisper.cpp/models/ggml-small.bin
+python3 -m vclass_ai.server --port 8790
 ```
 
-It raises `AsrUnavailable` when the binary, model or transcript is missing; it does not guess. The
+Without `VCLASS_ASR_MODEL` the route answers `{"ok":false,"error":"offline ASR is not configured; set
+VCLASS_ASR_MODEL…"}`, never an empty transcript. The route is loopback-only, accepts at most 3 MB of
+WAV, and returns text that goes through the same intent/validation path as browser recognition. The
 whisper.cpp binary and Whisper weights are MIT, but no weights ship here.
 
 ## Tests
 
 ```bash
-cd services/ai && python3 -m pytest -q      # 46 tests
+cd services/ai && python3 -m pytest -q      # 49 tests
 ```
