@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { StudentCameraLink } from '../engine/rtc';
+import { newPeerId, StudentCameraLink } from '../engine/rtc';
+import { openSfu, type CameraLink } from '../engine/sfu';
 import { onRelayRtc, readRelayConfig } from '../relay';
 
 /**
@@ -16,7 +17,7 @@ export function StudentVideo({ hasRelay }: { hasRelay: boolean }) {
   const [state, setState] = useState('');
   const [note, setNote] = useState('');
   const localRef = useRef<MediaStream | null>(null);
-  const linkRef = useRef<StudentCameraLink | null>(null);
+  const linkRef = useRef<CameraLink | null>(null);
   const unsubRef = useRef<(() => void) | null>(null);
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -71,8 +72,14 @@ export function StudentVideo({ hasRelay }: { hasRelay: boolean }) {
   }, [on]);
 
   const applyControl = (control: { audio?: boolean | null; video?: boolean | null }) => {
-    if (typeof control.audio === 'boolean') setMicOn(control.audio);
-    if (typeof control.video === 'boolean') setCamOn(control.video);
+    if (typeof control.audio === 'boolean') {
+      setMicOn(control.audio);
+      linkRef.current?.setMuted?.('audio', !control.audio);
+    }
+    if (typeof control.video === 'boolean') {
+      setCamOn(control.video);
+      linkRef.current?.setMuted?.('video', !control.video);
+    }
     if (typeof control.audio === 'boolean' || typeof control.video === 'boolean') {
       setNote('শিক্ষক আপনার মিডিয়া নিয়ন্ত্রণ করছেন · the teacher is controlling your media');
     }
@@ -97,16 +104,32 @@ export function StudentVideo({ hasRelay }: { hasRelay: boolean }) {
         localVideoRef.current.srcObject = local;
         void localVideoRef.current.play().catch(() => {});
       }
+      const onStream = (stream: MediaStream) => {
+        remoteStreamRef.current = stream;
+        if (remoteVideoRef.current) {
+          remoteVideoRef.current.srcObject = stream;
+          void remoteVideoRef.current.play().catch(() => {});
+        }
+      };
+      const sfu = await openSfu(relay, `student-${newPeerId()}`, false, local, {
+        onStream: (_peer, stream) => onStream(stream),
+        onStreamRemoved: () => {
+          remoteStreamRef.current = null;
+          if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
+        },
+        onState: setState,
+        onControl: applyControl,
+      });
+      if (sfu) {
+        linkRef.current = sfu;
+        setOn(true);
+        setNote('SFU-তে ক্লাস মিডিয়া সংযুক্ত · classroom media is connected through the SFU');
+        return;
+      }
       const link = new StudentCameraLink({
         config: relay,
         localStream: local,
-        onStream: (stream) => {
-          remoteStreamRef.current = stream;
-          if (remoteVideoRef.current) {
-            remoteVideoRef.current.srcObject = stream;
-            void remoteVideoRef.current.play().catch(() => {});
-          }
-        },
+        onStream,
         onState: setState,
         onControl: applyControl,
       });
@@ -127,13 +150,13 @@ export function StudentVideo({ hasRelay }: { hasRelay: boolean }) {
   const toggleMic = () => {
     const next = !micOn;
     setMicOn(next);
-    linkRef.current?.setMuted('audio', !next);
+    linkRef.current?.setMuted?.('audio', !next);
   };
 
   const toggleCam = () => {
     const next = !camOn;
     setCamOn(next);
-    linkRef.current?.setMuted('video', !next);
+    linkRef.current?.setMuted?.('video', !next);
   };
 
   if (!hasRelay) return null;

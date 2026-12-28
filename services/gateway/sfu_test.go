@@ -47,16 +47,17 @@ func TestSFUTokenGrantsPublisherOnlyToTeacher(t *testing.T) {
 		URL        string `json:"url"`
 		Token      string `json:"token"`
 		CanPublish bool   `json:"canPublish"`
+		RoomAdmin  bool   `json:"roomAdmin"`
 	}
 	if err := json.Unmarshal(teacher.Body.Bytes(), &reply); err != nil {
 		t.Fatal(err)
 	}
-	if reply.URL != "ws://livekit.local:7880" || !reply.CanPublish {
+	if reply.URL != "ws://livekit.local:7880" || !reply.CanPublish || !reply.RoomAdmin {
 		t.Fatalf("teacher reply: %+v", reply)
 	}
 	payload := decodeSFUToken(t, reply.Token)
 	video, _ := payload["video"].(map[string]any)
-	if payload["iss"] != "devkey" || payload["sub"] != "teacher-1" || video["room"] != "class-1" || video["canPublish"] != true {
+	if payload["iss"] != "devkey" || payload["sub"] != "teacher-1" || video["room"] != "class-1" || video["canPublish"] != true || video["roomAdmin"] != true || video["canPublishData"] != true {
 		t.Fatalf("teacher claims: %+v", payload)
 	}
 
@@ -73,8 +74,25 @@ func TestSFUTokenGrantsPublisherOnlyToTeacher(t *testing.T) {
 		t.Fatal(err)
 	}
 	studentVideo, _ := decodeSFUToken(t, studentReply.Token)["video"].(map[string]any)
-	if studentReply.CanPublish || studentVideo["canPublish"] != false {
-		t.Fatalf("student was allowed to publish: %+v", studentReply)
+	if studentReply.CanPublish || studentVideo["canPublish"] != false || studentVideo["roomAdmin"] != false || studentVideo["canPublishData"] != false {
+		t.Fatalf("read-only student grant: %+v", studentReply)
+	}
+
+	camera := httptest.NewRecorder()
+	handler(false).ServeHTTP(camera, httptest.NewRequest(http.MethodGet, "/api/gateway/sfu/token?room=class-1&identity=student-2&publish=1", nil))
+	if camera.Code != http.StatusOK {
+		t.Fatalf("camera token: %d %s", camera.Code, camera.Body.String())
+	}
+	var cameraReply struct {
+		CanPublish bool   `json:"canPublish"`
+		Token      string `json:"token"`
+	}
+	if err := json.Unmarshal(camera.Body.Bytes(), &cameraReply); err != nil {
+		t.Fatal(err)
+	}
+	cameraVideo, _ := decodeSFUToken(t, cameraReply.Token)["video"].(map[string]any)
+	if !cameraReply.CanPublish || cameraVideo["canPublish"] != true || cameraVideo["roomAdmin"] != false {
+		t.Fatalf("camera student grant: %+v", cameraReply)
 	}
 }
 
@@ -86,7 +104,7 @@ func TestSFUTokenSignatureAndInputValidation(t *testing.T) {
 		t.Fatalf("bad room: %d", rec.Code)
 	}
 
-	token, err := s.token("class-1", "student-1", false)
+	token, err := s.token("class-1", "student-1", false, false)
 	if err != nil {
 		t.Fatal(err)
 	}

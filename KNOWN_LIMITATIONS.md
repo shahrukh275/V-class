@@ -26,13 +26,14 @@ Real limits of the code in this repository today, not roadmap wishes.
 5. **Sharing is relay + WebRTC, with an optional internet gateway.** The relay carries the teacher's
    microphone as base64 PCM16 by default and as C++-encoded IMA ADPCM when the student asks for
    `?codec=adpcm` (`event: audio`, ADR-041/054); a failed encode falls back to PCM. ADPCM is ~4× smaller,
-   not Opus and not an SFU. WebRTC carries the teacher's camera to each student
-   and the student's camera/microphone back to the teacher; the teacher can mute either student track and can
-   mute their own camera/voice (ADR-050). The teacher can record their own camera and microphone locally
-   (ADR-052); student video is not recorded. LAN peers use host candidates; a non-private
-   gateway adds a free STUN server; a public build can add TURN through `VITE_TURN_URL` and the
-   `deploy/media` compose file, but the TURN/SFU deployment has not been run here and the web client still
-   uses the browser mesh. A strict NAT can still fail without TURN. Camera and
+   not Opus and is not itself an SFU. `engine/sfu.ts` first tries a LiveKit SFU (gateway token) and
+   otherwise keeps the browser mesh; WebRTC carries the teacher's camera to each student and the student's
+   camera/microphone back to the teacher. The teacher can mute either student track and their own
+   camera/voice (ADR-050). The teacher can record their own camera and microphone locally (ADR-052);
+   student video is not recorded. LAN peers use host candidates; a non-private gateway adds a free STUN
+   server; a public build can add TURN through `VITE_TURN_URL` and the `deploy/media` compose file.
+   coturn was not run here, no browser joined LiveKit, and no 100-student load test exists, so a strict
+   NAT can still fail and 100+ cameras are not proven. Camera and
    microphone capture need a secure context (localhost or HTTPS). Share definitions persist beside the
    classroom database; a restart ends live streams and invalidates tickets, but the teacher can reopen an
    unexpired share from its existing link (password is still required where configured). The Go gateway
@@ -85,9 +86,10 @@ Real limits of the code in this repository today, not roadmap wishes.
 
 ## Verification gaps
 
-16. Remote classrooms, a running TURN/SFU tier, real LAN latency, 100-student media load, penetration
-    testing and accessibility audits are **not** done. The `deploy/media` compose file was config-checked
-    and LiveKit started locally, but no browser joined it and no load test ran. `TESTING.md` lists exactly what is and is not covered.
+16. Remote classrooms, a production TURN/SFU tier, real LAN latency, 100-student media load, penetration
+    testing and accessibility audits are **not** done. LiveKit started locally, the gateway token route
+    answered against it, and `SfuLink` exists, but coturn was not run, no browser joined LiveKit and no
+    load test ran. `TESTING.md` lists exactly what is and is not covered.
 
 ## Class materials and recordings
 

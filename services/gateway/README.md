@@ -136,16 +136,19 @@ short-lived LiveKit JWT:
 |---|---|---|
 | `GET` | `/api/gateway/sfu/token?room={room}&identity={id}` | teacher or student |
 
-A teacher token gets `canPublish: true`; a student gets subscribe-only (`canPublish: false`). Without a
-teacher token the route still answers, but the grant is read-only. If the three variables are unset the
-route returns `503`. `deploy/media/` has a coturn + LiveKit compose file. The browser client still uses the
-mesh, so this is a token/deployment foundation, not a 100-student media path yet.
+A read-only student token gets `canPublish: false`. A teacher token gets `canPublish: true` and
+`roomAdmin: true`. A student that joins with its camera/mic adds `publish=1`; that grants `canPublish`
+without `roomAdmin` (the same self-declared student capability the mesh already has). If the three
+variables are unset the route returns `503`. `deploy/media/` has a coturn + LiveKit compose file.
+`apps/web/src/engine/sfu.ts` uses this route and falls back to the mesh when it is unavailable; a
+100-student load test has not run.
 
 ## Honest limits
 
-- **No running TURN/SFU tier.** Internet WebRTC uses a free STUN server for discovery, and a public build
-  can add TURN through `VITE_TURN_*`; `deploy/media/` has configs, but no TURN/SFU container was exercised
-  here and the web client still uses the browser mesh. Symmetric NAT can still fail without a deployed TURN.
+- **No production TURN/SFU tier.** Internet WebRTC uses a free STUN server for discovery, and a public
+  build can add TURN through `VITE_TURN_*`; `deploy/media/` has configs, and LiveKit/token smoke tests ran,
+  but coturn and a browser join were not exercised and no 100-student load test exists. Symmetric NAT can
+  still fail without a deployed TURN.
 - **The gateway is stateless for routing; quiz/feed snapshots are local.** Without `--data` they are in
   memory. With `--data` they survive a restart on that gateway, but another replica does not see them. Use
   sticky sessions or move the stores to Redis/Postgres/object storage before running several replicas.

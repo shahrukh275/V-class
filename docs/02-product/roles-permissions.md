@@ -82,7 +82,7 @@ This is not a classifier problem, it is a **transport** problem, and we solve it
 2. The AI service subscribes to exactly **one** track: the `teacher_control` track, published by the
    teacher's device using a token scoped `canPublish=true` with `roomAdmin` false and a
    `metadata.role=teacher` claim.
-3. Students receive tokens with `canPublish=false` (or publish only to a separate `student_audio`
+3. Students receive read-only tokens with `canPublish=false`; a camera/mic join adds `publish=1` but never `roomAdmin` (or publish only to a separate `student_audio`
    room used for questions, which the AI service never subscribes to).
 4. Therefore "student speech triggers writing" is not prevented by detection — it is **impossible by
    construction**. A student who somehow publishes into the teacher track still fails

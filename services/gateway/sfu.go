@@ -11,9 +11,8 @@ import (
 	"time"
 )
 
-// SFU mints LiveKit join tokens. A token is a capability: only a teacher token gets canPublish;
-// a student token can subscribe and publish its own microphone/camera only if the grant says so.
-// The secret never leaves the gateway.
+// SFU mints LiveKit join tokens. A token is a capability: a student is read-only by default;
+// `publish=1` grants camera/mic, while roomAdmin stays teacher-only. The secret never leaves the gateway.
 type SFU struct {
 	URL    string
 	Key    string
@@ -43,7 +42,8 @@ func (s *SFU) ServeHTTP(w http.ResponseWriter, r *http.Request, authorized func(
 		return
 	}
 	teacher := authorized(r)
-	token, err := s.token(room, identity, teacher)
+	publish := teacher || r.URL.Query().Get("publish") == "1"
+	token, err := s.token(room, identity, teacher, publish)
 	if err != nil {
 		http.Error(w, "could not mint the media token", http.StatusInternalServerError)
 		return
@@ -53,11 +53,12 @@ func (s *SFU) ServeHTTP(w http.ResponseWriter, r *http.Request, authorized func(
 		"token":      token,
 		"room":       room,
 		"identity":   identity,
-		"canPublish": teacher,
+		"canPublish": publish,
+		"roomAdmin":  teacher,
 	})
 }
 
-func (s *SFU) token(room, identity string, teacher bool) (string, error) {
+func (s *SFU) token(room, identity string, teacher, publish bool) (string, error) {
 	now := time.Now()
 	if s.now != nil {
 		now = s.now()
@@ -71,9 +72,10 @@ func (s *SFU) token(room, identity string, teacher bool) (string, error) {
 		"video": map[string]any{
 			"room":           room,
 			"roomJoin":       true,
-			"canPublish":     teacher,
+			"roomAdmin":      teacher,
+			"canPublish":     publish,
 			"canSubscribe":   true,
-			"canPublishData": false,
+			"canPublishData": teacher,
 		},
 	}
 	head, err := json.Marshal(header)

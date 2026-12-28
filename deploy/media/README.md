@@ -4,20 +4,22 @@ This directory holds a **free-software deployment** for a public classroom:
 
 - **coturn** — TURN/STUN relay for strict NAT and firewall cases;
 - **LiveKit** — SFU for camera/microphone fan-out beyond a browser mesh;
-- **gateway token route** — `GET /api/gateway/sfu/token` mints a short-lived LiveKit JWT; only a
-  teacher token gets `canPublish: true`, a student gets subscribe-only by default.
+- **gateway token route** — `GET /api/gateway/sfu/token` mints a short-lived LiveKit JWT; a teacher gets
+  `canPublish` + `roomAdmin`, a student is read-only unless it asks with `publish=1` for camera/mic.
 
 ## What is verified
 
 - `iceServers()` in `apps/web/src/engine/rtc.ts` adds a configured TURN relay for a public host and
   keeps a LAN classroom host-only; tests cover both.
-- The gateway token route has HMAC-SHA256 claim tests and a teacher/student publish gate.
+- The gateway token route has HMAC-SHA256 claim tests and a teacher/read-only/student-camera gate.
+- LiveKit 1.9.0 started from this config; the gateway returned a real token against it.
+- `apps/web/src/engine/sfu.ts` joins LiveKit, publishes local tracks and falls back to the mesh.
 
 ## What is not verified
 
-- No LiveKit/coturn container was run in this workspace (no media server was available).
-- The web client still uses the existing browser mesh; a `SfuLink` client and a 100-student load
-  run are the next step. Do not claim 100+ camera support from this directory alone.
+- coturn was not run; no browser joined LiveKit; no simulcast/quality measurement.
+- The 100-student load/fault test is still missing. Do not claim 100+ camera support from this
+  directory alone.
 
 ## Run (on a host with public IP and open UDP ports)
 

@@ -24,6 +24,7 @@ avatar approach is gated by a dependency most teams never read.
 | Zustand, TanStack Query | latest | MIT | yes | doc |
 | Konva (2D board) / PixiJS | latest | MIT | yes | doc |
 | Three.js (3D classroom / avatar) | r1xx | MIT | yes | doc |
+| LiveKit browser client (`livekit-client`) | 2.x | Apache-2.0 | yes | API 2026-12-27 |
 | KaTeX | 0.16.x | MIT | yes | doc |
 | Go | 1.24+ | BSD-3 | yes | doc |
 | Gin (single HTTP framework chosen) | latest | MIT | yes | doc |

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { TeacherCameraLink } from '../engine/rtc';
+import { newPeerId, TeacherCameraLink } from '../engine/rtc';
+import { openSfu, type CameraLink } from '../engine/sfu';
 import { readRelayConfig } from '../relay';
 
 interface StudentFeed {
@@ -62,7 +63,7 @@ export function TeacherCamera() {
   const [note, setNote] = useState('');
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const linkRef = useRef<TeacherCameraLink | null>(null);
+  const linkRef = useRef<CameraLink | null>(null);
 
   const stop = () => {
     linkRef.current?.stop();
@@ -96,22 +97,39 @@ export function TeacherCamera() {
       setOn(true);
       const relay = readRelayConfig();
       if (relay?.token) {
+        const onStudentStream = (peer: string, studentStream: MediaStream) => {
+          setFeeds((current) => {
+            const existing = current.find((feed) => feed.peer === peer);
+            if (existing) return current.map((feed) => (feed.peer === peer ? { ...feed, stream: studentStream } : feed));
+            return [...current, { peer, stream: studentStream, audio: true, video: true }];
+          });
+        };
+        const onPeerList = (list: string[]) =>
+          setFeeds((current) => current.filter((feed) => list.includes(feed.peer)));
+        const sfu = await openSfu(relay, `teacher-${newPeerId()}`, true, stream, {
+          onPeers: setPeers,
+          onPeerList,
+          onStream: onStudentStream,
+          onStreamRemoved: (peer) => setFeeds((current) => current.filter((feed) => feed.peer !== peer)),
+          onState: (state) => {
+            if (state === 'disconnected') setNote('SFU সংযোগ বন্ধ · the SFU connection closed');
+          },
+        });
+        if (sfu) {
+          linkRef.current = sfu;
+          setNote('SFU-তে ক্যামেরা ক্লাসে যাচ্ছে · camera and student media are live through the SFU');
+          return;
+        }
         const link = new TeacherCameraLink({
           config: relay,
           stream,
           onPeers: setPeers,
-          onPeerList: (list) => setFeeds((current) => current.filter((feed) => list.includes(feed.peer))),
-          onStudentStream: (peer, studentStream) => {
-            setFeeds((current) => {
-              const existing = current.find((feed) => feed.peer === peer);
-              if (existing) return current.map((feed) => (feed.peer === peer ? { ...feed, stream: studentStream } : feed));
-              return [...current, { peer, stream: studentStream, audio: true, video: true }];
-            });
-          },
+          onPeerList,
+          onStudentStream,
         });
         linkRef.current = link;
         link.start();
-        setNote('ক্যামেরা ক্লাসে যাচ্ছে; শিক্ষার্থীদের ক্যামেরা ও মাইক এখানে আসছে · camera and student media are live');
+        setNote('ক্যামেরা ক্লাসে যাচ্ছে (mesh); শিক্ষার্থীদের ক্যামেরা ও মাইক এখানে আসছে · camera and student media are live over the mesh');
       } else {
         setNote('শুধু এই ডিভাইসে দেখা যাচ্ছে · local preview only — start the relay to reach students');
       }
@@ -133,8 +151,8 @@ export function TeacherCamera() {
 
   const muteAll = () => {
     for (const feed of feeds) {
-      if (feed.audio) linkRef.current?.control(feed.peer, { audio: false });
-      if (feed.video) linkRef.current?.control(feed.peer, { video: false });
+      if (feed.audio) linkRef.current?.control?.(feed.peer, { audio: false });
+      if (feed.video) linkRef.current?.control?.(feed.peer, { video: false });
     }
     setFeeds((current) => current.map((feed) => ({ ...feed, audio: false, video: false })));
     setNote('সব শিক্ষার্থীর মাইক ও ক্যামেরা বন্ধ · all student microphones and cameras muted');
@@ -145,7 +163,7 @@ export function TeacherCamera() {
       current.map((feed) => {
         if (feed.peer !== peer) return feed;
         const next = !feed[kind];
-        linkRef.current?.control(peer, { [kind]: next });
+        linkRef.current?.control?.(peer, { [kind]: next });
         return { ...feed, [kind]: next };
       }),
     );

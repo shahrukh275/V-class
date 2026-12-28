@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.15 — 2026-12-27
+
+### Added
+- **LiveKit SFU client**: `engine/sfu.ts` fetches a gateway token, joins LiveKit, publishes local
+  camera/mic and merges remote tracks per participant; `TeacherCamera`/`StudentVideo` fall back to the
+  existing mesh when LiveKit is unavailable.
+- **Explicit student camera grant**: a read-only student token stays `canPublish=false`; `publish=1`
+  grants camera/mic without `roomAdmin` (teacher-only).
+- **SFU token tests**: teacher credential, read-only student, camera student, 503/wrong-room fallback.
+
+### Tests
+- 512 web tests in 39 files; 28 Go gateway tests; 36 Python tests.
+
 ## 0.1.14 — 2026-12-27
 
 ### Added

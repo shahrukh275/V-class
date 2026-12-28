@@ -12,7 +12,7 @@ device joins over the LAN; with the Go gateway, a class can run across the inter
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 506 unit tests, 37 files (engine, intent, maths, board, sync, replay, lipsync, rig3d, rtc, assessment, room feed)
+npm test         # 512 unit tests, 39 files (engine, intent, maths, board, sync, replay, lipsync, rig3d, rtc, assessment, room feed)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -31,8 +31,8 @@ npm run preview    # serve the build
 | Lesson replay: scrub back through the class, then return to live | works (300-frame tape) | `src/engine/replay.ts` |
 | Share link + QR, public / password / time-limited | server shares are revocable; a portable link cannot be recalled once copied | `src/share.ts` |
 | Students on the same Wi-Fi through a relay | works, verified against a second host | `src/relay.ts`, `crates/vclass-server/src/relay.rs` |
-| Students across the internet through the Go gateway | works on loopback; gateway shards rooms by prefix; TURN is configurable (`VITE_TURN_*`), a LiveKit/coturn compose file exists, but neither was exercised here | `services/gateway`, `src/relay.ts`, `deploy/media` |
-| Two-way media: student camera/mic to teacher, teacher camera to student, teacher mute controls | works in unit tests; browser mesh, optional TURN, no two-device camera run | `src/engine/rtc.ts`, `TeacherCamera`, `StudentVideo` |
+| Students across the internet through the Go gateway | works on loopback; gateway shards rooms by prefix; TURN is configurable (`VITE_TURN_*`), LiveKit started and the token route was smoke-tested, but no coturn/browser join/load test ran | `services/gateway`, `src/relay.ts`, `src/engine/sfu.ts`, `deploy/media` |
+| Two-way media: student camera/mic to teacher, teacher camera to student, teacher mute controls | LiveKit SFU first, browser mesh fallback; unit tests and token smoke test pass, no two-device camera run | `src/engine/sfu.ts`, `src/engine/rtc.ts`, `TeacherCamera`, `StudentVideo` |
 | Online quiz/exam: teacher publishes, student answers, teacher sees a live report | works on loopback; optional server-enforced timer with student countdown; link-scoped, in-memory by default, opt-in gateway snapshots with `--data` | `src/assessment.ts`, `AssessmentPanel`, `StudentQuiz`, `services/gateway/assessment.go` |
 | Class messages, links and PDF/image delivery | works on loopback; teacher posts public to the room | `src/roomfeed.ts`, `ClassFeed`, `StudentFeed`, `services/gateway/feed.go` |
 | Private student messages/links and exam-paper photos | works on loopback; teacher token required to read | `StudentFeed`, `services/gateway/feed.go` |
@@ -76,14 +76,14 @@ Read this before trusting a demo.
    on-device measurement. The arm now aims at the line just written or the pointed object with a planar
    two-bone solve and puts the marker in that hand (ADR-044); it does not reach a distant line and has no
    wrist or full-body IK.
-5. **Live media is relay + WebRTC, with no TURN/SFU.** Two windows on one machine share state through
-   `BroadcastChannel` (board only, no voice). The relay carries the teacher's microphone as base64 PCM16
-   (or C++ ADPCM, ~4× smaller, when the student asks for it)
-   `event: audio` frames over the same SSE stream as the board. WebRTC carries the teacher's camera to each
-   student and, in the other direction, the student's camera and microphone back to the teacher; the teacher
-   can mute either student track and can mute their own camera/voice. LAN peers use host candidates; a
-   non-private gateway adds a free STUN server. The Go gateway can shard many rooms across Rust processes, but
-   there is no TURN, SFU or cloud media service, so a strict NAT can still fail. The teacher can record
+5. **Live media tries a LiveKit SFU, then falls back to the browser mesh.** Two windows on one machine
+   share state through `BroadcastChannel` (board only, no voice). The relay carries the teacher's
+   microphone as base64 PCM16 (or C++ ADPCM, ~4× smaller, when the student asks for it) in
+   `event: audio` frames over the same SSE stream as the board. `engine/sfu.ts` fetches a gateway token,
+   joins LiveKit, publishes camera/mic and merges remote tracks per participant; if the gateway has no
+   LiveKit it keeps the mesh. The teacher can mute either student track and their own camera/voice.
+   LAN peers use host candidates; a non-private gateway adds STUN and optional `VITE_TURN_*`. coturn was
+   not run and no 100-student load test exists, so a strict NAT can still fail. The teacher can record
    their own camera/microphone locally with `MediaRecorder`; student video is not recorded. Camera/microphone capture needs a secure context (localhost or HTTPS).
 6. **The maths engine is our own exact-rational implementation, not SymPy.** It is deterministic and
    unit-tested, but it covers polynomials, linear and quadratic equations, and pairs of linear
@@ -147,7 +147,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-506 tests in 37 files:
+512 tests in 39 files:
 
 | File | Tests | Covers |
 |---|---|---|
@@ -165,6 +165,8 @@ npm test
 | `lipsync.test.ts` | 5 | RMS → mouth openness, attack vs release, clamping, store subscribe/reset |
 | `rig3d.test.ts` | 10 | 3D pose: yaw/turn, mouth clamp, blink window, opposite legs, write arm, arm aim, hostile input |
 | `rtc.test.ts` | 11 | WebRTC teacher answers, ICE, bye, student offer/answer/track, peer id, two-way student stream, teacher mute control, TURN ICE |
+| `sfu.test.ts` | 5 | gateway token fetch, teacher credential, read-only vs camera publish, 503 and wrong-room fallback |
+| `sfu-room.test.ts` | 1 | join, local publish, remote track merge, mute packet, local track switch, disconnect |
 | `assessment.test.ts` | 4 | quiz client: publish, student read without answers, submit answer, timer countdown |
 | `roomfeed.test.ts` | 4 | room feed URLs, teacher/student tokens, multipart upload, file allow-list |
 

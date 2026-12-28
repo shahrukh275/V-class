@@ -17,7 +17,7 @@ for native audio/video/speech work, and Python only for AI/scientific modules.
 | Relay audio encode (`crates/vclass-server/cpp/audio_codec.cpp`) | C++ | `Languages.md` §1.3 assigns native audio processing to C++. The PCM16→IMA ADPCM loop is allocation-free, stateless per frame and called once per published teacher frame. | **Shipped** — Rust validates and owns the socket; C++ only touches the sample loop (ADR-054). Opus/SFU/ONNX remain the next native-media work. |
 | Opus codec, noise suppression, native VAD | browser-native | `Languages.md` §1.3 assigns native audio/speech processing to C++. | **C++ already runs inside the browser** — WebRTC/Opus/MediaRecorder and the browser's noise suppression are native C++ code, reached through TypeScript APIs. |
 | `services/gateway` — public TLS listener, teacher-token mapping, shard routing, HTTP/SSE proxy, online quiz/exam API, room feed and file uploads | Go | `Languages.md` §1.5 assigns remote/cloud/distributed services to Go. The gateway now routes teacher tokens and `s_<shard>_` rooms to many Rust processes, so it is the distributed edge, not a single-upstream helper. | **Shipped (expanded)** — stdlib only; Rust stays the local core and security boundary. |
-| Internet media transport (STUN/TURN/SFU) | config/deploy scaffold (`iceServers`, `deploy/media`, gateway token route) | C++/Go would own an SFU at scale; the browser already runs a native C++ WebRTC/Opus stack. | **Not yet** — TURN ICE and LiveKit token/deploy files exist, but the browser still uses the mesh and no 100-student load test ran. |
+| Internet media transport (STUN/TURN/SFU) | config/deploy scaffold (`iceServers`, `deploy/media`, gateway token route) | C++/Go would own an SFU at scale; the browser already runs a native C++ WebRTC/Opus stack. | **Not yet** — TURN ICE, LiveKit token/deploy files and `SfuLink` exist, but coturn, a browser join and a 100-student load test did not run. |
 
 ## What was actually deleted
 
@@ -38,8 +38,8 @@ relay. No global share-id registry is needed, and the gateway can be replicated 
 This is a **Go expansion, not a Rust replacement**: the Rust core still owns the classroom file, tickets
 and relay. The Rust relay caps became configurable (`VCLASS_MAX_ROOMS`, default 4096; `VCLASS_MAX_VIEWERS`,
 default 1000) because a shard is still one process. The 100,000-teacher/1,000,000-student target is a fleet
-of shards plus an SFU/TURN tier for camera video, not one binary. The browser mesh is unchanged and still
-documented as suitable for a small class.
+of shards plus an SFU/TURN tier for camera video, not one binary. `SfuLink` now tries LiveKit and keeps
+the browser mesh as the fallback; the mesh is still documented as suitable for a small class.
 
 ## Room feed and materials (ADR-052)
 
@@ -63,9 +63,9 @@ The owner's new scale target does not change the language verdicts; it exposes m
 
 | Target | Language answer | Missing component |
 |---|---|---|
-| 100+ students in one room | TypeScript stays the client; C++ stays the native codec/WebRTC layer; Go/Rust keep routing and board fan-out | an SFU (LiveKit/mediasoup) and TURN. The current browser mesh sends one peer connection per student; the SSE audio path is now 4-bit ADPCM (~4× smaller) but that is not a 100-camera design |
+| 100+ students in one room | TypeScript stays the client; C++ stays the native codec/WebRTC layer; Go/Rust keep routing and board fan-out | an SFU (LiveKit) and TURN. `SfuLink` + mesh fallback exist; a deployed coturn, browser join and 100-student load test are missing. The SSE audio path is 4-bit ADPCM (~4× smaller) but that is not a 100-camera design |
 | 100,000 teachers | Go gateway replicas plus many Rust shards | external session/quiz/feed store (Postgres/Valkey) and load tests; quiz/feed snapshots are per-gateway directories |
-| 1,000,000 students | same, plus an edge/CDN and an SFU fleet | capacity, load tests and a real TURN/SFU deployment; this is a fleet target, not one binary |
+| 1,000,000 students | same, plus an edge/CDN and an SFU fleet | capacity, load tests and a production TURN/SFU deployment; this is a fleet target, not one binary |
 | Separate rooms with separate boards | Go routes `s_<shard>_` rooms; Rust owns each shard's classroom file | room-scoped classroom state in one teacher window; today one teacher tab publishes one room and the resume slot is per classroom file |
 
 A rewrite of TypeScript into C++ or Rust would not remove any of those limits. The correct next swaps are

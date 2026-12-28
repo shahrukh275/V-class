@@ -30,8 +30,8 @@ sees in sync.
   only, and teaching is unchanged when it is stopped (`--no-ai`).
 - **Speech benchmark / voice / media foundation** (milestone 50): `services/ai/vclass_ai/benchmark.py`
   scores WER/CER (harness only; no model or corpus ships), `SpeechCard` uses browser/OS TTS, and
-  `deploy/media` + `/api/gateway/sfu/token` are a TURN/LiveKit start. The web client still uses the
-  browser mesh and no 100-student load test exists; do not claim otherwise.
+  `deploy/media` + `/api/gateway/sfu/token` are the TURN/LiveKit start. `engine/sfu.ts` joins LiveKit and
+  falls back to the mesh; no browser join, coturn or 100-student load test exists, so do not claim 100+.
 - **Teacher commands** (`engine/commands.ts`, `command-store.ts`, `components/CommandsPanel.tsx`,
   ADR-021): aliases in bn/en/mixed bound to one allow-listed action, validated before storage, matched
   before the built-in phrases, ambiguous ties ask, destructive commands confirm, packs import/export with
@@ -76,7 +76,7 @@ sees in sync.
 - **3D avatar** (ADR-043; on by default where WebGL2 exists): `avatar3d/scene3d.ts` builds a low-poly humanoid from Three.js primitives
   (no mesh download; MIT only) driven by the pure `engine/rig3d.ts` rig. Three.js is a lazy chunk behind the
   teacher's `3D avatar` toggle; a missing WebGL2 context or a context loss falls back to the SVG figure.
-- **Verified**: 506 web tests in 37 files, 36 Pytest cases (`services/ai`), 28 Go gateway tests
+- **Verified**: 512 web tests in 39 files, 36 Pytest cases (`services/ai`), 28 Go gateway tests
   (`go test ./...` in `services/gateway`) and 42 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
@@ -102,7 +102,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 506 tests: engine, intent, maths (incl. two-unknown pairs), board, replay, share, relay, lipsync, rig3d, rtc, assessment, room feed, session store
+npm test         # vitest — 512 tests: engine, intent, maths (incl. two-unknown pairs), board, replay, share, relay, lipsync, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 
@@ -251,6 +251,10 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
 - **A share ticket is scoped to one room.** The cookie name carries the room, and the relay asks the
   share store before every stream and viewer RTC post. Do not move that check after the stream is
   opened, and do not accept a room name as a credential.
+- **A camera that starts is not proof the SFU ran.** `TeacherCamera`/`StudentVideo` try a LiveKit
+  token and silently fall back to the mesh on 404/503 or a failed connect. Check the activity note
+  ("through the SFU") before claiming SFU coverage. A student token is read-only unless the join adds
+  `publish=1`, and only the teacher gets `roomAdmin`/data.
 - **A plot stores its points; the renderer never evaluates mathematics.** `engine/math/plot.ts` samples at
   rational positions (241 points, step 1/20) so `Frac` values are exact, and `BoardObject.plot` carries the
   window and the curve. Anything that needs a different window (zoom, spoken range) must resample in the

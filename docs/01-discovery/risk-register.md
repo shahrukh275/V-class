@@ -49,7 +49,7 @@ is an opinion, not a plan.
 
 | ID | Risk | P | I | Score | Mitigation | Gate |
 |---|---|---|---|---|---|---|
-| R-S1 | Classroom hijack (student gains control channel) | 3 | 5 | 15 | Control token bound to teacher session+device; server-side role check per event; LiveKit token grants publish only to teacher | Phase 2 |
+| R-S1 | Classroom hijack (student gains control channel) | 3 | 5 | 15 | Control token bound to teacher session+device; server-side role check per event; LiveKit token is read-only by default, teacher `roomAdmin`, and a student publish grant needs `publish=1` | Phase 2 |
 | R-S2 | Biometric data breach | 3 | 5 | 15 | Encrypt embeddings at rest (KMS/pgcrypto), no raw voice retention beyond window, access log, minimisation | Phase 2 |
 | R-S3 | Recording of minors leaked | 3 | 5 | 15 | Private-by-default recordings, signed URLs, retention defaults, org-level policy, no public links | Phase 6 |
 | R-S4 | Malicious upload (SVG/PDF/zip) | 4 | 4 | 16 | Type allow-list, re-encode images, scan, serve from separate origin, never render user SVG inline | Phase 2 |

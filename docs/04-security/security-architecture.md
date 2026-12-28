@@ -69,7 +69,7 @@ teacher's laptop (mitigated only by device binding), and side-channel attacks on
 | TLS | 1.2+ only, HSTS 6 months, modern ciphers, OCSP stapling |
 | Headers | CSP (nonce-based, no `unsafe-inline`), `X-Frame-Options: DENY` (except an explicit embed allow-list), `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (mic/cam only for own origin), COOP/COEP as needed for WebGL |
 | WebSocket | token in first frame (never query string), origin allow-list, per-message authorisation, 5 s auth timeout, max frame size |
-| Media | LiveKit tokens scoped per participant (students `canPublish=false` by default), TURN over TLS, room name unguessable + token-bound |
+| Media | LiveKit tokens scoped per participant (students `canPublish=false` by default; `publish=1` only for a camera/mic join, no `roomAdmin`), TURN over TLS, room name unguessable + token-bound |
 | CORS | explicit origin allow-list, credentials only for the app origin |
 | Cookies | `HttpOnly`, `Secure`, `SameSite=Lax`, `__Host-` prefix for refresh; the launcher's share ticket is `HttpOnly; SameSite=Lax; Path=/api` (`Secure` when served over TLS — a LAN classroom on plain HTTP cannot use it, which is documented, not hidden) |
 

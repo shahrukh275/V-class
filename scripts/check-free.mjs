@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 export const FREE_RUNTIME = {
   katex: 'MIT',
   'pdfjs-dist': 'Apache-2.0',
+  'livekit-client': 'Apache-2.0',
   qrcode: 'MIT',
   react: 'MIT',
   'react-dom': 'MIT',
