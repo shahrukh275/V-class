@@ -25,3 +25,12 @@ describe('board export', () => {
     expect(markup).toContain('height="720"');
   });
 });
+
+describe('PNG export dimensions', () => {
+  it('defaults to 2x and clamps unsafe scales', async () => {
+    const { boardPngSize } = await import('../src/board-export');
+    expect(boardPngSize()).toEqual({ width: 2560, height: 1440 });
+    expect(boardPngSize(0)).toEqual({ width: 1280, height: 720 });
+    expect(boardPngSize(99)).toEqual({ width: 3840, height: 2160 });
+  });
+});

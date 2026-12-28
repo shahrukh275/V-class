@@ -12,7 +12,7 @@ device joins over the LAN; with the Go gateway, a class can run across the inter
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 531 unit tests, 42 files (engine, intent, maths, board, sync, replay, lipsync, visemes, rig3d, rtc, assessment, room feed)
+npm test         # 532 unit tests, 42 files (engine, intent, maths, board, sync, replay, lipsync, visemes, rig3d, rtc, assessment, room feed)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -48,7 +48,7 @@ npm run preview    # serve the build
 | PDF import | works through lazy PDF.js; up to 12 pages each become a picture with a page label | `src/pdf-import.ts` |
 | Offline ASR (optional) | `VoicePanel` records 8 s of 16 kHz WAV and posts to the local AI service; needs an installed whisper.cpp model (`VCLASS_ASR_MODEL`), no model is bundled | `engine/offline-asr.ts`, `VoicePanel` |
 | Print / PDF | works; print CSS hides the teacher controls | `TeacherView`, `styles.css` |
-| Export the visible board as SVG | works; editor handles are stripped | `src/board-export.ts` |
+| Export the visible board as SVG or PNG | works; editor handles are stripped; PNG is 2× and clamped | `src/board-export.ts` |
 | Stylised virtual teacher: idle / walk / write / erase / point, facing board or students | works; it never speaks (ADR-041) | `src/components/AvatarLayer.tsx` |
 | Students hear the real teacher over the LAN relay | works when the teacher's mic is on and a relay is configured; PCM16 by default, C++ ADPCM when the student asks for `?codec=adpcm`, no WebRTC | `src/engine/audio.ts`, `VoicePanel`, `StudentAudio`, `crates/vclass-server/src/relay.rs` |
 | Student window keeps up with the teacher | works, verified in two real windows | `src/sync.ts` |
@@ -150,7 +150,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-531 tests in 42 files:
+532 tests in 42 files:
 
 | File | Tests | Covers |
 |---|---|---|

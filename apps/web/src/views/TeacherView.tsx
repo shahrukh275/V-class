@@ -25,7 +25,7 @@ import { SpeechCard } from '../components/SpeechCard';
 import { TeacherCamera } from '../components/TeacherCamera';
 import { ObjectTools } from '../components/ObjectTools';
 import { createTape } from '../replay';
-import { downloadBoardSvg } from '../board-export';
+import { downloadBoardPng, downloadBoardSvg } from '../board-export';
 import { pdfPageImages } from '../pdf-import';
 
 const QUICK: { label: string; action: Parameters<Classroom['apply']>[0] }[] = [
@@ -447,6 +447,21 @@ export function TeacherView() {
     setSavingState('বোর্ড SVG নামানো হয়েছে · board exported as SVG');
   };
 
+  const exportBoardPng = async () => {
+    const svg = document.querySelector<SVGSVGElement>('.board-svg');
+    if (!svg) {
+      setSavingState('বোর্ড পাওয়া যায়নি · board not found');
+      return;
+    }
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    try {
+      await downloadBoardPng(svg, `v-class-board-${stamp}.png`);
+      setSavingState('বোর্ড PNG নামানো হয়েছে · board exported as PNG');
+    } catch (err) {
+      setSavingState(`PNG export failed: ${err instanceof Error ? err.message : 'unknown error'}`);
+    }
+  };
+
   const writing = classroom.writing.state;
   const live = classroom.board.live();
 
@@ -490,6 +505,9 @@ export function TeacherView() {
           </a>
           <button className="ghost" onClick={exportBoard} title="Download the visible board as an SVG">
             Export SVG
+          </button>
+          <button className="ghost" onClick={() => void exportBoardPng()} title="Download the visible board as a PNG">
+            Export PNG
           </button>
           <button className="ghost" onClick={printBoard} title="Print the board; choose Save as PDF in the print dialog">
             Print / PDF

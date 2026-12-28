@@ -25,3 +25,45 @@ export function downloadBoardSvg(svg: SVGSVGElement, filename = 'v-class-board.s
   link.click();
   URL.revokeObjectURL(url);
 }
+
+/** PNG dimensions for the board export; scale is clamped so a typo cannot allocate a huge canvas. */
+export function boardPngSize(scale = 2): { width: number; height: number } {
+  const safe = Math.max(1, Math.min(3, scale));
+  return { width: Math.round(BOARD_WIDTH * safe), height: Math.round(BOARD_HEIGHT * safe) };
+}
+
+/** Rasterise the same standalone SVG the SVG export uses, so neither path includes editor chrome. */
+export async function boardPngBlob(svg: SVGSVGElement, scale = 2): Promise<Blob> {
+  const markup = boardSvgMarkup(svg);
+  const { width, height } = boardPngSize(scale);
+  const url = URL.createObjectURL(new Blob([markup], { type: 'image/svg+xml;charset=utf-8' }));
+  try {
+    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('the board SVG could not be rasterised'));
+      img.src = url;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('this browser has no 2D canvas');
+    context.drawImage(image, 0, 0, width, height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('the PNG could not be encoded');
+    return blob;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+export async function downloadBoardPng(svg: SVGSVGElement, filename = 'v-class-board.png', scale = 2): Promise<void> {
+  const blob = await boardPngBlob(svg, scale);
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}

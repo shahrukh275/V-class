@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.20 — 2026-12-27
+### Added
+- **PNG board export**: “Export PNG” rasterises the standalone board SVG at 2× (clamped 1–3), with
+  editor chrome removed and a clear error if the browser cannot encode it.
+### Tests
+- 532 web tests in 42 files; 49 Python.
 ## 0.1.19 — 2026-12-27
 ### Added
 - **Offline ASR route**: `POST /asr` accepts a 16 kHz WAV, calls an operator-installed whisper.cpp

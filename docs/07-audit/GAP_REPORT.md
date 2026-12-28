@@ -3,7 +3,7 @@
 Date 2026-12-27, commit `6f99b9f`. Evidence column = a file, a grep or a test, not an opinion.
 Rule followed: a row says "done" only when code **and** a test exist; everything else is a gap.
 
-> **Current addendum (2026-12-27, after milestone 55):** current `main` has 531 web tests in 42 files,
+> **Current addendum (2026-12-27, after milestone 55):** current `main` has 532 web tests in 42 files,
 > 49 Python, 43 Rust and 28 Go tests; multi-page PDF import (up to 12 pages), text visemes in `SpeechCard`,
 > both-sides algebra, and an optional whisper.cpp `POST /asr` route with an 8-second teacher recording
 > now exist. No model weights are bundled. This audit is retained as a commit-era gap record. Since it was
