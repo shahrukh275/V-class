@@ -139,12 +139,34 @@ export function factorPolynomial(src: string, v = 'x'): MathOutcome {
   if (deg(p) === 2 && roots.length === 2) {
     const [r1, r2] = roots;
     const a = p[2];
+    if (a.equals(Frac.ONE) && r1.isInteger() && r2.isInteger() && r1.n !== 0n && r2.n !== 0n) {
+      const coefTerm = (coef: bigint): string => {
+        if (coef === 0n) return '';
+        const abs = coef < 0n ? -coef : coef;
+        return ` ${coef < 0n ? '-' : '+'} ${abs === 1n ? '' : abs.toString()}${v}`;
+      };
+      const constTerm = (coef: bigint): string => {
+        if (coef === 0n) return '';
+        const abs = coef < 0n ? -coef : coef;
+        return ` ${coef < 0n ? '-' : '+'} ${abs.toString()}`;
+      };
+      const inner = (f: Frac): string =>
+        `${f.isNegative() ? '-' : '+'} ${f.isNegative() ? f.neg().toLatex() : f.toLatex()}`;
+      const s1 = r1.neg();
+      const s2 = r2.neg();
+      const split = `${v}^{2}${coefTerm(s1.n)}${coefTerm(s2.n)}${constTerm(p[0].n)}`;
+      const grouped = `${v}\\left(${v} ${inner(s1)}\\right) ${s2.isNegative() ? '-' : '+'} ${
+        s2.isNegative() ? s2.neg().toLatex() : s2.toLatex()
+      }\\left(${v} ${inner(s1)}\\right)`;
+      steps.push({ latex: split, note: 'middle term split' });
+      steps.push({ latex: grouped, note: 'grouped' });
+    }
     const f1 = `${r1.isNegative() ? '+' : '-'} ${r1.isNegative() ? r1.neg().toLatex() : r1.toLatex()}`;
     const f2 = `${r2.isNegative() ? '+' : '-'} ${r2.isNegative() ? r2.neg().toLatex() : r2.toLatex()}`;
     const lead = a.equals(Frac.ONE) ? '' : a.toLatex();
     const result = `${lead}\\left(${v} ${f1}\\right)\\left(${v} ${f2}\\right)`;
-    steps.push({ latex: `${v} = ${r1.toLatex()},\\; ${v} = ${r2.toLatex()}`, note: 'roots' });
     steps.push({ latex: result, note: 'factored form' });
+    steps.push({ latex: `${v} = ${r1.toLatex()},\\; ${v} = ${r2.toLatex()}`, note: 'roots' });
     return { op: 'factor', title: 'Factorisation', steps, resultLatex: result };
   }
   steps.push({ latex: roots.map((r) => `${v} = ${r.toLatex()}`).join(',\\; '), note: 'rational roots found; only degree ≤ 2 is rendered as linear factors in this build' });

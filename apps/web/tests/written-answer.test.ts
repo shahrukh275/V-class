@@ -68,6 +68,27 @@ describe('the written answer script', () => {
     expect(latexes(c).some((l) => l.includes('the value of'))).toBe(true);
   });
 
+  it('factorisation: দেওয়া আছে, split, group, factors, উত্তর sentence', () => {
+    const c = new Classroom();
+    const { results } = c.say('a^2 - 5a + 6 উৎপাদক করো');
+    expect(results[0].ok).toBe(true);
+    expect(texts(c)).toContain('দেওয়া আছে');
+    const all = latexes(c);
+    expect(all).toContain('a^{2} - 2a - 3a + 6');
+    expect(all.some((l) => l.includes('a\\left(a - 2\\right) - 3\\left(a - 2\\right)'))).toBe(true);
+    expect(all.some((l) => l.includes('\\left(a - 2\\right)\\left(a - 3\\right)'))).toBe(true);
+    expect(all.some((l) => l.includes('এর নির্ণেয় মান'))).toBe(true);
+  });
+
+  it('factorisation in English: Given and Answer', () => {
+    const c = new Classroom();
+    c.apply({ kind: 'SET_LANG', lang: 'en' });
+    c.say('a^2 - 5a + 6 উৎপাদক করো');
+    expect(texts(c)).toContain('Given');
+    expect(latexes(c).some((l) => l.includes('Answer:'))).toBe(true);
+  });
+
+
   it('saying it twice does not write a second script', () => {
     const c = new Classroom();
     c.say('W বের করো F=5 s=2');

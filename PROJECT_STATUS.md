@@ -8,7 +8,7 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 689 web tests in 50 files (680 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
+Latest local verification after these changes: 691 web tests in 50 files (682 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
 tests pass; Python tests need SymPy and run in CI.
 
 ## Milestone 58 — exact GCD, LCM and percentage helpers (2026-12-27)
@@ -1187,3 +1187,15 @@ than trust in earlier status reports. This is that audit, section by section, at
   → `= 6/5` → `= 1.2 cm` → `f-এর মান 1.2 cm`.
 - Tests: **8 `written-answer.test.ts` cases** (heat steps, English sentence, lens chain); web **680 green / 50 files**.
 - **Still not done**: prose explanation, handwriting export, arithmetic on non-physics outcomes.
+
+## Milestone 45 — Factorisation written like the textbook (2026-12-28)
+
+- **`factorPolynomial` splits the middle term** for a monic quadratic with integer roots: `a² - 5a + 6`
+  → `a² - 2a - 3a + 6` → `a(a - 2) - 3(a - 2)` → `(a - 2)(a - 3)` → `a = 2, 3`.
+- **`writeOutcome` gives it its own script**: `দেওয়া আছে`/`Given`, the lines, then the sentence
+  `উত্তর a এর নির্ণেয় মান 2, 3` / `Answer: a = 2, 3`; a quadratic without a rational split keeps the
+  old lines.
+- **Teacher dictation** already types what the teacher says (`লিখো …`); the same layout is used when the
+  command comes from speech.
+- Tests: **10 `written-answer.test.ts` cases**; web **682 green / 50 files**; `tsc`, build and free gate clean.
+- **Still not done**: non-monic middle-term split, prose explanation, handwriting export.

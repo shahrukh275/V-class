@@ -946,10 +946,11 @@ export class Classroom {
     if (onBoard.has(outcome.resultLatex) || onBoard.has(resultLine)) {
       return { ok: true, action, message: 'the board already shows this solution — nothing rewritten' };
     }
+    const factor = outcome.op === 'factor';
     this.board.add({
       type: 'text',
-      text: `${bn ? 'প্রশ্ন' : 'Question'}: ${outcome.title}`,
-      label: bn ? 'প্রশ্ন' : 'Question',
+      text: factor ? (bn ? 'দেওয়া আছে' : 'Given') : `${bn ? 'প্রশ্ন' : 'Question'}: ${outcome.title}`,
+      label: factor ? (bn ? 'দেওয়া আছে' : 'Given') : bn ? 'প্রশ্ন' : 'Question',
       style: { ink: '#12263a', fontSize: 22 },
     });
     if (this.board.full) {
@@ -959,24 +960,27 @@ export class Classroom {
     // NCTB answer-script style: "আমরা জানি," then the formula, then "=" lines down to the answer.
     const prefixNotes = new Set(['given values', 'substitution', 'substitute', 'product', 'value']);
     const derivation =
+      factor ||
       outcome.steps.some((s) => s.note === 'formula' || s.note === 'molar mass') ||
       (outcome.steps[0]?.note === 'expression' && outcome.steps.some((s) => s.latex.startsWith('=')));
     if (derivation) {
-      const known = this.board.add({
-        type: 'equation',
-        text: bn ? 'আমরা জানি,' : 'We know,',
-        latex: bn ? '\\text{আমরা জানি,}' : '\\text{We know,}',
-        label: bn ? 'আমরা জানি,' : 'We know,',
-        style: { ink: '#12263a', fontSize: 26 },
-      });
-      lastId = known.id;
-      if (this.board.full) {
-        return { ok: false, action, message: this.budgetRefusal() ?? 'board full; solution stopped part-way' };
+      if (!factor) {
+        const known = this.board.add({
+          type: 'equation',
+          text: bn ? 'আমরা জানি,' : 'We know,',
+          latex: bn ? '\\text{আমরা জানি,}' : '\\text{We know,}',
+          label: bn ? 'আমরা জানি,' : 'We know,',
+          style: { ink: '#12263a', fontSize: 26 },
+        });
+        lastId = known.id;
+        if (this.board.full) {
+          return { ok: false, action, message: this.budgetRefusal() ?? 'board full; solution stopped part-way' };
+        }
       }
       for (const step of outcome.steps) {
         let latex = step.latex;
         if (prefixNotes.has(step.note) && latex.includes('=')) latex = `= ${rhsof(latex)}`;
-        if (latex === outcome.resultLatex || onBoard.has(latex)) continue;
+        if ((latex === outcome.resultLatex && !factor) || onBoard.has(latex)) continue;
         onBoard.add(latex);
         const obj = this.board.add({
           type: 'equation',
@@ -991,7 +995,7 @@ export class Classroom {
       if (this.board.full) {
         return { ok: false, action, message: this.budgetRefusal() ?? 'board full; solution stopped part-way' };
       }
-      if (!onBoard.has(resultLine)) {
+      if (!factor && !onBoard.has(resultLine)) {
         onBoard.add(resultLine);
         const answer = this.board.add({
           type: 'equation',
@@ -1002,21 +1006,42 @@ export class Classroom {
         });
         lastId = answer.id;
       }
-      // The sentence a student writes last: "f-এর মান 1.2 cm".
-      const eq = outcome.resultLatex.indexOf('=');
-      if (eq > 0 && !this.board.full) {
-        const target = outcome.resultLatex.slice(0, eq).trim();
-        const value = outcome.resultLatex.slice(eq + 1).trim();
-        const statement = bn
-          ? `${target}\\text{-এর মান } ${value}`
-          : `\\text{the value of } ${target}\\text{ is } ${value}`;
-        this.board.add({
-          type: 'equation',
-          text: bn ? `${target}-এর মান ${value}` : `the value of ${target} is ${value}`,
-          latex: statement,
-          label: bn ? 'উত্তর' : 'Answer',
-          style: { ink: '#0b6b3a', fontSize: 26 },
-        });
+      if (factor) {
+        const rootsStep = outcome.steps.find((s) => s.note === 'roots');
+        if (rootsStep && !this.board.full) {
+          const parts = rootsStep.latex.split(',');
+          const variable = parts[0].split('=')[0].trim();
+          const values = parts
+            .map((p) => (p.split('=')[1] ?? '').replace(/\\;/g, '').trim())
+            .filter(Boolean)
+            .join(', ');
+          this.board.add({
+            type: 'equation',
+            text: bn ? `উত্তর ${variable} এর নির্ণেয় মান ${values}` : `Answer: ${variable} = ${values}`,
+            latex: bn
+              ? `\\text{উত্তর } ${variable} \\text{ এর নির্ণেয় মান } ${values}`
+              : `\\text{Answer: } ${variable} = ${values}`,
+            label: bn ? 'উত্তর' : 'Answer',
+            style: { ink: '#0b6b3a', fontSize: 26 },
+          });
+        }
+      } else {
+        // The sentence a student writes last: "f-এর মান 1.2 cm".
+        const eq = outcome.resultLatex.indexOf('=');
+        if (eq > 0 && !this.board.full) {
+          const target = outcome.resultLatex.slice(0, eq).trim();
+          const value = outcome.resultLatex.slice(eq + 1).trim();
+          const statement = bn
+            ? `${target}\\text{-এর মান } ${value}`
+            : `\\text{the value of } ${target}\\text{ is } ${value}`;
+          this.board.add({
+            type: 'equation',
+            text: bn ? `${target}-এর মান ${value}` : `the value of ${target} is ${value}`,
+            latex: statement,
+            label: bn ? 'উত্তর' : 'Answer',
+            style: { ink: '#0b6b3a', fontSize: 26 },
+          });
+        }
       }
     } else {
       const stepLabel = (note: string): string => {

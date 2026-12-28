@@ -12,7 +12,7 @@ device joins over the LAN; with the Go gateway, a class can run across the inter
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 689 unit tests, 50 files (engine, intent, maths, science, board, sync, replay, lipsync, visemes, rig3d, rtc, assessment, room feed)
+npm test         # 691 unit tests, 50 files (engine, intent, maths, science, board, sync, replay, lipsync, visemes, rig3d, rtc, assessment, room feed)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -31,6 +31,7 @@ npm run preview    # serve the build
 | Higher/General Mathematics calculators: trigonometry, logarithms, AP/GP, nPr/nCr, probability | deterministic and offline; `sin 30`, `log base 2 of 8`, `সমান্তর ধারার ১০তম পদ a=2 d=3`, `ncr 5 2`, `সম্ভাবনা ৩ ১০`; a non-standard angle or a non-integer logarithm is refused or shown as an approximation | `src/engine/higher.ts`, `science.ts` |
 | Chemistry numerics: gas law (PV = nRT) and percentage composition | deterministic and offline; `gas law P=1atm V=24.9L n=1`, `T=27C`, `percentage of O in H2O`, `H2O তে H এর শতকরা পরিমাণ`; converts Pa/kPa/atm/mmHg, m³/L/mL and K/°C, and reports SI plus atm/L/°C; two or four gas values are refused | `src/engine/science.ts` |
 | NCTB-style written answer on the board | every solution is written as a student fills the answer script: প্রশ্ন/Question → আমরা জানি,/We know, → the formula → its rearranged form → `=` substitution lines → every arithmetic step → উত্তর/Answer → the sentence `f-এর মান …`, in the class language; repeated commands do not write a second script | `src/engine/classroom.ts` (`writeOutcome`) |
+| Factorisation written like the textbook | দেওয়া আছে/Given, the expression, the middle-term split, the grouping, the factors, the roots, then the sentence উত্তর a এর নির্ণেয় মান 2, 3 / Answer: a = 2, 3 | `src/engine/math/solver.ts`, `src/engine/classroom.ts` |
 | English/Bangla sentence transformation: voice, narration, বাচ্য, উক্তি | curated exact-match table (`change the voice: He writes a letter.`, `আমি ভাত খাই। এর বাচ্য পরিবর্তন`); an unseen sentence is refused, not transformed | `src/engine/transform.ts`, `science.ts` |
 | English/Bangla grammar tasks: synonym, antonym, degree, সন্ধি, সমাস | table-backed and offline; bn / en / mixed phrasing (`synonym of happy`, `happy এর সমার্থক শব্দ`, `happy এর synonym কী`); an unknown word is refused; general sentence transformation is **not** attempted (a curated voice/narration table is separate) | `src/engine/grammar.ts`, `science.ts` |
 | Simultaneous equations in two unknowns, answered and checked | works, exact, verified in a live window | `src/engine/math/system.ts` |
@@ -171,7 +172,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-689 tests in 50 files (680 green here; the 9 `session-store` cases are skipped without a built Rust server):
+691 tests in 50 files (682 green here; the 9 `session-store` cases are skipped without a built Rust server):
 
 | File | Tests | Covers |
 |---|---|---|
@@ -187,7 +188,7 @@ npm test
 | `transform.test.ts` | 10 | English voice/narration and Bangla বাচ্য/উক্তি from the curated table; mixed phrasing; unseen sentences refused; board write |
 | `physics-extra.test.ts` | 16 | momentum, heat (Q=mcΔT), lens (1/f=1/v+1/u), moles (n=m/M), molarity (C=n/V), each solved for its symbols; lens/velocity disambiguation; board write |
 | `chem-numeric.test.ts` | 16 | gas law PV=nRT for P/V/n/T in SI and with atm/L/°C; percentage composition (H and O in H2O); bn/en detection; unknown unit, two/four values refused; board write |
-| `written-answer.test.ts` | 8 | board written as an answer script: প্রশ্ন/Question, আমরা জানি,/We know,, `=` step lines, উত্তর/Answer in bn and en; chemistry and higher maths use it; the lens chain shows every arithmetic step and the final sentence; re-saying writes nothing |
+| `written-answer.test.ts` | 10 | board written as an answer script: প্রশ্ন/Question, আমরা জানি,/We know,, `=` step lines, উত্তর/Answer in bn and en; chemistry and higher maths use it; the lens chain shows every arithmetic step and the final sentence; re-saying writes nothing |
 | `spoken.test.ts` | 13 | spoken Bengali maths ("দুই এক্স যোগ পাঁচ সমান সাত"), prose around a maths run |
 | `system.test.ts` | 8 | two-unknown pairs: coefficients, fractions, parallel and coincident lines |
 | `board.test.ts` | 55 | object model, history, labels, move/resize, groups, lock, stacking, align/distribute, imported pictures |
