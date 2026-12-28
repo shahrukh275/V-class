@@ -8,7 +8,7 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 658 web tests in 48 files (649 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
+Latest local verification after these changes: 669 web tests in 49 files (660 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
 tests pass; Python tests need SymPy and run in CI.
 
 ## Milestone 58 — exact GCD, LCM and percentage helpers (2026-12-27)
@@ -1122,3 +1122,14 @@ than trust in earlier status reports. This is that audit, section by section, at
 - **Refusals unchanged**: missing values ask; a zero divisor returns an error.
 - Tests: **9 new `physics-extra.test.ts` cases**; web **649 green / 48 files**; `tsc`, build and free gate clean.
 - **Still not done**: gas law (ambiguous shared symbols with molarity), percentage composition, redox.
+
+## Milestone 39 — Gas law and percentage composition (`chem` op) (2026-12-28)
+
+- **New `chem` op** in `apps/web/src/engine/science.ts`: `chemNumeric` solves PV = nRT for whichever of
+  P, V, n or T is missing (SI: Pa, m³, mol, K, R = 8.314), and the mass percentage of one element in a
+  formula from the built-in atomic weights.
+- **Three voice modes**: `gas law P=101325 V=0.0249 n=1` / `percentage of O in H2O` (English-only);
+  `গ্যাস সমীকরণ P=101325 V=0.0249 n=1` / `H2O তে H এর শতকরা পরিমাণ` (Bangla-only); mixed keywords.
+- **Refusals**: two or four gas values ask for exactly three; an element outside the formula is refused.
+- Tests: **11 new `chem-numeric.test.ts` cases**; web **660 green / 49 files**; `tsc`, build and free gate clean.
+- **Still not done**: non-SI unit conversion, mixtures, redox.

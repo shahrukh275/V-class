@@ -15,7 +15,7 @@ import type { MathOutcome, MathStep } from './math/solver';
 import { grammarLookup } from './grammar';
 import { transformLookup } from './transform';
 
-export type ScienceOp = 'physics' | 'balance' | 'define' | 'molar' | 'higher';
+export type ScienceOp = 'physics' | 'balance' | 'define' | 'molar' | 'higher' | 'chem';
 
 export interface ScienceOutcome {
   ok: true;
@@ -884,6 +884,7 @@ export function detectScience(raw: string): ScienceIntent | null {
   return (
     detectHigher(text) ??
     detectChemistry(text, raw) ??
+    detectChemNumeric(text, raw) ??
     detectMolar(text, raw) ??
     detectDefine(raw) ??
     (detectPhysics(text, raw) ? { op: 'physics', input: raw } : null)
@@ -1088,4 +1089,127 @@ export function molarMass(raw: string): ScienceResult {
 function detectMolar(text: string, raw: string): ScienceIntent | null {
   if (!/(মোলার ভর|আণবিক ভর|molar mass|molecular mass|molecular weight)/u.test(text)) return null;
   return { op: 'molar', input: raw };
+}
+
+/* ------------------------------------------------------------------ chemistry numerics */
+
+function gasLaw(rest: string): ScienceResult {
+  const values: Record<string, number> = {};
+  for (const part of rest.split(',')) {
+    const m = /^([PVnT])\s*=\s*(-?\d+(?:\.\d+)?)$/.exec(part.trim());
+    if (m) values[m[1]] = Number(m[2]);
+  }
+  const keys = ['P', 'V', 'n', 'T'];
+  const missing = keys.filter((k) => !(k in values));
+  if (missing.length !== 1) {
+    return {
+      ok: false,
+      error: 'give exactly three of P, V, n and T (SI: Pa, m³, mol, K)',
+      needsConfirmation: true,
+      question: 'P, V, n, T-এর তিনটি মান দিন / give three of P, V, n, T',
+    };
+  }
+  const target = missing[0];
+  const R = 8.314;
+  const P = values.P as number;
+  const V = values.V as number;
+  const n = values.n as number;
+  const T = values.T as number;
+  let value: number;
+  let rearranged: string;
+  switch (target) {
+    case 'P':
+      value = (n * R * T) / V;
+      rearranged = 'P = \\frac{nRT}{V}';
+      break;
+    case 'V':
+      value = (n * R * T) / P;
+      rearranged = 'V = \\frac{nRT}{P}';
+      break;
+    case 'n':
+      value = (P * V) / (R * T);
+      rearranged = 'n = \\frac{PV}{RT}';
+      break;
+    default:
+      value = (P * V) / (n * R);
+      rearranged = 'T = \\frac{PV}{nR}';
+      break;
+  }
+  if (!Number.isFinite(value)) {
+    return { ok: false, error: 'the given values do not determine this quantity' };
+  }
+  const unit = { P: 'Pa', V: 'm^3', n: 'mol', T: 'K' }[target];
+  return {
+    ok: true,
+    outcome: {
+      op: 'chem',
+      title: 'Gas law',
+      steps: [
+        { latex: 'PV = nRT', note: 'formula' },
+        { latex: rearranged, note: 'rearranged' },
+        { latex: 'R = 8.314\\;\\text{J mol}^{-1}\\text{K}^{-1}', note: 'gas constant' },
+      ],
+      resultLatex: `${target} = ${fmt(value)}\\;\\text{${unit}}`,
+    },
+  };
+}
+
+function percentComposition(rest: string): ScienceResult {
+  const [formulaRaw, elementRaw] = rest.split(':');
+  const formula = (formulaRaw ?? '').trim();
+  const element = (elementRaw ?? '').trim();
+  if (!formula || !element) return { ok: false, error: 'give a formula and an element, e.g. H2O:H' };
+  const counts = parseFormula(formula);
+  if (!counts) return { ok: false, error: `"${formula}" is not a chemical formula` };
+  const count = counts.get(element);
+  if (!count) return { ok: false, error: `${element} is not in ${formula}` };
+  let total = 0;
+  for (const [el, c] of counts) {
+    const weight = ATOMIC_MASS[el];
+    if (weight === undefined) return { ok: false, error: `unknown element "${el}"` };
+    total += weight * c;
+  }
+  const weight = ATOMIC_MASS[element];
+  if (weight === undefined) return { ok: false, error: `unknown element "${element}"` };
+  const part = weight * count;
+  const percent = Math.round((part / total) * 10000) / 100;
+  return {
+    ok: true,
+    outcome: {
+      op: 'chem',
+      title: `Percentage of ${element} in ${formula}`,
+      steps: [
+        { latex: `M = ${fmt(total)}\\;\\text{g/mol}`, note: 'molar mass' },
+        { latex: `${element}: ${count} \\times ${fmt(weight)} = ${fmt(part)}`, note: `${element} contribution` },
+      ],
+      resultLatex: `\\text{${element}} = ${fmt(percent)}\\%`,
+    },
+  };
+}
+
+/** `gas:P=...,V=...,n=...` or `percent:H2O:H`. */
+export function chemNumeric(spec: string): ScienceResult {
+  const idx = spec.indexOf(':');
+  if (idx < 0) return { ok: false, error: 'the chemistry command is missing its arguments' };
+  const kind = spec.slice(0, idx);
+  const rest = spec.slice(idx + 1);
+  if (kind === 'gas') return gasLaw(rest);
+  if (kind === 'percent') return percentComposition(rest);
+  return { ok: false, error: `unknown chemistry operation: ${kind}` };
+}
+
+function detectChemNumeric(text: string, raw: string): ScienceIntent | null {
+  let m = /percentage\s+of\s+([A-Z][a-z]?)\s+in\s+([A-Z][A-Za-z0-9()]*)/i.exec(raw);
+  if (m) return { op: 'chem', input: `percent:${m[2]}:${m[1]}` };
+  m = /([A-Z][A-Za-z0-9()]*)\s*(?:তে|এ|ে)\s*([A-Z][a-z]?)\s*এর\s*(?:শতকরা|শতাংশ)/u.exec(raw);
+  if (m) return { op: 'chem', input: `percent:${m[1]}:${m[2]}` };
+  if (/(gas\s*law|গ্যাস\s*সমীকরণ|pv\s*=\s*nrt)/i.test(text)) {
+    const fields: string[] = [];
+    const re = /([PVnT])\s*=\s*(-?\d+(?:\.\d+)?)/g;
+    let mm: RegExpExecArray | null;
+    while ((mm = re.exec(scienceNormalise(raw))) !== null) fields.push(`${mm[1]}=${mm[2]}`);
+    if (fields.length === 3) return { op: 'chem', input: `gas:${fields.join(',')}` };
+    return null;
+  }
+  return null;
 }

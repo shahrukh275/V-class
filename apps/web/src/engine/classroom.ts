@@ -10,7 +10,7 @@ import type { Action, ActionResult, AvatarPose, AvatarState, BoardObject, BoardT
 import { BOARD_WIDTH, BOARD_HEIGHT } from './types';
 import { WritingMachine } from './writing';
 import { validateRemoteAction, type RemoteIntent, type RemoteMath } from './ai-client';
-import { balanceEquation, lookupDefinition, molarMass, solvePhysics, type ScienceOp } from './science';
+import { balanceEquation, chemNumeric, lookupDefinition, molarMass, solvePhysics, type ScienceOp } from './science';
 import { higherMath } from './higher';
 
 /** LaTeX → short readable text for teacher-facing messages (never shown to students). */
@@ -883,6 +883,11 @@ export class Classroom {
     if (op === 'higher') {
       const result = higherMath(input);
       if (!result.ok) return { ok: false, action, message: `higher maths: ${result.error}` };
+      return this.writeOutcome(result.outcome, action);
+    }
+    if (op === 'chem') {
+      const result = chemNumeric(input);
+      if (!result.ok) return { ok: false, action, message: `chemistry: ${result.error}`, needsConfirmation: result.needsConfirmation };
       return this.writeOutcome(result.outcome, action);
     }
     const result = solvePhysics(input);
