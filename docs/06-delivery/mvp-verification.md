@@ -22,7 +22,7 @@ ignoring `--app` on Windows.
 | Browser candidates | `cargo test -p vclass-server app_launch_asks_for_a_chromium_app_window` | app launch passes `--app=URL`; non-app launch does not |
 | Full gates | `cargo test -p vclass-server`, `cargo test -p vclass-core`, `go test ./...` | 12 server + 31 core Rust, 28 Go; green |
 | Web | `npx tsc --noEmit`, `npx vitest run` | 512 tests in 39 files; green |
-| Windows CI | `release-windows` run 52190419375 on `7214bc9` | `V-Class-Setup-x64.exe` 4,371,422 bytes (PE, NSIS marker) and the portable zip with 77 entries uploaded |
+| Windows CI | `release-windows` run 52233584861 on `d125f36` | `V-Class-Setup-x64.exe` 29 MB and the portable zip 44 MB, 4,380 entries; verified `python/python.exe`, `python/Lib/site-packages/sympy`, `services/ai/vclass_ai/server.py`, `web/index.html` inside the zip |
 
 Not verified: running `V-Class-Setup-x64.exe` on real Windows, launching it after install, uninstalling it,
 SmartScreen behaviour and code signing. The local check used a dummy payload and NSIS on Linux; the real

@@ -76,6 +76,10 @@ sees in sync.
 - **3D avatar** (ADR-043; on by default where WebGL2 exists): `avatar3d/scene3d.ts` builds a low-poly humanoid from Three.js primitives
   (no mesh download; MIT only) driven by the pure `engine/rig3d.ts` rig. Three.js is a lazy chunk behind the
   teacher's `3D avatar` toggle; a missing WebGL2 context or a context loss falls back to the SVG figure.
+- **Windows build**: the portable zip and NSIS installer carry an embeddable Python 3.12.10 + SymPy and
+  `services/ai`; `AiService` prefers `python/python.exe` beside the server. CI artifact run
+  `52233584861` contains `python/python.exe`, SymPy and `services/ai/vclass_ai/server.py`; it is still
+  unsigned and not launched on real Windows.
 - **Verified**: 512 web tests in 39 files, 36 Pytest cases (`services/ai`), 28 Go gateway tests
   (`go test ./...` in `services/gateway`) and 43 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
