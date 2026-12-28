@@ -1254,3 +1254,28 @@ Tauri remains the later path if a native WebView2 bundle is required.
 **Rejected.** Claiming the zip is an installer; an MSI/WiX build with no signed publisher identity;
 a machine-wide `Program Files` install that needs elevation; deleting `%USERPROFILE%\.vclass` on
 uninstall; passing `--root web` from a shortcut whose working directory is not guaranteed.
+
+## ADR-057 — The service worker becomes TypeScript; C++/Rust/Go/Python stay put
+
+**Context.** The owner asked for a performance-language swap: C++ on the hottest path, Rust for safety
+and security, Go for distributed work, Python for AI/ML, and deletion of old-language files. `Languages.md`
+already assigns exactly those roles. An audit found one hand-written JavaScript product file left
+(`apps/web/public/sw.js`); the Node/Electron launcher had already been deleted. The browser board and
+maths are TypeScript because the browser runs JavaScript; the Rust relay is the local security boundary;
+Go already shards rooms; Python already owns SymPy.
+
+**Decision.** Move the service worker to `apps/web/sw/sw.ts`, compile it with `npm run build:sw` to the
+ignored `public/sw.js`, run that step before `dev`, `build` and `test`, and read the TS source in the
+service-worker test. Do **not** swap C++/Rust/Go/Python modules. Record the measured reasons: C++→WASM
+audio was slower than TypeScript at browser frame sizes (matrix §3), the Rust local server is
+sub-millisecond on loopback and owns share/token checks, Go is the distributed edge, and SymPy has no
+equal exact replacement in Rust/C++.
+
+**Consequences.** Every product UI source is TypeScript; no generated `public/sw.js` is tracked. The
+working C++/Rust/Go/Python modules keep their tests and boundaries. No old-language module was deleted
+because none was swapped; the only deletion is the hand-written JS service worker, replaced by its TS
+source. A future swap still needs a profile, a benchmark, tests and an ADR.
+
+**Rejected.** Blindly rewriting Rust/Go/Python to satisfy a language label; C++→WASM for the browser audio
+loop (measured slower); deleting the Rust security boundary or the Go gateway; moving browser board state
+behind an HTTP hop; tracking generated JS beside its TS source.

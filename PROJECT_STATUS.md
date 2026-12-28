@@ -1,6 +1,6 @@
 # V-Class — Project Status
 
-Updated: 2026-12-27 (milestone 45)
+Updated: 2026-12-27 (milestone 46)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 Current code notes after the milestone log: browser speech recognition feeds finalized transcripts to the
@@ -10,6 +10,23 @@ closes active streams and invalidates their tickets, but valid links can rejoin.
 
 Latest local verification after these changes: 497 web tests in 36 files, 23 Go gateway tests and 42 Rust
 tests pass; Python tests need SymPy and run in CI.
+
+## Milestone 46 — the last JavaScript product file becomes TypeScript; no blind language swap (2026-12-27)
+
+The service worker was the only hand-written JavaScript product source left under `apps/web`. It is now
+`apps/web/sw/sw.ts`, compiled by `npm run build:sw` to the ignored `public/sw.js`; `dev`, `build` and
+`test` run that step first, and the service-worker test reads the TypeScript source. The old
+`apps/web/public/sw.js` is deleted. This keeps every UI module in TypeScript without adding a runtime;
+`scripts/check-free.mjs` now fails if a hand-written `.js`/`.mjs` product file returns under `apps`, `crates`
+or `services`.
+
+The owner's C++/Rust/Go/Python request was audited against `Languages.md` rather than applied as a blind
+rewrite. The tree already has C++ on the relay ADPCM sample loop, Rust on the local server/store/security
+boundary, Go on the distributed gateway and Python on the optional SymPy sidecar. Swapping the Rust
+security boundary to C++, the Go edge to Rust, or the browser board/maths to Rust/WASM has no measured
+win and would break the working product; the measured C++→WASM audio trial was slower than TypeScript.
+ADR-057 records the decision and the rejected candidates. **No C++/Rust/Go/Python file was deleted**
+because no working module was swapped; deleting one would create two sources of truth.
 
 ## Milestone 45 — a per-user Windows installer and a real app-window launch (2026-12-27)
 

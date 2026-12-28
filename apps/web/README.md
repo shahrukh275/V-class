@@ -12,7 +12,7 @@ device joins over the LAN; with the Go gateway, a class can run across the inter
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 496 unit tests, 36 files (engine, intent, maths, board, sync, replay, lipsync, rig3d, rtc, assessment, room feed)
+npm test         # 497 unit tests, 36 files (engine, intent, maths, board, sync, replay, lipsync, rig3d, rtc, assessment, room feed)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -47,7 +47,7 @@ npm run preview    # serve the build
 | Students hear the real teacher over the LAN relay | works when the teacher's mic is on and a relay is configured; PCM16 by default, C++ ADPCM when the student asks for `?codec=adpcm`, no WebRTC | `src/engine/audio.ts`, `VoicePanel`, `StudentAudio`, `crates/vclass-server/src/relay.rs` |
 | Student window keeps up with the teacher | works, verified in two real windows | `src/sync.ts` |
 | Save / restore a class, plus automatic crash recovery after a reload | works (SQLite through vclass-server; IndexedDB without it) | `src/persist.ts`, `src/session-store.ts`, `TeacherView` |
-| Offline shell (installable, works with no network after first load) | production build only | `public/sw.js`, `public/manifest.webmanifest` |
+| Offline shell (installable, works with no network after first load) | production build only | `sw/sw.ts` compiled to `public/sw.js`, `public/manifest.webmanifest` |
 | Bengali glyph rendering offline | works | `src/assets/fonts/*.woff2` + `--bn-font` |
 
 ## What is deliberately not here yet

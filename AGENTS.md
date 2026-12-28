@@ -99,7 +99,7 @@ cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
 npm test         # vitest — 497 tests: engine, intent, maths (incl. two-unknown pairs), board, replay, share, relay, lipsync, rig3d, rtc, assessment, room feed, session store
-npm run build    # production build + sw.js/manifest offline shell
+npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 
 - `src/engine/classroom.ts` is the single source of truth; views call methods, never mutate state.
@@ -230,7 +230,9 @@ npm run build    # production build + sw.js/manifest offline shell
   Edge/Chrome with `--app=<url>`; `cmd /C start <url>` opens a tab. `browser_candidates` is unit-tested.
 - **The NSIS source and output paths are relative to the `.nsi` file, not the shell.** `packaging/windows/vclass.nsi`
   uses `../../dist/...`; a path that works from the repo root still fails in `makensis`.
-- **The service worker must never cache `/api/`.** Its cache-first rule for build assets applies to every
+- **The service worker source is TypeScript (`apps/web/sw/sw.ts`).** `npm run build:sw` compiles it to
+  the ignored `public/sw.js`; `dev`, `build` and `test` run that step first. Read the TS source in tests,
+  not the generated file. The service worker must never cache `/api/`. Its cache-first rule for build assets applies to every
   same-origin GET, so a cached `/api/commands` or `/api/sessions` can never change again. `Cache-Control:
   no-store` on the server does not help: `caches.match()` ignores HTTP headers.
 - **The classroom stream is a credential, not a room name.** `attachRelay` now refuses every viewer unless it is

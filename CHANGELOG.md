@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.10 — 2026-12-27
+
+### Changed
+- **The service worker is TypeScript**: `apps/web/sw/sw.ts` is compiled by `npm run build:sw` to the
+  ignored `public/sw.js`; `dev`, `build` and `test` run that step first. The old hand-written
+  `apps/web/public/sw.js` is deleted. The service-worker test now reads the TS source, and the free-only
+  gate rejects a hand-written JavaScript product file under `apps`, `crates` or `services`.
+- **Language audit**: no C++/Rust/Go/Python module was swapped. `Languages.md` already matches the tree
+  (TypeScript UI, Rust local core/security, C++ native audio, Go distributed edge, Python AI sidecar);
+  the measured swap candidates were rejected in `docs/03-architecture/decision-log.md` ADR-057.
+
 ## 0.1.9 — 2026-12-27
 
 ### Added

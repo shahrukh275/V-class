@@ -2,27 +2,30 @@
  * Offline shell for V-Class. The app is local-first: nothing here talks to a server, so the service
  * worker only has to make the already-downloaded build work with no network at all.
  */
+const sw = self as unknown as ServiceWorkerGlobalScope;
 const CACHE = 'vclass-shell-v2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
-self.addEventListener('install', (event) => {
+sw.addEventListener('install', (event: ExtendableEvent) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()),
+    caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => sw.skipWaiting()),
   );
 });
 
-self.addEventListener('activate', (event) => {
+sw.addEventListener('activate', (event: ExtendableEvent) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim()),
+      .then((keys) =>
+        Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))),
+      )
+      .then(() => sw.clients.claim()),
   );
 });
 
-self.addEventListener('fetch', (event) => {
+sw.addEventListener('fetch', (event: FetchEvent) => {
   const { request } = event;
-  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  if (request.method !== 'GET' || new URL(request.url).origin !== sw.location.origin) return;
 
   // The launcher's API is live state: the saved classes and the teacher's command book. Caching it
   // (cache-first, like a build asset) would serve a class list or a book that can never move again.
@@ -32,10 +35,10 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
-        .then((res) => {
-          const copy = res.clone();
+        .then((response) => {
+          const copy = response.clone();
           caches.open(CACHE).then((cache) => cache.put('./index.html', copy));
-          return res;
+          return response;
         })
         .catch(() => caches.match('./index.html').then((hit) => hit ?? Response.error())),
     );
@@ -47,12 +50,12 @@ self.addEventListener('fetch', (event) => {
     caches.match(request).then(
       (hit) =>
         hit ??
-        fetch(request).then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
+        fetch(request).then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
             caches.open(CACHE).then((cache) => cache.put(request, copy));
           }
-          return res;
+          return response;
         }),
     ),
   );

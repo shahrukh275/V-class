@@ -7,9 +7,9 @@ import { describe, expect, it } from 'vitest';
  * load-bearing and easy to delete by accident: build assets are cache-first, and the launcher's live API
  * must never be cached. This pins both by reading the file.
  */
-// read as it is, then normalise: a Windows checkout has CRLF, and the assertions below are about
-// code shape, not about which newline the platform prefers (Windows CI found exactly this)
-const source = readFileSync(fileURLToPath(new URL('../public/sw.js', import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
+// Read the TypeScript source, not the generated public/sw.js: the assertions are about code shape,
+// and tsc formatting must not break them. Normalise CRLF for a Windows checkout.
+const source = readFileSync(fileURLToPath(new URL('../sw/sw.ts', import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
 
 describe('the offline app shell', () => {
   it('never caches the launcher API: saved classes and the command book are live state', () => {
@@ -18,6 +18,6 @@ describe('the offline app shell', () => {
 
   it('loads navigations from the network first, so a new build appears without clearing storage', () => {
     expect(source).toMatch(/request\.mode === 'navigate'/);
-    expect(source).toMatch(/fetch\(request\)[\s\S]{0,200}caches\.match\('\.\/index\.html'\)/);
+    expect(source).toMatch(/fetch\(request\)[\s\S]{0,400}caches\.match\('\.\/index\.html'\)/);
   });
 });

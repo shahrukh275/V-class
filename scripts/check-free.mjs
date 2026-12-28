@@ -132,6 +132,22 @@ function walk(dir, files = []) {
   return files;
 }
 
+
+/** Product source under these roots must not be hand-written JavaScript; the UI is TypeScript. */
+export function languageProblems(root) {
+  const problems = [];
+  for (const dir of ['apps', 'crates', 'services']) {
+    for (const file of walk(join(root, dir))) {
+      const rel = file.slice(root.length + 1).replaceAll('\\', '/');
+      if (rel.startsWith('apps/web/public/')) continue; // generated service worker
+      if (/\.(js|mjs|cjs)$/.test(rel)) {
+        problems.push(`${rel}: hand-written JavaScript product source is not allowed; use TypeScript`);
+      }
+    }
+  }
+  return problems;
+}
+
 /** Runs the whole gate against a repository root; returns the list of problems. */
 export function checkRepo(root) {
   const problems = [];
@@ -155,6 +171,8 @@ export function checkRepo(root) {
       if (!(name in FREE_RUST)) problems.push(`${manifest}: rust dependency ${name} is not on the free list`);
     }
   }
+
+  problems.push(...languageProblems(root));
 
   for (const dir of ['apps/web/src', 'apps/desktop', 'services/ai', 'crates/vclass-core/src', 'crates/vclass-server/src', 'crates/vclass-server/cpp', 'scripts']) {
     for (const file of walk(join(root, dir))) {

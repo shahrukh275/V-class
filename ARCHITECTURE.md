@@ -45,4 +45,4 @@ The shipped app is a small-class MVP. 100+ camera streams in one room need an SF
 TURN. 100,000 teachers / 1,000,000 students need many gateway replicas, many Rust shards, persistent
 quiz/feed/session stores and load tests. A language rewrite does not remove those limits.
 
-Decisions with their reasoning: `docs/03-architecture/decision-log.md` (ADR-001 … ADR-056).
+Decisions with their reasoning: `docs/03-architecture/decision-log.md` (ADR-001 … ADR-057).
