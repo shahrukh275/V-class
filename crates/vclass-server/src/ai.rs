@@ -113,7 +113,7 @@ fn python_from(repo: &StdPath, explicit: Option<String>) -> String {
 /// The only routes the loopback proxy forwards. Keep this list explicit: an unknown path is a 404,
 /// not a generic tunnel to anything the Python service might add later.
 fn allowed_route(route: &str) -> bool {
-    matches!(route, "/health" | "/math" | "/intent" | "/asr")
+    matches!(route, "/health" | "/math" | "/intent" | "/asr" | "/science")
 }
 
 pub async fn ai_handler(
@@ -225,5 +225,20 @@ mod tests {
         assert_eq!(python_from(&dir, None), bin.to_string_lossy().to_string());
         assert_eq!(python_from(&dir, Some("explicit-python".into())), "explicit-python");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::allowed_route;
+
+    #[test]
+    fn the_loopback_proxy_forwards_only_known_routes() {
+        for route in ["/health", "/math", "/intent", "/asr", "/science"] {
+            assert!(allowed_route(route), "{route} should be forwarded");
+        }
+        for route in ["/", "/admin", "/science/../../etc", "/math/extra"] {
+            assert!(!allowed_route(route), "{route} must stay a 404");
+        }
     }
 }

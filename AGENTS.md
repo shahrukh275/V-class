@@ -80,14 +80,17 @@ sees in sync.
   `services/ai`; `AiService` prefers `python/python.exe` beside the server. CI artifact run
   `52233584861` contains `python/python.exe`, SymPy and `services/ai/vclass_ai/server.py`; it is still
   unsigned and not launched on real Windows.
-- **Class 9 science pack** (`apps/web/src/engine/science.ts`, ADR-058): 14 physics formulas each solved
-  for every symbol with SI units, a single-balance integer chemical-equation balancer, and a ~60-entry
-  bilingual glossary. It is wired into `intent.ts` (bn/en/mixed, before the generic maths verbs) and
-  `classroom.ts` (`SCIENCE` action → `writeOutcome`/text object). Deterministic and offline; it refuses
-  anything outside its table. English/Bangla literature essays are not attempted.
-- **Verified**: 567 web tests in 43 files (558 green here; the 9 `session-store` cases need a built Rust
-  server), 49 Pytest cases (`services/ai`), 28 Go gateway tests
-  (`go test ./...` in `services/gateway`) and 43 Rust workspace tests (`cargo test`, core + server); teacher→student
+- **Class 9 science pack** (`apps/web/src/engine/science.ts`, ADR-058/059): 23 formula entries (14 physics
+  + 9 general/higher maths) each solved for every symbol with SI units, a single-balance integer
+  chemical-equation balancer, a molar-mass calculator, and a ~60-entry bilingual glossary. It is wired
+  into `intent.ts` (bn/en/mixed, before the generic maths verbs) and `classroom.ts` (`SCIENCE` action →
+  `writeOutcome`/text object). The optional Python sidecar mirrors balance/molar mass at `/science`;
+  the Rust proxy allows that route explicitly. Deterministic and offline; it refuses anything outside
+  its table. English/Bangla literature essays are not attempted.
+- **Verified**: 587 web tests in 44 files (578 green here; the 9 `session-store` cases need a built Rust
+  server), 57 Pytest cases (`services/ai`; the 8 `test_science.py` cases run without SymPy), 28 Go gateway tests
+  (`go test ./...` in `services/gateway`) and 43 Rust workspace tests (`cargo test`, core + server) plus 1
+  new `/science` allow-list test that could not be compiled here (no `cargo` in this workspace); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
   narration writing nothing while dictation writes; Bengali → English switch inside one lesson. Evidence,
@@ -112,7 +115,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 567 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/chemistry/glossary), board, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 587 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 

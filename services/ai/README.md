@@ -29,6 +29,7 @@ An installed whisper.cpp binary and model are optional; see the ASR route below.
 | `GET /health` | — | `{"ok":true,"service":"vclass-ai","sympy":"1.14.0","ops":[…]}` |
 | `POST /math` | `{"op":"solve","input":"x^2 + 5x + 6 = 0"}` | `{"ok":true,"outcome":{op,title,steps[{latex,note}],resultLatex}}` |
 | `POST /intent` | `{"text":"এই রাশিটির সমাকলন করো x^2 + 1"}` | `{"ok":true,"action":{"kind":"MATH","op":"integrate","input":"x^2 + 1"}}` |
+| `POST /science` | `{"op":"balance","input":"H2 + O2 = H2O"}` or `{"op":"molar-mass","input":"H2O"}` | `{"ok":true,"outcome":{op,title,steps[{latex,note}],resultLatex}}` or `{"ok":false,"error":"…"}` |
 | `POST /asr` | `{"audioBase64":"…","mime":"audio/wav","language":"bn"}` | `{"ok":true,"text":"…","language":"bn","latencyMs":…}` or `{"ok":false,"error":"…"}` |
 
 Operations: `solve`, `system`, `simplify`, `expand`, `factor`, `evaluate`, `differentiate`, `integrate`.
@@ -86,5 +87,5 @@ whisper.cpp binary and Whisper weights are MIT, but no weights ship here.
 ## Tests
 
 ```bash
-cd services/ai && python3 -m pytest -q      # 49 tests
+cd services/ai && python3 -m pytest -q      # 57 tests; test_science.py needs no SymPy
 ```

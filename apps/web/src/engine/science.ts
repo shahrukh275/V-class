@@ -13,7 +13,7 @@
 import { Frac } from './math/fraction';
 import type { MathOutcome, MathStep } from './math/solver';
 
-export type ScienceOp = 'physics' | 'balance' | 'define';
+export type ScienceOp = 'physics' | 'balance' | 'define' | 'molar';
 
 export interface ScienceOutcome {
   ok: true;
@@ -59,13 +59,13 @@ function fmt(n: number): string {
   return fixed === '-0' ? '0' : fixed;
 }
 
-const GREEK: Record<string, string> = { rho: '\\rho', lambda: '\\lambda', dt: '\\Delta t' };
+const GREEK: Record<string, string> = { rho: '\\rho', lambda: '\\lambda', dt: '\\Delta t', pi: '\\pi' };
 
 /** A tiny plain-text expression (v = u + a*t) to KaTeX; only the tokens this module uses. */
 function plainToLatex(plain: string): string {
-  let out = plain.replace(/\b(rho|lambda|dt)\b/g, (_m, w: string) => GREEK[w]);
+  let out = plain.replace(/\b(rho|lambda|dt|pi)\b/g, (_m, w: string) => GREEK[w]);
   out = out.replace(/\*/g, ' \\cdot ');
-  out = out.replace(/\^2\b/g, '^{2}');
+  out = out.replace(/\^(\d+)/g, '^{$1}');
   return out.replace(/\s+/g, ' ').trim();
 }
 
@@ -715,5 +715,162 @@ function detectDefine(raw: string): ScienceIntent | null {
 /** One entry point the intent parser calls; null when the sentence is not a science command. */
 export function detectScience(raw: string): ScienceIntent | null {
   const text = scienceNormalise(raw).toLowerCase();
-  return detectChemistry(text, raw) ?? detectDefine(raw) ?? (detectPhysics(text, raw) ? { op: 'physics', input: raw } : null);
+  return detectChemistry(text, raw) ?? detectMolar(text, raw) ?? detectDefine(raw) ?? (detectPhysics(text, raw) ? { op: 'physics', input: raw } : null);
+}
+
+/** General and Higher Mathematics formula entries share the physics solver: same shape, no unit. */
+PHYSICS_FORMULAS.push(
+  {
+    id: 'pressure',
+    en: 'Pressure (p = F/A)',
+    bn: 'চাপ (p = F/A)',
+    plain: 'p = F/A',
+    vars: [V('p', 'Pa', 'চাপ', 'pressure'), V('F', 'N', 'বল', 'force'), V('A', 'm^2', 'ক্ষেত্রফল', 'area')],
+    keyword: /(চাপ|pressure)/u,
+    solve: {
+      p: (x) => (nums(x, ['F', 'A']) && x.A !== 0 ? x.F / x.A : null),
+      F: (x) => (nums(x, ['p', 'A']) ? x.p * x.A : null),
+      A: (x) => (nums(x, ['p', 'F']) && x.p !== 0 ? x.F / x.p : null),
+    },
+  },
+  {
+    id: 'circle-area',
+    en: 'Area of a circle (A = πr²)',
+    bn: 'বৃত্তের ক্ষেত্রফল (A = πr²)',
+    plain: 'A = pi*r^2',
+    vars: [V('A', 'm^2', 'ক্ষেত্রফল', 'area'), V('r', 'm', 'ব্যাসার্ধ', 'radius')],
+    keyword: /(বৃত্তের ক্ষেত্রফল|area of (?:a )?circle|circle area)/u,
+    solve: {
+      A: (x) => (nums(x, ['r']) ? Math.PI * x.r * x.r : null),
+      r: (x) => (nums(x, ['A']) ? Math.sqrt(Math.max(0, x.A / Math.PI)) : null),
+    },
+  },
+  {
+    id: 'circumference',
+    en: 'Circumference (C = 2πr)',
+    bn: 'পরিধি (C = 2πr)',
+    plain: 'C = 2*pi*r',
+    vars: [V('C', 'm', 'পরিধি', 'circumference'), V('r', 'm', 'ব্যাসার্ধ', 'radius')],
+    keyword: /(পরিধি|circumference)/u,
+    solve: {
+      C: (x) => (nums(x, ['r']) ? 2 * Math.PI * x.r : null),
+      r: (x) => (nums(x, ['C']) ? x.C / (2 * Math.PI) : null),
+    },
+  },
+  {
+    id: 'rect-area',
+    en: 'Area of a rectangle (A = lw)',
+    bn: 'আয়তক্ষেত্রের ক্ষেত্রফল (A = lw)',
+    plain: 'A = l*w',
+    vars: [V('A', 'm^2', 'ক্ষেত্রফল', 'area'), V('l', 'm', 'দৈর্ঘ্য', 'length'), V('w', 'm', 'প্রস্থ', 'width')],
+    keyword: /(আয়তক্ষেত্রের ক্ষেত্রফল|area of (?:a )?rectangle|rectangle area)/u,
+    solve: {
+      A: (x) => (nums(x, ['l', 'w']) ? x.l * x.w : null),
+      l: (x) => (nums(x, ['A', 'w']) && x.w !== 0 ? x.A / x.w : null),
+      w: (x) => (nums(x, ['A', 'l']) && x.l !== 0 ? x.A / x.l : null),
+    },
+  },
+  {
+    id: 'triangle-area',
+    en: 'Area of a triangle (A = ½bh)',
+    bn: 'ত্রিভুজের ক্ষেত্রফল (A = ½bh)',
+    plain: 'A = 0.5*b*h',
+    vars: [V('A', 'm^2', 'ক্ষেত্রফল', 'area'), V('b', 'm', 'ভূমি', 'base'), V('h', 'm', 'উচ্চতা', 'height')],
+    keyword: /(ত্রিভুজের ক্ষেত্রফল|area of (?:a )?triangle|triangle area)/u,
+    solve: {
+      A: (x) => (nums(x, ['b', 'h']) ? 0.5 * x.b * x.h : null),
+      b: (x) => (nums(x, ['A', 'h']) && x.h !== 0 ? (2 * x.A) / x.h : null),
+      h: (x) => (nums(x, ['A', 'b']) && x.b !== 0 ? (2 * x.A) / x.b : null),
+    },
+  },
+  {
+    id: 'pythagoras',
+    en: 'Pythagoras (c² = a² + b²)',
+    bn: 'পিথাগোরাস (c² = a² + b²)',
+    plain: 'c^2 = a^2 + b^2',
+    vars: [V('c', 'm', 'অতিভুজ', 'hypotenuse'), V('a', 'm', 'বাহু', 'side a'), V('b', 'm', 'বাহু', 'side b')],
+    keyword: /(পিথাগোরাস|pythagoras|অতিভুজ|hypotenuse)/u,
+    solve: {
+      c: (x) => (nums(x, ['a', 'b']) ? Math.sqrt(x.a * x.a + x.b * x.b) : null),
+      a: (x) => (nums(x, ['c', 'b']) ? Math.sqrt(Math.max(0, x.c * x.c - x.b * x.b)) : null),
+      b: (x) => (nums(x, ['c', 'a']) ? Math.sqrt(Math.max(0, x.c * x.c - x.a * x.a)) : null),
+    },
+  },
+  {
+    id: 'cylinder-volume',
+    en: 'Volume of a cylinder (V = πr²h)',
+    bn: 'সিলিন্ডারের আয়তন (V = πr²h)',
+    plain: 'V = pi*r^2*h',
+    vars: [V('V', 'm^3', 'আয়তন', 'volume'), V('r', 'm', 'ব্যাসার্ধ', 'radius'), V('h', 'm', 'উচ্চতা', 'height')],
+    keyword: /(সিলিন্ডারের আয়তন|cylinder volume|volume of (?:a )?cylinder)/u,
+    solve: {
+      V: (x) => (nums(x, ['r', 'h']) ? Math.PI * x.r * x.r * x.h : null),
+      r: (x) => (nums(x, ['V', 'h']) && x.h > 0 ? Math.sqrt(x.V / (Math.PI * x.h)) : null),
+      h: (x) => (nums(x, ['V', 'r']) && x.r !== 0 ? x.V / (Math.PI * x.r * x.r) : null),
+    },
+  },
+  {
+    id: 'sphere-volume',
+    en: 'Volume of a sphere (V = 4/3πr³)',
+    bn: 'গোলকের আয়তন (V = 4/3πr³)',
+    plain: 'V = 4/3*pi*r^3',
+    vars: [V('V', 'm^3', 'আয়তন', 'volume'), V('r', 'm', 'ব্যাসার্ধ', 'radius')],
+    keyword: /(গোলকের আয়তন|sphere volume|volume of (?:a )?sphere)/u,
+    solve: {
+      V: (x) => (nums(x, ['r']) ? (4 / 3) * Math.PI * x.r * x.r * x.r : null),
+      r: (x) => (nums(x, ['V']) ? Math.cbrt((3 * x.V) / (4 * Math.PI)) : null),
+    },
+  },
+  {
+    id: 'simple-interest',
+    en: 'Simple interest (I = Prt/100)',
+    bn: 'সরল মুনাফা (I = Prt/100)',
+    plain: 'I = P*r*t/100',
+    vars: [V('I', '', 'সুদ', 'interest'), V('P', '', 'মূলধন', 'principal'), V('r', '%', 'মুনাফার হার', 'rate'), V('t', 'yr', 'সময়', 'time')],
+    keyword: /(সরল মুনাফা|simple interest)/u,
+    solve: {
+      I: (x) => (nums(x, ['P', 'r', 't']) ? (x.P * x.r * x.t) / 100 : null),
+      P: (x) => (nums(x, ['I', 'r', 't']) && x.r * x.t !== 0 ? (100 * x.I) / (x.r * x.t) : null),
+      r: (x) => (nums(x, ['I', 'P', 't']) && x.P * x.t !== 0 ? (100 * x.I) / (x.P * x.t) : null),
+      t: (x) => (nums(x, ['I', 'P', 'r']) && x.P * x.r !== 0 ? (100 * x.I) / (x.P * x.r) : null),
+    },
+  },
+);
+
+/* ------------------------------------------------------------------ molar mass */
+
+/** Standard atomic weights (g/mol) for the elements a Class 9 textbook uses. */
+export const ATOMIC_MASS: Record<string, number> = {
+  H: 1.008, He: 4.003, Li: 6.94, Be: 9.012, B: 10.81, C: 12.011, N: 14.007, O: 15.999,
+  F: 18.998, Ne: 20.18, Na: 22.99, Mg: 24.305, Al: 26.982, Si: 28.085, P: 30.974, S: 32.06,
+  Cl: 35.45, Ar: 39.948, K: 39.098, Ca: 40.078, Ti: 47.867, Cr: 51.996, Mn: 54.938, Fe: 55.845,
+  Co: 58.933, Ni: 58.693, Cu: 63.546, Zn: 65.38, Br: 79.904, Ag: 107.868, I: 126.904,
+  Ba: 137.327, Pb: 207.2,
+};
+
+const MOLAR_NOISE = /(molar mass|molecular mass|molecular weight|মোলার ভর|আণবিক ভর|calculate|compute|find|the|of|বের করো|বের|করো)/giu;
+
+/** M = Σ(count × atomic weight) for one chemical formula. Refuses an unknown element. */
+export function molarMass(raw: string): ScienceResult {
+  const cleaned = scienceNormalise(raw).replace(MOLAR_NOISE, ' ');
+  const token = /[A-Z][A-Za-z0-9()]*/.exec(cleaned);
+  if (!token) return { ok: false, error: 'no chemical formula found for the molar mass' };
+  const formula = token[0];
+  const counts = parseFormula(formula);
+  if (!counts) return { ok: false, error: `"${formula}" is not a chemical formula` };
+  const steps: MathStep[] = [{ latex: `\\mathrm{${formula.replace(/(\d+)/g, '_{$1}')}}`, note: 'formula' }];
+  let total = 0;
+  for (const [element, count] of counts) {
+    const weight = ATOMIC_MASS[element];
+    if (weight === undefined) return { ok: false, error: `unknown element "${element}" for molar mass` };
+    total += weight * count;
+    steps.push({ latex: `${element}: ${count} \\times ${weight} = ${fmt(weight * count)}`, note: `${element} contribution` });
+  }
+  const resultLatex = `M = ${fmt(total)}\\;\\text{g/mol}`;
+  return { ok: true, outcome: { op: 'molar', title: 'Molar mass', steps, resultLatex } };
+}
+
+function detectMolar(text: string, raw: string): ScienceIntent | null {
+  if (!/(মোলার ভর|আণবিক ভর|molar mass|molecular mass|molecular weight)/u.test(text)) return null;
+  return { op: 'molar', input: raw };
 }

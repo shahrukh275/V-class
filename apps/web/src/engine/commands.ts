@@ -218,8 +218,8 @@ function validateAction(value: unknown, errors: string[], warnings: string[]): C
       return { kind: 'MATH', op: raw.op as MathOp, input };
     }
     case 'SCIENCE': {
-      if (raw.op !== 'physics' && raw.op !== 'balance' && raw.op !== 'define') {
-        errors.push('SCIENCE needs an operation: physics, balance or define');
+      if (raw.op !== 'physics' && raw.op !== 'balance' && raw.op !== 'define' && raw.op !== 'molar') {
+        errors.push('SCIENCE needs an operation: physics, balance, define or molar');
         return null;
       }
       const input = asText(raw.input, MAX_INPUT);

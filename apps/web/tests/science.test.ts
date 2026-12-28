@@ -3,9 +3,11 @@ import { Classroom } from '../src/engine/classroom';
 import { commandToAction, describeAction } from '../src/engine/commands';
 import { parseUtterance, type ParseContext } from '../src/engine/intent';
 import {
+  ATOMIC_MASS,
   balanceEquation,
   detectScience,
   lookupDefinition,
+  molarMass,
   parseFormula,
   solvePhysics,
 } from '../src/engine/science';
@@ -215,5 +217,113 @@ describe('science in the custom command registry', () => {
       input: 'H2 + O2 = H2O',
     });
     expect(describeAction({ kind: 'SCIENCE', op: 'physics', input: 'F=m*a' }, 'en')).toContain('physics');
+  });
+});
+
+describe('molar mass', () => {
+  it('computes M(H2O) = 18.015 g/mol and shows each element', () => {
+    const r = molarMass('H2O');
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.outcome.resultLatex).toContain('M = 18.015');
+      expect(r.outcome.steps.length).toBeGreaterThanOrEqual(3);
+      expect(r.outcome.steps[0].latex).toContain('H_{2}O');
+    }
+  });
+
+  it('computes M(CO2) from the atomic table', () => {
+    const r = molarMass('CO2');
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.outcome.resultLatex).toContain(`M = ${(ATOMIC_MASS.C + 2 * ATOMIC_MASS.O).toFixed(3).replace(/0+$/, '').replace(/\.$/, '')}`);
+  });
+
+  it('uses the atomic mass table for a compound with parentheses', () => {
+    const r = molarMass('Ca(OH)2');
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.outcome.resultLatex).toContain('M = ');
+  });
+
+  it('refuses an unknown element instead of inventing a mass', () => {
+    const r = molarMass('Xx2');
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toContain('unknown element');
+  });
+
+  it('detects a Bangla molar-mass command', () => {
+    expect(first('H2O এর মোলার ভর বের করো')).toMatchObject({ kind: 'SCIENCE', op: 'molar' });
+  });
+
+  it('detects an English molar-mass command', () => {
+    expect(first('molar mass of CO2')).toMatchObject({ kind: 'SCIENCE', op: 'molar' });
+  });
+
+  it('writes the molar mass to the board', () => {
+    const c = new Classroom();
+    const { results } = c.say('H2O এর মোলার ভর বের করো');
+    expect(results[0].ok).toBe(true);
+    const latex = c.board.live().map((o) => o.latex ?? '');
+    expect(latex.some((l) => l.includes('M = 18.015'))).toBe(true);
+  });
+});
+
+describe('General and Higher Mathematics formulas', () => {
+  it('area of a circle A = πr²', () => {
+    const r = solvePhysics('বৃত্তের ক্ষেত্রফল বের করো r=7');
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.outcome.resultLatex).toContain('A = 153.938');
+  });
+
+  it('English circle area command', () => {
+    const r = solvePhysics('area of a circle r=7');
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.outcome.resultLatex).toContain('A = 153.938');
+  });
+
+  it('circumference C = 2πr', () => {
+    const r = solvePhysics('পরিধি বের করো r=7');
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.outcome.resultLatex).toContain('C = 43.9823');
+  });
+
+  it('area of a rectangle A = lw', () => {
+    const r = solvePhysics('আয়তক্ষেত্রের ক্ষেত্রফল বের করো l=5 w=3');
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.outcome.resultLatex).toContain('A = 15');
+  });
+
+  it('area of a triangle A = ½bh', () => {
+    const r = solvePhysics('ত্রিভুজের ক্ষেত্রফল বের করো b=4 h=3');
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.outcome.resultLatex).toContain('A = 6');
+  });
+
+  it('Pythagoras c² = a² + b²', () => {
+    const r = solvePhysics('অতিভুজ বের করো a=3 b=4');
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.outcome.resultLatex).toContain('c = 5');
+  });
+
+  it('volume of a cylinder V = πr²h', () => {
+    const r = solvePhysics('সিলিন্ডারের আয়তন বের করো r=2 h=5');
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.outcome.resultLatex).toContain('V = 62.8319');
+  });
+
+  it('volume of a sphere V = 4/3πr³', () => {
+    const r = solvePhysics('গোলকের আয়তন বের করো r=3');
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.outcome.resultLatex).toContain('V = 113.0973');
+  });
+
+  it('simple interest I = Prt/100', () => {
+    const r = solvePhysics('সরল মুনাফা বের করো P=1000 r=5 t=2');
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.outcome.resultLatex).toContain('I = 100');
+  });
+
+  it('pressure p = F/A', () => {
+    const r = solvePhysics('চাপ বের করো F=100 A=2');
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.outcome.resultLatex).toContain('p = 50');
   });
 });

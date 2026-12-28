@@ -12,7 +12,7 @@ device joins over the LAN; with the Go gateway, a class can run across the inter
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 567 unit tests, 43 files (engine, intent, maths, science, board, sync, replay, lipsync, visemes, rig3d, rtc, assessment, room feed)
+npm test         # 587 unit tests, 44 files (engine, intent, maths, science, board, sync, replay, lipsync, visemes, rig3d, rtc, assessment, room feed)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -26,7 +26,8 @@ npm run preview    # serve the build
 | Dictation of equations, Bengali digits (`x^2 + ৫x + ৬ = 0`) | works | `src/engine/math/parser.ts` |
 | Command mode (start / pause / resume / finish, erase line, erase by label, undo / redo, move, language switch) | works | `src/engine/intent.ts` |
 | Demonstration mode (solve / simplify / expand / factor / evaluate / mean / median / mode / GCD / LCM / percentage) | works for linear + quadratic equations, polynomial expressions, whole-number GCD/LCM and `25% of 80` | `src/engine/math/solver.ts` |
-| Class 9 science pack: physics formulas, chemical balancing, glossary definitions | deterministic and offline; formula table solves for every target symbol with units; single-balance integer chemistry; bilingual glossary; works by typing or any voice transcript in bn / en / mixed | `src/engine/science.ts`, `intent.ts`, `classroom.ts` |
+| Class 9 science pack: physics + general/higher-maths formulas, chemical balancing, molar mass, glossary | deterministic and offline; 23 formula entries each solved for every symbol with units; single-balance integer chemistry; M = Σ(count × atomic weight); bilingual glossary; works by typing or any voice transcript in bn / en / mixed | `src/engine/science.ts`, `intent.ts`, `classroom.ts` |
+| Python second opinion for balancing / molar mass | optional: the local service exposes `/science` (behind the Rust proxy's explicit allow-list); the offline TypeScript table stays primary | `services/ai/vclass_ai/science.py`, `crates/vclass-server/src/ai.rs`, `src/engine/ai-client.ts` |
 | Simultaneous equations in two unknowns, answered and checked | works, exact, verified in a live window | `src/engine/math/system.ts` |
 | Drawing a shape by voice, then pointing at it | works (`"একটা বৃত্ত আঁকো"`, `"এইটা দেখাও"`) | `Classroom.draw`, `AvatarLayer` |
 | Lesson replay: scrub back through the class, then return to live | works (300-frame tape) | `src/engine/replay.ts` |
@@ -108,12 +109,14 @@ Read this before trusting a demo.
    re-encoded. The exam camera gate (including its `camera: true` assertion) and local teacher recording are
    UI/device features, not proctoring or a cloud recording store.
 10. **The Class 9 science pack is a curated table, not every NCTB problem.** `src/engine/science.ts`
-    owns 14 physics formulas (each solved for every symbol), a single-balance integer chemical solver,
-    and a ~60-entry bilingual glossary. It refuses anything outside that table and asks instead of
-    guessing. It does **not** solve English/Bangla literature comprehension, essays, or open-ended
-    textbook questions — those are not deterministic. Voice only reaches it through a transcript the
-    browser Speech API produces (no bundled ASR), so a machine with no recogniser still types the same
-    commands into the same box.
+    owns 14 physics formulas plus 9 general/higher-maths formulas (each solved for every symbol), a
+    single-balance integer chemical solver, a molar-mass calculator, and a ~60-entry bilingual glossary.
+    It refuses anything outside that table and asks instead of guessing. It does **not** solve
+    English/Bangla literature comprehension, essays, or open-ended textbook questions — those are not
+    deterministic. Voice only reaches it through a transcript the browser Speech API produces (no
+    bundled ASR), so a machine with no recogniser still types the same commands into the same box. The
+    optional Python `/science` route is a second opinion for balance/molar mass, not a replacement for
+    the offline table.
 
 ## Architecture in one screen
 
@@ -158,7 +161,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-567 tests in 43 files (558 green here; the 9 `session-store` cases are skipped without a built Rust server):
+587 tests in 44 files (578 green here; the 9 `session-store` cases are skipped without a built Rust server):
 
 | File | Tests | Covers |
 |---|---|---|
@@ -167,7 +170,8 @@ npm test
 | `writing-machine.test.ts` | 34 | the five writing states and every transition |
 | `classroom.test.ts` | 57 | dictation, commands, erase, undo, persistence, sliding board, "solve it" against the teacher's own problem, simultaneous equations |
 | `math.test.ts` | 22 | parser and solver: signs, fractions, no duplicated steps |
-| `science.test.ts` | 30 | physics formulas (all symbols), chemical balancing incl. parentheses, bilingual glossary, bn/en/mixed intent, board integration |
+| `science.test.ts` | 47 | physics + maths formulas (all symbols), chemical balancing incl. parentheses, molar mass, bilingual glossary, bn/en/mixed intent, board integration |
+| `ai-science.test.ts` | 3 | the Python `/science` route: accepts a shaped outcome, rejects 502 and malformed data |
 | `spoken.test.ts` | 13 | spoken Bengali maths ("দুই এক্স যোগ পাঁচ সমান সাত"), prose around a maths run |
 | `system.test.ts` | 8 | two-unknown pairs: coefficients, fractions, parallel and coincident lines |
 | `board.test.ts` | 55 | object model, history, labels, move/resize, groups, lock, stacking, align/distribute, imported pictures |

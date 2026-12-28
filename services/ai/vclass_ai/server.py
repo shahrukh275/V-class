@@ -20,7 +20,7 @@ from urllib.parse import urlparse
 
 import sympy as sp
 
-from . import asr, intent, math_engine
+from . import asr, intent, math_engine, science
 
 MAX_BODY = 5 * 1024 * 1024
 MAX_AUDIO_BYTES = 3 * 1024 * 1024
@@ -101,6 +101,7 @@ class Handler(BaseHTTPRequestHandler):
                     "service": "vclass-ai",
                     "sympy": sp.__version__,
                     "ops": list(math_engine.OPS),
+                    "science": list(science.OPS),
                     "intent": True,
                     "asr": _asr_model() is not None,
                 }
@@ -133,6 +134,20 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/intent":
             proposal = intent.classify(str(data.get("text") or ""))
             self._json({"ok": True, "action": proposal})
+            return
+
+        if path == "/science":
+            op = str(data.get("op") or "")
+            src = str(data.get("input") or "")
+            try:
+                outcome = science.run(op, src)
+            except science.ScienceInputError as error:
+                self._json({"ok": False, "error": str(error)})
+                return
+            except Exception:  # a solver failure must never take the service down
+                self._json({"ok": False, "error": "the science engine could not read that line"})
+                return
+            self._json({"ok": True, "outcome": outcome})
             return
 
         if path == "/asr":

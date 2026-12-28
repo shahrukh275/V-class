@@ -12,11 +12,14 @@ import type { MathOp } from './math';
 
 export type RemoteMath = (op: string, source: string) => Promise<MathOutcome | null>;
 export type RemoteIntent = (text: string) => Promise<unknown | null>;
+export type RemoteScience = (op: string, source: string) => Promise<MathOutcome | null>;
 
 export type AiClient = {
   base: string;
   solve: RemoteMath;
   classify: RemoteIntent;
+  /** the Python service's second opinion on balancing / molar mass (optional) */
+  science?: RemoteScience;
 };
 
 const TIMEOUT_MS = 2500;
@@ -99,6 +102,23 @@ export function makeAiClient(base: string, fetchImpl: typeof fetch = fetch): AiC
         if (!response.ok) return null;
         const data = (await response.json()) as { ok?: boolean; action?: unknown };
         return data.ok === true ? (data.action ?? null) : null;
+      } catch {
+        return null;
+      }
+    },
+    async science(op, source) {
+      try {
+        const response = await fetchImpl(`${base}/science`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ op, input: source }),
+          cache: 'no-store',
+          signal: withTimeout(undefined, TIMEOUT_MS),
+        });
+        if (!response.ok) return null;
+        const data = (await response.json()) as { ok?: boolean; outcome?: unknown };
+        if (data.ok !== true) return null;
+        return readOutcome(data.outcome);
       } catch {
         return null;
       }

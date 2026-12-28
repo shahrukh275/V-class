@@ -10,7 +10,7 @@ import type { Action, ActionResult, AvatarPose, AvatarState, BoardObject, BoardT
 import { BOARD_WIDTH, BOARD_HEIGHT } from './types';
 import { WritingMachine } from './writing';
 import { validateRemoteAction, type RemoteIntent, type RemoteMath } from './ai-client';
-import { balanceEquation, lookupDefinition, solvePhysics, type ScienceOp } from './science';
+import { balanceEquation, lookupDefinition, molarMass, solvePhysics, type ScienceOp } from './science';
 
 /** LaTeX → short readable text for teacher-facing messages (never shown to students). */
 export function plainFromLatex(latex: string): string {
@@ -871,6 +871,11 @@ export class Classroom {
     }
     if (op === 'balance') {
       const result = balanceEquation(input);
+      if (!result.ok) return { ok: false, action, message: `chemistry: ${result.error}` };
+      return this.writeOutcome(result.outcome, action);
+    }
+    if (op === 'molar') {
+      const result = molarMass(input);
       if (!result.ok) return { ok: false, action, message: `chemistry: ${result.error}` };
       return this.writeOutcome(result.outcome, action);
     }

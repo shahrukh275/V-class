@@ -797,3 +797,19 @@ V-Class এমন একটি সফটওয়্যার হবে যে�
 - ইংরেজি/বাংলা সাহিত্যের comprehension, essay বা open-ended প্রশ্ন determinant নয় — সমাধান করা হয় না।
 - redox/charge balancing, molar mass, 3D subject simulation (circuit, molecular, anatomy) এখনো নেই।
 - accounts, proctoring, TURN/SFU, bundled offline model — আগের মতোই বাকি (দেখুন `KNOWN_LIMITATIONS.md`)।
+
+### সংযোজন (v2, ২০২৬-১২-২৮) — গণিত সূত্র, মোলার ভর, Python `/science`
+
+- সূত্র-সারণি এখন **২৩টি**: ১৪টি পদার্থবিজ্ঞান + ৯টি সাধারণ/উচ্চতর গণিত (বৃত্তের ক্ষেত্রফল ও পরিধি,
+  আয়ত/ত্রিভুজের ক্ষেত্রফল, পিথাগোরাস, সিলিন্ডার/গোলকের আয়তন, সরল মুনাফা, চাপ)। প্রতিটি রাশির জন্য
+  inverse ও একক — `বৃত্তের ক্ষেত্রফল বের করো r=7`, `অতিভুজ বের করো a=3 b=4`,
+  `সরল মুনাফা বের করো P=1000 r=5 t=2` কাজ করে।
+- **মোলার ভর** যোগ হয়েছে: `M = Σ(count × atomic weight)`; `H2O এর মোলার ভর বের করো` → `M = 18.015 g/mol`।
+  অজানা মৌল হলে অনুমান নয়, প্রত্যাখ্যান।
+- **Python second opinion**: `services/ai/vclass_ai/science.py` (stdlib only) → local service-এ `/science`,
+  Rust proxy-র explicit allow-list-এ `/science`, ৮টি pytest case। অফলাইন TypeScript table-ই প্রধান পথ।
+- Evidence: web **৫৭৮ সবুজ / ৪৪ ফাইল** (৪৭ science + ৩ ai-client); `tsc`, `npm run build`, free-only gate
+  পরিষ্কার; Python-এর ৮টি case SymPy ছাড়াই পাস। Rust-এর নতুন allow-list test এখানে compile করা যায়নি
+  (cargo ইনস্টল নেই), তাই তা দাবি করছি না।
+- **বাকি**: bundled বাংলা ASR/TTS, ইংরেজি/বাংলা সাহিত্যের comprehension/essay, redox/charge balancing,
+  3D subject simulation (circuit/molecular/anatomy), accounts/proctoring/TURN-SFU।

@@ -8,7 +8,7 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 567 web tests in 43 files (558 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
+Latest local verification after these changes: 587 web tests in 44 files (578 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
 tests pass; Python tests need SymPy and run in CI.
 
 ## Milestone 58 — exact GCD, LCM and percentage helpers (2026-12-27)
@@ -1035,3 +1035,21 @@ than trust in earlier status reports. This is that audit, section by section, at
   no rewrite was needed for this curated table (see `KNOWN_LIMITATIONS.md`).
 - **Not done**: bundled Bengali ASR/TTS, English/Bangla literature solving, redox/charge balancing,
   molar mass, and 3D subject simulations. Voice reaches the pack only through a browser transcript.
+
+## Milestone 33 — Class 9 coverage v2: maths formulas, molar mass, Python `/science` (2026-12-28)
+
+- **Formula table grew to 23 entries**: the 14 physics formulas plus 9 general/higher-maths entries —
+  pressure, circle area, circumference, rectangle area, triangle area, Pythagoras, cylinder volume,
+  sphere volume, simple interest — each solved for every symbol with units (`বৃত্তের ক্ষেত্রফল বের করো r=7`,
+  `অতিভুজ বের করো a=3 b=4`, `সরল মুনাফা বের করো P=1000 r=5 t=2`).
+- **Molar mass**: `M = Σ(count × atomic weight)` from a built-in table, with per-element steps; bn/en/mixed
+  (`H2O এর মোলার ভর বের করো`, `molar mass of CO2`). Unknown elements are refused.
+- **Python second opinion** (`services/ai/vclass_ai/science.py`, standard library only): balance + molar
+  mass, a `/science` route on the local service, and 8 pytest cases. The Rust AI proxy's explicit
+  allow-list gained `/science` with a unit test. The browser keeps its offline TypeScript table as the
+  primary path; the service is optional, like SymPy.
+- Tests: web **578 green / 44 files** (47 in `science.test.ts`, 3 in `ai-science.test.ts`), 8 pytest cases
+  pass here without SymPy, and 1 new Rust test exists but could not be compiled here (`cargo` is absent);
+  `tsc`, `npm run build` and the free-only gate are clean.
+- **Still not done**: bundled Bengali ASR/TTS, English/Bangla literature comprehension, redox/charge
+  balancing, 3D subject simulations. No claim of full NCTB coverage.

@@ -1306,3 +1306,24 @@ the bn/en/mixed intent paths.
 **Rejected.** Letting an LLM compute or invent the answer; a per-subject process in another language for
 a table of pure functions; guessing an ambiguous formula or an unbalancable reaction; claiming full NCTB
 coverage from a curated table.
+
+## ADR-059 — A standard-library science route in the Python sidecar, behind the Rust allow-list
+
+**Context.** Milestones 32–33 added a deterministic Class 9 science pack to the browser. The owner's
+standing preference is Python for AI/ML, Rust for the security boundary, and C++/Go for their existing
+roles. The local sidecar already owns SymPy mathematics and intent escalation behind an explicit Rust
+allow-list; a science route can reuse that boundary instead of creating a second server.
+
+**Decision.** Add `services/ai/vclass_ai/science.py` (standard library only: element counts, exact
+`Fraction`s, a nullspace balancer, molar mass) and a POST `/science` route. Add `/science` to
+`allowed_route` in `crates/vclass-server/src/ai.rs` with a unit test. The browser keeps its offline
+TypeScript table as the primary path and may call the service as a second opinion through
+`ai-client.ts` (`science?`). No new dependency, no model, no execution path.
+
+**Consequences.** The Python service answers balance/molar-mass without SymPy, so its 8 pytest cases
+run in a bare environment. A malformed or absent service returns `null` and the offline table stays in
+charge. The Rust allow-list remains explicit; `/science` is the only new public path.
+
+**Rejected.** A second HTTP server for science; letting model output compute the answer; a generic
+tunnel from Rust to Python; duplicating the whole physics/maths table in Python (the browser owns the
+offline path; the service is the second opinion).

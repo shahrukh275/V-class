@@ -66,21 +66,25 @@ Real limits of the code in this repository today, not roadmap wishes.
 ## The Class 9 science pack
 
 - **It is a curated table, not a solver for every NCTB problem.** `apps/web/src/engine/science.ts` owns
-  14 physics formulas (each solved for every symbol with SI units), a single-balance integer chemical
-  solver, and a ~60-entry bilingual glossary. Anything outside that table is refused with a question.
-- **Physics uses floating point for the final value** (formulas with √ and ½); the exact-rational engine
-  is still the maths path. A value is shown to 4 decimals, not as an exact fraction.
+  23 formula entries — 14 physics plus 9 general/higher-maths (area, circumference, volumes, Pythagoras,
+  simple interest, pressure) — each solved for every symbol with SI units, a single-balance integer
+  chemical solver, a molar-mass calculator, and a ~60-entry bilingual glossary. Anything outside that
+  table is refused with a question.
+- **Formula answers use floating point** (√, ½, π); the exact-rational engine is still the algebra path.
+  A value is shown to 4 decimals, not as an exact fraction.
 - **Chemistry balancing requires a single independent balance.** A reaction with two competing balances
-  (or missing products) is refused, not guessed. Charges, redox half-reactions and molar mass are not
-  solved yet.
+  (or missing products) is refused, not guessed. Molar mass is solved from a built-in atomic-weight
+  table; redox/charges and half-reactions are not.
 - **English and Bangla literature are not "solved".** Comprehension, essays and open-ended answers are
   not deterministic and are not attempted; only grammar/literary-term definitions come from the glossary.
 - **Voice still means a transcript.** The pack runs on typed text and on whatever a voice transcript
   delivers through the browser Speech API; there is still no bundled Bengali ASR model, so Bengali
   recognition quality is unmeasured.
-- **No C++/Go/Python layer was added for this pack.** The solvers are in-process TypeScript so they stay
-  offline and instant; the C++ audio hot path, the Rust security boundary, the Go gateway and the Python
-  SymPy sidecar keep their existing roles (see `AGENTS.md` and the language matrix).
+- **The Python `/science` route is optional and was not exercised against a running service here.** The
+  standard-library module and its 8 pytest cases pass in isolation; the Rust proxy allow-list gained
+  `/science` with a unit test, but `cargo` is not installed in this workspace, so the Rust test was not
+  compiled here. The offline TypeScript table is the path the classroom actually uses; C++ stays the
+  audio hot path, Go the edge, Python the SymPy/science sidecar, Rust the security boundary.
 
 ## Packaging and hardware
 
