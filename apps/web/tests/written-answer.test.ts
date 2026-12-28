@@ -91,6 +91,18 @@ describe('the written answer script', () => {
   });
 
 
+  it('step-by-step: one line, then next line, then all', () => {
+    const c = new Classroom();
+    c.say('ধাপে ধাপে লিখো');
+    c.say('লেন্স f বের করো u=2 v=3');
+    expect(c.board.live().length).toBe(1);
+    c.say('পরের লাইন');
+    expect(c.board.live().length).toBe(2);
+    c.say('সব লিখো');
+    expect(c.board.live().length).toBeGreaterThan(2);
+    expect(latexes(c)).toContain('= 1.2\\;\\text{cm}');
+  });
+
   it('saying it twice does not write a second script', () => {
     const c = new Classroom();
     c.say('W বের করো F=5 s=2');

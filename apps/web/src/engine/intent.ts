@@ -76,6 +76,11 @@ const DICTATION_OFF =
   /(শুধু বুঝিয়ে|বুঝিয়ে দাও|এখন লিখবে না|লিখবে না এখন|dictation (?:off|বন্ধ)|explanation mode|only explain|just explain)/u;
 const DICTATION_ON = /(যা বলছি তাই লেখো|যা বলব তাই লেখো|dictation (?:on|চালু)|write whatever i say)/u;
 
+/** One line at a time, on the teacher's cue. */
+const STEP_OFF = /(একসাথে লিখো|একবারে লিখো|সব লিখো|write (?:it )?all|all at once|whole solution)/u;
+const STEP_ON = /(ধাপে ধাপে|এক লাইন করে|একটি একটি করে|লাইন করে লিখো|line by line|step by step|one line at a time)/u;
+const NEXT_LINE = /(পরের লাইন|পরবর্তী লাইন|next line|continue the solution)/u;
+
 /** A teacher addressing the class: never board content. */
 const ADDRESSING_CLASS = /(তোমরা|আপনারা|ছাত্রছাত্রীরা|শিক্ষার্থীরা|students|everyone|did you all|can you all)/u;
 const QUESTION_TO_CLASS = /(বুঝেছ|বুঝেছো|পেরেছ|লক্ষ্য করেছ|understand|got it|clear\?)/u;
@@ -287,6 +292,9 @@ export function parseUtterance(raw: string, ctx: ParseContext): ParseResult {
   if (has(text, LANG_BN)) return done([{ kind: 'SET_LANG', lang: 'bn' }], 0.95, 'language switch (bn)', 'action');
   if (has(text, DICTATION_ON)) return done([{ kind: 'SET_DICTATION', on: true }], 0.9, 'dictation mode on', 'action');
   if (has(text, DICTATION_OFF)) return done([{ kind: 'SET_DICTATION', on: false }], 0.9, 'dictation mode off', 'action');
+  if (has(text, STEP_ON)) return done([{ kind: 'STEP_MODE', on: true }], 0.9, 'step-by-step mode on', 'action');
+  if (has(text, STEP_OFF)) return done([{ kind: 'STEP_MODE', on: false }], 0.9, 'step-by-step mode off', 'action');
+  if (has(text, NEXT_LINE)) return done([{ kind: 'NEXT_LINE' }], 0.9, 'next line', 'action');
 
   // 2. finishing a writing task beats pausing it
   if (has(text, STOP)) return done([{ kind: 'WRITING_STOP' }], 0.95, 'teacher finished writing', 'action');

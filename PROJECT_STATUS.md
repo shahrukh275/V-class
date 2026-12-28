@@ -8,7 +8,7 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 691 web tests in 50 files (682 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
+Latest local verification after these changes: 692 web tests in 50 files (683 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
 tests pass; Python tests need SymPy and run in CI.
 
 ## Milestone 58 — exact GCD, LCM and percentage helpers (2026-12-27)
@@ -1210,3 +1210,13 @@ than trust in earlier status reports. This is that audit, section by section, at
   factors are present instead of their order.
 - Tests: web **682 green / 50 files**; `tsc`, build and free gate clean.
 - **Still not done**: non-monic middle-term split, prose explanation, handwriting export.
+
+## Milestone 47 — One line at a time (2026-12-28)
+
+- **`STEP_MODE` / `NEXT_LINE` actions**: `ধাপে ধাপে লিখো`/`step by step` turns stepwise on; the solution
+  is built as a queue and only the first line is written. `পরের লাইন`/`next line` writes one more,
+  `সব লিখো`/`write it all` flushes the rest.
+- **Default unchanged**: stepwise off writes the whole chain (all earlier tests still pass).
+- **Phrase guard**: `এবার পরের ধাপে যাই` still means continue/resume, not next line (intent tests pin it).
+- Tests: **11 `written-answer.test.ts` cases**; web **683 green / 50 files**; `tsc`, build and free gate clean.
+- **Still not done**: a spoken cue per line (TTS), stepwise for non-solution actions.

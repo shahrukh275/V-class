@@ -102,7 +102,11 @@ sees in sync.
   Re-saying a solved question writes nothing new. Factorisation has its own script: দেওয়া আছে/Given,
   the expression, the middle-term split, the grouping, the factors, the roots, then
   উত্তর a এর নির্ণেয় মান 2, 3 / Answer: a = 2, 3 (`factorPolynomial` + `writeOutcome`).
-- **Verified**: 691 web tests in 50 files (682 green here; the 9 `session-store` cases need a built Rust
+- **A solution can be written one line at a time.** `ধাপে ধাপে লিখো` / `step by step` sets `stepwise`;
+  the solution is built as a queue and only the first line is written. `পরের লাইন` / `next line` writes
+  the next, `সব লিখো` / `write it all` flushes the rest. Stepwise off (the default) writes the whole
+  chain. Do not reuse `পরের ধাপ` for this: `এবার পরের ধাপে যাই` means continue/resume (intent tests pin it).
+- **Verified**: 692 web tests in 50 files (683 green here; the 9 `session-store` cases need a built Rust
   server), 57 Pytest cases (`services/ai`; the 8 `test_science.py` cases run without SymPy), 28 Go gateway tests
   (`go test ./...` in `services/gateway`) and 43 Rust workspace tests (`cargo test`, core + server) plus 1
   new `/science` allow-list test that could not be compiled here (no `cargo` in this workspace); teacher→student
@@ -130,7 +134,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 691 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 692 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 

@@ -146,6 +146,10 @@ export type Action =
   /** teacher talking to the class: acknowledged, never written to the board */
   | { kind: 'TEACH'; text: string }
   | { kind: 'SET_DICTATION'; on: boolean }
+  /** write a solution one line at a time, on the teacher's cue */
+  | { kind: 'STEP_MODE'; on: boolean }
+  /** write the next queued line of a step-by-step solution */
+  | { kind: 'NEXT_LINE' }
   | { kind: 'UNKNOWN'; text: string };
 
 export type ActionResult =

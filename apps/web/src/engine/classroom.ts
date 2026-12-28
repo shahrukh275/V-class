@@ -1,4 +1,4 @@
-import { Board, type AlignMode, type DistributeAxis } from './board';
+import { Board, type AlignMode, type DistributeAxis, type NewObjectInput } from './board';
 import { commandToAction, matchCommands, type CustomCommand } from './commands';
 import { isCancel, isConfirm, parseUtterance, type ParseResult } from './intent';
 import { looksMathematical, runMath, type MathOp, type MathOutcome } from './math';
@@ -94,6 +94,9 @@ export class Classroom {
   boardTheme: BoardTheme = 'white';
   /** true: everything said while writing goes to the board. false: only explicit board markers write. */
   dictationMode = true;
+  /** write a solution one line at a time, on the teacher's cue */
+  stepwise = false;
+  private pendingLines: NewObjectInput[] = [];
   log: ClassroomEvent[] = [];
   /** the teacher's own voice commands; they are matched before the built-in phrases */
   private commands: CustomCommand[] = [];
@@ -705,6 +708,28 @@ export class Classroom {
         this.setPose('talk', 2600);
         return { ok: true, action, message: 'explanation to the class — nothing written' };
       }
+      case 'STEP_MODE': {
+        this.stepwise = action.on;
+        if (!action.on) {
+          const n = this.pendingLines.length;
+          for (const line of this.pendingLines) this.board.add(line);
+          this.pendingLines = [];
+          this.emit();
+          return { ok: true, action, message: `${n} line(s) written` };
+        }
+        return { ok: true, action, message: 'step-by-step on — say next line' };
+      }
+      case 'NEXT_LINE': {
+        const line = this.pendingLines.shift();
+        if (!line) return { ok: true, action, message: 'no more lines' };
+        this.board.add(line);
+        this.emit();
+        return {
+          ok: true,
+          action,
+          message: this.pendingLines.length ? `${this.pendingLines.length} more` : 'solution complete',
+        };
+      }
       case 'SET_DICTATION': {
         this.dictationMode = action.on;
         return {
@@ -946,8 +971,21 @@ export class Classroom {
     if (onBoard.has(outcome.resultLatex) || onBoard.has(resultLine)) {
       return { ok: true, action, message: 'the board already shows this solution — nothing rewritten' };
     }
+    if (this.pendingLines.length > 0) {
+      return { ok: true, action, message: 'the rest of this solution is waiting — say next line' };
+    }
+    const queued: NewObjectInput[] = [];
+    let started = false;
+    const add = (line: NewObjectInput): BoardObject | null => {
+      if (this.stepwise && started) {
+        queued.push(line);
+        return null;
+      }
+      started = true;
+      return this.board.add(line);
+    };
     const factor = outcome.op === 'factor';
-    this.board.add({
+    add({
       type: 'text',
       text: factor ? (bn ? 'দেওয়া আছে' : 'Given') : `${bn ? 'প্রশ্ন' : 'Question'}: ${outcome.title}`,
       label: factor ? (bn ? 'দেওয়া আছে' : 'Given') : bn ? 'প্রশ্ন' : 'Question',
@@ -965,14 +1003,14 @@ export class Classroom {
       (outcome.steps[0]?.note === 'expression' && outcome.steps.some((s) => s.latex.startsWith('=')));
     if (derivation) {
       if (!factor) {
-        const known = this.board.add({
+        const known = add({
           type: 'equation',
           text: bn ? 'আমরা জানি,' : 'We know,',
           latex: bn ? '\\text{আমরা জানি,}' : '\\text{We know,}',
           label: bn ? 'আমরা জানি,' : 'We know,',
           style: { ink: '#12263a', fontSize: 26 },
         });
-        lastId = known.id;
+        if (known) lastId = known.id;
         if (this.board.full) {
           return { ok: false, action, message: this.budgetRefusal() ?? 'board full; solution stopped part-way' };
         }
@@ -984,14 +1022,14 @@ export class Classroom {
         if (prefixNotes.has(step.note) && latex.includes('=')) latex = `= ${rhsof(latex)}`;
         if ((latex === outcome.resultLatex && !factor) || onBoard.has(latex)) continue;
         onBoard.add(latex);
-        const obj = this.board.add({
+        const obj = add({
           type: 'equation',
           text: noteLabel(step.note),
           latex,
           label: noteLabel(step.note),
           style: { ink: '#12263a', fontSize: 28 },
         });
-        lastId = obj.id;
+        if (obj) lastId = obj.id;
         if (this.board.full) break;
       }
       if (this.board.full) {
@@ -999,14 +1037,14 @@ export class Classroom {
       }
       if (!factor && !onBoard.has(resultLine)) {
         onBoard.add(resultLine);
-        const answer = this.board.add({
+        const answer = add({
           type: 'equation',
           text: outcome.resultLatex,
           latex: resultLine,
           label: `${bn ? 'উত্তর' : 'Answer'}: ${outcome.resultLatex}`,
           style: { ink: '#0b6b3a', fontSize: 32, underline: true },
         });
-        lastId = answer.id;
+        if (answer) lastId = answer.id;
       }
       if (factor) {
         const rootsStep = outcome.steps.find((s) => s.note === 'roots');
@@ -1017,7 +1055,7 @@ export class Classroom {
             .map((p) => (p.split('=')[1] ?? '').replace(/\\;/g, '').trim())
             .filter(Boolean)
             .join(', ');
-          this.board.add({
+          add({
             type: 'equation',
             text: bn ? `উত্তর ${variable} এর নির্ণেয় মান ${values}` : `Answer: ${variable} = ${values}`,
             latex: bn
@@ -1036,7 +1074,7 @@ export class Classroom {
           const statement = bn
             ? `${target}\\text{-এর মান } ${value}`
             : `\\text{the value of } ${target}\\text{ is } ${value}`;
-          this.board.add({
+          add({
             type: 'equation',
             text: bn ? `${target}-এর মান ${value}` : `the value of ${target} is ${value}`,
             latex: statement,
@@ -1056,28 +1094,29 @@ export class Classroom {
         // never re-write a line the board already shows (the dictated equation, or the answer object below)
         if (step.latex === outcome.resultLatex || onBoard.has(step.latex)) continue;
         onBoard.add(step.latex);
-        const obj = this.board.add({
+        const obj = add({
           type: 'equation',
           text: stepLabel(step.note),
           latex: step.latex,
           label: stepLabel(step.note),
           style: { ink: step.note === 'result' || step.note === 'roots' ? '#0b6b3a' : '#12263a', fontSize: 28 },
         });
-        lastId = obj.id;
+        if (obj) lastId = obj.id;
         if (this.board.full) break;
       }
       if (this.board.full) {
         return { ok: false, action, message: this.budgetRefusal() ?? 'board full; solution stopped part-way' };
       }
-      const answer = this.board.add({
+      const answer = add({
         type: 'equation',
         text: outcome.resultLatex,
         latex: outcome.resultLatex,
         label: `${bn ? 'উত্তর' : 'Answer'}: ${outcome.resultLatex}`,
         style: { ink: '#0b6b3a', fontSize: 32, underline: true },
       });
-      lastId = answer.id;
+      if (answer) lastId = answer.id;
     }
+    this.pendingLines = queued;
     if (lastId) this.writing.setCursor(lastId);
     this.setPose('write', 1500);
     // writeOutcome is also called straight from the maths panel, bypassing apply(): without this
