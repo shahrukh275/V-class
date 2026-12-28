@@ -82,12 +82,14 @@ sees in sync.
   unsigned and not launched on real Windows.
 - **Class 9 science pack** (`apps/web/src/engine/science.ts`, ADR-058/059): 23 formula entries (14 physics
   + 9 general/higher maths) each solved for every symbol with SI units, a single-balance integer
-  chemical-equation balancer, a molar-mass calculator, and a ~60-entry bilingual glossary. It is wired
+  chemical-equation balancer, a molar-mass calculator, and a ~130-entry bilingual glossary. It is wired
   into `intent.ts` (bn/en/mixed, before the generic maths verbs) and `classroom.ts` (`SCIENCE` action →
   `writeOutcome`/text object). The optional Python sidecar mirrors balance/molar mass at `/science`;
-  the Rust proxy allows that route explicitly. Deterministic and offline; it refuses anything outside
-  its table. English/Bangla literature essays are not attempted.
-- **Verified**: 597 web tests in 44 files (588 green here; the 9 `session-store` cases need a built Rust
+  the Rust proxy allows that route explicitly. English/Bangla grammar tasks (synonym, antonym, degree,
+  সন্ধি, সমাস) live in `engine/grammar.ts` and reuse the `define` op in bn/en/mixed; an unknown word is
+  refused. Deterministic and offline; it refuses anything outside its table. Sentence transformation
+  (voice, narration) and literature essays are not attempted.
+- **Verified**: 612 web tests in 45 files (603 green here; the 9 `session-store` cases need a built Rust
   server), 57 Pytest cases (`services/ai`; the 8 `test_science.py` cases run without SymPy), 28 Go gateway tests
   (`go test ./...` in `services/gateway`) and 43 Rust workspace tests (`cargo test`, core + server) plus 1
   new `/science` allow-list test that could not be compiled here (no `cargo` in this workspace); teacher→student
@@ -115,7 +117,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 597 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 612 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 

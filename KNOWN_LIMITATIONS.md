@@ -85,6 +85,10 @@ Real limits of the code in this repository today, not roadmap wishes.
   `/science` with a unit test, but `cargo` is not installed in this workspace, so the Rust test was not
   compiled here. The offline TypeScript table is the path the classroom actually uses; C++ stays the
   audio hot path, Go the edge, Python the SymPy/science sidecar, Rust the security boundary.
+- **English/Bangla grammar is table-backed, not a sentence transformer.** `apps/web/src/engine/grammar.ts`
+  answers synonym/antonym/degree for a curated word list and সন্ধি/সমাস for curated words, in bn/en/mixed.
+  Voice change, narration and degree of an arbitrary sentence are not attempted; an unknown word is
+  refused, not guessed.
 
 ## Packaging and hardware
 

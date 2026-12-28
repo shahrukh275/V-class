@@ -12,6 +12,7 @@
  */
 import { Frac } from './math/fraction';
 import type { MathOutcome, MathStep } from './math/solver';
+import { grammarLookup } from './grammar';
 
 export type ScienceOp = 'physics' | 'balance' | 'define' | 'molar';
 
@@ -724,7 +725,42 @@ function cleanTerm(raw: string): string {
 export function lookupDefinition(term: string): GlossaryEntry | null {
   const t = cleanTerm(term).toLowerCase();
   if (!t) return null;
+  const grammar = grammarLookup(t);
+  if (grammar) return grammar;
   return GLOSSARY.find((g) => g.aliases.some((a) => a.toLowerCase() === t)) ?? null;
+}
+
+function stripPossessive(word: string): string {
+  return word.replace(/\s*(?:এর|ের)$/u, '').trim();
+}
+
+/** "synonym of happy", "happy এর সমার্থক শব্দ", "বিদ্যালয়ের সন্ধি বিচ্ছেদ", ... -> a composite term. */
+function detectGrammarTerm(raw: string): string | null {
+  let m = /^(?:synonym|synonyms)\s+of\s+(.+)$/i.exec(raw);
+  if (m) return `synonym:${m[1].trim()}`;
+  m = /^(?:antonym|antonyms)\s+of\s+(.+)$/i.exec(raw);
+  if (m) return `antonym:${m[1].trim()}`;
+  m = /^(?:change\s+the\s+)?degree\s+of\s+(.+)$/i.exec(raw);
+  if (m) return `degree:${m[1].trim()}`;
+  m = /^(.+?)\s*(?:এর\s*)?synonym\s*(?:কী|কি)?$/i.exec(raw);
+  if (m) return `synonym:${m[1].trim()}`;
+  m = /^(.+?)\s*(?:এর\s*)?antonym\s*(?:কী|কি)?$/i.exec(raw);
+  if (m) return `antonym:${m[1].trim()}`;
+  m = /^(.+?)\s*(?:এর\s*)?(?:সমার্থক(?:\s*শব্দ)?)\s*(?:কী|কি)?$/u.exec(raw);
+  if (m) return `synonym:${m[1].trim()}`;
+  m = /^(.+?)\s*(?:এর\s*)?(?:বিপরীত(?:\s*শব্দ)?)\s*(?:কী|কি)?$/u.exec(raw);
+  if (m) return `antonym:${m[1].trim()}`;
+  m = /^(.+?)\s*(?:এর\s*)?(?:degree|ক্রমবাচক\s*রূপ)\s*(?:কী|কি)?$/iu.exec(raw);
+  if (m) return `degree:${m[1].trim()}`;
+  m = /^সন্ধি\s*বিচ্ছেদ\s*(?:করো|কর)?\s*[:ঃ]?\s*(.+)$/u.exec(raw);
+  if (m) return `sandhi:${stripPossessive(m[1])}`;
+  m = /^(.+?)\s*(?:এর\s*)?সন্ধি\s*বিচ্ছেদ$/u.exec(raw);
+  if (m) return `sandhi:${stripPossessive(m[1])}`;
+  m = /^সমাস\s*(?:নির্ণয়\s*)?(?:করো|কর)?\s*[:ঃ]?\s*(.+)$/u.exec(raw);
+  if (m) return `samas:${stripPossessive(m[1])}`;
+  m = /^(.+?)\s*(?:এর\s*)?সমাস$/u.exec(raw);
+  if (m) return `samas:${stripPossessive(m[1])}`;
+  return null;
 }
 
 /* ------------------------------------------------------------------ intent detection */
@@ -743,6 +779,8 @@ function detectChemistry(text: string, raw: string): ScienceIntent | null {
 }
 
 function detectDefine(raw: string): ScienceIntent | null {
+  const grammar = detectGrammarTerm(raw.trim());
+  if (grammar && lookupDefinition(grammar)) return { op: 'define', input: grammar };
   let term: string | null = null;
   let explicit = false;
   let m = /define\s+(.+)$/i.exec(raw.trim());

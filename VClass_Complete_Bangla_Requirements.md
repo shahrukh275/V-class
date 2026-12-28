@@ -827,3 +827,13 @@ V-Class এমন একটি সফটওয়্যার হবে যে�
 - Evidence: web **৫৮৮ সবুজ / ৪৪ ফাইল** (৫৭ science); `tsc`, `npm run build`, free-only gate পরিষ্কার।
 - **সীমা**: সাহিত্যের comprehension/essay এবং voice/narration-এর **বাক্য-রূপান্তর** করা হয় না;
   শব্দকোষ "X কী" উত্তর দেয়, "এই বাক্যটি বদলে লেখো" নয়।
+
+### সংযোজন (v4, ২০২৬-১২-২৮) — ইংরেজি/বাংলা ব্যাকরণের নির্দিষ্ট কাজ
+
+- নতুন `engine/grammar.ts`: synonym/antonym তালিকা, ২২টি বিশেষণের তিন degree, সন্ধি বিচ্ছেদ ও সমাস।
+  আলাদা কমান্ড নয় — `define` op-ই ব্যবহার হয়; বোর্ডে লেখে `synonym of happy: joyful, glad, cheerful.`
+- তিন মোড: `synonym of happy` / `degree of good` (English-only); `happy এর সমার্থক শব্দ` /
+  `বিদ্যালয়ের সন্ধি বিচ্ছেদ` / `রাজপুত্রের সমাস` (Bangla-only); `happy এর synonym কী` / `good এর degree` (mixed)।
+- অজানা শব্দে অনুমান নয় — কোনো action তৈরি হয় না।
+- Evidence: **১৫টি নতুন grammar টেস্ট**; web **৬০৩ সবুজ / ৪৫ ফাইল**; tsc, build, free-gate পরিষ্কার।
+- **সীমা**: voice change/narration/degree-এর বাক্য-রূপান্তর এবং সাহিত্যের comprehension/essay করা হয় না।

@@ -8,7 +8,7 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 597 web tests in 44 files (588 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
+Latest local verification after these changes: 612 web tests in 45 files (603 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
 tests pass; Python tests need SymPy and run in CI.
 
 ## Milestone 58 — exact GCD, LCM and percentage helpers (2026-12-27)
@@ -1074,3 +1074,16 @@ than trust in earlier status reports. This is that audit, section by section, at
   free-only gate are clean.
 - **Still not done**: literature comprehension, essays, voice/narration *sentence transformation* and
   open-ended answers are not attempted — the glossary answers "what is X", not "rewrite this sentence".
+
+## Milestone 35 — English/Bangla grammar tasks: synonym, antonym, degree, সন্ধি, সমাস (2026-12-28)
+
+- **New deterministic grammar layer** (`apps/web/src/engine/grammar.ts`): curated synonym and antonym
+  lists, the three degrees of 22 common adjectives, সন্ধি splits and সমাস labels. It reuses the `define`
+  op, so the board writes `synonym of happy: joyful, glad, cheerful.` without a new command.
+- **Three voice modes**: `synonym of happy` / `degree of good` (English-only);
+  `happy এর সমার্থক শব্দ` / `বিদ্যালয়ের সন্ধি বিচ্ছেদ` / `রাজপুত্রের সমাস` (Bangla-only);
+  `happy এর synonym কী` / `good এর degree` (mixed).
+- **Refuses what it does not own**: an unknown word produces no action, never a guess.
+- Tests: **15 new `grammar.test.ts` cases**; web **603 green / 45 files**; `tsc`, build and free gate clean.
+- **Still not done**: sentence transformation (voice change, narration, degree of an arbitrary sentence),
+  literature comprehension and essays.
