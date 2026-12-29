@@ -1484,7 +1484,7 @@ than trust in earlier status reports. This is that audit, section by section, at
   and on the Android WebView (it does not exist there — the phone joins, the laptop presents), and any
   measurement of how a 100-line page reads on a phone. Those need devices.
 
-## Milestone 57 — Which device does what, asked in the app itself (2026-12-29)
+## Milestone 58 — Which device does what, asked in the app itself (2026-12-29)
 
 - **Found**: the school's real question after installing the APK was "what will work here?", and the honest
   answer was spread over ADRs and limitations files it would never read. The Android shell also gave no way
@@ -1507,3 +1507,24 @@ than trust in earlier status reports. This is that audit, section by section, at
   APK `versionCode 2 / versionName 1.1` builds in CI.
 - **Not verified**: the probe page on a real phone, `getDisplayMedia` behaviour on mobile Chrome (it is
   Android-limited even outside the shell), and a signed release APK (no keystore exists in this repository).
+
+## Milestone 59 — The first run on the school URL found two real defects (2026-12-29)
+
+- **Found** while installing and driving the shipped build over a public HTTPS URL:
+  1. **The Android teacher flow could not publish.** The app opens `https://<school>/#token=...`, but
+     `readRelayConfig()` read the token only from the query, so the class never published and
+     "Create share link" answered 403 "the server needs the teacher token" — the token had to be typed a
+     second time into the panel. The classroom store already used `teacherToken()` (fragment first); the
+     relay did not.
+  2. **An equation typed with no writing task open was refused** ("not understood; nothing changed").
+     A teacher who types `x^2 + 5x + 6 = 0` means "write this".
+- **Fixed**: `relay.ts` takes the token through `teacherToken()`; `SharePanel` seeds its token field from
+  the page's own token and adopts it on mount, saving `{base: location.origin, room, token}` when the
+  server answers `/api/health` with `ticket`, so the app's `#token=...` URL alone is enough to teach;
+  `engine/intent.ts` rule 14 writes equation-shaped text when no writing task is open.
+- **Verified in a real browser over the public URL** (not a unit test): a teacher page opened with only
+  `#token=...` shows **relay live · #5**; a share created; an equation written (`x2+5x+6=0`, 1 object); the
+  student page opened with the generated link shows that line and "teacher is writing". Web
+  **841 tests / 67 files** green; `tsc`, `vite build`, `check-free` clean.
+- **Not verified**: the same flow on a real Android phone (no device in this container); a signed release
+  APK (no keystore in this repository).
