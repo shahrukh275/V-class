@@ -1872,3 +1872,73 @@ owner asked for an installable app; Android still needs a keystore + Play listin
 PWA avoids only in the browser). React Native or Flutter (two more toolchains and a bridging layer for
 a page we already have). WebView with a custom scheme handler serving a bundled copy (a second, stale
 copy of the classroom, and no way to reach a school's own server).
+
+## ADR-074 — The teacher's screen is the lesson: presenting Zoom, Meet or a slide deck
+
+**Context.** A Class 9 lesson is not only what the teacher writes. A school runs a Zoom or Google Meet
+guest speaker, plays a WhatsApp video, or walks through a slide deck — and the class has to see it.
+The classroom already sent the teacher's **camera** to every student over one WebRTC peer connection
+per student, and students' cameras and microphones came back the other way. A screen is a video track
+like the camera's.
+
+**Decision.** Screen sharing is a **stream swap on the existing link**, not a second transport:
+
+- The teacher presses **স্ক্রিন দেখান · present screen**. `getDisplayMedia()` returns a screen stream;
+  the classroom publishes it over the same mesh/SFU path the camera used (`TeacherCamera.openLink`),
+  so every student gets it with no new server endpoint, no new permission and no new port.
+- The classroom records `presenting: true` in the snapshot (`Classroom.setPresenting`), which travels
+  on the board stream, the `BroadcastChannel` and the saved lesson. The student stage then shows the
+  screen full-width and hides the self-view; a badge says *teacher is presenting* in Bangla and English.
+- The presented screen shows **even when the silicon teacher is hidden** (ADR-066). "Voice only" means
+  no figure; it does not mean no lesson material.
+- **The teacher's voice is untouched.** It still travels as 16 kHz PCM on the board stream, so the class
+  hears the teacher while a muted Zoom window is on screen. When the screen track ends (the teacher
+  presses "stop sharing" in the browser), the link swaps back to the camera if one is running, or stops.
+
+**Consequences.** A teacher can put any window in front of the class, and the same code serves the
+browser and the Android shell. Costs and limits: the capture is whatever the OS lets the browser
+capture (a tab, a window or the whole screen); audio of the presented window is **not** captured —
+`getDisplayMedia({ audio: false })` — because mixing it with the teacher's PCM voice would double the
+class audio path; a strict NAT still needs the TURN/SFU tier (ADR-072); Android's `WebView` has no
+`getDisplayMedia`, so the phone app **joins** a presentation but the teacher presents from a desktop or
+laptop browser. Screen frames are re-encoded per student, so a 50-student mesh class costs the teacher's
+upload; that is the mesh limit, not a bug in this change.
+
+**Rejected.** A second peer connection just for the screen (two links to keep alive per student, and the
+relay's `rtc` message would have to carry a second offer). Server-side capture or an SFU-only path (no
+SFU is deployed in the free tier; the mesh must work first). Sending JPEG frames over the board stream
+(the SSE relay is for board events, and a 15 fps video would swamp it).
+
+## ADR-075 — A page of 100 lines fits: four columns, never smaller than readable
+
+**Context.** The owner asked for a board that takes **50–100 written lines**, sizes them automatically,
+and keeps every line and every word clear on the student screen. The board was one vertical page that
+scrolled (ADR-029): after about 15 lines the class sees the bottom of the page and the top is gone. A
+single column of 100 lines on a 720 px surface is 7 px type — technically "everything fits", actually
+unreadable.
+
+**Decision.** Fitting is a **layout**, computed in the engine (`engine/fit.ts`), not a font tweak:
+
+- `pageLayout(lines)` returns the largest font (56 → 18 px) at which the lines fit in at most **four
+  columns** of the 1280 × 720 board, and the rows per column. 50 lines → 4 columns at 35 px;
+  100 lines → 4 columns at 18 px. Below 18 px it stops shrinking: a page even four columns cannot hold
+  keeps the readable font and the surface scrolls, because a 6 px line is not a line anyone reads.
+- `Classroom.fitBoard()` reflows the written page: the lines keep reading order (top-to-bottom, then
+  left-to-right), and each column becomes one text object at its column's x. Sticky notes, chalk and
+  figures are the teacher's own marks and keep their place and size.
+- One undo step: `Board.reflowText` tombstones the old written objects and adds the new columns **in
+  the same history entry**, so undo returns the teacher's original arrangement exactly.
+- Reachable three ways: the toolbar button **এক পাতায় · Fit all**, the spoken commands **সব দেখাও** /
+  **পুরো বোর্ড দেখাও** / **fit the board** / **show everything** (`FIT_BOARD` action), and the engine API
+  for a future "print this page".
+
+**Consequences.** A full lesson stays on one screen, and the student reads lines, not pixels. The cost
+is that a fitted page is a **new arrangement**: the teacher's own line breaks and spacing are replaced
+by the page grid, and a fitted page is no longer one object per spoken line (four column objects
+instead) — the text is identical, and undo restores the original objects. The font floor means a board
+that is somehow longer than 100 single lines still scrolls; that is deliberate.
+
+**Rejected.** Shrinking one column to 7 px (fits the pixels, defeats the purpose). A horizontal-scroll
+board (students on phones would have to pan mid-sentence). Splitting into multiple "slides" (the class
+would have to move pages while the teacher speaks). Re-laying out on every new line (a line would jump
+columns mid-lesson — fitting is the teacher's explicit gesture).

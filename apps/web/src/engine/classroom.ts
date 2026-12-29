@@ -10,6 +10,7 @@ import { polyToLatex } from './math/poly';
 import { spokenMathToLatex } from './math/dictate';
 import { plotFunction } from './math/plot';
 import type { Action, ActionResult, AvatarPose, AvatarState, BoardObject, BoardTheme, BoardTool, BoardWallpaper, ClassroomSnapshot, Lang } from './types';
+import { BOARD_MARGIN, LINE_FACTOR, columnX, pageLayout } from './fit';
 import { LOOKS, lookById, nextLook, type TeacherLook } from './look';
 import { BOARD_WIDTH, BOARD_HEIGHT } from './types';
 import { WritingMachine } from './writing';
@@ -108,6 +109,11 @@ export class Classroom {
    * class keeps hearing the real teacher, so a voice-only lesson needs no figure (ADR-066).
    */
   teacherHidden = false;
+  /**
+   * True while the teacher's own screen (a Zoom/Meet call, a slide deck, a WhatsApp window) is on the
+   * student stage instead of their camera. The camera may still be off; this is only what is shown.
+   */
+  presenting = false;
 
   /** appearance preset id — the look the 2D figure and the 3D rig both paint from (ADR-061) */
   look: string = LOOKS[0].id;
@@ -187,6 +193,14 @@ export class Classroom {
   setTeacherHidden(hidden: boolean): boolean {
     if (hidden === this.teacherHidden) return false;
     this.teacherHidden = hidden;
+    this.emit();
+    return true;
+  }
+
+  /** Show (or stop showing) the teacher's screen on the student stage (ADR-074). */
+  setPresenting(on: boolean): boolean {
+    if (on === this.presenting) return false;
+    this.presenting = on;
     this.emit();
     return true;
   }
@@ -452,6 +466,7 @@ export class Classroom {
       subject: this.subject,
       ...(this.photo ? { photo: this.photo } : {}),
       ...(this.teacherHidden ? { teacherHidden: true } : {}),
+      ...(this.presenting ? { presenting: true } : {}),
     };
   }
 
@@ -469,6 +484,7 @@ export class Classroom {
     this.dictationMode = s.dictation ?? true;
     this.photo = typeof s.photo === 'string' && isPhotoDataUrl(s.photo) ? s.photo : '';
     this.teacherHidden = s.teacherHidden === true;
+    this.presenting = s.presenting === true;
     this.title = typeof s.title === 'string' ? s.title.slice(0, 60) : '';
     this.subject = typeof s.subject === 'string' ? s.subject.slice(0, 40) : '';
     this.boardTheme = Classroom.THEMES.includes(s.boardTheme as BoardTheme) ? (s.boardTheme as BoardTheme) : 'black';
@@ -570,6 +586,38 @@ export class Classroom {
     if (changed.length) this.emit();
     return changed.length;
   }
+  /**
+   * Fit the written page into one visible board (ADR-075): the lines keep their reading order and land
+   * on a page of up to four columns at the largest font that still fits, so a class that has spoken
+   * 50–100 lines reads every line and every word without scrolling. Sticky notes, chalk and figures
+   * are the teacher's own marks and keep their place. One undo step. Returns how many pages were born.
+   */
+  fitBoard(): number {
+    const written = this.board
+      .live()
+      .filter((obj) => obj.type === 'text' && !obj.style.note)
+      .sort((a, b) => a.geometry.y - b.geometry.y || a.geometry.x - b.geometry.x);
+    if (written.length === 0) return 0;
+    const lines = written.flatMap((obj) => obj.text.split('\n'));
+    const layout = pageLayout(lines.length);
+    const step = layout.font * LINE_FACTOR;
+    const blocks: { text: string; x: number; y: number; w: number; h: number; fontSize: number }[] = [];
+    for (let column = 0; column < lines.length; column += layout.rows) {
+      const chunk = lines.slice(column, column + layout.rows);
+      blocks.push({
+        text: chunk.join('\n'),
+        x: columnX(blocks.length, layout),
+        y: BOARD_MARGIN,
+        w: layout.columnWidth,
+        h: chunk.length * step,
+        fontSize: layout.font,
+      });
+    }
+    const created = this.board.reflowText(blocks);
+    if (created.length) this.emit();
+    return created.length;
+  }
+
   /** Line up the selection on one edge or centre, in one undo step. Returns how many moved. */
   alignSelection(mode: AlignMode): number {
     const changed = this.board.align(this.selection, mode);
@@ -939,6 +987,14 @@ export class Classroom {
       case 'CYCLE_WALLPAPER': {
         const next = this.cycleWallpaper();
         return { ok: true, action, message: `wallpaper: ${next}` };
+      }
+      case 'FIT_BOARD': {
+        const changed = this.fitBoard();
+        return {
+          ok: true,
+          action,
+          message: changed ? `fitted ${changed} line(s) onto one page` : 'nothing written to fit',
+        };
       }
       case 'SET_LOOK': {
         this.setLook(action.look);

@@ -14,12 +14,15 @@ export function StudentVideo({
   hasRelay,
   onTeacherStream,
   teacherHidden = false,
+  presenting = false,
 }: {
   hasRelay: boolean;
   /** the teacher's video, so the class can show them standing at the board rather than a tile */
   onTeacherStream?: (stream: MediaStream | null) => void;
   /** a teacher who chose "voice only" shows no picture here either — not even a camera tile */
   teacherHidden?: boolean;
+  /** the teacher is showing a screen: that screen is the lesson, so it shows even when the figure is hidden */
+  presenting?: boolean;
 }) {
   const [on, setOn] = useState(false);
   const [micOn, setMicOn] = useState(true);
@@ -180,14 +183,22 @@ export function StudentVideo({
   return (
     <div className={`student-video${on ? ' on' : ''}`}>
       {on && (
-        <div className="student-media-grid">
-          {!teacherHidden && (
-            <video ref={remoteVideoRef} className="teacher-feed" playsInline autoPlay muted aria-label="Teacher camera" />
+        <div className={`student-media-grid${presenting ? ' presenting' : ''}`}>
+          {(!teacherHidden || presenting) && (
+            <video
+              ref={remoteVideoRef}
+              className="teacher-feed"
+              playsInline
+              autoPlay
+              muted
+              aria-label={presenting ? 'Teacher screen' : 'Teacher camera'}
+            />
           )}
           <video ref={localVideoRef} className="self-feed" playsInline autoPlay muted aria-label="Your camera" />
         </div>
       )}
       <div className="student-media-controls">
+        {presenting && <span className="presenting-badge">🖥 শিক্ষক স্ক্রিন দেখাচ্ছেন · teacher is presenting</span>}
         <button type="button" onClick={on ? stop : start} aria-pressed={on}>
           {on
             ? `ক্লাস মিডিয়া · ${state || 'connecting'}`

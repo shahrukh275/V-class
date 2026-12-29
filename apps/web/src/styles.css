@@ -130,7 +130,17 @@ input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194, 2
 }
 .stage-presentation { border-radius: 0; border: 0; height: 100%; aspect-ratio: auto; }
 .stage-presentation .board-svg { height: 100%; width: 100%; }
-.board-svg { display: block; width: 100%; height: 100%; }
+/* A finger on the board draws; it must never scroll or zoom the page instead (touch screens). */
+.board-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  overscroll-behavior: contain;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
 
 /* a theme or wallpaper change wipes in rather than flashing */
 .board-surface { animation: board-wipe 460ms ease-out; transform-origin: center top; }
@@ -747,6 +757,32 @@ html[data-profile='low'] .board-object { transition: none; }
 
 .student-media-grid .self-feed {
   transform: scaleX(-1);
+}
+
+/* A presented screen (Zoom, Meet, a slide deck) is the lesson: it takes the whole stage. */
+.student-media-grid.presenting {
+  grid-template-columns: 1fr;
+}
+
+.student-media-grid.presenting .self-feed {
+  display: none;
+}
+
+.student-media-grid.presenting .teacher-feed {
+  width: 100%;
+  max-height: 72vh;
+  object-fit: contain;
+  background: #05070b;
+  border-radius: 10px;
+}
+
+.presenting-badge {
+  align-self: center;
+  background: #0f3d2e;
+  color: #d8ffe9;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 0.8rem;
 }
 
 .student-media-controls {

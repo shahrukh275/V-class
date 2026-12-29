@@ -316,6 +316,14 @@ export function parseUtterance(raw: string, ctx: ParseContext): ParseResult {
   if (/(ওয়ালপেপার|wallpaper|রুল|ruled|ডট|dots|গ্রিড|grid)/iu.test(text) && /(বদল|পরের|change|next|switch|cycle|দাও|করো)/iu.test(text)) {
     return done([{ kind: 'CYCLE_WALLPAPER' }], 0.88, 'next wallpaper', 'action');
   }
+  // a full board on one page: "সব দেখাও", "পুরো বোর্ড", "fit the board", "show everything"
+  if (
+    /(সব|পুরো|গোটা|whole|all|everything|fit)/iu.test(text) &&
+    /(দেখাও|দেখান|ফিট|বসাও|fit|show)/iu.test(text) &&
+    /(বোর্ড|পৃষ্ঠা|board|page|everything|সব)/iu.test(text)
+  ) {
+    return done([{ kind: 'FIT_BOARD' }], 0.86, 'fit the whole board on one page', 'action');
+  }
   // the teacher's own appearance: "শিক্ষকের রূপ বদলাও", "teacher look", "uniform change"
   if (
     /(শিক্ষকের?\s*(রূপ|পোশাক|লুক|ড্রেস)|teacher\s*(look|outfit|dress)|uniform)/iu.test(text) &&

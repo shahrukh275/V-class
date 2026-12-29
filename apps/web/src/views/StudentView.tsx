@@ -333,7 +333,12 @@ export function StudentView() {
       )}
 
       <StudentAudio hasRelay={hasRelay} />
-      <StudentVideo hasRelay={hasRelay} onTeacherStream={setTeacherLive} teacherHidden={classroom.teacherHidden} />
+      <StudentVideo
+        hasRelay={hasRelay}
+        onTeacherStream={setTeacherLive}
+        teacherHidden={classroom.teacherHidden}
+        presenting={classroom.presenting}
+      />
       <StudentCheckIn hasRelay={hasRelay} />
       <StudentHomework hasRelay={hasRelay} />
       <StudentQuiz hasRelay={hasRelay} />

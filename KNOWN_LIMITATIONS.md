@@ -4,6 +4,16 @@ Real limits of the code in this repository today, not roadmap wishes.
 
 ## The classroom
 
+0. **A fitted page is a layout, not a transcript.** `এক পাতায় · Fit all` (ADR-075) turns the written page into
+   up to four columns so 50–100 lines stay readable at one time; the teacher's own spacing and line
+   grouping are replaced, and the fitted page is four text objects instead of the spoken lines' own
+   objects. Undo puts the original page back. Below an 18 px font the page stops shrinking and the
+   surface scrolls, so a board longer than about 100 single lines is still a scrolling board.
+0a. **A presented screen is a video track, not a shared clipboard.** `present screen` (ADR-074) sends
+   whatever the OS lets the browser capture; the window's own audio is not captured, `WebView` on Android
+   cannot capture at all (the phone joins a presentation, the laptop presents), and a strict NAT still
+   needs the TURN/SFU tier. Nothing about presenting is recorded by the server.
+
 1. **Speech recognition is bundled as a build step, not in the repository.** The release workflow fetches
    `arijitx/wav2vec2-xls-r-300m-bengali`, converts it to a 357 MB int8 ONNX graph
    (`scripts/build-asr-onnx.py`) and installs `onnxruntime`; a source checkout has no model until you run

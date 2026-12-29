@@ -1456,3 +1456,30 @@ than trust in earlier status reports. This is that audit, section by section, at
   pins the fragment-first token contract the app depends on; web **815 green / 64 files**.
 - **Not verified**: a run on a real phone or an emulator, echo cancellation on a device, the camera over a
   real TURN relay, and a Play Store listing (the APK is debug-signed).
+
+## Milestone 56 — A full page, a shared screen, and a finger on the board (2026-12-29)
+
+- **Found**: three things the owner asked for were missing or broken. (1) A board that has taken 50–100
+  spoken lines scrolled, so the class saw the last fifteen lines and the rest was above the page; the
+  font never adapted. (2) A teacher could send a camera to the class but not a **screen**, so a Zoom or
+  Meet guest, a WhatsApp video or a slide deck could not be shown. (3) Writing on the board with a
+  finger scrolled the page instead of drawing: the SVG had no `touch-action`, so a touch drag was a
+  page gesture, and a touch-screen teacher could not write at all.
+- **Added**: `engine/fit.ts` + `Classroom.fitBoard()` + `Board.reflowText()` (ADR-075): the written page
+  is laid out into up to four columns at the largest readable font, 50 lines → 35 px, 100 lines → 18 px,
+  one undo step, reading order kept, notes/chalk/figures untouched. Reachable by the toolbar button
+  **এক পাতায় · Fit all** and by voice (**সব দেখাও**, **পুরো বোর্ড দেখাও**, **fit the board**,
+  **show everything** → new `FIT_BOARD` action). Screen presentation (ADR-074): **স্ক্রিন দেখান ·
+  present screen** publishes `getDisplayMedia()` over the same peer link as the camera, `presenting`
+  travels in the snapshot, the student stage shows it full width with a badge, and the presented screen
+  stays visible when the silicon teacher is hidden. Touch: `touch-action: none`, `overscroll-behavior`,
+  user-select and callout off on `.board-svg`, so a finger draws with the chalk, rubs with the duster
+  and drops a note.
+- **Verified**: web **827 tests / 65 files** green (12 new in `tests/fit-board.test.ts`: 50 and 100
+  lines land inside the board with every font ≥ 18 px and order kept, undo restores the page exactly, a
+  sticky note does not move, presenting survives a reload, a hidden teacher does not hide the screen,
+  four spoken phrases fire `FIT_BOARD`); `tsc`, `vite build`, `check-free` clean; the existing hidden
+  teacher test relaxed to `(!teacherHidden || presenting)` so both promises are pinned.
+- **Not verified**: a real touch screen, a real Zoom window over the mesh, `getDisplayMedia` on Safari
+  and on the Android WebView (it does not exist there — the phone joins, the laptop presents), and any
+  measurement of how a 100-line page reads on a phone. Those need devices.

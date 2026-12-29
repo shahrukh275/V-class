@@ -546,6 +546,13 @@ export function TeacherView() {
           </button>
           <button
             className="ghost"
+            onClick={() => report([classroom.apply({ kind: 'FIT_BOARD' })])}
+            title="৫০–১০০ লাইন এক পাতায় · fit every written line onto one page (or say সব দেখাও / fit the board)"
+          >
+            {'এক পাতায় · Fit all'}
+          </button>
+          <button
+            className="ghost"
             onClick={() => classroom.cycleLook()}
             title={'শিক্ষকের রূপ বদলাও · change the teacher look (or say শিক্ষকের রূপ বদলাও)'}
           >
@@ -868,7 +875,7 @@ export function TeacherView() {
 
           <SystemCard />
             <ModelsCard />
-          <TeacherCamera />
+          <TeacherCamera onPresenting={(on) => classroom.setPresenting(on)} />
           <RecordingPanel />
           <SpeechCard lang={classroom.lang} />
           <div className="panel">

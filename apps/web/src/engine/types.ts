@@ -132,6 +132,8 @@ export interface ClassroomSnapshot {
   photo?: string;
   /** the silicon teacher is hidden from the student screen; board and voice carry the class (ADR-066) */
   teacherHidden?: boolean;
+  /** the teacher is showing a screen (Zoom, Meet, a slide deck) instead of the camera (ADR-074) */
+  presenting?: boolean;
 }
 
 export const BOARD_WIDTH = 1280;
@@ -199,6 +201,7 @@ export type Action =
   | { kind: 'SET_LOOK'; look: string }
   | { kind: 'CYCLE_LOOK' }
   | { kind: 'CYCLE_WALLPAPER' }
+  | { kind: 'FIT_BOARD' }
   | { kind: 'NOTE'; x: number; y: number; text: string }
   | { kind: 'DISCUSSION' }
   | { kind: 'WRITE_MODE' }

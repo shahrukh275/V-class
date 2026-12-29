@@ -205,7 +205,12 @@ sees in sync.
   camera and microphone through Android runtime permissions, a 17 KB debug APK built by
   `.github/workflows/android.yml`. The token contract is pinned by `apps/web/tests/teacher-token.test.ts`. Not
   run on a real phone, and debug-signed, so there is no Play listing.
-- **Verified**: 815 web tests in 64 files (the `session-store` cases need a built Rust server; all 815
+- **Fitted page and presented screen** (ADR-074/075): `engine/fit.ts` + `Classroom.fitBoard()` lay the written
+  page into up to **four columns** at the largest font ≥ 18 px (50 lines → 35 px, 100 lines → 18 px), one undo
+  step, spoken as **সব দেখাও**/**fit the board** (`FIT_BOARD`) or the toolbar's **এক পাতায় · Fit all**;
+  `present screen` publishes `getDisplayMedia()` over the camera's peer link and `presenting` rides the
+  snapshot, so the student stage shows it full width — even when the silicon teacher is hidden.
+- **Verified**: 827 web tests in 65 files (the `session-store` cases need a built Rust server; all 827
   ran green here on 2026-12-29), 57 Pytest cases (`services/ai`; the 8 `test_science.py` cases run without
   SymPy), 52 Go gateway tests
   (`go test ./...` in `services/gateway`) and 43 Rust workspace tests (`cargo test`, core + server); teacher→student
@@ -406,6 +411,15 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
   token and silently fall back to the mesh on 404/503 or a failed connect. Check the activity note
   ("through the SFU") before claiming SFU coverage. A student token is read-only unless the join adds
   `publish=1`, and only the teacher gets `roomAdmin`/data.
+- **The board SVG must keep `touch-action: none`.** Without it a finger drag is a page-scroll gesture and a
+  touch-screen teacher cannot write at all; the chalk, duster and note tools are all pointer events on
+  `.board-svg`, so the CSS is the feature, not decoration.
+- **Fitting the page creates new objects.** `Board.reflowText` tombstones the old written text and adds one
+  object per column inside **one** history entry; never call `add()` in a loop for this (one undo per column)
+  and never re-fit on every spoken line (a line would jump columns mid-lesson).
+- **`presenting` is not `teacherHidden`.** A presented screen must show when the silicon teacher is hidden;
+  `StudentVideo` renders the feed on `(!teacherHidden || presenting)`. `getDisplayMedia` does not exist in
+  the Android WebView, so the phone joins a presentation and the laptop presents.
 - **A plot stores its points; the renderer never evaluates mathematics.** `engine/math/plot.ts` samples at
   rational positions (241 points, step 1/20) so `Frac` values are exact, and `BoardObject.plot` carries the
   window and the curve. Anything that needs a different window (zoom, spoken range) must resample in the

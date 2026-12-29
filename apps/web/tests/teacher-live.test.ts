@@ -61,7 +61,9 @@ describe('a hidden teacher shows no picture at all', () => {
     const source = readFileSync(resolve(__dirname, '../src/components/StudentVideo.tsx'), 'utf8');
     // the teacher tile is behind the same flag as the figure on the stage
     expect(source).toContain('teacherHidden?: boolean');
-    expect(source).toMatch(/!teacherHidden && \(\s*<video ref=\{remoteVideoRef\}/);
+    // hidden means no camera tile — unless the teacher is presenting a screen, which is the lesson
+    expect(source).toMatch(/\(!teacherHidden \|\| presenting\) && \(\s*<video/);
+    expect(source).toContain('presenting?: boolean');
   });
 
   it('is wired to the classroom flag, so one switch hides both', () => {

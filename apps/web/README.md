@@ -12,7 +12,7 @@ device joins over the LAN; with the Go gateway, a class can run across the inter
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 702 unit tests, 50 files (engine, intent, maths, science, board, sync, replay, lipsync, visemes, rig3d, rtc, assessment, room feed)
+npm test         # 827 unit tests, 65 files (engine, intent, maths, science, board, sync, replay, lipsync, visemes, rig3d, rtc, assessment, room feed)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -46,6 +46,9 @@ npm run preview    # serve the build
 | Share link + QR, public / password / time-limited | server shares are revocable; a portable link cannot be recalled once copied | `src/share.ts` |
 | Students on the same Wi-Fi through a relay | works, verified against a second host | `src/relay.ts`, `crates/vclass-server/src/relay.rs` |
 | Students across the internet through the Go gateway | works on loopback; gateway shards rooms by prefix; TURN is configurable (`VITE_TURN_*`), LiveKit started and the token route was smoke-tested, but no coturn/browser join/load test ran | `services/gateway`, `src/relay.ts`, `src/engine/sfu.ts`, `deploy/media` |
+| Present a screen (Zoom, Meet, a WhatsApp window, slides) to the class | works in a Chromium-family browser: `getDisplayMedia` publishes over the camera's peer link; the student stage shows it full width, even when the silicon teacher is hidden; the window's own audio is not captured and the Android WebView cannot capture | `TeacherCamera` (`present screen`), `Classroom.setPresenting`, `StudentVideo` |
+| A written page of 50–100 lines, fitted to one screen | works: up to four columns at the largest font ≥ 18 px, reading order kept, one undo step; the teacher's own spacing is replaced by the page grid | `src/engine/fit.ts`, `Classroom.fitBoard`, `Board.reflowText` |
+| Touch-screen writing: chalk, duster, notes anywhere on the board | pointer events on `.board-svg` with `touch-action: none`, so a finger draws instead of scrolling; verified by unit tests only, not on a touch device | `BoardLayer`, `src/styles.css` |
 | Two-way media: student camera/mic to teacher, teacher camera to student, teacher mute controls | LiveKit SFU first, browser mesh fallback; unit tests and token smoke test pass, no two-device camera run | `src/engine/sfu.ts`, `src/engine/rtc.ts`, `TeacherCamera`, `StudentVideo` |
 | Online quiz/exam: teacher publishes, student answers, teacher sees a live report | works on loopback; optional server-enforced timer with student countdown; link-scoped, in-memory by default, opt-in gateway snapshots with `--data` | `src/assessment.ts`, `AssessmentPanel`, `StudentQuiz`, `services/gateway/assessment.go` |
 | Class register: teacher opens the roll, students check in by name, teacher corrects it, CSV download | works on loopback; a name is self-declared and the room link is the only credential, so it is a roll call, not identity; the public `/status` read carries counts, never names | `src/attendance.ts`, `AttendancePanel`, `StudentCheckIn`, `services/gateway/attendance.go` |
@@ -84,6 +87,13 @@ Read this before trusting a demo.
    identity remains Phase 2 work (`docs/03-architecture/`).
 2. **No speaker verification.** The microphone path uses the browser's own speech recognition, so
    "only the teacher can command the class" is not enforced by audio identity.
+2a. **A presented screen is not a recording, and phones cannot present.** `present screen` sends the
+   browser's screen capture to the class over the teacher's peer connection; the window's audio is not
+   captured, nothing is stored, and Android's `WebView` has no `getDisplayMedia` — a phone joins a
+   presentation, a laptop gives it. See ADR-074.
+2b. **The fitted page is a layout.** `এক পাতায় · Fit all` (or **সব দেখাও**) re-lays the written lines into
+   up to four columns; undo restores the teacher's own arrangement. Below 18 px it stops shrinking and the
+   board scrolls. See ADR-075.
 3. **Speech recognition is not self-hosted.** `🎙 Mic` calls the browser Speech API (Chrome's is
    cloud-backed, so it needs a network). Offline, the teacher types into the same box; the intent and
    board paths are identical. A local Whisper/IndicConformer bridge is the next infrastructure step

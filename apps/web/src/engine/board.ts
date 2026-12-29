@@ -163,8 +163,8 @@ export class Board {
     this.limit = limit ?? null;
   }
 
-  add(input: NewObjectInput): BoardObject {
-    this.pushHistory('add');
+  add(input: NewObjectInput, record = true): BoardObject {
+    if (record) this.pushHistory('add');
     const obj: BoardObject = {
       id: this.nextId(),
       type: input.type,
@@ -352,6 +352,37 @@ export class Board {
       h: Math.max(h, pad * 2),
       ...(ink ? { style: { ink } } : {}),
     });
+  }
+
+  /**
+   * Replace the written page with `blocks`, one text object per column, as one undo step (ADR-075).
+   * Every old written line is tombstoned and `blocks` is added in the same history entry, so an undo
+   * puts the teacher's own arrangement back exactly. Sticky notes, chalk and figures are not touched.
+   */
+  reflowText(blocks: { text: string; x: number; y: number; w: number; h: number; fontSize: number }[]): BoardObject[] {
+    const written = this.live().filter((obj) => obj.type === 'text' && !obj.style.note);
+    if (written.length === 0) return [];
+    this.pushHistory('fit');
+    for (const obj of written) {
+      const at = this.objects.findIndex((o) => o.id === obj.id);
+      if (at >= 0) this.objects[at] = { ...obj, deleted: true, version: obj.version + 1 };
+    }
+    const created = blocks.map((block) =>
+      this.add(
+        {
+          type: 'text',
+          text: block.text,
+          x: block.x,
+          y: block.y,
+          w: block.w,
+          h: block.h,
+          style: { fontSize: block.fontSize },
+        },
+        false,
+      ),
+    );
+    this.scroll = 0;
+    return created;
   }
 
   /** Wipe the whole board as one undo step, and slide the surface back to the top. */
