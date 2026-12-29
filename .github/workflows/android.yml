@@ -25,6 +25,10 @@ jobs:
     defaults:
       run:
         working-directory: apps/android
+    # Mapped at job level so a step's `if:` can see it; the value is empty unless the repository owns
+    # a signing key, and an empty value skips the release build instead of failing it.
+    env:
+      VCLASS_KEYSTORE_BASE64: ${{ secrets.VCLASS_KEYSTORE_BASE64 }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,6 +47,29 @@ jobs:
 
       - name: build the debug APK
         run: gradle --no-daemon assembleDebug
+
+      # A Play-ready (or school-signed) release APK is built only when the signing secrets exist:
+      # VCLASS_KEYSTORE_BASE64, VCLASS_STORE_PASSWORD, VCLASS_KEY_ALIAS, VCLASS_KEY_PASSWORD.
+      # An unsigned release APK is never uploaded, because it cannot be installed.
+      - name: build a signed release APK when the signing secrets exist
+        if: ${{ env.VCLASS_KEYSTORE_BASE64 != '' }}
+        env:
+          VCLASS_KEYSTORE_BASE64: ${{ secrets.VCLASS_KEYSTORE_BASE64 }}
+          VCLASS_STORE_PASSWORD: ${{ secrets.VCLASS_STORE_PASSWORD }}
+          VCLASS_KEY_ALIAS: ${{ secrets.VCLASS_KEY_ALIAS }}
+          VCLASS_KEY_PASSWORD: ${{ secrets.VCLASS_KEY_PASSWORD }}
+        run: |
+          echo "$VCLASS_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/school.jks"
+          export VCLASS_KEYSTORE_PATH="$RUNNER_TEMP/school.jks"
+          gradle --no-daemon assembleRelease
+          test -s app/build/outputs/apk/release/app-release.apk
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ env.VCLASS_KEYSTORE_BASE64 != '' }}
+        with:
+          name: vclass-android-apk-release
+          path: apps/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
 
       - name: check the APK exists
         run: |

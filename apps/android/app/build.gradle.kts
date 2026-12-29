@@ -12,15 +12,36 @@ android {
         applicationId = "dev.vclass.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
+    }
+
+    signingConfigs {
+        // A real key is only ever injected by CI from repository secrets; nothing is committed here.
+        // Without it a release APK is unsigned and `assembleRelease` is not part of the default build.
+        create("school") {
+            val store = System.getenv("VCLASS_KEYSTORE_PATH")
+            if (store != null && store.isNotEmpty()) {
+                storeFile = file(store)
+                storePassword = System.getenv("VCLASS_STORE_PASSWORD")
+                keyAlias = System.getenv("VCLASS_KEY_ALIAS")
+                keyPassword = System.getenv("VCLASS_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
-            // debug signing is enough for a school installing an APK by hand; see apps/android/README.md
             isMinifyEnabled = false
+            val store = System.getenv("VCLASS_KEYSTORE_PATH")
+            if (store != null && store.isNotEmpty()) {
+                signingConfig = signingConfigs.getByName("school")
+            }
         }
+    }
+
+    buildFeatures {
+        buildConfig = true // the chooser shows its own version, and debug-only WebView inspection
     }
 
     compileOptions {

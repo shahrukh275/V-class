@@ -8,6 +8,8 @@ an app release.
 |---|---|---|
 | শিক্ষক · teacher | the school address once, the monthly licence token once | `https://<school>/#token=<token>` |
 | শিক্ষার্থী · student | the share link the teacher sent | that link, unchanged |
+| যন্ত্র পরীক্ষা · check this device | the school address (once) | `https://<school>/?view=device` — a live probe of this phone |
+
 
 The token travels in the URL **fragment**, which a browser never sends to a server, so it does not
 appear in a proxy log or a `Referer`. `apps/web/tests/teacher-token.test.ts` pins that contract
@@ -29,6 +31,36 @@ ls app/build/outputs/apk/debug/app-debug.apk
 
 Installing on a phone: copy the APK, allow "install unknown apps" for that file manager, tap it.
 `adb install -r app-debug.apk` does the same over USB.
+
+## Which parts of the lesson work on a phone
+
+The short answer, and the reason the third button exists: **a phone learns the whole lesson and can teach
+it**, except two things — it cannot *present a screen* (`getDisplayMedia` does not exist in a WebView) and
+it usually has no *browser voice recogniser* (type, or use the local ASR service). The full matrix is
+`docs/06-delivery/device-capabilities.md`; the app's own probe page is the live version of it.
+
+## Signing
+
+`assembleDebug` produces a debug-signed APK — installable by hand, not publishable. A **release** APK is
+built with a real key when the repository holds these secrets, and is uploaded as
+`vclass-android-apk-release`:
+
+| Secret | Meaning |
+|---|---|
+| `VCLASS_KEYSTORE_BASE64` | the `.jks` file, base64-encoded |
+| `VCLASS_STORE_PASSWORD` | the keystore password |
+| `VCLASS_KEY_ALIAS` | the key alias inside it |
+| `VCLASS_KEY_PASSWORD` | that key's password |
+
+```bash
+keytool -genkeypair -v -keystore school.jks -alias vclass -keyalg RSA -keysize 4096 \
+  -validity 10000 -dname "CN=V-Class, O=<school>, C=BD"
+base64 -w0 school.jks   # paste into the VCLASS_KEYSTORE_BASE64 secret
+```
+
+Keep `school.jks` in two places that are not this repository. Losing it means a new application id or a
+Play Store key-reset request. Nothing is uploaded to Play from this repository: a release there is a
+manual step with a Play Console account, a store listing, a privacy policy and a data-safety form.
 
 ## What the app does and does not contain
 

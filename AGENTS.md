@@ -210,7 +210,12 @@ sees in sync.
   step, spoken as **সব দেখাও**/**fit the board** (`FIT_BOARD`) or the toolbar's **এক পাতায় · Fit all**;
   `present screen` publishes `getDisplayMedia()` over the camera's peer link and `presenting` rides the
   snapshot, so the student stage shows it full width — even when the silicon teacher is hidden.
-- **Verified**: 832 web tests in 65 files (the `session-store` cases need a built Rust server; all 832
+- **Device probe** (`engine/device.ts`, `views/DeviceView.tsx`, `?view=device`, and the APK chooser's third
+  button): every row is a live feature test in the page (WebRTC, mic, screen share, speech API, storage,
+  WebGL2, wake lock) with a bilingual "what you lose" line. The honest matrix is
+  `docs/06-delivery/device-capabilities.md`: a phone learns and can teach, but cannot present a screen and
+  usually has no browser recogniser.
+- **Verified**: 837 web tests in 66 files (the `session-store` cases need a built Rust server; all 832
   ran green here on 2026-12-29), 57 Pytest cases (`services/ai`; the 8 `test_science.py` cases run without
   SymPy), 52 Go gateway tests
   (`go test ./...` in `services/gateway`) and 43 Rust workspace tests (`cargo test`, core + server); teacher→student

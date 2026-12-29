@@ -1483,3 +1483,27 @@ than trust in earlier status reports. This is that audit, section by section, at
 - **Not verified**: a real touch screen, a real Zoom window over the mesh, `getDisplayMedia` on Safari
   and on the Android WebView (it does not exist there — the phone joins, the laptop presents), and any
   measurement of how a 100-line page reads on a phone. Those need devices.
+
+## Milestone 57 — Which device does what, asked in the app itself (2026-12-29)
+
+- **Found**: the school's real question after installing the APK was "what will work here?", and the honest
+  answer was spread over ADRs and limitations files it would never read. The Android shell also gave no way
+  to see whether a phone's WebView could run the lesson at all, and a `release` APK could not be built with
+  a school's own key.
+- **Added**: `engine/device.ts` + `views/DeviceView.tsx` — a probe page at **`?view=device`** with 13 live
+  rows (server stream, storage, WebRTC, camera, microphone, screen share, browser recogniser, recorder,
+  WebGL2, service worker, share sheet, clipboard, wake lock), each failing row saying what is lost in Bangla
+  and English, a **teacher/student readiness** verdict, and a one-tap microphone permission test. The APK's
+  first screen gains **যন্ত্র পরীক্ষা · check this device**, a version line, and a debug-only
+  `setWebContentsDebuggingEnabled`. `apps/android/app/build.gradle.kts` reads an optional school keystore
+  from environment variables and `.github/workflows/android.yml` builds and uploads
+  `vclass-android-apk-release` when the four signing secrets exist (an unsigned release is never uploaded).
+  New `docs/06-delivery/device-capabilities.md` is the honest matrix: laptop teaches everything; a phone
+  learns everything, teaches voice/board/cameras/mutes, **cannot present a screen**, and usually has no
+  browser recogniser.
+- **Verified**: web **837 tests / 66 files** green (5 new in `tests/device.test.ts`: a Chrome laptop passes
+  every row, an Android WebView fails only screen share, a browser without WebRTC loses teaching and
+  learning, every row is bilingual, no recogniser still teaches); `tsc`, `vite build`, `check-free` clean;
+  APK `versionCode 2 / versionName 1.1` builds in CI.
+- **Not verified**: the probe page on a real phone, `getDisplayMedia` behaviour on mobile Chrome (it is
+  Android-limited even outside the shell), and a signed release APK (no keystore exists in this repository).

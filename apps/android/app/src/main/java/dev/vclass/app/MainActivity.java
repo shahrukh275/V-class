@@ -13,10 +13,10 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.PermissionRequest;
+import android.webkit.WebView;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
-import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.EditText;
@@ -91,6 +91,14 @@ public class MainActivity extends Activity {
 
         root.addView(roleButton(R.string.teacher_role, R.string.teacher_role_hint, this::showTeacherForm));
         root.addView(roleButton(R.string.student_role, R.string.student_role_hint, this::showStudentForm));
+        root.addView(roleButton(R.string.check_device, R.string.check_device_hint, this::showDeviceCheck));
+
+        TextView about = new TextView(this);
+        about.setText(getString(R.string.about_line, BuildConfig.VERSION_NAME));
+        about.setTextSize(12);
+        about.setTextColor(Color.rgb(107, 114, 128));
+        about.setPadding(0, dp(8), 0, 0);
+        root.addView(about);
 
         setContentView(root);
     }
@@ -154,6 +162,33 @@ public class MainActivity extends Activity {
                 return;
             }
             openClass(value);
+        });
+        root.addView(open);
+        setContentView(scroll(root));
+    }
+
+    /**
+     * "এই যন্ত্রে কী কাজ করে?" — opens the classroom's own probe page on the school server, so the answer
+     * is about this phone's WebView and not about a marketing table.
+     */
+    private void showDeviceCheck() {
+        String saved = prefs.getString(KEY_SERVER, "");
+        if (saved != null && !saved.isEmpty()) {
+            openClass(saved + "/?view=device");
+            return;
+        }
+        LinearLayout root = form(getString(R.string.check_device), getString(R.string.check_device_hint));
+        EditText server = field(getString(R.string.server_hint), "", InputType.TYPE_TEXT_VARIATION_URI);
+        root.addView(server);
+        Button open = primary(getString(R.string.open_class));
+        open.setOnClickListener(view -> {
+            String base = normaliseServer(server.getText().toString());
+            if (base.isEmpty()) {
+                toast(R.string.need_server);
+                return;
+            }
+            prefs.edit().putString(KEY_SERVER, base).apply();
+            openClass(base + "/?view=device");
         });
         root.addView(open);
         setContentView(scroll(root));
@@ -243,6 +278,10 @@ public class MainActivity extends Activity {
             }
         });
 
+        if (BuildConfig.DEBUG) {
+            // lets a school debug its own install with chrome://inspect; never on in a release build
+            WebView.setWebContentsDebuggingEnabled(true);
+        }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setContentView(web);
         web.loadUrl(url);
