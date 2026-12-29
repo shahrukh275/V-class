@@ -766,3 +766,40 @@ describe('class name and subject (ADR-063)', () => {
     expect(c.subject).toBe('');
   });
 });
+
+describe('the teacher photograph rides with the class (ADR-064)', () => {
+  const photo = 'data:image/jpeg;base64,' + 'A'.repeat(400);
+
+  it('only accepts an image data URL, and only reports a real change', () => {
+    const c = new Classroom();
+    expect(c.setPhoto(photo)).toBe(true);
+    expect(c.setPhoto(photo)).toBe(false);
+    expect(c.photo).toBe(photo);
+    expect(c.setPhoto('https://example.com/face.jpg')).toBe(false);
+    expect(c.photo).toBe(photo);
+    expect(c.setPhoto('')).toBe(true);
+    expect(c.photo).toBe('');
+    expect(c.setPhoto('')).toBe(false);
+  });
+
+  it('carries the photo in the snapshot and restores it with a saved class', () => {
+    const c = new Classroom();
+    c.setPhoto(photo);
+    expect(c.snapshot().photo).toBe(photo);
+    const restored = new Classroom();
+    restored.load(c.snapshot() as unknown as ReturnType<Classroom['snapshot']>);
+    expect(restored.photo).toBe(photo);
+  });
+
+  it('drops a photo that is not an image when an old file is loaded', () => {
+    const c = new Classroom();
+    c.load({ schema: 1, lang: 'mixed', objects: [], avatar: { x: 0, y: 0, pose: 'idle', facing: 'students', scale: 1, rotation: 0 }, writing: false, zCounter: 0, idCounter: 0, updatedAt: 0, photo: 'javascript:alert(1)' } as unknown as ReturnType<Classroom['snapshot']>);
+    expect(c.photo).toBe('');
+  });
+
+  it('leaves an old snapshot without a photo drawing the illustration', () => {
+    const c = new Classroom();
+    c.load({ schema: 1, lang: 'mixed', objects: [], avatar: { x: 0, y: 0, pose: 'idle', facing: 'students', scale: 1, rotation: 0 }, writing: false, zCounter: 0, idCounter: 0, updatedAt: 0 } as unknown as ReturnType<Classroom['snapshot']>);
+    expect(c.photo).toBe('');
+  });
+});

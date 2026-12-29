@@ -1,3 +1,4 @@
+import { isPhotoDataUrl } from './avatar-photo';
 import { Board, type AlignMode, type DistributeAxis, type NewObjectInput } from './board';
 import { commandToAction, matchCommands, type CustomCommand } from './commands';
 import { isCancel, isConfirm, parseUtterance, type ParseResult } from './intent';
@@ -99,6 +100,8 @@ export class Classroom {
   /** what the class is called and which paper it is, shown on the student screen (ADR-063) */
   title = '';
   subject = '';
+  /** the teacher's own photograph, as a small data URL; empty draws the illustrated figure (ADR-064) */
+  photo = '';
 
   /** appearance preset id — the look the 2D figure and the 3D rig both paint from (ADR-061) */
   look: string = LOOKS[0].id;
@@ -152,6 +155,23 @@ export class Classroom {
     if (next === this.title) return;
     this.title = next;
     this.emit();
+  }
+
+  /**
+   * True when the teacher is shown as themselves. The photo must already be a downscaled data URL —
+   * `engine/avatar-photo.ts` owns that work, and a value that is not one is refused rather than rendered.
+   */
+  setPhoto(photo: string): boolean {
+    if (photo === '') {
+      if (!this.photo) return false;
+      this.photo = '';
+      this.emit();
+      return true;
+    }
+    if (!isPhotoDataUrl(photo) || photo === this.photo) return false;
+    this.photo = photo;
+    this.emit();
+    return true;
   }
 
   setSubject(subject: string): void {
@@ -413,6 +433,7 @@ export class Classroom {
       look: this.look,
       title: this.title,
       subject: this.subject,
+      ...(this.photo ? { photo: this.photo } : {}),
     };
   }
 
@@ -428,6 +449,7 @@ export class Classroom {
     this.writing.load(s.writing);
     this.problem = s.problem ?? null;
     this.dictationMode = s.dictation ?? true;
+    this.photo = typeof s.photo === 'string' && isPhotoDataUrl(s.photo) ? s.photo : '';
     this.title = typeof s.title === 'string' ? s.title.slice(0, 60) : '';
     this.subject = typeof s.subject === 'string' ? s.subject.slice(0, 40) : '';
     this.boardTheme = Classroom.THEMES.includes(s.boardTheme as BoardTheme) ? (s.boardTheme as BoardTheme) : 'black';
@@ -1018,6 +1040,11 @@ export class Classroom {
   }
 
   private problem: string | null = null;
+
+  /** The statement the teacher is working through, or null. Read-only: speech and typing set it. */
+  get currentProblem(): string | null {
+    return this.problem;
+  }
 
   /** The optional local AI service. Absent means the classroom runs on its own engine alone. */
   private remoteMath: RemoteMath | null = null;

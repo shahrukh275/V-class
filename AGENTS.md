@@ -92,6 +92,12 @@ sees in sync.
   (`transform-box: view-box`), so a raised arm stays attached. `avatar3d/scene3d.ts` is the low-poly 3D rig
   (ADR-043, Three.js primitives, MIT, no mesh download, lazy chunk) available behind the teacher's
   `3D avatar` toggle and `?avatar3d=1`; a missing WebGL2 context or a context loss falls back to the SVG.
+- **Teacher photograph** (ADR-064): a teacher may upload their own portrait; `engine/avatar-photo.ts`
+  downscales it to a 480 px JPEG data URL, `Classroom.photo` carries it ('' = the drawing) and it rides in
+  the snapshot. `setPhoto`/`load` accept only `data:image/` under 200 000 chars, so nothing else can reach
+  `<image href>`. The photo is never uploaded anywhere and is never lip-synced (that is Wav2Lip, banned);
+  the whole portrait breathes. A photo is drawn at 62 % of the teacher height on the student screen, the
+  illustration at 45 %.
 - **Student presentation** (ADR-063): the student view is a room — top bar with the class name, subject
   chip, live pill and clock; the board keeps 16:9 inside the window (a wide screen letterboxes into a dark
   room); the teacher is drawn at 62 % (`STUDENT_TEACHER_SCALE`); the "waiting for the teacher" curtain

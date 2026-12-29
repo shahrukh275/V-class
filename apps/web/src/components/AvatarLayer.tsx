@@ -13,6 +13,8 @@ interface Props {
   selected?: boolean;
   /** appearance preset; the SVG figure and the 3D rig paint from the same colours (ADR-061) */
   look?: TeacherLook;
+  /** the teacher's own photograph (data URL). Empty draws the illustration instead (ADR-064). */
+  photo?: string;
   onDragStart?: () => void;
   onDrag?: (x: number, y: number) => void;
   onDragEnd?: () => void;
@@ -28,7 +30,7 @@ const FIGURE = teacherFigure(AVATAR_H, AVATAR_H);
  * a hand that holds the marker, and trousers with a crease. It is an illustration, not a likeness — the
  * look book supplies every colour (ADR-061), and the mouth follows the real teacher's voice.
  */
-export function AvatarLayer({ avatar, scale, interactive, selected, look, onDragStart, onDrag, onDragEnd, onSelect }: Props) {
+export function AvatarLayer({ avatar, scale, interactive, selected, look, photo, onDragStart, onDrag, onDragEnd, onSelect }: Props) {
   const L = look ?? lookById('classic');
   const stage = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
@@ -45,6 +47,12 @@ export function AvatarLayer({ avatar, scale, interactive, selected, look, onDrag
   };
 
   const poseClass = `pose-${avatar.pose}${avatar.facing === 'board' ? ' facing-board' : ' facing-students'}`;
+  const figure = teacherFigure(AVATAR_H, AVATAR_H);
+  // the photograph stands where the drawing would: a portrait frame from the hairline down to the floor
+  const photoW = figure.width * 0.72;
+  const photoX = figure.width / 2 - photoW / 2;
+  const photoY = figure.headCy - figure.headRadius * 1.75;
+  const photoH = figure.footY - photoY;
   const f = FIGURE;
   const cx = f.width / 2;
   const head = f.head;
@@ -114,6 +122,34 @@ export function AvatarLayer({ avatar, scale, interactive, selected, look, onDrag
           </defs>
 
           <ellipse cx={cx} cy={f.footY - 2} rx={f.hipHalf * 1.6} ry={head * 0.1} fill="rgba(0,0,0,0.16)" />
+
+          {photo ? (
+            <g className={`teacher-photo${mouth > 0.06 ? ' speaking' : ''}`}>
+              <defs>
+                <clipPath id={`${clipId}-photo`}>
+                  <rect x={photoX} y={photoY} width={photoW} height={photoH} rx={photoW * 0.28} />
+                </clipPath>
+              </defs>
+              <rect
+                x={photoX - photoW * 0.05}
+                y={photoY - photoW * 0.05}
+                width={photoW * 1.1}
+                height={photoH + photoW * 0.05}
+                rx={photoW * 0.3}
+                fill="rgba(247, 251, 255, 0.92)"
+              />
+              <image
+                href={photo}
+                x={photoX}
+                y={photoY}
+                width={photoW}
+                height={photoH}
+                clipPath={`url(#${clipId}-photo)`}
+                preserveAspectRatio="xMidYMin slice"
+              />
+            </g>
+          ) : (
+            <>
 
           {/* legs: a tapered trouser leg with a crease, and a shoe with a sole */}
           <g className="leg leg-left">
@@ -430,6 +466,8 @@ export function AvatarLayer({ avatar, scale, interactive, selected, look, onDrag
             fill="none"
             strokeLinecap="round"
           />
+            </>
+          )}
         </svg>
 
         {interactive && <div className="avatar-badge">drag me</div>}

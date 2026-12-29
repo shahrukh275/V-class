@@ -4,6 +4,7 @@ import { avatar3DFlag, setAvatar3D, subscribeAvatar3D, supportsWebGL2 } from '..
 import { applyProfile, fetchSystemReport } from '../system';
 import { runMath } from '../engine/math';
 import { BOARD_HEIGHT, BOARD_WIDTH, type ActionResult } from '../engine/types';
+import { PHOTO_PROBLEMS, photoFromFile } from '../engine/avatar-photo';
 import { deleteSession, listSessions, loadResume, loadSession, saveResume, saveSession, storeKind, type StoreKind } from '../persist';
 import { filingLabel, filterLessons, lessonTitle, whenLabel } from '../lessons';
 import { createSyncChannel, type SyncChannel } from '../sync';
@@ -139,6 +140,23 @@ export function TeacherView() {
       alive = false;
     };
   }, [classroom]);
+
+  const [photoNote, setPhotoNote] = useState('');
+  const [photoBad, setPhotoBad] = useState(false);
+
+  // the teacher's own photograph: downscaled here, kept on this device, shown to the students as they are
+  const onPhoto = async (file: File | undefined) => {
+    if (!file) return;
+    const result = await photoFromFile(file);
+    if (!result.ok) {
+      setPhotoBad(true);
+      setPhotoNote(PHOTO_PROBLEMS[result.reason].bn + ' · ' + PHOTO_PROBLEMS[result.reason].en);
+      return;
+    }
+    classroom.setPhoto(result.dataUrl);
+    setPhotoBad(false);
+    setPhotoNote('ছবি যোগ হয়েছে · photo added');
+  };
 
   // a drag changes the board without a command, so the view follows the classroom's own revision
   const [revision, setRevision] = useState(() => classroom.getRevision());
@@ -670,6 +688,41 @@ export function TeacherView() {
                 aria-label="Subject"
                 onChange={(e) => classroom.setSubject(e.target.value)}
               />
+            </div>
+          </div>
+          <div className="panel">
+            <h3>শিক্ষকের ছবি · your photo</h3>
+            <div className="lesson-name">
+              <span>
+                নিজের ছবি দিলে শিক্ষার্থীরা আপনাকেই দেখবে · your own photo, kept on this device
+              </span>
+              <div className="row">
+                <label className="photo-pick">
+                  {classroom.photo ? 'ছবি বদলান · change' : 'ছবি বাছুন · choose photo'}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    aria-label="Teacher photo"
+                    onChange={(e) => {
+                      void onPhoto(e.target.files?.[0]);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+                {classroom.photo && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      classroom.setPhoto('');
+                      setPhotoBad(false);
+                      setPhotoNote('আবার আঁকা শিক্ষক · back to the drawing');
+                    }}
+                  >
+                    ছবি সরান · remove
+                  </button>
+                )}
+              </div>
+              {photoNote && <small className={photoBad ? 'photo-note warn' : 'photo-note'}>{photoNote}</small>}
             </div>
           </div>
           <div className="panel">

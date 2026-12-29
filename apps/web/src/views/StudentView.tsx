@@ -275,6 +275,13 @@ export function StudentView() {
         </div>
       </header>
 
+      {classroom.currentProblem && (
+        <div className="student-topic" title={classroom.currentProblem}>
+          <span className="label">চলমান · now</span>
+          <span className="value">{classroom.currentProblem}</span>
+        </div>
+      )}
+
       <div className="student-stage-wrap">
         <Stage classroom={classroom} interactive={false} />
       </div>
@@ -286,7 +293,9 @@ export function StudentView() {
             : linked
               ? classroom.writing.state === 'PAUSED'
                 ? 'শিক্ষক বিরতিতে — Live'
-                : 'শিক্ষক পাঠ পরিচালনা করছেন — Live'
+                : classroom.writing.state === 'WRITING'
+                  ? 'শিক্ষক লিখছেন… — teacher is writing'
+                  : 'শিক্ষক পাঠ পরিচালনা করছেন — Live'
               : hasContent
                 ? 'শিক্ষকের বোর্ড আপনার সামনে — live board'
                 : 'শিক্ষকের জন্য অপেক্ষা… / waiting for the teacher'}

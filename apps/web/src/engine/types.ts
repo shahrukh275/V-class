@@ -128,6 +128,8 @@ export interface ClassroomSnapshot {
   /** class name and paper shown on the student screen (ADR-063) */
   title?: string;
   subject?: string;
+  /** the teacher's own photograph, a small data URL (ADR-064) */
+  photo?: string;
 }
 
 export const BOARD_WIDTH = 1280;

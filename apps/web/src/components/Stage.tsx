@@ -23,10 +23,10 @@ interface Props {
 
 /**
  * The student view is watched from the back of a room, so the teacher stands smaller there: feet still on
- * the board floor and the same board coordinates, but 62% of the teacher-view size, which leaves the
- * writing visible instead of filling the screen with a person (ADR-063).
+ * the board floor and the same board coordinates, but 45% of the teacher-view size. The owner's verdict
+ * on 62% was "too big": the board is the lesson, the teacher belongs at its edge (ADR-063/064).
  */
-const PRESENTATION_SCALE = 0.62;
+const PRESENTATION_SCALE = 0.45;
 
 /** Shared presentation stage: board layer + avatar layer. Both views render from the same state. */
 export function Stage({ classroom, interactive, avatarSelected, onSelectObject, onSelectAvatar, onSelectRect, onRotateStart, onRotate, onRotateEnd, onBoardClick, children }: Props) {
@@ -35,7 +35,10 @@ export function Stage({ classroom, interactive, avatarSelected, onSelectObject, 
   const wants3d = useSyncExternalStore(subscribeAvatar3D, avatar3DFlag);
   const [failed3d, setFailed3d] = useState(false);
   useEffect(() => setFailed3d(false), [wants3d]);
-  const use3d = wants3d && !failed3d && supportsWebGL2();
+  // a teacher who gave their own photograph is drawn from it, whichever figure style is configured
+  const use3d = !classroom.photo && wants3d && !failed3d && supportsWebGL2();
+  // a portrait needs more room than a line drawing to read as a person at the back of the room
+  const presentationScale = classroom.photo ? 0.62 : PRESENTATION_SCALE;
   return (
     <div className={`stage${interactive ? ' stage-interactive' : ' stage-presentation'}`}>
       <BoardLayer
@@ -61,7 +64,7 @@ export function Stage({ classroom, interactive, avatarSelected, onSelectObject, 
       {use3d ? (
         <Avatar3D
           avatar={avatar}
-          scale={avatar.scale * (interactive ? 1 : PRESENTATION_SCALE)}
+          scale={avatar.scale * (interactive ? 1 : presentationScale)}
           look={classroom.teacherLook()}
           interactive={interactive}
           selected={avatarSelected}
@@ -72,7 +75,8 @@ export function Stage({ classroom, interactive, avatarSelected, onSelectObject, 
       ) : (
         <AvatarLayer
           avatar={avatar}
-          scale={avatar.scale * (interactive ? 1 : PRESENTATION_SCALE)}
+          scale={avatar.scale * (interactive ? 1 : presentationScale)}
+          photo={classroom.photo}
           look={classroom.teacherLook()}
           interactive={interactive}
           selected={avatarSelected}

@@ -1504,3 +1504,39 @@ avatar tier and the toggle already exists); drawing the teacher larger and cropp
 (a student loses the lesson); a bitmap illustration (it cannot follow the look book, the palette or the
 mouth); deriving the share id from the room name to make the student link shorter (privacy, ADR-consistency
 with the existing test that forbids the id in the query).
+
+## ADR-064 — The teacher can stand as themselves, from their own photograph
+
+**Context.** The owner asked for the virtual teacher to be "100/100 a real teacher". Every route to a
+photoreal *generated* head is closed: Wav2Lip/SadTalker weights and InsightFace-derived models are licence
+traps, cloud face services are paid per call, and a bundled GAN would be a multi-hundred-megabyte download
+that this project has already refused. What is not closed is the teacher's own picture. A teacher is
+allowed to send their students a photograph of themselves; that is what a real classroom has on the wall.
+
+**Decision.**
+1. `engine/avatar-photo.ts` downscales the chosen file in the browser to a 480 px JPEG data URL
+   (`createImageBitmap` + canvas, quality 0.82), accepts PNG/JPEG/WebP up to 12 MB, and reports
+   `type`/`size`/`decode` with a sentence in both languages.
+2. `Classroom.photo` holds that data URL ('' means the illustration). `setPhoto` refuses anything that is
+   not a `data:image/` URL under 200 000 characters, returns false when nothing changed, and `load` drops a
+   value that fails the same test — a saved file cannot smuggle a `javascript:` URL into an `<image href>`.
+3. The photo travels in the snapshot, so a student on the relay or on the same browser sees the same person,
+   and a saved class keeps it. The teacher's panel adds `choose photo` / `change` / `remove`, and removing
+   it returns to the drawing.
+4. `AvatarLayer` draws it as a portrait standing where the figure stood: a rounded frame from the hairline
+   to the floor, a white mat, `preserveAspectRatio="xMidYMin slice"` so the face is never cut, a slow
+   breathing transform that quickens while the teacher's voice is detected, and none of the drawn limbs.
+5. A photograph is 62 % of the teacher-view height on the student screen (a portrait has to read as a
+   person), the illustration is 45 %: the owner's verdict on 62 % for the drawing was "too big".
+
+**Consequences.** With a photo the student sees the actual teacher, which no generated model here could
+honestly claim. Without one the drawing stays, so the class still works with no camera, no file and no
+consent question. The photo is personal data that lives in the class file and in the snapshot; it is not
+uploaded anywhere else, not sent to the AI sidecar, and a video or a talking-head animation is still not
+made from it — the mouth does not move, the whole portrait breathes. That is a deliberate limit: lip-sync
+from a still photo is exactly the Wav2Lip problem this project will not license.
+
+**Rejected.** Shipping a face model (licence, size, and a likeness claim we cannot support); calling a cloud
+face service (paid, and student data would leave the machine); animating the mouth on the photo (Wav2Lip /
+SadTalker — prohibited); storing the photo outside the class file so it would not follow the lesson (a
+student would then see a stranger).
