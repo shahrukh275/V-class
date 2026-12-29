@@ -1400,3 +1400,23 @@ than trust in earlier status reports. This is that audit, section by section, at
   line never touches a fraction. Verified in Chromium: the seven-line lens sample reads exactly as a book page.
 - Tests: **16 `written-answer.test.ts` cases** (line height pinned); web **693 green / 50 files**; `tsc`, build,
   free gate clean.
+
+## Milestone 53 — The teacher can be heard without the browser (2026-12-29)
+
+- **Found**: the microphone depended on the host Speech API. Chrome has no Bengali service on every platform,
+  and the offline path (whisper.cpp) was neither bundled nor good enough: measured on a synthetic Bengali
+  sentence, whisper-tiny returned `Duik's job patch shaman shad`, whisper-base `2x ṭogpāt shaman shāt`, and
+  whisper-small Telugu/Gurmukhi glyphs — none of them could ever match a Bengali command.
+- **Fixed**: a second backend, `arijitx/wav2vec2-xls-r-300m-bengali` (Apache-2.0), returns Bengali script
+  (`দিকস জোভ ৫াসমান ৭` for "দুই এক্স যোগ পাঁচ সমান সাত", both digits right) in 1.0–1.5 s on CPU. The Python
+  service picks the backend from the model shape, normalises CTC artefacts, and repairs one-edit near-misses
+  against the maths vocabulary. The Rust server discovers `models/wav2vec2-bengali` before any ggml file and
+  passes `VCLASS_ASR_ENGINE`. `scripts/fetch-asr-model.mjs` downloads either backend with sha256 verification.
+  The voice panel names the recogniser in use, switches with one tap, falls back to local automatically when
+  the browser answers `language-not-supported`, and posts every finished utterance from a 9 s ring buffer —
+  no "send to teacher" button.
+- **Verified**: the `/asr` route end to end with a real WAV (`{"ok": true, "text": "দিকস জোভ ৫াসমান ৭",
+  "latencyMs": 1459}`); Rust `bundled_model` unit test (directory beats ggml); Python **61 tests** (4 new ASR
+  cases); web **788 green / 9 skipped**; `tsc`, build and free gate clean.
+- **Not verified**: accuracy on real classroom speech. The sample is synthetic; no Bengali WER exists yet.
+  The installer grows by ~1.7 GB when the model is bundled, so that release step is `continue-on-error`.

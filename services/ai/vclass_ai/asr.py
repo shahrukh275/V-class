@@ -1,11 +1,18 @@
-"""Offline ASR through an explicitly installed whisper.cpp binary.
+"""Offline ASR: one narrow interface, two backends.
 
-The repository ships no model weights. When an operator installs whisper.cpp and a model, this adapter
-gives the rest of V-Class one narrow interface: audio file in, transcript out. The browser path still
-uses the host Speech API; this is the offline path for a teacher machine that has the binary.
+`wav2vec2` (a Bengali CTC model through transformers) is the default for a Bengali classroom, because
+stock Whisper transliterates Bengali into Latin letters or the wrong Indic script — measured here on a
+synthetic sentence: whisper-tiny produced "Duik's job patch shaman shad", whisper-small produced
+Telugu/Gurmukhi glyphs, while `arijitx/wav2vec2-xls-r-300m-bengali` produced Bengali script
+("দ িকস জোভ ৫াসমান ৭" for "দুই এক্স যোগ পাঁচ সমান সাত") in about one second on CPU. `whisper` stays
+for English and for an operator who already has a whisper.cpp model.
 
-Licence: whisper.cpp is MIT; the Whisper model weights are MIT. Check the model card for the exact
-version before redistribution.
+No weights are in the repository. The model directory (wav2vec2) or the ggml file (whisper) is fetched
+by `scripts/fetch-asr-model.mjs` into `models/`, and the Rust server points this service at it.
+
+Licence: whisper.cpp MIT, Whisper weights MIT; arijitx/wav2vec2-xls-r-300m-bengali is Apache-2.0. The
+Bengali accuracy of either backend is not a published number until the benchmark in
+`vclass_ai/benchmark.py` is run on real classroom audio.
 """
 
 from __future__ import annotations
@@ -31,6 +38,149 @@ class AsrResult:
     language: str
     model: str
     latency_ms: int
+
+
+def engine_for(model: Path | None, explicit: str | None = None) -> str:
+    """`wav2vec2` for a model directory, `whisper` for a ggml file; an env value wins."""
+    if explicit and explicit.strip():
+        return explicit.strip().lower()
+    env = os.environ.get("VCLASS_ASR_ENGINE", "").strip().lower()
+    if env in ("wav2vec2", "whisper"):
+        return env
+    if model is not None and model.is_dir():
+        return "wav2vec2"
+    return "whisper"
+
+
+_WAV2VEC2 = None  # (path, pipeline); a 300M model is loaded once per process
+
+
+def _bengali_pipeline(model: Path):
+    global _WAV2VEC2
+    if _WAV2VEC2 and _WAV2VEC2[0] == str(model):
+        return _WAV2VEC2[1]
+    try:
+        from transformers import pipeline  # type: ignore
+    except ImportError as exc:  # the optional heavy dependency is not installed
+        raise AsrUnavailable(
+            "the Bengali recogniser needs transformers and torch; install services/ai/requirements-asr.txt"
+        ) from exc
+    try:
+        recogniser = pipeline("automatic-speech-recognition", model=str(model))
+    except Exception as exc:  # a broken download must read as a message, not a stack trace
+        raise AsrUnavailable(f"the Bengali recogniser could not load: {exc}") from exc
+    _WAV2VEC2 = (str(model), recogniser)
+    return recogniser
+
+
+def _read_wav(audio: Path) -> tuple[list[float], int]:
+    try:
+        import soundfile  # type: ignore
+    except ImportError:
+        # the browser always sends 16 kHz PCM16; parse the WAV header by hand so soundfile stays optional
+        import wave
+
+        with wave.open(str(audio), "rb") as handle:
+            frames = handle.readframes(handle.getnframes())
+            rate = handle.getframerate()
+        import array
+
+        samples = array.array("h")
+        samples.frombytes(frames)
+        values = [value / 32768.0 for value in samples]
+        try:
+            import numpy  # transformers needs an ndarray; numpy ships with torch
+
+            return numpy.asarray(values, dtype="float32"), rate
+        except ImportError:
+            return values, rate
+    data, rate = soundfile.read(str(audio), dtype="float32")
+    if getattr(data, "ndim", 1) > 1:
+        data = data.mean(axis=1)
+    return data, int(rate)
+
+
+def transcribe_bengali(audio: Path, model: Path, *, language: str = "bn", timeout: int = 180) -> AsrResult:
+    if not audio.is_file():
+        raise AsrUnavailable(f"audio file was not found: {audio}")
+    if not model.is_dir():
+        raise AsrUnavailable(f"the Bengali model directory was not found: {model}")
+    recogniser = _bengali_pipeline(model)
+    samples, rate = _read_wav(audio)
+    if len(samples) == 0:
+        raise AsrUnavailable("the recording is empty")
+    started = time.perf_counter()
+    try:
+        out = recogniser({"raw": samples, "sampling_rate": rate})
+    except Exception as exc:
+        raise AsrUnavailable(f"the Bengali recogniser failed: {exc}") from exc
+    elapsed = int((time.perf_counter() - started) * 1000)
+    text = repair_command_words(normalise_bengali(str(out.get("text") or "")))
+    if not text:
+        raise AsrUnavailable("the recogniser returned an empty transcript")
+    return AsrResult(text=text, language=language, model=str(model), latency_ms=elapsed)
+
+
+def normalise_bengali(text: str) -> str:
+    """CTC output arrives with spaces inside words ("দ িকস"); join the pieces, keep word gaps.
+
+    Only a space *before a dependent sign* (matra, hasant, nukta) is an artefact — no Bengali word
+    starts with one — so that space is removed and everything else is left alone.
+    """
+    import re
+
+    cleaned = re.sub(r"\s+", " ", text).strip()
+    cleaned = re.sub(r"(?<=[\u0980-\u09FF])\s+(?=[\u09BC\u09BE-\u09CD\u09D7\u09E2\u09E3])", "", cleaned)
+    return cleaned.strip()
+
+
+# The words a spoken maths lesson actually needs. A CTC model without a language model produces
+# near-misses ("জোভ" for "যোগ"), so a token one edit away from a command word is repaired; nothing
+# further is touched, because a wrong guess is worse than a miss.
+MATH_WORDS = (
+    "যোগ বিয়োগ গুণ ভাগ সমান সমাধান মুছে লেখো দেখাও এক্স দুই তিন চার পাঁচ ছয় সাত আট নয় দশ "
+    "শূন্য বিন্দু শত হাজার উত্তর প্রশ্ন বোর্ড"
+).split()
+
+
+def _distance(left: str, right: str) -> int:
+    if abs(len(left) - len(right)) > 1:
+        return 2
+    previous = list(range(len(right) + 1))
+    for i, a in enumerate(left, 1):
+        current = [i]
+        for j, b in enumerate(right, 1):
+            current.append(min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (a != b)))
+        previous = current
+    return previous[-1]
+
+
+def repair_command_words(text: str, vocabulary: tuple[str, ...] = tuple(MATH_WORDS)) -> str:
+    """Undo the recogniser's near-misses on the command vocabulary, and detach digits from words."""
+    import re
+
+    # "৫াসমান" is a digit glued to the next word by an orphan matra; the matra belongs to nothing
+    text = re.sub(r"(?<=[\u09E6-\u09EF])[\u09BE-\u09CD]+", "", text)
+    text = re.sub(r"(?<=[\u09E6-\u09EF])(?=[\u0980-\u09FF])", " ", text)
+    tokens = []
+    for token in text.split():
+        if token in vocabulary or any(ch.isdigit() for ch in token) or len(token) < 2:
+            tokens.append(token)
+            continue
+        best, best_distance = token, 2
+        for word in vocabulary:
+            distance = _distance(token, word)
+            if distance < best_distance:
+                best, best_distance = word, distance
+        tokens.append(best)
+    return " ".join(tokens)
+
+
+def transcribe_any(audio: Path, model: Path, *, language: str = "bn", executable: str | None = None) -> AsrResult:
+    """Dispatch to the backend the model shape asks for."""
+    if engine_for(model) == "wav2vec2":
+        return transcribe_bengali(audio, model, language=language)
+    return transcribe(audio, model, language=language, executable=executable)
 
 
 def find_executable(explicit: str | None = None) -> str | None:
@@ -86,7 +236,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--bin", dest="executable", default=None)
     args = parser.parse_args(argv)
     try:
-        result = transcribe(args.audio, args.model, language=args.lang, executable=args.executable)
+        result = transcribe_any(args.audio, args.model, language=args.lang, executable=args.executable)
     except AsrUnavailable as exc:
         print(f"asr: {exc}")
         return 2

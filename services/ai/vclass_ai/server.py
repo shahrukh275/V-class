@@ -36,11 +36,12 @@ def _allowed_origin(origin: str | None) -> str | None:
 
 
 def _asr_model() -> Path | None:
+    """A whisper.cpp `.bin` file or a wav2vec2 model directory; both are valid configurations."""
     raw = os.environ.get("VCLASS_ASR_MODEL", "").strip()
     if not raw:
         return None
     path = Path(raw).expanduser()
-    return path if path.is_file() else None
+    return path if path.exists() else None
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -178,7 +179,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(
                     {
                         "ok": False,
-                        "error": "offline ASR is not configured; set VCLASS_ASR_MODEL to a whisper.cpp model file",
+                        "error": "offline ASR is not configured; set VCLASS_ASR_MODEL to a model file or directory",
                     }
                 )
                 return
@@ -186,7 +187,7 @@ class Handler(BaseHTTPRequestHandler):
             handle.write(audio_bytes)
             handle.close()
             try:
-                result = asr.transcribe(Path(handle.name), model, language=language)
+                result = asr.transcribe_any(Path(handle.name), model, language=language)
             except asr.AsrUnavailable as error:
                 self._json({"ok": False, "error": str(error)})
                 return

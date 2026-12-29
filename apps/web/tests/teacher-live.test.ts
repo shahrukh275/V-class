@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createElement } from 'react';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 import { createRoot, type Root } from 'react-dom/client';
@@ -51,5 +53,19 @@ describe('the teacher\'s own camera on the student stage (ADR-069)', () => {
     expect(el.querySelector('video.teacher-live')).toBeNull();
     expect(el.querySelector('.avatar')).toBeNull();
     expect(el.querySelector('svg.board, .board-surface')).not.toBeNull();
+  });
+});
+
+describe('a hidden teacher shows no picture at all', () => {
+  it('drops the camera tile as well as the figure', () => {
+    const source = readFileSync(resolve(__dirname, '../src/components/StudentVideo.tsx'), 'utf8');
+    // the teacher tile is behind the same flag as the figure on the stage
+    expect(source).toContain('teacherHidden?: boolean');
+    expect(source).toMatch(/!teacherHidden && \(\s*<video ref=\{remoteVideoRef\}/);
+  });
+
+  it('is wired to the classroom flag, so one switch hides both', () => {
+    const view = readFileSync(resolve(__dirname, '../src/views/StudentView.tsx'), 'utf8');
+    expect(view).toContain('teacherHidden={classroom.teacherHidden}');
   });
 });

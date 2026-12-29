@@ -13,10 +13,13 @@ import { onRelayRtc, readRelayConfig } from '../relay';
 export function StudentVideo({
   hasRelay,
   onTeacherStream,
+  teacherHidden = false,
 }: {
   hasRelay: boolean;
   /** the teacher's video, so the class can show them standing at the board rather than a tile */
   onTeacherStream?: (stream: MediaStream | null) => void;
+  /** a teacher who chose "voice only" shows no picture here either — not even a camera tile */
+  teacherHidden?: boolean;
 }) {
   const [on, setOn] = useState(false);
   const [micOn, setMicOn] = useState(true);
@@ -177,7 +180,9 @@ export function StudentVideo({
     <div className={`student-video${on ? ' on' : ''}`}>
       {on && (
         <div className="student-media-grid">
-          <video ref={remoteVideoRef} className="teacher-feed" playsInline autoPlay muted aria-label="Teacher camera" />
+          {!teacherHidden && (
+            <video ref={remoteVideoRef} className="teacher-feed" playsInline autoPlay muted aria-label="Teacher camera" />
+          )}
           <video ref={localVideoRef} className="self-feed" playsInline autoPlay muted aria-label="Your camera" />
         </div>
       )}
@@ -185,7 +190,9 @@ export function StudentVideo({
         <button type="button" onClick={on ? stop : start} aria-pressed={on}>
           {on
             ? `ক্লাস মিডিয়া · ${state || 'connecting'}`
-            : 'শিক্ষককে সরাসরি দেখুন · see your teacher live'}
+            : teacherHidden
+              ? 'ক্লাস মিডিয়া · class media'
+              : 'শিক্ষককে সরাসরি দেখুন · see your teacher live'}
         </button>
         {on && (
           <>

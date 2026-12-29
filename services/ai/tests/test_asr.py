@@ -3,7 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from vclass_ai.asr import AsrUnavailable, find_executable, transcribe
+from vclass_ai import asr
+from vclass_ai.asr import AsrUnavailable, engine_for, find_executable, normalise_bengali, transcribe
 
 
 def test_transcribe_calls_whisper_cpp_with_bengali_and_returns_text(tmp_path: Path):
@@ -49,3 +50,61 @@ def test_explicit_binary_wins_and_env_is_used(monkeypatch):
     assert find_executable("/opt/my-whisper") == "/opt/my-whisper"
     monkeypatch.setenv("VCLASS_ASR_BIN", "/opt/env-whisper")
     assert find_executable() == "/opt/env-whisper"
+
+
+def test_a_directory_model_selects_the_bengali_backend(tmp_path: Path):
+    model = tmp_path / "wav2vec2-bengali"
+    model.mkdir()
+    assert engine_for(model) == "wav2vec2"
+    assert engine_for(tmp_path / "ggml-small.bin") == "whisper"
+    assert engine_for(model, explicit="whisper") == "whisper"
+
+
+def test_ctc_spaces_before_a_dependent_sign_are_joined(tmp_path: Path):
+    # the measured output of arijitx/wav2vec2-xls-r-300m-bengali for "দুই এক্স যোগ পাঁচ সমান সাত"
+    assert normalise_bengali("দ িকস জোভ ৫াসমান ৭") == "দিকস জোভ ৫াসমান ৭"
+    # real words keep their boundaries
+    assert normalise_bengali("দুই এক্স যোগ পাঁচ সমান সাত") == "দুই এক্স যোগ পাঁচ সমান সাত"
+
+
+def test_bengali_backend_reads_the_wav_and_returns_bengali_script(tmp_path: Path, monkeypatch):
+    import wave
+
+    audio = tmp_path / "utterance.wav"
+    with wave.open(str(audio), "wb") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(16000)
+        handle.writeframes(b"\x00\x00" * 1600)
+    model = tmp_path / "wav2vec2-bengali"
+    model.mkdir()
+
+    class FakePipeline:
+        def __call__(self, payload):
+            assert payload["sampling_rate"] == 16000
+            assert len(payload["raw"]) == 1600
+            return {"text": "দু ই এক্স যোগ পাঁচ সমান সাত"}
+
+    monkeypatch.setattr(asr, "_bengali_pipeline", lambda _model: FakePipeline())
+    result = asr.transcribe_bengali(audio, model)
+    # only a space before a dependent sign is joined; independent vowels keep their own gap
+    assert result.text == "দু ই এক্স যোগ পাঁচ সমান সাত"
+    assert result.language == "bn"
+
+
+def test_missing_bengali_dependency_is_a_message_not_a_crash(tmp_path: Path, monkeypatch):
+    import wave
+
+    audio = tmp_path / "utterance.wav"
+    with wave.open(str(audio), "wb") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(16000)
+        handle.writeframes(b"\x00\x00" * 160)
+
+    def missing(_model):
+        raise AsrUnavailable("the Bengali recogniser needs transformers and torch")
+
+    monkeypatch.setattr(asr, "_bengali_pipeline", missing)
+    with pytest.raises(AsrUnavailable, match="transformers"):
+        asr.transcribe_bengali(audio, tmp_path)

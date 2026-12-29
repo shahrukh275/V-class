@@ -20,3 +20,24 @@ The teacher token is printed at startup; paste it into the share panel on the te
 The Windows release workflow publishes a portable zip (`vclass-server.exe` + `apps/web/dist`) and a
 per-user NSIS installer (`V-Class-Setup-x64.exe`). The installer is unsigned and not launched on a real
 Windows machine yet; there is no Tauri bundle or macOS/Linux installer.
+
+## Offline Bengali speech (optional, large)
+
+The microphone works without any model: the browser's own recogniser hears the teacher, and the
+board answers. When the browser has no Bengali service — or the teacher prefers to stay off the
+network — the app recognises speech on this machine instead.
+
+```bash
+node scripts/fetch-asr-model.mjs --engine wav2vec2        # 1.3 GB, Apache-2.0, sha256-checked
+pip install -r services/ai/requirements-asr.txt           # torch (CPU), transformers, soundfile
+```
+
+The model lands in `models/wav2vec2-bengali`; the Rust server passes that directory to the Python
+sidecar as `VCLASS_ASR_MODEL` and sets `VCLASS_ASR_ENGINE=wav2vec2`. `models/ggml-*.bin` plus a
+`bin/whisper-cli` binary are still honoured for English (`--engine whisper`). Nothing is committed.
+
+The voice panel shows which recogniser is listening and switches with one tap. Measured on this
+machine with a synthetic Bengali sentence ("দুই এক্স যোগ পাঁচ সমান সাত"): whisper-tiny answered
+`Duik's job patch shaman shad`, whisper-small answered Telugu/Gurmukhi glyphs, and the wav2vec2 model
+answered `দিকস জোভ ৫াসমান ৭` — Bengali script, the numbers right — in 1.0–1.5 s. Real classroom
+accuracy is not measured yet; `services/ai/vclass_ai/benchmark.py` is the harness for that.

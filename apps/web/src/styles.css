@@ -1339,3 +1339,19 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194
   background: #0b1118;
   pointer-events: none;
 }
+
+/* which recogniser is hearing the teacher: the host speech API, or whisper.cpp on this machine */
+.voice-mode {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-family: var(--bn-font);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #cfe0f2;
+}
+.voice-mode.local {
+  background: rgba(46, 204, 113, 0.14);
+  border-color: rgba(46, 204, 113, 0.4);
+  color: #b7f0cd;
+}

@@ -6,7 +6,7 @@ import { downsample, encodeFrame, rms } from '../engine/audio';
 import { pushMouthLevel, resetMouth, rmsToMouth } from '../engine/lipsync';
 import { publishAudio, readRelayConfig } from '../relay';
 import { aiBaseFrom } from '../engine/ai-client';
-import { transcribeOffline, WavRecorder } from '../engine/offline-asr';
+import { transcribeOffline, wavFromSamples, WavRecorder } from '../engine/offline-asr';
 
 /**
  * The microphone, honestly.
@@ -54,6 +54,14 @@ export function VoicePanel({
   const [error, setError] = useState<string | null>(null);
   const [heard, setHeard] = useState('');
   const [activeLang, setActiveLang] = useState('');
+  // 'browser' is the host Speech API; 'local' is the bundled whisper.cpp sidecar, used when the
+  // browser has no service for the class language or when the teacher chooses it
+  const [asrMode, setAsrMode] = useState<'browser' | 'local'>('browser');
+  const asrModeRef = useRef<'browser' | 'local'>('browser');
+  const pcmRef = useRef<Float32Array[]>([]);
+  const pcmRateRef = useRef(48000);
+  const lastUtteranceRef = useRef(0);
+  const localBusyRef = useRef(false);
   const [muted, setMuted] = useState(false);
   const [asrState, setAsrState] = useState<'idle' | 'recording' | 'sending'>('idle');
   const [asrNote, setAsrNote] = useState<string | null>(null);
@@ -83,6 +91,16 @@ export function VoicePanel({
       undefined,
       (issue) => {
         const code = issue.code;
+        if (code === 'language-not-supported' && langRef.current !== 'en' && recognitionRef.current) {
+          // the browser has no Bengali service: recognise on this machine instead of giving up
+          recognitionRef.current.stop();
+          asrModeRef.current = 'local';
+          setAsrMode('local');
+          setActiveLang('local');
+          setError(null);
+          setAsrNote('ব্রাউজার বাংলা চেনে না — লোকাল ASR চলছে · browser has no Bengali service; recognising locally');
+          return;
+        }
         setError(
           code === 'not-allowed' || code === 'service-not-allowed'
             ? 'মাইকের অনুমতি মেলেনি বা ব্রাউজার সার্ভিস বন্ধ · microphone permission was refused. টাইপ করে কমান্ড দিন · type the command instead.'
@@ -121,6 +139,8 @@ export function VoicePanel({
     contextRef.current = null;
     listenerRef.current?.stop();
     listenerRef.current = null;
+    pcmRef.current = [];
+    lastUtteranceRef.current = 0;
     recognitionRef.current?.stop();
     setState(EMPTY_LISTEN);
   };
@@ -141,8 +161,13 @@ export function VoicePanel({
       // students' mouths and ears. Nothing is synthesized, so the virtual teacher never speaks.
       const relay = readRelayConfig();
       const processor = context.createScriptProcessor(4096, 1, 1);
+      pcmRateRef.current = context.sampleRate;
       processor.onaudioprocess = (event) => {
         const input = event.inputBuffer.getChannelData(0);
+        // keep the last ~9 s: enough for one spoken sentence, small enough to stay cheap
+        const ring = pcmRef.current;
+        ring.push(new Float32Array(input));
+        while (ring.length > Math.ceil((9 * context.sampleRate) / input.length)) ring.shift();
         pushMouthLevel(rmsToMouth(rms(input)));
         if (relay?.token && !mutedRef.current) {
           publishAudio(relay, encodeFrame(downsample(input, context.sampleRate)));
@@ -171,10 +196,13 @@ export function VoicePanel({
       listenerRef.current = listener;
       listener.start();
       timerRef.current = window.setInterval(() => listener.tick(), frameMs);
-      if (!recognitionRef.current?.start(LANG_CHAIN[recognitionLang])) {
-        setError(
-          'ব্রাউজারে speech recogniser নেই · no browser recogniser is available (Chrome or Edge has one). মাইকের meter, "offline ASR" আর typing control চালু থাকবে · the level meter, offline ASR and typing still work.',
-        );
+      if (asrModeRef.current === 'local') {
+        setActiveLang('local');
+      } else if (!recognitionRef.current?.start(LANG_CHAIN[recognitionLang])) {
+        // no host recogniser at all: the bundled sidecar takes over instead of leaving the mic dead
+        asrModeRef.current = 'local';
+        setAsrMode('local');
+        setActiveLang('local');
       } else {
         setActiveLang(recognitionRef.current.activeLanguage());
       }
@@ -241,6 +269,60 @@ export function VoicePanel({
       setAsrState('idle');
     }
   };
+
+  /**
+   * One utterance, recognised on this machine.
+   *
+   * The ring buffer already holds the teacher's voice, so a VAD utterance needs no second
+   * microphone and no button: slice, resample, post. One request at a time — a queue would make
+   * the board lag behind the voice.
+   */
+  const sendLocalUtterance = async () => {
+    if (localBusyRef.current) return;
+    const base = aiBaseFrom(window.location.search, document);
+    if (!base) {
+      setAsrNote('লোকাল ASR সার্ভার নেই · no local AI service on this page (?ai=… or 127.0.0.1:8790)');
+      return;
+    }
+    const ring = pcmRef.current;
+    if (ring.length === 0) return;
+    const total = ring.reduce((sum, chunk) => sum + chunk.length, 0);
+    const joined = new Float32Array(total);
+    let offset = 0;
+    for (const chunk of ring) {
+      joined.set(chunk, offset);
+      offset += chunk.length;
+    }
+    localBusyRef.current = true;
+    setAsrState('sending');
+    try {
+      const wav = wavFromSamples(downsample(joined, pcmRateRef.current));
+      const blob = new Blob([wav as BlobPart], { type: 'audio/wav' });
+      const result = await transcribeOffline(base, blob, recognitionLang === 'en' ? 'en' : 'bn');
+      if (result.ok) {
+        setAsrNote(`লোকাল ASR · ${result.latencyMs} ms · ${result.text}`);
+        setHeard(result.text);
+        onUtteranceRef.current?.(result.text);
+      } else {
+        setAsrNote(`লোকাল ASR: ${result.error}`);
+      }
+    } catch (err) {
+      setAsrNote(`লোকাল ASR: ${err instanceof Error ? err.message : 'failed'}`);
+    } finally {
+      localBusyRef.current = false;
+      setAsrState('idle');
+    }
+  };
+  const sendLocalRef = useRef(sendLocalUtterance);
+  sendLocalRef.current = sendLocalUtterance;
+
+  // A finished utterance in local mode is a command: recognise it and let the classroom act.
+  useEffect(() => {
+    if (asrMode !== 'local' || !state.running) return;
+    if (state.utterances <= lastUtteranceRef.current) return;
+    lastUtteranceRef.current = state.utterances;
+    void sendLocalRef.current();
+  }, [state.utterances, state.running, asrMode]);
 
   const startOffline = async () => {
     if (asrState !== 'idle') return;
@@ -310,6 +392,25 @@ export function VoicePanel({
         <small>
           {asrNote ?? 'whisper.cpp model থাকলে local sidecar দিয়ে চলে; model bundled নয় · needs VCLASS_ASR_MODEL, no cloud.'}
         </small>
+      </div>
+      <div className="voice-row">
+        <span className={`voice-mode${asrMode === 'local' ? ' local' : ''}`}>
+          {asrMode === 'local'
+            ? 'লোকাল বাংলা ASR · on this machine'
+            : `ব্রাউজার ASR${activeLang ? ` · ${activeLang}` : ''}`}
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            const next = asrMode === 'local' ? 'browser' : 'local';
+            asrModeRef.current = next;
+            setAsrMode(next);
+            setAsrNote(next === 'local' ? 'লোকাল ASR · whisper.cpp on this machine' : null);
+            if (next === 'local') recognitionRef.current?.stop();
+          }}
+        >
+          {asrMode === 'local' ? 'ব্রাউজার ASR · use browser' : 'লোকাল ASR · use this machine'}
+        </button>
       </div>
       {heard && <p className="voice-heard">শুনছি · &ldquo;{heard}&rdquo;</p>}
       <div className="voice-meter" role="img" aria-label={`level ${Math.round(state.level * 100)} percent`}>

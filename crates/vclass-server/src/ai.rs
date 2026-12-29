@@ -39,11 +39,18 @@ impl AiService {
         if !probe.map(|status| status.success()).unwrap_or(false) {
             return None;
         }
-        let child = Command::new(python)
+        let mut command = Command::new(python);
+        command
             .args(["-m", "vclass_ai.server", "--port", &port.to_string()])
             .current_dir(&dir)
             .env("PYTHONPATH", &dir)
-            .env("PYTHONUNBUFFERED", "1")
+            .env("PYTHONUNBUFFERED", "1");
+        // the release carries whisper.cpp and one model beside the server; point the sidecar at them
+        // so a Bengali teacher gets offline speech without setting an environment variable by hand
+        for (key, value) in asr_env(repo) {
+            command.env(key, value);
+        }
+        let child = command
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -108,6 +115,71 @@ fn python_from(repo: &StdPath, explicit: Option<String>) -> String {
     } else {
         "python3".into()
     }
+}
+
+/// Where the bundled recogniser lives: `<root>/bin/whisper-cli(.exe)` and `<root>/models/ggml-*.bin`.
+///
+/// The sidecar reads `VCLASS_ASR_BIN` and `VCLASS_ASR_MODEL`; an explicit environment value always
+/// wins, so an operator can point at a bigger model without touching the installer. Among several
+/// models the smallest name wins by preference order, because a slow model on a school laptop is
+/// worse than a slightly less accurate one.
+fn asr_env(repo: &StdPath) -> Vec<(String, String)> {
+    let mut env = Vec::new();
+    if std::env::var("VCLASS_ASR_BIN").map(|v| v.trim().is_empty()).unwrap_or(true) {
+        let exe = repo
+            .join("bin")
+            .join(if cfg!(windows) { "whisper-cli.exe" } else { "whisper-cli" });
+        if exe.is_file() {
+            env.push(("VCLASS_ASR_BIN".into(), exe.to_string_lossy().into_owned()));
+        }
+    }
+    if std::env::var("VCLASS_ASR_MODEL").map(|v| v.trim().is_empty()).unwrap_or(true) {
+        if let Some((model, engine)) = bundled_model(repo) {
+            env.push(("VCLASS_ASR_MODEL".into(), model.to_string_lossy().into_owned()));
+            env.push(("VCLASS_ASR_ENGINE".into(), engine.into()));
+        }
+    }
+    env
+}
+
+/// The Bengali wav2vec2 directory is the default when it is present, because stock Whisper gets
+/// Bengali script wrong; a ggml file is the fallback (English, or a teacher's own whisper model).
+fn bundled_model(repo: &StdPath) -> Option<(std::path::PathBuf, &'static str)> {
+    let dir = repo.join("models");
+    for name in ["wav2vec2-bengali", "wav2vec2"] {
+        let candidate = dir.join(name);
+        if candidate.join("config.json").is_file() {
+            return Some((candidate, "wav2vec2"));
+        }
+    }
+    ggml_model(repo).map(|path| (path, "whisper"))
+}
+
+/// `ggml-small.bin` beats `ggml-base.bin` beats `ggml-tiny.bin`; anything else is a last resort.
+fn ggml_model(repo: &StdPath) -> Option<std::path::PathBuf> {
+    const ORDER: [&str; 3] = ["ggml-small.bin", "ggml-base.bin", "ggml-tiny.bin"];
+    let dir = repo.join("models");
+    for name in ORDER {
+        let candidate = dir.join(name);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+    let mut found: Vec<_> = std::fs::read_dir(&dir)
+        .ok()?
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.extension().and_then(|e| e.to_str()) == Some("bin")
+                && path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .map(|n| n.starts_with("ggml-"))
+                    .unwrap_or(false)
+        })
+        .collect();
+    found.sort();
+    found.into_iter().next()
 }
 
 /// The only routes the loopback proxy forwards. Keep this list explicit: an unknown path is a 404,
@@ -217,6 +289,36 @@ mod tests {
     }
 
     #[test]
+    fn finds_the_bundled_recogniser_and_prefers_the_smallest_useful_model() {
+        let dir = std::env::temp_dir().join(format!("vclass-asr-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("bin")).unwrap();
+        std::fs::create_dir_all(dir.join("models")).unwrap();
+        let exe = dir.join("bin").join(if cfg!(windows) { "whisper-cli.exe" } else { "whisper-cli" });
+        std::fs::write(&exe, b"stub").unwrap();
+        std::fs::write(dir.join("models/ggml-tiny.bin"), b"stub").unwrap();
+        std::fs::write(dir.join("models/ggml-base.bin"), b"stub").unwrap();
+
+        let env: std::collections::HashMap<_, _> = asr_env(&dir).into_iter().collect();
+        assert_eq!(env.get("VCLASS_ASR_BIN").map(String::as_str), Some(exe.to_string_lossy().as_ref()));
+        assert!(env.get("VCLASS_ASR_MODEL").unwrap().ends_with("ggml-base.bin"));
+        assert_eq!(env.get("VCLASS_ASR_ENGINE").map(String::as_str), Some("whisper"));
+        assert_eq!(ggml_model(&dir), Some(dir.join("models/ggml-base.bin")));
+
+        std::fs::write(dir.join("models/ggml-small.bin"), b"stub").unwrap();
+        assert_eq!(ggml_model(&dir), Some(dir.join("models/ggml-small.bin")));
+
+        // the Bengali directory wins over any ggml file: whisper mis-scripts Bengali
+        std::fs::create_dir_all(dir.join("models/wav2vec2-bengali")).unwrap();
+        std::fs::write(dir.join("models/wav2vec2-bengali/config.json"), b"{}").unwrap();
+        assert_eq!(
+            bundled_model(&dir),
+            Some((dir.join("models/wav2vec2-bengali"), "wav2vec2"))
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn prefers_a_bundled_python_beside_the_server() {
         let dir = std::env::temp_dir().join(format!("vclass-python-test-{}", std::process::id()));
         let bin = dir.join("python").join(if cfg!(windows) { "python.exe" } else { "python3" });
@@ -226,11 +328,6 @@ mod tests {
         assert_eq!(python_from(&dir, Some("explicit-python".into())), "explicit-python");
         let _ = std::fs::remove_dir_all(&dir);
     }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::allowed_route;
 
     #[test]
     fn the_loopback_proxy_forwards_only_known_routes() {

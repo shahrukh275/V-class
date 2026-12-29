@@ -1692,3 +1692,52 @@ the drawing stands in, and the student screen never claims more than that.
 **Rejected.** Synthesising a face from a photo (banned weights, dishonest); auto-joining the media link on page
 load (it would open the student's own camera without consent); overlaying the camera on the board as a small
 tile (it reads as a video call, not as a teacher at the board).
+
+## ADR-070 — Bengali speech is recognised on the machine, by a Bengali model
+
+**Context.** The browser recogniser is the fast path, but Chrome ships no Bengali service on every
+platform, and a classroom that loses its microphone loses the whole point of the product. The offline path
+already existed: a WAV recorded by the browser, a loopback POST, and whisper.cpp on the teacher's machine.
+It was never bundled, and when it was measured it failed at the one thing a Bengali classroom needs — the
+script. A synthetic sentence ("দুই এক্স যোগ পাঁচ সমান সাত", spoken by a TTS voice, 3.3 s, 16 kHz mono) gave:
+
+| backend | transcript | time |
+|---|---|---|
+| whisper-tiny, `-l bn` | `Duik's job patch shaman shad` | 0.7 s |
+| whisper-base, `-l bn` | `2x ṭogpāt shaman shāt` | 1.9 s |
+| whisper-small, `-l bn` | Telugu/Gurmukhi glyphs (`2x జ੍ 5 జ੍ ੍`) | 12.4 s |
+| `arijitx/wav2vec2-xls-r-300m-bengali`, greedy CTC | `দিকস জোভ ৫াসমান ৭` | 1.0–1.5 s |
+
+Only the last one stays in Bengali script, and it gets both digits right. A transcript in the wrong script
+can never match a Bengali command, so shipping whisper as *the* Bengali recogniser would be shipping a
+feature that cannot work.
+
+**Decision.** Two backends behind one interface (`services/ai/vclass_ai/asr.py`, `transcribe_any`):
+
+1. **wav2vec2 (default for Bengali).** A model *directory* (`models/wav2vec2-bengali`) selects it. Loaded
+   lazily through `transformers`, once per process, on CPU. Output is normalised: a space before a dependent
+   sign is a CTC segmentation artefact and is joined ("দ িকস" → "দিকস"), an orphan matra after a digit is
+   dropped ("৫াসমান" → "৫ সমান"), and a token one edit away from a word in the small maths command vocabulary
+   is repaired ("জোভ" → "যোগ"). Nothing else is rewritten — a wrong guess is worse than a miss.
+2. **whisper.cpp (English, or an operator's own model).** A `.bin` *file* selects it, unchanged.
+
+The Rust server picks the model: `models/wav2vec2-bengali/config.json` wins, then `ggml-small` →
+`ggml-base` → `ggml-tiny`, then `bin/whisper-cli`, and passes `VCLASS_ASR_MODEL` plus `VCLASS_ASR_ENGINE`
+to the sidecar. `scripts/fetch-asr-model.mjs` downloads either backend and checks every file against the
+sha256 the Hub publishes; nothing is committed (`models/` and `bin/whisper-cli*` are ignored).
+
+The voice panel shows which recogniser is listening ("ব্রাউজার ASR" or "লোকাল বাংলা ASR"), switches with one
+tap, and switches itself when the browser reports `language-not-supported` for a Bengali class. In local mode
+the panel no longer waits for a button: every finished utterance on the level meter's stream is cut from a
+9-second ring buffer, resampled to 16 kHz, posted, and handed to the classroom as a command.
+
+**Consequences.** The installer grows by roughly 1.7 GB (model 1.26 GB, CPU torch), so the release step is
+`continue-on-error`: without it the app still teaches with the browser recogniser and says so. Recognition is
+CPU-bound at about 1.5 s per sentence on this machine — acceptable for a command, not for live subtitles.
+Accuracy on real classroom speech is **not** measured; the sentence above is synthetic and the harness
+(`vclass_ai/benchmark.py`) has no Bengali corpus yet. Do not quote a WER until one is run.
+
+**Rejected.** Whisper alone (wrong script, measured); a Vosk Bengali model (does not exist — the model list
+has Gujarati and Hindi, no Bengali); IndicWhisper and IndicConformer (heavier, and no measured advantage here);
+shipping the model inside the repository (a 1.26 GB binary in git); a cloud recogniser (offline-first, and no
+paid host is allowed by the free-only gate).

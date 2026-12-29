@@ -88,7 +88,7 @@ def test_asr_transcribes_an_uploaded_wav(base_url, tmp_path, monkeypatch):
         seen["model"] = model_path
         return AsrResult(text="আমি লিখছি", language=language, model=str(model_path), latency_ms=12)
 
-    monkeypatch.setattr(server.asr, "transcribe", fake)
+    monkeypatch.setattr(server.asr, "transcribe_any", fake)
     data = post(
         f"{base_url}/asr",
         {"audioBase64": base64.b64encode(b"RIFFdata").decode(), "mime": "audio/wav", "language": "bn"},

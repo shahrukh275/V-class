@@ -15,7 +15,9 @@ sees in sync.
 - **Phase 2 in progress**: a **running local classroom** in `apps/web` (TypeScript + React + Vite),
   teacher view at `/`, student view at `/?view=student`, plus one **Rust local server** in
   `crates/vclass-server` (static app, SSE relay, share tickets, store API, AI proxy). No accounts,
-  no bundled ASR model, and no bundled TTS. The Node launcher and Electron shell were deleted; the
+  no bundled TTS. Offline Bengali speech is now optional but real: `scripts/fetch-asr-model.mjs
+  --engine wav2vec2` fetches an Apache-2.0 Bengali model into `models/` and the release workflow tries to
+  bundle it (ADR-070); stock Whisper is kept for English only because it mis-scripts Bengali. The Node launcher and Electron shell were deleted; the
   Windows release is a per-user NSIS installer plus a portable zip (Tauri is a later step).
 - **Milestones delivered** (details and evidence in `PROJECT_STATUS.md`): classroom + speech control,
   sharing (link, QR, password, expiry), spoken mathematics, any single unknown, offline server, LAN
@@ -28,6 +30,14 @@ sees in sync.
   engine does not own (calculus, cubics, equation pairs) and a second opinion on speech the fast parser
   rejected. The Rust server starts it when Python and SymPy exist, proxies `/api/ai/*` for a loopback peer
   only, and teaching is unchanged when it is stopped (`--no-ai`).
+- **Offline Bengali speech** (ADR-070): `services/ai/vclass_ai/asr.py` has two backends behind
+  `transcribe_any` — a wav2vec2 model *directory* (Bengali default, `VCLASS_ASR_ENGINE=wav2vec2`) and a
+  whisper.cpp `.bin` *file* (English). Measured on a synthetic Bengali sentence: whisper-tiny/base/small
+  returned Latin letters or Telugu/Gurmukhi glyphs, the wav2vec2 model returned Bengali script
+  (`দিকস জোভ ৫াসমান ৭`) in 1.0–1.5 s. The voice panel shows the active recogniser, switches with one tap,
+  falls back to local automatically on `language-not-supported`, and posts each finished utterance from a
+  9 s ring buffer with no button press. **No WER is measured on real speech** — `benchmark.py` has no
+  Bengali corpus yet. The Windows step that bundles the model is `continue-on-error` (installer +1.7 GB).
 - **Speech benchmark / voice / media foundation** (milestone 50): `services/ai/vclass_ai/benchmark.py`
   scores WER/CER (harness only; no model or corpus ships), `SpeechCard` uses browser/OS TTS, and
   `deploy/media` + `/api/gateway/sfu/token` are the TURN/LiveKit start. `engine/sfu.ts` joins LiveKit and
@@ -321,6 +331,9 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
 - **Internet WebRTC needs TURN/SFU on strict NATs.** The free STUN URL only discovers addresses. Do not claim
   a public-internet camera/microphone path works until a TURN or SFU run is measured.
 
+- **A recogniser that returns the wrong script cannot be repaired.** Whisper answers Bengali speech in
+  Latin letters or Telugu/Gurmukhi glyphs (measured, ADR-070); only a Bengali-script model is usable, and the
+  panel must keep offering the browser recogniser because a 1.5 s CPU round trip is not free.
 - **Bengali ASR is the real risk, not the software.** Never claim Bengali support without the measured
   WER from the Phase 3 benchmark.
 - **The lease TTL is 15 s and must be renewed every 5 s.** A writer that stops renewing loses the
