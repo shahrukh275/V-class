@@ -8,7 +8,7 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 732 web tests in 53 files (723 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
+Latest local verification after these changes: 738 web tests in 54 files (729 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
 tests pass; Python tests need SymPy and run in CI.
 
 ## Milestone 60 — wallpaper, side notes and a discussion switch (2026-12-29)
@@ -29,6 +29,13 @@ Verified in a live window: the wallpaper chip walked grid → ruled; the spoken 
 sticky card that the duster removes like any object; Discussion turned the chip to `Paused` and the
 sidebar said "discussion: writing stopped, nothing you say is written"; Write brought dictation back.
 Evidence image: [`docs/06-delivery/screenshots/smartboard-ruled-note.png`](docs/06-delivery/screenshots/smartboard-ruled-note.png).
+
+Defect this milestone fixed: the surface rect that paints the board also swallowed the pointer, so a
+press on empty board reached a `rect`, not the `svg` that held the handler — the duster, the chalk, the
+rubber band and the new note click never started from a real click (only from a synthetic event on the
+root). The surface now carries `data-board-surface` and the handler accepts it, and `tests/board-tools.test.ts`
+drives a real surface rect in jsdom. Undo and redo were also exercised in a live window (4 → 3 → 4
+objects around the note).
 
 Still missing: notes are plain text (no pen, no checklist), a note does not auto-grow with long text
 (it wraps to more lines, the card follows), and the wallpaper does not animate between patterns beyond

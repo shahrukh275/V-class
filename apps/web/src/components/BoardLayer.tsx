@@ -160,7 +160,11 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
       role="img"
       aria-label={palette.label}
       onPointerDown={(e) => {
-        if (!interactive || e.target !== e.currentTarget) return;
+        if (!interactive) return;
+        // the surface rects sit on top of the svg, so a click on empty board targets them, not the root
+        const target = e.target as Element;
+        const onSurface = target === e.currentTarget || target.getAttribute?.('data-board-surface') === '1';
+        if (!onSurface) return;
         const box = e.currentTarget.getBoundingClientRect();
         const at = boardPoint(box, e.clientX, e.clientY, box.left, box.top, scroll);
         onSelect?.(null);
@@ -205,10 +209,12 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
       </defs>
       {/* keyed by look, so changing the theme or wallpaper replays a short wipe instead of a flash */}
       <g key={`${theme}-${wallpaper}`} className="board-surface">
-        <rect width={BOARD_WIDTH} height={BOARD_HEIGHT} fill={surface} style={{ transition: 'fill 480ms ease' }} />
-        {wallpaper !== 'plain' && <rect width={BOARD_WIDTH} height={BOARD_HEIGHT} fill={`url(#board-${wallpaper})`} />}
+        <rect data-board-surface="1" width={BOARD_WIDTH} height={BOARD_HEIGHT} fill={surface} style={{ transition: 'fill 480ms ease' }} />
+        {wallpaper !== 'plain' && (
+          <rect data-board-surface="1" width={BOARD_WIDTH} height={BOARD_HEIGHT} fill={`url(#board-${wallpaper})`} />
+        )}
       </g>
-      {palette.dust && <rect width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="url(#board-dust)" />}
+      {palette.dust && <rect data-board-surface="1" width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="url(#board-dust)" />}
       <rect
         x={7}
         y={7}

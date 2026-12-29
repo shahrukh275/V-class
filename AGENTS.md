@@ -131,6 +131,10 @@ sees in sync.
   into a 300-unit card and `Classroom.placeNote` slides a second note down instead of stacking it. Do not
   add a `note` object type: move, duster, undo, save, replay and export all work because it is text.
   Ink is forced dark on the card, whatever the board colour is.
+- **The board's surface rect must accept the pointer.** A press on empty board targets the surface
+  `rect`, not the `svg` that holds `onPointerDown`; the handler therefore also accepts
+  `[data-board-surface]`. Removing that check (or dropping the attribute) silently kills the duster,
+  chalk, rubber band and the note click — `tests/board-tools.test.ts` pins it.
 - **Discussion and Write are one action each.** `DISCUSSION` pauses writing *and* turns dictation off;
   `WRITE_MODE` turns dictation on and starts/resumes. Do not re-implement them as two separate clicks in
   the UI: the toolbar pair and the spoken forms both go through `Classroom.apply`.
@@ -140,7 +144,7 @@ sees in sync.
   an equation line 96 tall so a display-mode fraction cannot collide with the next line.
 - **A dictation verb is not board content.** `লিখো`/`লেখো`/`write`/`note down` at the start of a sentence is
   stripped before dictation (`লিখো আমরা জানি` → `আমরা জানি`); without that the verb itself was written.
-- **Verified**: 732 web tests in 53 files (723 green here; the 9 `session-store` cases need a built Rust
+- **Verified**: 738 web tests in 54 files (729 green here; the 9 `session-store` cases need a built Rust
   server), 57 Pytest cases (`services/ai`; the 8 `test_science.py` cases run without SymPy), 28 Go gateway tests
   (`go test ./...` in `services/gateway`) and 43 Rust workspace tests (`cargo test`, core + server) plus 1
   new `/science` allow-list test that could not be compiled here (no `cargo` in this workspace); teacher→student

@@ -527,10 +527,17 @@ Verified on 2026-12-29 on this machine (Linux, Chromium, dev server on port 1200
 | Note erase | duster over the card | the card is gone as one undo step (engine test) |
 | Discussion | `আলোচনা · Discussion` | chip `Writing` → `Paused`, dictation off, avatar turns to the class |
 | Write | `লেখা · Write` | writing resumed, dictation on |
-| Undo/Redo | top bar buttons | one step back and forward after a board change (engine tests cover the history) |
+| Undo | top bar `↶ Undo` | 4 objects → 3: the note left the board, message "undo" |
+| Redo | top bar `↷ Redo` | 3 → 4: the same note came back, and the export below contains it |
 | PNG export | `Export PNG` | 2560×1440 board-only image with the ruled wallpaper, the triangle and the note |
-| Tests | `npm test` | 732 tests in 53 files, 723 green, 9 skipped (server-dependent) |
+| Tests | `npm test` | 738 tests in 54 files, 729 green, 9 skipped (server-dependent) |
 | Build | `npm run build` | exit 0 |
 
-Honest limits: the note composer was exercised by the spoken path and by the engine tests, not by a real
-click in the board (the harness has no click-at-point gesture); the wipe animation was watched by eye.
+Defect fixed while verifying: a press on empty board hit the surface `rect` instead of the `svg`, so the
+duster, the chalk, the rubber band and the note click never started from a real click. The surface now
+carries `data-board-surface` and `tests/board-tools.test.ts` dispatches the pointer event on that rect
+(jsdom), which is the path a browser takes.
+
+Honest limits: the note composer's text box was not typed into in a live window (the harness clicks
+elements, not board points); its path is covered by the surface-click test plus the spoken note. The wipe
+animation was watched by eye.

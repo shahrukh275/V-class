@@ -178,7 +178,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-732 tests in 53 files (723 green here; the 9 `session-store` cases are skipped without a built Rust server):
+738 tests in 54 files (729 green here; the 9 `session-store` cases are skipped without a built Rust server):
 
 | File | Tests | Covers |
 |---|---|---|
