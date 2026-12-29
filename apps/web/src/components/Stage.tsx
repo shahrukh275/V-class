@@ -4,6 +4,7 @@ import { avatar3DFlag, subscribeAvatar3D, supportsWebGL2 } from '../avatar3d/fla
 import { Avatar3D } from './Avatar3D';
 import { AvatarLayer } from './AvatarLayer';
 import { BoardLayer } from './BoardLayer';
+import { TeacherLive } from './TeacherLive';
 
 interface Props {
   classroom: Classroom;
@@ -17,6 +18,8 @@ interface Props {
   onSelectAvatar?: () => void;
   /** a click on empty board while the note tool is active */
   onBoardClick?: (point: { x: number; y: number }) => void;
+  /** the teacher's own camera, when the student has joined the media link; it replaces the figure */
+  teacherLive?: MediaStream | null;
   /** drawn inside the stage box, above the board: the note composer */
   children?: ReactNode;
 }
@@ -29,7 +32,7 @@ interface Props {
 const PRESENTATION_SCALE = 0.45;
 
 /** Shared presentation stage: board layer + avatar layer. Both views render from the same state. */
-export function Stage({ classroom, interactive, avatarSelected, onSelectObject, onSelectAvatar, onSelectRect, onRotateStart, onRotate, onRotateEnd, onBoardClick, children }: Props) {
+export function Stage({ classroom, interactive, avatarSelected, onSelectObject, onSelectAvatar, onSelectRect, onRotateStart, onRotate, onRotateEnd, onBoardClick, teacherLive, children }: Props) {
   const objects = classroom.board.live();
   const avatar = classroom.avatarView();
   const wants3d = useSyncExternalStore(subscribeAvatar3D, avatar3DFlag);
@@ -37,8 +40,10 @@ export function Stage({ classroom, interactive, avatarSelected, onSelectObject, 
   useEffect(() => setFailed3d(false), [wants3d]);
   // a hidden silicon teacher leaves an empty stage on purpose: the board and the voice are the lesson
   const showTeacher = !classroom.teacherHidden;
+  // the live camera is the teacher, exactly: nothing drawn can be closer than the person themselves
+  const useLive = showTeacher && Boolean(teacherLive);
   // a teacher who gave their own photograph is drawn from it, whichever figure style is configured
-  const use3d = showTeacher && !classroom.photo && wants3d && !failed3d && supportsWebGL2();
+  const use3d = showTeacher && !useLive && !classroom.photo && wants3d && !failed3d && supportsWebGL2();
   // a portrait needs more room than a line drawing to read as a person at the back of the room
   const presentationScale = classroom.photo ? 0.62 : PRESENTATION_SCALE;
   return (
@@ -63,7 +68,9 @@ export function Stage({ classroom, interactive, avatarSelected, onSelectObject, 
         onMoveObject={(id, dx, dy) => classroom.moveObject(id, dx, dy)}
         onResizeObject={(id, w, h) => classroom.resizeObject(id, w, h)}
       />
-      {!showTeacher ? null : use3d ? (
+      {!showTeacher ? null : useLive && teacherLive ? (
+        <TeacherLive avatar={avatar} stream={teacherLive} />
+      ) : use3d ? (
         <Avatar3D
           avatar={avatar}
           scale={avatar.scale * (interactive ? 1 : presentationScale)}

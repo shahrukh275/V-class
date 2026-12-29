@@ -1668,3 +1668,27 @@ teacher can see and act on. Accuracy is still the browser provider's; Bengali ac
 guessing speech from the VAD level (the metre is not a transcript); a handwriting font download (offline rule,
 and Bengali handwriting faces are not free); tighter line spacing without the dust/grain (it looked cramped
 rather than chalky).
+
+## ADR-069 — The teacher's own camera stands at the board
+
+**Context.** The owner's requirement is that a student must not be able to tell the teacher in the room from
+the real teacher. Nothing drawn from a still photograph can meet that: the mouth and the gaze stay still, and
+the models that animate a face from one picture (Wav2Lip, SadTalker, InsightFace) are banned by the licensing
+matrix. The teacher's camera already travelled to each student as `teacher-feed`, but only as a small
+picture-in-picture tile next to the student's own camera.
+
+**Decision.** When the student joins the media link, the teacher's **live camera becomes the teacher**: `Stage`
+receives `teacherLive` and draws a `TeacherLive` element where the figure stood, cropped to a head-and-
+shoulders oval with a soft bottom fade, scaled to 62% of the board height and anchored at the avatar's
+coordinates. It is muted, because the voice already arrives as PCM on the board relay — the same voice would
+otherwise be heard twice. Precedence in the stage is: hidden (nothing) → live camera → 3D figure → photograph
+→ drawing. The hidden mode still wins over the camera, so a teacher who wants only a board and a voice keeps it.
+
+**Consequences.** This is the only 1:1 presence the project can honestly offer, and it is free: the software is
+WebRTC over the LAN relay or the gateway's STUN/SFU path. It needs a camera, a media connection, and the
+student to join once (the browser asks for microphone and camera permission). Without those, the photograph or
+the drawing stands in, and the student screen never claims more than that.
+
+**Rejected.** Synthesising a face from a photo (banned weights, dishonest); auto-joining the media link on page
+load (it would open the student's own camera without consent); overlaying the camera on the board as a small
+tile (it reads as a video call, not as a teacher at the board).

@@ -34,6 +34,8 @@ import {
 export function StudentView() {
   const { classroom } = useClassroom();
   const [linked, setLinked] = useState(false);
+  // the teacher's live camera, when the student has joined the media link: it becomes the teacher
+  const [teacherLive, setTeacherLive] = useState<MediaStream | null>(null);
   const legacyShare = useMemo(() => readShareFromHash(window.location.hash), []);
   const serverShareId = useMemo(() => {
     const fromHash = readShareIdFromHash(window.location.hash);
@@ -287,7 +289,7 @@ export function StudentView() {
       )}
 
       <div className="student-stage-wrap">
-        <Stage classroom={classroom} interactive={false} />
+        <Stage classroom={classroom} interactive={false} teacherLive={teacherLive} />
         {classroom.teacherHidden && (
           <div className="student-voice-only">
             <span className="dot" aria-hidden="true" />
@@ -331,7 +333,7 @@ export function StudentView() {
       )}
 
       <StudentAudio hasRelay={hasRelay} />
-      <StudentVideo hasRelay={hasRelay} />
+      <StudentVideo hasRelay={hasRelay} onTeacherStream={setTeacherLive} />
       <StudentCheckIn hasRelay={hasRelay} />
       <StudentHomework hasRelay={hasRelay} />
       <StudentQuiz hasRelay={hasRelay} />

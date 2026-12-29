@@ -10,7 +10,14 @@ import { onRelayRtc, readRelayConfig } from '../relay';
  * microphone/camera go back. The teacher can mute either track; the student can mute themselves.
  * The teacher's voice still uses the PCM relay, so this stream is video-only from the teacher.
  */
-export function StudentVideo({ hasRelay }: { hasRelay: boolean }) {
+export function StudentVideo({
+  hasRelay,
+  onTeacherStream,
+}: {
+  hasRelay: boolean;
+  /** the teacher's video, so the class can show them standing at the board rather than a tile */
+  onTeacherStream?: (stream: MediaStream | null) => void;
+}) {
   const [on, setOn] = useState(false);
   const [micOn, setMicOn] = useState(true);
   const [camOn, setCamOn] = useState(true);
@@ -23,6 +30,8 @@ export function StudentVideo({ hasRelay }: { hasRelay: boolean }) {
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
   const remoteStreamRef = useRef<MediaStream | null>(null);
   const onRef = useRef(false);
+  const onTeacherStreamRef = useRef(onTeacherStream);
+  onTeacherStreamRef.current = onTeacherStream;
   const autoRef = useRef(false);
 
   const stop = () => {
@@ -35,6 +44,7 @@ export function StudentVideo({ hasRelay }: { hasRelay: boolean }) {
     if (localVideoRef.current) localVideoRef.current.srcObject = null;
     if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
     remoteStreamRef.current = null;
+    onTeacherStreamRef.current?.(null);
     setOn(false);
     setState('');
   };
@@ -106,6 +116,7 @@ export function StudentVideo({ hasRelay }: { hasRelay: boolean }) {
       }
       const onStream = (stream: MediaStream) => {
         remoteStreamRef.current = stream;
+        onTeacherStreamRef.current?.(stream);
         if (remoteVideoRef.current) {
           remoteVideoRef.current.srcObject = stream;
           void remoteVideoRef.current.play().catch(() => {});
@@ -115,6 +126,7 @@ export function StudentVideo({ hasRelay }: { hasRelay: boolean }) {
         onStream: (_peer, stream) => onStream(stream),
         onStreamRemoved: () => {
           remoteStreamRef.current = null;
+          onTeacherStreamRef.current?.(null);
           if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
         },
         onState: setState,
@@ -171,7 +183,9 @@ export function StudentVideo({ hasRelay }: { hasRelay: boolean }) {
       )}
       <div className="student-media-controls">
         <button type="button" onClick={on ? stop : start} aria-pressed={on}>
-          {on ? `🎥 ক্লাস মিডিয়া · ${state || 'connecting'}` : '🎥 ক্যামেরা ও মাইকে যোগ দিন · join with camera and mic'}
+          {on
+            ? `ক্লাস মিডিয়া · ${state || 'connecting'}`
+            : 'শিক্ষককে সরাসরি দেখুন · see your teacher live'}
         </button>
         {on && (
           <>

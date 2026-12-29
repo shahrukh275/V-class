@@ -1323,3 +1323,19 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194
   font-size: 12px;
   font-family: var(--bn-font);
 }
+
+/* the teacher's own camera standing at the board: a head-and-shoulders crop, no tile chrome */
+.teacher-live {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  aspect-ratio: 3 / 4;
+  width: auto;
+  object-fit: cover;
+  object-position: 50% 32%;
+  border-radius: 46% 46% 34% 34% / 38% 38% 26% 26%;
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.32);
+  -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 78%, transparent 100%);
+  background: #0b1118;
+  pointer-events: none;
+}
