@@ -3,6 +3,7 @@ import type { Classroom } from '../engine/classroom';
 import { avatar3DFlag, setAvatar3D, subscribeAvatar3D, supportsWebGL2 } from '../avatar3d/flag';
 import { applyProfile, fetchSystemReport } from '../system';
 import { readPointerHints, touchFirst } from '../engine/device';
+import { buildStamp } from '../build-stamp';
 import { runMath } from '../engine/math';
 import { BOARD_HEIGHT, BOARD_WIDTH, type ActionResult } from '../engine/types';
 import { PHOTO_PROBLEMS, photoFromFile } from '../engine/avatar-photo';
@@ -687,6 +688,8 @@ export function TeacherView() {
               {Math.round(classroom.avatarView().y)}) · {classroom.avatarView().facing}
             </span>
             {savingState && <span className="hint">{savingState}</span>}
+            {/* the teacher can read this out when something looks wrong: it names the page the phone loaded */}
+            <span className="hint" title="build">{`v${buildStamp()}`}</span>
           </div>
         </section>
 

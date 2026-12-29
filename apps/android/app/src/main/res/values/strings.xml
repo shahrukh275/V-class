@@ -16,6 +16,7 @@
     <string name="join_class">যোগ দিন · Join</string>
     <string name="need_server">স্কুলের ঠিকানা দরকার · the school address is required</string>
     <string name="need_token">টোকেন দরকার · the token is required</string>
+    <string name="bad_server">The address needs a dot, like https://school.example.com</string>
     <string name="need_link">https:// দিয়ে শুরু হওয়া লিংক দিন · paste the full https link</string>
     <string name="check_device">এই যন্ত্রে কী কাজ করে · What works here</string>
     <string name="check_device_hint">স্কুলের ঠিকানা দিয়ে পরীক্ষা করুন · check with the school address</string>

@@ -1557,3 +1557,34 @@ than trust in earlier status reports. This is that audit, section by section, at
   (`tests/board-touch.test.ts` is new), `tsc`, `vite build`, the free gate clean.
 - **Not verified**: a real Android phone, a real pen, and a real Windows touchscreen. The mechanism is
   the same in all three; only the emulated Chromium was measured here.
+
+## Milestone 61 — The phone could not draw for three separate reasons (2026-12-29)
+
+Milestone 60 fixed the gesture itself, yet the teacher still saw no stroke. Three more causes were found
+and closed, each one visible on a real device:
+
+1. **The address could never resolve.** The teacher form accepts `Shahrukh`, normalises it to
+   `https://Shahrukh`, and the WebView shows an empty page — which reads as "the board does not draw".
+   `MainActivity.looksLikeHost()` now refuses a host without a dot (or `localhost`) with a message that
+   shows the shape of a real address; the connection test uses the same guard.
+2. **The WebView stole the gesture.** Pinch-zoom, double-tap zoom and the text-selection popup are now
+   off (`setSupportZoom(false)`, `setBuiltInZoomControls(false)`, `setTextZoom(100)`,
+   `setLongClickable(false)`), and the board carries `touch-action: none` **inline** as well as in the
+   stylesheet, so a stale or overridden CSS bundle cannot turn a stroke into a scroll.
+3. **No way to tell which build the phone loaded.** The board footer prints `v<version> · <build time>`
+   (`src/build-stamp.ts`, stamped by `vite.config.ts`), so "it does not work" becomes a checkable fact.
+
+Defensive work in the same wave:
+- a **touch-event fallback** in `BoardLayer` for WebViews that deliver touch but no usable pointer
+  events, silenced for 1 s whenever a real touch pointer was seen (so a working browser never draws twice);
+- a **stale-gesture watchdog**: a gesture that never received `pointerup` (app switch, pulled
+  notification) can no longer lock the board for the rest of the lesson;
+- the gesture code is now `startAt`/`moveTo`/`finish`, shared by pointer and touch, instead of two paths;
+- `?view=device` gained a **live finger pad** that reports the input kind and the stroke count.
+
+Verified by emulating an Android phone in Chromium after the refactor: default tool `চক · Chalk`, build
+stamp `v0.1.6 · 2026-12-29 17:01`, two finger strokes 1 → 3 objects, the student page 1 → 3 (live
+mirror), a finger drag moved a line 81.6 × 55.4 px for an 81 × 54 px drag, the duster took the board from
+3 to 2 objects, and the device pad reported `✓ ইনপুট পাওয়া গেছে: touch · টান 1`. Web 848 tests / 68
+files, `tsc`, `vite build`, free gate clean. **Not verified**: a real phone, a real pen, a real Windows
+touchscreen.

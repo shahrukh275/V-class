@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { deviceRows, deviceVerdict, readPointerHints, readSurface, touchFirst } from '../engine/device';
+import { buildStamp } from '../build-stamp';
 
 /**
  * "এই যন্ত্রে কী কাজ করে?" — the page the school opens after installing the APK or the Windows build.
@@ -15,6 +16,31 @@ export function DeviceView() {
   }, []);
   const verdict = deviceVerdict(rows);
   const [mic, setMic] = useState<'unknown' | 'granted' | 'refused'>('unknown');
+  const [pad, setPad] = useState<{ kind: string; marks: number }>({ kind: '', marks: 0 });
+  const padPath = useRef<{ x: number; y: number }[]>([]);
+  const [padTrail, setPadTrail] = useState<string>('');
+
+  // The pad answers the only question that matters for a finger: does this app get the touch at all,
+  // and as what? It draws the same trail the board would, so a failure is visible on the phone itself.
+  const padPoint = (e: React.PointerEvent<HTMLDivElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    return { x: Math.round(e.clientX - box.left), y: Math.round(e.clientY - box.top) };
+  };
+  const padStart = (e: React.PointerEvent<HTMLDivElement>) => {
+    const at = padPoint(e);
+    padPath.current = [at];
+    setPadTrail(`${at.x},${at.y}`);
+    setPad((p) => ({ kind: e.pointerType || 'pointer', marks: p.marks + 1 }));
+  };
+  const padMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.buttons === 0 && e.pointerType === 'mouse') return;
+    if (padPath.current.length === 0) return;
+    padPath.current = [...padPath.current, padPoint(e)];
+    setPadTrail(padPath.current.map((p) => `${p.x},${p.y}`).join(' '));
+  };
+  const padEnd = () => {
+    padPath.current = [];
+  };
 
   useEffect(() => {
     document.title = lang === 'bn' ? 'V-Class — এই যন্ত্রে কী কাজ করে' : 'V-Class — what works on this device';
@@ -82,6 +108,43 @@ export function DeviceView() {
           </li>
         ))}
       </ul>
+
+      <section className="device-draw-pad">
+        <h2>{lang === 'bn' ? 'আঙুল / পেন পরীক্ষা (এখানে আঁকুন)' : 'Finger / pen test (draw here)'}</h2>
+        <div
+          className="device-pad"
+          role="img"
+          aria-label={lang === 'bn' ? 'আঁকার জায়গা' : 'drawing area'}
+          onPointerDown={padStart}
+          onPointerMove={padMove}
+          onPointerUp={padEnd}
+          onPointerCancel={padEnd}
+          onPointerLeave={padEnd}
+        >
+          {padTrail ? (
+            <svg viewBox="0 0 400 160" preserveAspectRatio="none" aria-hidden>
+              <polyline
+                points={padTrail}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          ) : null}
+        </div>
+        <p>
+          {pad.kind === ''
+            ? lang === 'bn'
+              ? 'এখানে আঙুল বা পেন দিয়ে একটা দাগ টানুন।'
+              : 'Drag a finger or a pen here.'
+            : lang === 'bn'
+              ? `✓ ইনপুট পাওয়া গেছে: ${pad.kind} · টান ${pad.marks}`
+              : `✓ input seen: ${pad.kind} · stroke ${pad.marks}`}
+        </p>
+        <p className="device-build">{`build v${buildStamp()}`}</p>
+      </section>
 
       <section className="device-mic">
         <h2>{lang === 'bn' ? 'মাইক অনুমতি (একবার চাপুন)' : 'Microphone permission (tap once)'}</h2>

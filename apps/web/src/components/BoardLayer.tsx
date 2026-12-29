@@ -1,6 +1,6 @@
 import katex from 'katex';
 import { FigureBody } from './FigureBody';
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import 'katex/dist/katex.min.css';
 import { angleTo, boardDelta, boardPoint, normaliseRect, visibleObjects } from '../engine/board';
 import { formatTick, ticks, type PlotSpec } from '../engine/math/plot';
@@ -67,6 +67,11 @@ function renderLatex(latex: string, fontSize: number): string {
 const CHALK_FONT = '"VClass Bengali", "Noto Sans Bengali", "Hind Siliguri", Inter, system-ui, sans-serif';
 const chalkLineHeight = (line: number) => 1.42 + (line % 2) * 0.03;
 
+/** How long a gesture may stay silent before a new press may take the board back. */
+const STALE_GESTURE_MS = 3000;
+
+const pointerIdOf = (e: { pointerId?: number }) => (typeof e.pointerId === 'number' ? e.pointerId : 0);
+
 /**
  * Pointer capture keeps a stroke alive when the finger leaves the board's box. It is an optimisation,
  * not a requirement: a browser that refuses it (or has no pointer state, as in a test) must still draw.
@@ -98,25 +103,24 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
    * pointer must not start a second stroke; the owner is also what lets `pointerleave` be ignored.
    */
   const owner = useRef<number | null>(null);
+  const ownerAt = useRef(0);
   const lastPenAt = useRef(0);
+  /** When a touch pointer was last seen, so the touch-event fallback can stay silent. */
+  const pointerSawTouch = useRef(0);
   /** The svg itself: a drag must be captured here, because the object under the finger is re-rendered. */
   const root = useRef<SVGSVGElement | null>(null);
 
   const startDrag = (e: ReactPointerEvent, obj: BoardObject, mode: 'move' | 'resize') => {
     if (!interactive) return;
     e.stopPropagation();
-    const id = typeof e.pointerId === 'number' ? e.pointerId : 0;
-    if (owner.current !== null) return;
-    owner.current = id;
-    // the object group is replaced on every move, so capturing it loses the gesture after one frame
-    capture(root.current ?? (e.currentTarget as Element), id);
+    const id = pointerIdOf(e);
+    if (!claimPointer(id, e.currentTarget as Element)) return;
     drag.current = { id: obj.id, x: e.clientX, y: e.clientY, w: obj.geometry.w, h: obj.geometry.h, mode };
   };
 
-  const onPointerMove = (e: ReactPointerEvent<SVGSVGElement>) => {
+  const moveTo = (x: number, y: number, box: DOMRect) => {
     if (erasing.current || chalking.current) {
-      const box = e.currentTarget.getBoundingClientRect();
-      const at = boardPoint(box, e.clientX, e.clientY, box.left, box.top, scroll);
+      const at = boardPoint(box, x, y, box.left, box.top, scroll);
       if (erasing.current) {
         erasing.current = at;
         setDusterAt(at);
@@ -128,24 +132,21 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
       return;
     }
     if (turning.current) {
-      const box = e.currentTarget.getBoundingClientRect();
-      const at = boardPoint(box, e.clientX, e.clientY, box.left, box.top, scroll);
+      const at = boardPoint(box, x, y, box.left, box.top, scroll);
       onRotate?.(angleTo(turning.current.center, at));
       return;
     }
     if (band) {
-      const box = e.currentTarget.getBoundingClientRect();
-      const to = boardPoint(box, e.clientX, e.clientY, box.left, box.top, scroll);
+      const to = boardPoint(box, x, y, box.left, box.top, scroll);
       setBand({ from: band.from, to });
       return;
     }
     const session = drag.current;
     if (!session) return;
-    const box = e.currentTarget.getBoundingClientRect();
-    const { dx, dy } = boardDelta(box.width, box.height, e.clientX - session.x, e.clientY - session.y);
+    const { dx, dy } = boardDelta(box.width, box.height, x - session.x, y - session.y);
     if (dx === 0 && dy === 0) return;
-    session.x = e.clientX;
-    session.y = e.clientY;
+    session.x = x;
+    session.y = y;
     if (session.mode === 'move') {
       onMoveObject?.(session.id, dx, dy);
       return;
@@ -155,10 +156,19 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
     onResizeObject?.(session.id, session.w, session.h);
   };
 
-  const endDrag = (e?: ReactPointerEvent<SVGSVGElement>) => {
-    // A touch drag fires pointerleave while the finger is still down; ending there threw the stroke
-    // away and is why a finger or a pen could not write on a touch screen.
-    if (e && typeof e.pointerId === 'number' && owner.current !== null && e.pointerId !== owner.current) return;
+  /** True while the gesture belongs to this pointer id, or nobody holds it and it is free to take. */
+  const claimPointer = (id: number, element: Element) => {
+    if (owner.current !== null) {
+      // a gesture that ended without pointerup (a notification, an app switch) must not lock the board
+      if (Date.now() - ownerAt.current < STALE_GESTURE_MS) return false;
+    }
+    owner.current = id;
+    ownerAt.current = Date.now();
+    capture(root.current ?? element, id);
+    return true;
+  };
+
+  const finish = () => {
     owner.current = null;
     if (erasing.current) {
       erasing.current = null;
@@ -186,6 +196,127 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
     onSelectRect?.(rect);
   };
 
+  const startAt = (x: number, y: number, id: number, target: Element, svg: SVGSVGElement) => {
+    if (!interactive) return;
+    const painting = tool === 'chalk' || tool === 'duster';
+    const onSurface = target === svg || target.getAttribute?.('data-board-surface') === '1';
+    if (!painting && !onSurface) return;
+    if (!claimPointer(id, svg)) return;
+    const box = svg.getBoundingClientRect();
+    const at = boardPoint(box, x, y, box.left, box.top, scroll);
+    onSelect?.(null);
+    if (tool === 'duster') {
+      erasing.current = at;
+      setDusterAt(at);
+      onErase?.({ x: at.x - 26, y: at.y - 26, w: 52, h: 52 });
+      return;
+    }
+    if (tool === 'chalk') {
+      chalking.current = [at];
+      setChalkLine([at]);
+      return;
+    }
+    if (tool === 'note') {
+      finish();
+      onBoardClick?.(at);
+      return;
+    }
+    setBand({ from: at, to: at });
+  };
+
+  const onPointerDown = (e: ReactPointerEvent<SVGSVGElement>) => {
+    // A right click or a hover pen is not a stroke; a touch and a pen are.
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (e.pointerType === 'touch') pointerSawTouch.current = Date.now();
+    // a palm that lands after the stylus must not draw its own line
+    if (e.pointerType === 'pen') lastPenAt.current = Date.now();
+    if (e.pointerType === 'touch' && Date.now() - lastPenAt.current < 1500) return;
+    startAt(e.clientX, e.clientY, pointerIdOf(e), e.target as Element, e.currentTarget);
+  };
+
+  const onPointerMove = (e: ReactPointerEvent<SVGSVGElement>) => {
+    if (e.pointerType === 'touch') pointerSawTouch.current = Date.now();
+    if (owner.current !== null && pointerIdOf(e) !== owner.current) return;
+    if (owner.current === null) return;
+    ownerAt.current = Date.now();
+    moveTo(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
+  };
+
+  const endDrag = (e?: ReactPointerEvent<SVGSVGElement>) => {
+    // A touch drag fires pointerleave while the finger is still down; ending there threw the stroke
+    // away and is why a finger or a pen could not write on a touch screen. Only up/cancel end it.
+    if (e && owner.current !== null && pointerIdOf(e) !== owner.current) return;
+    finish();
+  };
+
+  /**
+   * Some Android WebViews deliver touch but no usable pointer events. The finger handlers below are a
+   * fallback, silenced whenever a real touch pointer was seen in the last second, so a browser with
+   * working pointer events never draws a stroke twice.
+   */
+  useEffect(() => {
+    const svg = root.current;
+    if (!svg || !interactive) return;
+    const untouched = () => Date.now() - pointerSawTouch.current > 1000;
+    const begin = (e: TouchEvent) => {
+      if (!untouched()) return;
+      const touch = e.changedTouches[0];
+      if (!touch) return;
+      e.preventDefault();
+      startAt(touch.clientX, touch.clientY, touch.identifier, e.target as Element, svg);
+    };
+    const moving = (e: TouchEvent) => {
+      if (!untouched() || owner.current === null) return;
+      const touch = [...Array.from(e.changedTouches)].find((t) => t.identifier === owner.current);
+      if (!touch) return;
+      e.preventDefault();
+      ownerAt.current = Date.now();
+      moveTo(touch.clientX, touch.clientY, svg.getBoundingClientRect());
+    };
+    const ended = (e: TouchEvent) => {
+      if (owner.current === null) return;
+      const touch = [...Array.from(e.changedTouches)].find((t) => t.identifier === owner.current);
+      if (!touch) return;
+      e.preventDefault();
+      finish();
+    };
+    svg.addEventListener('touchstart', begin, { passive: false });
+    svg.addEventListener('touchmove', moving, { passive: false });
+    svg.addEventListener('touchend', ended, { passive: false });
+    svg.addEventListener('touchcancel', ended, { passive: false });
+    return () => {
+      svg.removeEventListener('touchstart', begin);
+      svg.removeEventListener('touchmove', moving);
+      svg.removeEventListener('touchend', ended);
+      svg.removeEventListener('touchcancel', ended);
+    };
+    // startAt/moveTo/finish close over the current props on every render, and the listeners are cheap
+  });
+
+  // A gesture that never got its pointerup (an app switch, a pulled notification) must not lock the board.
+  useEffect(() => {
+    const release = () => {
+      if (owner.current !== null && Date.now() - ownerAt.current > STALE_GESTURE_MS) finish();
+    };
+    const onHidden = () => {
+      if (document.visibilityState === 'hidden') {
+        owner.current = null;
+        chalking.current = null;
+        erasing.current = null;
+        setChalkLine(null);
+        setDusterAt(null);
+      }
+    };
+    const timer = window.setInterval(release, 2000);
+    window.addEventListener('blur', onHidden);
+    document.addEventListener('visibilitychange', onHidden);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('blur', onHidden);
+      document.removeEventListener('visibilitychange', onHidden);
+    };
+  }, []);
+
   const palette = PALETTES[theme];
   const { ink, grid, surface, frame } = palette;
   // an answer is written green; a green that read on paper is unreadable on a dark board, so the
@@ -197,44 +328,13 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
     <svg
       ref={root}
       className="board-svg"
+      // inline as well as in the stylesheet: a stale or overridden CSS bundle must not turn a finger
+      // stroke into a page scroll on a phone
+      style={{ touchAction: 'none', WebkitUserSelect: 'none', userSelect: 'none' }}
       viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
       role="img"
       aria-label={palette.label}
-      onPointerDown={(e) => {
-        if (!interactive) return;
-        // A right click or a hover pen is not a stroke; a touch and a pen are.
-        if (e.pointerType === 'mouse' && e.button !== 0) return;
-        // a palm that lands after the stylus must not draw its own line
-        if (e.pointerType === 'pen') lastPenAt.current = Date.now();
-        if (e.pointerType === 'touch' && Date.now() - lastPenAt.current < 1500) return;
-        const painting = tool === 'chalk' || tool === 'duster';
-        const onSurface = e.target === e.currentTarget
-          || (e.target as Element).getAttribute?.('data-board-surface') === '1';
-        if (!painting && !onSurface) return;
-        const id = typeof e.pointerId === 'number' ? e.pointerId : 0;
-        if (owner.current !== null) return;
-        owner.current = id;
-        capture(e.currentTarget, id);
-        const box = e.currentTarget.getBoundingClientRect();
-        const at = boardPoint(box, e.clientX, e.clientY, box.left, box.top, scroll);
-        onSelect?.(null);
-        if (tool === 'duster') {
-          erasing.current = at;
-          setDusterAt(at);
-          onErase?.({ x: at.x - 26, y: at.y - 26, w: 52, h: 52 });
-          return;
-        }
-        if (tool === 'chalk') {
-          chalking.current = [at];
-          setChalkLine([at]);
-          return;
-        }
-        if (tool === 'note') {
-          onBoardClick?.(at);
-          return;
-        }
-        setBand({ from: at, to: at });
-      }}
+      onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}

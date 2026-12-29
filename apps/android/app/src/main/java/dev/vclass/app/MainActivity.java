@@ -149,6 +149,10 @@ public class MainActivity extends Activity {
                 toast(R.string.need_server);
                 return;
             }
+            if (!looksLikeHost(base)) {
+                toast(R.string.bad_server);
+                return;
+            }
             if (key.isEmpty()) {
                 toast(R.string.need_token);
                 return;
@@ -197,6 +201,10 @@ public class MainActivity extends Activity {
     private void testConnection(String base, TextView status) {
         if (base.isEmpty()) {
             toast(R.string.need_server);
+            return;
+        }
+        if (!looksLikeHost(base)) {
+            toast(R.string.bad_server);
             return;
         }
         status.setTextColor(Color.rgb(75, 85, 99));
@@ -323,6 +331,14 @@ public class MainActivity extends Activity {
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
+        // A finger on the board is a stroke. Pinch-zoom, double-tap zoom and the text-selection popup
+        // all steal that gesture, so none of them is allowed in the classroom WebView.
+        settings.setSupportZoom(false);
+        settings.setBuiltInZoomControls(false);
+        settings.setDisplayZoomControls(false);
+        settings.setTextZoom(100);
+        web.setLongClickable(false);
+        web.setOnLongClickListener(view -> true);
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -422,6 +438,27 @@ public class MainActivity extends Activity {
     }
 
     /** "class.example.com/" and "https://class.example.com" both become an https origin. */
+    /**
+     * A host needs a dot (or be localhost). "Shahrukh" normalises to https://Shahrukh, which cannot
+     * resolve, and the teacher then sees an empty page and reports "the board does not draw" — the
+     * failure is the address, so it is refused here with a message that says what to type.
+     */
+    static boolean looksLikeHost(String base) {
+        if (base.isEmpty()) {
+            return false;
+        }
+        String host = base.replaceFirst("^https?://", "");
+        int slash = host.indexOf('/');
+        if (slash >= 0) {
+            host = host.substring(0, slash);
+        }
+        int colon = host.indexOf(':');
+        if (colon >= 0) {
+            host = host.substring(0, colon);
+        }
+        return host.equals("localhost") || host.contains(".");
+    }
+
     static String normaliseServer(String raw) {
         String value = raw.trim();
         if (value.isEmpty()) {
