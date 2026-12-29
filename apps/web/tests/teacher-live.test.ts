@@ -98,3 +98,10 @@ describe('presenting a screen', () => {
     expect(relay).toMatch(/&\["offer", "ice", "bye"\]/);
   });
 });
+
+describe('the presented screen is live state', () => {
+  it('a teacher page that reloads clears the flag, because no screen is being sent', () => {
+    const view = readFileSync(resolve(__dirname, '../src/views/TeacherView.tsx'), 'utf8');
+    expect(view).toMatch(/useEffect\(\(\) => \{\s*classroom\.setPresenting\(false\);\s*\}, \[classroom\]\);/);
+  });
+});

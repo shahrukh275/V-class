@@ -90,6 +90,11 @@ export function TeacherView() {
     void runSync();
   }, [runSync]);
 
+  // A reload stops the screen capture, so the restored "presenting" flag would be a lie to the class.
+  useEffect(() => {
+    classroom.setPresenting(false);
+  }, [classroom]);
+
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const off = book.subscribe(() => {
