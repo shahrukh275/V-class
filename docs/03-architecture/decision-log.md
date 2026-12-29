@@ -1540,3 +1540,34 @@ from a still photo is exactly the Wav2Lip problem this project will not license.
 face service (paid, and student data would leave the machine); animating the mouth on the photo (Wav2Lip /
 SadTalker — prohibited); storing the photo outside the class file so it would not follow the lesson (a
 student would then see a stranger).
+
+## ADR-065 — Homework is a book of typed answers, not a gradebook
+
+**Context.** The gap report named "no homework" as the last missing classroom routine. The gateway already
+holds a quiz paper, a class feed with private uploads and an attendance roll; a teacher's next question is
+"what did I set, and who handed it in?".
+
+**Decision.** `services/gateway/assignments.go` keeps a per-room homework book: an assignment has a title, the
+teacher's own instructions and an optional `dueAt`; a submission is a self-declared name plus typed text.
+The teacher may close an assignment and may tick a paper as read. Everything snapshots to
+`assignments.json` under `--data` and is validated on load, like the other stores.
+1. `GET .../{room}/open` is the only student read: what is set and how many answers arrived, never a
+   name and never a text. A closed or past-due assignment is left off that sheet rather than shown as
+   unanswerable, and a submit then answers `409`.
+2. A second answer from the same name replaces the first and clears the read tick, because a student
+   correcting a typo should not hand in a second paper.
+3. There is deliberately **no score**. The gateway knows no identity and no rubric; a number there would
+   be read as an assessment. `check` records that a teacher looked at a paper, and the CSV is the record a
+   teacher keeps. This mirrors the register (`ADR` for attendance) and the quiz answer endpoint.
+4. `apps/web/src/homework.ts` + `HomeworkPanel` + `StudentHomework` are the two halves. The student card
+   appears only while something is set, uses the same remembered name as the register, and re-reads when
+   the tab becomes visible.
+
+**Consequences.** A teacher can now run the full routine on the class link: roll, quiz, notice, homework.
+Answers are text, not files — a photo of a page is still a feed attachment (`/api/gateway/room/{room}/files`),
+and there is no per-student inbox tied to homework. Marking is a tick, not a mark, and that limit is written
+into the README and the panel's own wording.
+
+**Rejected.** Storing a score (no identity, no rubric, invites a false claim of assessment); allowing every
+student to read all answers (a class must not see who failed); deleting an assignment (a teacher retires it by
+closing it, so the record of what was set survives).

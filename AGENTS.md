@@ -53,6 +53,12 @@ sees in sync.
   student track (`control` messages). The teacher's voice still uses PCM; the student's voice uses WebRTC.
   LAN peers use host candidates; a non-private gateway adds a free STUN server. There is **no TURN/SFU**, so a
   strict NAT can still fail (documented in `services/gateway/README.md`).
+- **Homework** (ADR-065, `services/gateway/assignments.go` + `apps/web/src/homework.ts`): a per-room book of
+  assignments (title, instructions, optional deadline) and typed student answers, snapshotted to
+  `assignments.json` with `--data`. `GET .../open` is the only student read (no names, no texts); a closed or
+  past-due assignment is not offered and a submit answers 409; a second answer from one name replaces the first.
+  There is no score anywhere — `check` is "the teacher read this paper", and the CSV is the record. Do not add
+  marks without an identity and a rubric.
 - **Online gateway** (`services/gateway`, Go): public TLS listener in front of one or more loopback Rust
   shards, gateway teacher tokens mapped to a shard, HTTP+SSE proxy, `/api/gateway/health`, a quiz/exam
   API (`/api/gateway/assessment/*`) and a class feed that are in memory by default and snapshot to

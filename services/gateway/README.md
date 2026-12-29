@@ -127,6 +127,30 @@ A name is self-declared and the room link is the only credential, so this is a r
 or proctoring. Two students can type the same name, and anyone who knows the room can check in while
 the roll is open.
 
+## Homework (assignments)
+
+A per-room homework book (`services/gateway/assignments.go`), snapshot to `assignments.json` with `--data`:
+
+| Method | Path | Who |
+|---|---|---|
+| `POST` | `/api/gateway/assignments/{room}` | teacher (set work) |
+| `GET` | `/api/gateway/assignments/{room}` | teacher (every assignment with its answers) |
+| `DELETE` | `/api/gateway/assignments/{room}/{id}` | teacher (close it) |
+| `GET` | `/api/gateway/assignments/{room}/open` | anyone (what is set; no names, no text) |
+| `POST` | `/api/gateway/assignments/{room}/{id}/submit` | student (`{name, text}`) |
+| `POST` | `/api/gateway/assignments/{room}/{id}/check` | teacher (`{name, checked}` — a paper was read) |
+| `GET` | `/api/gateway/assignments/{room}/{id}/csv` | teacher (download) |
+
+A title is required and capped at 120 characters, instructions at 2000, an answer at 4000; at most 4096
+rooms, 200 assignments per room and 200 answers per assignment. A second answer from the same name
+replaces the first (so a student can correct a typo) and clears its "read" tick. An answer is refused
+with `409` when the assignment is closed or its `dueAt` has passed, and both cases leave it off the
+student sheet. `open` carries the answer *count* only.
+
+There is no score anywhere in this file on purpose. The name is self-declared and the room link is the
+credential, so a mark here would look like an assessment the gateway cannot support. `check` records
+that the teacher read a paper; the CSV is what a teacher keeps.
+
 ## Class feed, links and exam-paper photos
 
 The gateway also owns a per-room notice board and a private student inbox (`services/gateway/feed.go`):

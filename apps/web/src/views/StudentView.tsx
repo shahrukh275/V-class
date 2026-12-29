@@ -7,6 +7,7 @@ import { StudentAudio } from '../components/StudentAudio';
 import { StudentVideo } from '../components/StudentVideo';
 import { StudentQuiz } from '../components/StudentQuiz';
 import { StudentCheckIn } from '../components/StudentCheckIn';
+import { StudentHomework } from '../components/StudentHomework';
 import { StudentFeed } from '../components/StudentFeed';
 import {
   ShareRequestError,
@@ -319,6 +320,7 @@ export function StudentView() {
       <StudentAudio hasRelay={hasRelay} />
       <StudentVideo hasRelay={hasRelay} />
       <StudentCheckIn hasRelay={hasRelay} />
+      <StudentHomework hasRelay={hasRelay} />
       <StudentQuiz hasRelay={hasRelay} />
       <StudentFeed hasRelay={hasRelay} />
       {(legacyShare || serverShareId) && (

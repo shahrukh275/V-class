@@ -17,6 +17,7 @@ import { Stage } from '../components/Stage';
 import { SharePanel } from '../components/SharePanel';
 import { AssessmentPanel } from '../components/AssessmentPanel';
 import { AttendancePanel } from '../components/AttendancePanel';
+import { HomeworkPanel } from '../components/HomeworkPanel';
 import { ClassFeed } from '../components/ClassFeed';
 import { RecordingPanel } from '../components/RecordingPanel';
 import { ReplayPanel } from '../components/ReplayPanel';
@@ -753,6 +754,7 @@ export function TeacherView() {
 
           <SharePanel />
           <AttendancePanel />
+          <HomeworkPanel />
           <AssessmentPanel />
           <ClassFeed />
 

@@ -20,6 +20,11 @@ Real limits of the code in this repository today, not roadmap wishes.
    (ADR-043, Three.js, lazy chunk) is available behind the teacher's toggle and `?avatar3d=1`, and is not
    photoreal either. A photoreal talking head is licence-trapped (see the licensing matrix), so neither
    figure is a scanned teacher or a likeness, and the face is a drawing.
+   A teacher may put their **own photograph** on the board instead (ADR-064): it is downscaled in the
+   browser to a 480 px JPEG, travels in the class snapshot, and stands where the figure stood. The portrait
+   breathes with the voice but its mouth does not move, and no video or talking-head animation is made from
+   it — lip-sync from a still photo is Wav2Lip, which this project will not license. Without a photo the
+   drawing stays, so a class needs no camera and no file.
    The 3D figure has been watched in Chromium here, not on Windows/macOS or student devices. The arm now aims
    at the last written line or the pointed object (planar two-bone, near-side arm, ADR-044); it aims rather
    than reaches, and there is no wrist or full-body IK.
@@ -154,6 +159,11 @@ Real limits of the code in this repository today, not roadmap wishes.
 - **Uploads have a baseline, not a full scanner.** PDF/PNG/JPEG/WebP are checked by magic bytes, capped at
   5 MB per file, 100 files / 64 MB per room and 256 MB across the gateway, and served with `nosniff` and a no-script CSP. There is no
   virus scan, image re-encode, EXIF strip, separate origin or malware sandbox yet.
+- **Homework is typed text and a tick, not a gradebook.** `services/gateway/assignments.go` keeps a
+  per-room homework book (title, instructions, optional deadline, typed answers). It is online-gateway only,
+  answers are text rather than files, the "read" mark is a tick and no score is stored anywhere, because
+  the gateway knows no identity and no rubric. With `--data` it snapshots to `assignments.json`; without it
+  a restart clears it, and the snapshot is one directory per gateway.
 - **Recording is teacher-side and local.** `RecordingPanel` records the teacher's camera and microphone, or
   the screen/board with the microphone, using the browser `MediaRecorder` and downloads a WebM. Student
   cameras are not recorded separately, nothing is uploaded, and there is no retention policy or
