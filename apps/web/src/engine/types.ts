@@ -123,6 +123,8 @@ export interface ClassroomSnapshot {
   dictation?: boolean;
   boardTheme?: BoardTheme;
   wallpaper?: BoardWallpaper;
+  /** appearance preset id (engine/look.ts) */
+  look?: string;
 }
 
 export const BOARD_WIDTH = 1280;
@@ -187,6 +189,8 @@ export type Action =
   | { kind: 'SET_BOARD_THEME'; theme: BoardTheme }
   | { kind: 'CYCLE_BOARD_THEME' }
   | { kind: 'SET_WALLPAPER'; wallpaper: BoardWallpaper }
+  | { kind: 'SET_LOOK'; look: string }
+  | { kind: 'CYCLE_LOOK' }
   | { kind: 'CYCLE_WALLPAPER' }
   | { kind: 'NOTE'; x: number; y: number; text: string }
   | { kind: 'DISCUSSION' }

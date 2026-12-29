@@ -1383,3 +1383,41 @@ export (the SVG rebuild uses the same source string KaTeX renders on screen).
    teacher's "আলোচনা শুরু" stops the board from writing while the class talks.
 4. Undo, redo and the mode pair moved to the top bar, because they are used mid-sentence; the sidebar keeps
    the task controls (start/continue/pause/resume/finish, erase last line, clear board).
+
+---
+
+## ADR-061 — One look book for the virtual teacher, in 2D and 3D
+
+**Context.** The owner asked, twice, for the virtual teacher to look smarter ("Teacher er look ta aro
+smart korte hobe"). The SVG figure painted its colours from a handful of CSS variables, and the 3D rig
+baked its colours into the scene, so the two renderers could not agree and a teacher had no way to
+choose a look at all.
+
+**Decision.**
+1. `engine/look.ts` is the look book: a `TeacherLook` is an id, a Bengali and an English label, and every
+   colour the figure paints (skin, skin shade, hair, coat, coat shade, shirt, tie, trousers, shoes) plus a
+   hair style (`short | long | bun`). `lookById` falls back to the first preset for an unknown id;
+   `nextLook` walks the book and wraps.
+2. `Classroom.look` is part of the snapshot (`look?: string`), so a saved class reopens with the same
+   teacher; `load` normalises an id that no longer exists to the first preset instead of failing.
+3. `SET_LOOK` / `CYCLE_LOOK` are actions, a top-bar chip walks the book, and "শিক্ষকের রূপ বদলাও",
+   "পোশাক পরিবর্তন করো", "teacher look change" and "change the teacher outfit" change it by voice.
+   `setLook` ignores an unknown id, so a mistyped custom command cannot reset the teacher.
+4. The SVG figure (`AvatarLayer`) and the 3D rig (`scene3d.setLook`) paint from the same preset. The 3D
+   scene repaints materials in place — no rebuild, no flash — and a colour that Three.js rejects is
+   ignored rather than painting the teacher black.
+5. Ink follows the surface. Mathematics used to be written in a fixed navy (`#12263a`) and answers in a
+   fixed dark green, so a solved equation on the blackboard was nearly invisible; `Classroom.inkColour`
+   and `resultInk` pick chalk/navy and light/dark green from the theme, and `BoardLayer` treats the two
+   answer greens as one role, so an older file written on paper is still legible on a dark board.
+
+**Consequences.** The teacher can change how the virtual teacher looks while teaching, and the class
+sees it (the look is part of the board snapshot the students rebuild). Both renderers agree, so switching
+the 3D avatar on does not change the teacher's clothes. The maths on a dark board is readable at the back
+of the room, which it was not before. The look book is data only: no image, no model, no download, so it
+costs nothing and works offline.
+
+**Rejected.** A photo or 3D model upload (licence-trapped weights, see the licensing matrix); a CSS-only
+palette with no snapshot field (a restored class would lose the teacher); separate colour tables per
+renderer (that is exactly how the 2D and 3D figures drifted apart); painting text ink from a fixed table
+(the surface decides what reads).

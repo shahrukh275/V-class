@@ -152,6 +152,10 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
 
   const palette = PALETTES[theme];
   const { ink, grid, surface, frame } = palette;
+  // an answer is written green; a green that read on paper is unreadable on a dark board, so the
+  // stored green is a role, not a colour (old files keep the paper green and still come out legible)
+  const resolveInk = (value?: string) =>
+    value === '#0b6b3a' || value === '#8ef0b4' ? (theme === 'white' ? '#0b6b3a' : '#8ef0b4') : value || ink;
 
   return (
     <svg
@@ -342,7 +346,7 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
               <polyline
                 points={obj.stroke.points.map((p) => `${p.x + x},${p.y + y}`).join(' ')}
                 fill="none"
-                stroke={obj.style.ink || ink}
+                stroke={resolveInk(obj.style.ink)}
                 strokeWidth={obj.stroke.width}
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -351,15 +355,15 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
             )}
 
             {obj.type === 'figure' && obj.figure && (
-              <FigureBody figure={obj.figure} x={x} y={y} ink={obj.style.ink || ink} />
+              <FigureBody figure={obj.figure} x={x} y={y} ink={resolveInk(obj.style.ink)} />
             )}
 
             {obj.type === 'shape' && obj.shape && (
-              <ShapeBody shape={obj.shape} x={x} y={y} w={w} h={h} ink={obj.style.ink || ink} width={obj.style.width} lang={lang} />
+              <ShapeBody shape={obj.shape} x={x} y={y} w={w} h={h} ink={resolveInk(obj.style.ink)} width={obj.style.width} lang={lang} />
             )}
 
             {obj.type === 'plot' && obj.plot && (
-              <PlotBody plot={obj.plot} id={obj.id} x={x} y={y} w={w} h={h} ink={obj.style.ink || ink} lang={lang} />
+              <PlotBody plot={obj.plot} id={obj.id} x={x} y={y} w={w} h={h} ink={resolveInk(obj.style.ink)} lang={lang} />
             )}
 
             {obj.type === 'text' && (
@@ -374,7 +378,7 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
                 <text
                   x={x}
                   y={y + obj.style.fontSize}
-                  fill={obj.style.note ? '#23231a' : obj.style.ink || ink}
+                  fill={obj.style.note ? '#23231a' : resolveInk(obj.style.ink)}
                   fontSize={obj.style.fontSize}
                   fontFamily={'"VClass Bengali", "Noto Sans Bengali", "Hind Siliguri", Inter, system-ui, sans-serif'}
                   textDecoration={obj.style.underline ? 'underline' : undefined}
@@ -398,12 +402,12 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
                 style={{ overflow: 'visible' }}
                 data-latex={obj.latex}
                 data-size={obj.style.fontSize}
-                data-ink={obj.style.ink || ink}
+                data-ink={resolveInk(obj.style.ink)}
               >
                 <div
                   // KaTeX output for engine-produced LaTeX; trust:false keeps it inert.
                   dangerouslySetInnerHTML={{ __html: renderLatex(obj.latex, obj.style.fontSize) }}
-                  style={{ color: obj.style.ink || ink, width: 'max-content' }}
+                  style={{ color: resolveInk(obj.style.ink), width: 'max-content' }}
                 />
               </foreignObject>
             )}

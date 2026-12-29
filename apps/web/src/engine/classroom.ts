@@ -8,6 +8,7 @@ import { polyToLatex } from './math/poly';
 import { spokenMathToLatex } from './math/dictate';
 import { plotFunction } from './math/plot';
 import type { Action, ActionResult, AvatarPose, AvatarState, BoardObject, BoardTheme, BoardTool, BoardWallpaper, ClassroomSnapshot, Lang } from './types';
+import { LOOKS, lookById, nextLook, type TeacherLook } from './look';
 import { BOARD_WIDTH, BOARD_HEIGHT } from './types';
 import { WritingMachine } from './writing';
 import { validateRemoteAction, type RemoteIntent, type RemoteMath } from './ai-client';
@@ -95,6 +96,9 @@ export class Classroom {
   lang: Lang = 'bn';
   boardTheme: BoardTheme = 'black';
   wallpaper: BoardWallpaper = 'grid';
+
+  /** appearance preset id — the look the 2D figure and the 3D rig both paint from (ADR-061) */
+  look: string = LOOKS[0].id;
   /** what a pointer does on the board: pick and move, rub out with the duster, or chalk free-hand */
   tool: BoardTool = 'select';
   /** true: everything said while writing goes to the board. false: only explicit board markers write. */
@@ -129,6 +133,16 @@ export class Classroom {
     return this.board.limit;
   }
 
+  /** Ink that reads on the current surface: navy on the whiteboard, chalk on every dark board. */
+  private inkColour(): string {
+    return this.boardTheme === 'white' ? '#12263a' : '#f7f7ef';
+  }
+
+  /** The green an answer is written in; a dark green on white, a light green on a dark board. */
+  private resultInk(): string {
+    return this.boardTheme === 'white' ? '#0b6b3a' : '#8ef0b4';
+  }
+
   setBoardTheme(theme: BoardTheme): void {
     if (this.boardTheme === theme) return;
     this.boardTheme = theme;
@@ -152,6 +166,25 @@ export class Classroom {
     const next = Classroom.WALLPAPERS[(at + 1) % Classroom.WALLPAPERS.length];
     this.setWallpaper(next);
     return next;
+  }
+
+  /** The current appearance, resolved to colours and shapes. */
+  teacherLook(): TeacherLook {
+    return lookById(this.look);
+  }
+
+  /** An unknown id is ignored rather than reset, so a typo never wipes the teacher's choice. */
+  setLook(id: string): void {
+    const look = LOOKS.find((l) => l.id === id);
+    if (!look || this.look === look.id) return;
+    this.look = look.id;
+    this.emit();
+  }
+
+  cycleLook(): TeacherLook {
+    const look = nextLook(this.look);
+    this.setLook(look.id);
+    return look;
   }
 
   /**
@@ -200,7 +233,7 @@ export class Classroom {
 
   /** Free-hand chalk, in board units. */
   chalk(points: { x: number; y: number }[]): BoardObject | null {
-    const ink = this.boardTheme === 'white' ? '#12263a' : '#f7f7ef';
+    const ink = this.inkColour();
     const obj = this.board.addStroke(points, 6, ink);
     if (obj) this.emit();
     return obj;
@@ -359,6 +392,7 @@ export class Classroom {
       dictation: this.dictationMode,
       boardTheme: this.boardTheme,
       wallpaper: this.wallpaper,
+      look: this.look,
     };
   }
 
@@ -366,7 +400,7 @@ export class Classroom {
     // a class saved before themes were ink-aware carries the old dark default; drop it so the board
     // supplies its own chalk colour instead of printing navy on a blackboard
     const objects = s.objects.map((o) =>
-      o.style?.ink === '#12263a' ? { ...o, style: { ...o.style, ink: '' } } : o,
+      o.style?.ink === '#12263a' || o.style?.ink === '#f7f7ef' ? { ...o, style: { ...o.style, ink: '' } } : o,
     );
     this.board.load({ objects, zCounter: s.zCounter, idCounter: s.idCounter, scroll: s.scroll });
     this.lang = s.lang;
@@ -376,6 +410,7 @@ export class Classroom {
     this.dictationMode = s.dictation ?? true;
     this.boardTheme = Classroom.THEMES.includes(s.boardTheme as BoardTheme) ? (s.boardTheme as BoardTheme) : 'black';
     this.wallpaper = Classroom.WALLPAPERS.includes(s.wallpaper as BoardWallpaper) ? (s.wallpaper as BoardWallpaper) : 'grid';
+    this.look = lookById(s.look).id;
     this.pending = null;
     this.emit();
   }
@@ -834,6 +869,14 @@ export class Classroom {
         const next = this.cycleWallpaper();
         return { ok: true, action, message: `wallpaper: ${next}` };
       }
+      case 'SET_LOOK': {
+        this.setLook(action.look);
+        return { ok: true, action, message: `teacher look: ${lookById(action.look).en}` };
+      }
+      case 'CYCLE_LOOK': {
+        const look = this.cycleLook();
+        return { ok: true, action, message: `teacher look: ${look.en}` };
+      }
       case 'NOTE': {
         const note = this.placeNote(action.x, action.y, action.text);
         return { ok: true, action, message: 'side note placed', createdObjectId: note.id };
@@ -1175,7 +1218,7 @@ export class Classroom {
       type: 'text',
       text: factor ? (bn ? 'দেওয়া আছে' : 'Given') : `${bn ? 'প্রশ্ন' : 'Question'}: ${outcome.title}`,
       label: factor ? (bn ? 'দেওয়া আছে' : 'Given') : bn ? 'প্রশ্ন' : 'Question',
-      style: { ink: '#12263a', fontSize: 22 },
+      style: { ink: this.inkColour(), fontSize: 22 },
     });
     if (this.board.full) {
       return { ok: false, action, message: this.budgetRefusal() ?? 'board full; solution stopped part-way' };
@@ -1194,7 +1237,7 @@ export class Classroom {
           text: bn ? 'আমরা জানি,' : 'We know,',
           latex: bn ? '\\text{আমরা জানি,}' : '\\text{We know,}',
           label: bn ? 'আমরা জানি,' : 'We know,',
-          style: { ink: '#12263a', fontSize: 26 },
+          style: { ink: this.inkColour(), fontSize: 26 },
         });
         if (known) lastId = known.id;
         if (this.board.full) {
@@ -1213,7 +1256,7 @@ export class Classroom {
           text: noteLabel(step.note),
           latex,
           label: noteLabel(step.note),
-          style: { ink: '#12263a', fontSize: 28 },
+          style: { ink: this.inkColour(), fontSize: 28 },
         });
         if (obj) lastId = obj.id;
         if (this.board.full) break;
@@ -1285,7 +1328,7 @@ export class Classroom {
           text: stepLabel(step.note),
           latex: step.latex,
           label: stepLabel(step.note),
-          style: { ink: step.note === 'result' || step.note === 'roots' ? '#0b6b3a' : '#12263a', fontSize: 28 },
+          style: { ink: step.note === 'result' || step.note === 'roots' ? this.resultInk() : this.inkColour(), fontSize: 28 },
         });
         if (obj) lastId = obj.id;
         if (this.board.full) break;

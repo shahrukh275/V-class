@@ -208,7 +208,7 @@ html[data-profile='low'] .board-surface { animation: none; }
 .avatar.pose-talk .arm-right { animation: talkArm 1.6s ease-in-out infinite; }
 .avatar.pose-talk .head { animation: talkHead 2.4s ease-in-out infinite; }
 /* the mouth is driven by the real teacher's voice (engine/lipsync.ts), not a canned loop */
-.avatar .eye { transform-box: fill-box; transform-origin: center; animation: blink 6.2s infinite; }
+.avatar .avatar-eyes { transform-box: fill-box; transform-origin: center; animation: blink 6.2s infinite; }
 @keyframes blink {
   0%, 92%, 100% { transform: scaleY(1); }
   95% { transform: scaleY(0.08); }

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { mouthLevel, subscribeMouth } from '../engine/lipsync';
+import { lookById, type TeacherLook } from '../engine/look';
 import type { AvatarState } from '../engine/types';
 import { BOARD_HEIGHT, BOARD_WIDTH } from '../engine/types';
 
@@ -8,6 +9,8 @@ interface Props {
   scale: number;
   interactive: boolean;
   selected?: boolean;
+  /** appearance preset; the rig repaints from the same colours as the SVG figure (ADR-061) */
+  look?: TeacherLook;
   onDragStart?: () => void;
   onDrag?: (x: number, y: number) => void;
   onDragEnd?: () => void;
@@ -26,15 +29,18 @@ const FIGURE_W = AVATAR_H * 0.36;
  * it. The render loop is capped at 30 fps, pauses in a hidden tab, caps DPR at 2 and disposes every
  * geometry/material on unmount; any failure falls back to the SVG figure.
  */
-export function Avatar3D({ avatar, scale, interactive, selected, onDragStart, onDrag, onDragEnd, onSelect, onFail }: Props) {
+export function Avatar3D({ avatar, scale, interactive, selected, look, onDragStart, onDrag, onDragEnd, onSelect, onFail }: Props) {
   const stage = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dragging = useRef(false);
   const avatarRef = useRef(avatar);
   const mouthRef = useRef(mouthLevel());
   const failRef = useRef(onFail);
+  const lookRef = useRef<TeacherLook>(look ?? lookById('classic'));
+  const sceneRef = useRef<{ setLook(look: TeacherLook): void } | null>(null);
   avatarRef.current = avatar;
   failRef.current = onFail;
+  lookRef.current = look ?? lookById('classic');
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -49,7 +55,8 @@ export function Avatar3D({ avatar, scale, interactive, selected, onDragStart, on
       try {
         const { createAvatarScene } = await import('../avatar3d/scene3d');
         if (disposed) return;
-        const scene = createAvatarScene(canvas, () => failRef.current?.());
+        const scene = createAvatarScene(canvas, () => failRef.current?.(), lookRef.current);
+        sceneRef.current = scene;
         const resize = () => {
           const rect = canvas.getBoundingClientRect();
           scene.resize(rect.width, rect.height);
@@ -60,6 +67,7 @@ export function Avatar3D({ avatar, scale, interactive, selected, onDragStart, on
 
         let raf = 0;
         let last = 0;
+        let lastLook: TeacherLook | null = null;
         const loop = (time: number) => {
           raf = requestAnimationFrame(loop);
           if (document.hidden) return;
@@ -67,6 +75,10 @@ export function Avatar3D({ avatar, scale, interactive, selected, onDragStart, on
           last = time;
           try {
             scene.update(avatarRef.current, mouthRef.current, time);
+            if (lookRef.current !== lastLook) {
+              scene.setLook(lookRef.current);
+              lastLook = lookRef.current;
+            }
           } catch {
             cancelAnimationFrame(raf);
             failRef.current?.();
@@ -77,6 +89,7 @@ export function Avatar3D({ avatar, scale, interactive, selected, onDragStart, on
           cancelAnimationFrame(raf);
           observer.disconnect();
           scene.dispose();
+          sceneRef.current = null;
         };
       } catch {
         failRef.current?.();

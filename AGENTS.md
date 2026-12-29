@@ -80,6 +80,12 @@ sees in sync.
   The PNG export rebuilds KaTeX equations as SVG text+rules (`engine/latex-svg.ts`) because a
   `foreignObject` taints the canvas, and embeds the Bengali woff2 when the board holds Bengali — without
   it the exported lesson was a page of tofu.
+- **Teacher look book** (`engine/look.ts`, ADR-061): five presets (Classic, Navy suit, Maroon, Teal,
+  Charcoal) hold every colour the figure paints plus a hair style. `Classroom.look` is in the snapshot, a
+  top-bar chip walks the book, and "শিক্ষকের রূপ বদলাও" / "teacher look change" do the same by voice. Both
+  renderers paint from that one table (`AvatarLayer`, `scene3d.setLook`), so switching to 3D never changes
+  the teacher's clothes. Ink follows the surface (`Classroom.inkColour`, `resultInk`): chalk on a dark board,
+  navy on paper, and an answer's green is a role `BoardLayer` resolves per theme.
 - **3D avatar** (ADR-043; on by default where WebGL2 exists): `avatar3d/scene3d.ts` builds a low-poly humanoid from Three.js primitives
   (no mesh download; MIT only) driven by the pure `engine/rig3d.ts` rig. Three.js is a lazy chunk behind the
   teacher's `3D avatar` toggle; a missing WebGL2 context or a context loss falls back to the SVG figure.

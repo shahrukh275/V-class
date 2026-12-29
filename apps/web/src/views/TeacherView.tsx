@@ -523,6 +523,13 @@ export function TeacherView() {
                   ? 'সাদা পৃষ্ঠা · Plain'
                   : 'গ্রিড · Grid'}
           </button>
+          <button
+            className="ghost"
+            onClick={() => classroom.cycleLook()}
+            title={'শিক্ষকের রূপ বদলাও · change the teacher look (or say শিক্ষকের রূপ বদলাও)'}
+          >
+            {`শিক্ষকের রূপ · ${classroom.teacherLook().en}`}
+          </button>
           <div className="seg" role="group" aria-label="Board tool">
             {(
               [

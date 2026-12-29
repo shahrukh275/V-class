@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.23 — 2026-12-29
+### Added
+- **Teacher look book** (`engine/look.ts`, ADR-061): five presets — Classic, Navy suit, Maroon, Teal,
+  Charcoal — each a full palette plus a hair style. A top-bar chip and the spoken "শিক্ষকের রূপ বদলাও" /
+  "teacher look change" walk the book; the look is saved with the class, honoured by the students' view and
+  painted by both the SVG figure and the 3D rig from one table.
+### Fixed
+- **Unreadable mathematics on dark boards**: solved steps were written in a fixed navy and answers in a
+  fixed dark green, so a blackboard lesson was nearly invisible. Ink now follows the surface (chalk on
+  black/green/navy, navy on paper) and the answer green is a role, so older files written on paper also
+  read on a dark board.
+
+### Tests
+- 749 web tests in 55 files (740 green locally; the 9 server-dependent cases skipped); 28 Go, 43 Rust,
+  49 Python.
+
 ## 0.1.22 — 2026-12-27
 ### Added
 - **Exact arithmetic helpers**: whole-number GCD/LCM and percentages (`25% of 80`, `80 এর 25%`,

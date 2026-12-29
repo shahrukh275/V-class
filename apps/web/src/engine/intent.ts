@@ -316,6 +316,13 @@ export function parseUtterance(raw: string, ctx: ParseContext): ParseResult {
   if (/(ওয়ালপেপার|wallpaper|রুল|ruled|ডট|dots|গ্রিড|grid)/iu.test(text) && /(বদল|পরের|change|next|switch|cycle|দাও|করো)/iu.test(text)) {
     return done([{ kind: 'CYCLE_WALLPAPER' }], 0.88, 'next wallpaper', 'action');
   }
+  // the teacher's own appearance: "শিক্ষকের রূপ বদলাও", "teacher look", "uniform change"
+  if (
+    /(শিক্ষকের?\s*(রূপ|পোশাক|লুক|ড্রেস)|teacher\s*(look|outfit|dress)|uniform)/iu.test(text) &&
+    /(বদল|বদলে|পরিবর্তন|পরের|change|next|switch|cycle|দাও|করো|another)/iu.test(text)
+  ) {
+    return done([{ kind: 'CYCLE_LOOK' }], 0.87, 'next teacher look', 'action');
+  }
   // a discussion is the opposite of dictation: writing stops, the class keeps talking
   if (/(আলোচনা|discussion|গল্প|প্রশ্নোত্তর)/iu.test(text) && /(শুরু|কর|start|mode|begin|চালু|হোক)/iu.test(text)) {
     return done([{ kind: 'DISCUSSION' }], 0.88, 'discussion mode: writing off', 'action');

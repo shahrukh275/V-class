@@ -1,6 +1,6 @@
 # V-Class — Project Status
 
-Updated: 2026-12-29 (milestone 60)
+Updated: 2026-12-29 (milestone 61)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 Current code notes after the milestone log: browser speech recognition feeds finalized transcripts to the
@@ -8,7 +8,7 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 738 web tests in 54 files (729 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
+Latest local verification after these changes: 749 web tests in 55 files (740 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
 tests pass; Python tests need SymPy and run in CI.
 
 ## Offline ↔ online parity audit (2026-12-29)
@@ -18,6 +18,34 @@ internet, teacher plus students on one Wi-Fi, and students over the internet —
 that decides each row, and gives the free (MIT/Apache/BSD) fix for every gap. Headline: the board, maths,
 save/restore, export and LAN sharing are full in all three modes; Bengali speech **in** is the one gap in
 every mode and the one that needs a measured benchmark before a model can ship.
+
+## Milestone 61 — a look book for the virtual teacher, and ink that reads (2026-12-29)
+
+ADR-061. The teacher can change how the virtual teacher looks, by chip or by voice, and the maths on a
+dark board is now readable.
+
+| What the teacher does | What happens |
+|---|---|
+| clicks **শিক্ষকের রূপ · Classic** | the look book walks: ক্লাসিক Classic → নেভি স্যুট Navy suit → মেরুন Maroon → টিল Teal → চারকোল Charcoal |
+| says "শিক্ষকের রূপ বদলাও" / "teacher look change" | the same walk, by voice, in Bengali, English or mixed |
+| saves the class | the look is in the snapshot; the students' view and a reload show the same teacher |
+| switches **3D avatar · on** | the 3D rig paints from the same preset, so the clothes do not change with the renderer |
+| solves `2x + 3 = 11` on the blackboard | chalk-white steps and a light-green answer (it used to be navy on green) |
+| moves the class to the whiteboard | navy steps and a dark green answer, from the same code |
+
+Verified in a live window: the chip read `Classic` → `Navy suit` and the 3D figure repainted with a white
+collar and a red tie; `2x + 3 = 11` solved into four chalk steps and a green `x = 4`; a reload restored
+the class and the navy suit together. Tests: `apps/web/tests/look.test.ts` (11 cases: the book, the
+classroom field, the voice phrases, the snapshot round trip, the ink of both surfaces).
+
+### Known gaps in this milestone
+
+- Five presets, all drawn from code: there is no photo of the real teacher and no upload path, because the
+  one-photo-to-avatar pipelines are licence-trapped (see the licensing matrix).
+- Hair style is a field in the book but the 3D rig draws one short cut; the SVG figure honours `short`,
+  `long` and `bun`.
+- The look is a class setting, not an account setting: there is still no account, so a new class starts at
+  the first preset unless the file says otherwise.
 
 ## Milestone 60 — wallpaper, side notes and a discussion switch (2026-12-29)
 

@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import { poseAt, type Joint } from '../engine/rig3d';
+import { lookById, type TeacherLook } from '../engine/look';
 import type { AvatarState } from '../engine/types';
 
 export interface AvatarScene {
   update(avatar: AvatarState, mouth: number, timeMs: number): void;
+  /** Repaint coat, skin and hair without rebuilding the rig (ADR-061). */
+  setLook(look: TeacherLook): void;
   resize(width: number, height: number): void;
   dispose(): void;
 }
@@ -13,7 +16,7 @@ export interface AvatarScene {
  * That keeps the whole 3D path free of asset licences and of a per-viewer GPU server, and the figure
  * still walks, points, writes, turns, blinks and moves its mouth with the real teacher's voice.
  */
-export function createAvatarScene(canvas: HTMLCanvasElement, onFail?: () => void): AvatarScene {
+export function createAvatarScene(canvas: HTMLCanvasElement, onFail?: () => void, initialLook?: TeacherLook): AvatarScene {
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: true,
@@ -56,6 +59,26 @@ export function createAvatarScene(canvas: HTMLCanvasElement, onFail?: () => void
   const markerMat = material(0x0d1117);
   const collarMat = material(0xdfe8f2);
   const tieMat = material(0x16283d);
+  const shoeMat = material(0x0f1622);
+
+  /** A colour string from the look book becomes the mesh colour; a bad value keeps the last one. */
+  const repaint = (mat: THREE.MeshLambertMaterial, value: string) => {
+    try {
+      mat.color.set(value);
+    } catch {
+      /* keep the previous colour rather than paint the teacher black */
+    }
+  };
+  const setLook = (look: TeacherLook) => {
+    repaint(skin, look.skin);
+    repaint(shirt, look.coat);
+    repaint(trousers, look.trousers);
+    repaint(hairMat, look.hair);
+    repaint(collarMat, look.shirt);
+    repaint(tieMat, look.tie);
+    repaint(shoeMat, look.shoes);
+  };
+  setLook(initialLook ?? lookById('classic'));
 
   const headGeo = geometry(new THREE.SphereGeometry(0.115, 18, 14));
   const eyeGeo = geometry(new THREE.SphereGeometry(0.021, 10, 8));
@@ -168,7 +191,7 @@ export function createAvatarScene(canvas: HTMLCanvasElement, onFail?: () => void
     knee.position.y = -0.45;
     hip.add(knee);
     add(knee, shinGeo, trousers, 0, -0.225, 0);
-    add(knee, footGeo, dark, 0, -0.45, 0.04);
+    add(knee, footGeo, shoeMat, 0, -0.45, 0.04);
     return { hip, knee };
   };
   const legL = leg(-1);
@@ -230,5 +253,5 @@ export function createAvatarScene(canvas: HTMLCanvasElement, onFail?: () => void
     scene.clear();
   };
 
-  return { update, resize, dispose };
+  return { update, resize, dispose, setLook };
 }

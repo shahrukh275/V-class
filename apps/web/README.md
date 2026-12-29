@@ -110,7 +110,9 @@ Read this before trusting a demo.
 7. **Only the stylised avatar tier (B) exists.** Photo-derived likeness and MetaHuman tiers are
    licensing-gated (`docs/03-architecture/avatar-engine.md`). A low-poly 3D figure is the default where
    WebGL2 exists (ADR-043, `src/avatar3d/`, Three.js as a lazy chunk) but it is not photoreal, and it was
-   watched only in this container's Chromium — not on Windows/macOS or student devices.
+   watched only in this container's Chromium — not on Windows/macOS or student devices. The look book
+   (`engine/look.ts`, ADR-061) gives five coded presets; the hair style is drawn in SVG only, and there is
+   no photo of the real teacher because the one-photo pipelines are licence-trapped.
 8. **One teacher tab publishes to one room.** The share panel can create several rooms, but the board,
    quiz and feed in one tab belong to one room; separate rooms with different content need separate
    teacher windows/browser profiles. The resume slot is per classroom file, not per room.

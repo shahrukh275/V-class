@@ -55,6 +55,7 @@ export function Stage({ classroom, interactive, avatarSelected, onSelectObject, 
         <Avatar3D
           avatar={avatar}
           scale={avatar.scale}
+          look={classroom.teacherLook()}
           interactive={interactive}
           selected={avatarSelected}
           onSelect={onSelectAvatar}
@@ -65,6 +66,7 @@ export function Stage({ classroom, interactive, avatarSelected, onSelectObject, 
         <AvatarLayer
           avatar={avatar}
           scale={avatar.scale}
+          look={classroom.teacherLook()}
           interactive={interactive}
           selected={avatarSelected}
           onSelect={onSelectAvatar}
