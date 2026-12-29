@@ -4,12 +4,14 @@ Real limits of the code in this repository today, not roadmap wishes.
 
 ## The classroom
 
-1. **No bundled speech recognition.** The normal path connects final transcripts from the browser's
-   `SpeechRecognition`/`webkitSpeechRecognition` API to the classroom when available. This may need a
-   browser-vendor network service; Bengali accuracy and availability in the packaged browser window are unmeasured.
-   The optional offline path (`VoicePanel` → `POST /asr`) records 8 s of WAV and calls whisper.cpp, but
-   needs an operator-installed binary and model (`VCLASS_ASR_MODEL`). The microphone/VAD meter itself is
-   not an ASR engine. Typing remains the reliable offline path without those dependencies.
+1. **Speech recognition is bundled as a build step, not in the repository.** The release workflow fetches
+   `arijitx/wav2vec2-xls-r-300m-bengali`, converts it to a 357 MB int8 ONNX graph
+   (`scripts/build-asr-onnx.py`) and installs `onnxruntime`; a source checkout has no model until you run
+   those two commands, and then the browser path still runs first. Without the model the classroom falls
+   back to the browser's `SpeechRecognition` API (which may need a vendor network service, and is
+   unmeasured for Bengali in the packaged window) or to typing. Bengali **word error rate on real
+   classroom audio is still unmeasured**; the only measured transcript is one synthetic sentence. The
+   microphone/VAD meter itself is not an ASR engine.
 2. **No neural TTS ships; SpeechCard uses the host voice.** The class hears the **real** teacher's
    microphone over the LAN (see item 5). A teacher can type a sentence into `SpeechCard`, which speaks it
    with the browser/OS voice and drives the avatar mouth from `engine/visemes.ts`. That timeline is a
@@ -97,8 +99,9 @@ Real limits of the code in this repository today, not roadmap wishes.
 - **English and Bangla literature are not "solved".** Comprehension, essays and open-ended answers are
   not deterministic and are not attempted; only grammar/literary-term definitions come from the glossary.
 - **Voice still means a transcript.** The pack runs on typed text and on whatever a voice transcript
-  delivers through the browser Speech API; there is still no bundled Bengali ASR model, so Bengali
-  recognition quality is unmeasured.
+  delivers: the browser Speech API, or the int8 ONNX Bengali model when the release build bundled it.
+  Bengali recognition quality on real audio is still unmeasured, so the transcript is repaired
+  phonetically (`repair_command_words`) rather than trusted.
 - **The Python `/science` route is optional and was not exercised against a running service here.** The
   standard-library module and its 8 pytest cases pass in isolation; the Rust proxy allow-list gained
   `/science` with a unit test, but `cargo` is not installed in this workspace, so the Rust test was not
@@ -131,9 +134,11 @@ Real limits of the code in this repository today, not roadmap wishes.
     slow machine a heavy board can still feel slow long before the ceiling. The `low` profile also
     removes blur, shadows and long transitions, and off-screen objects are culled; no frame time has
     been measured on real hardware.
-14. **No ASR/TTS weights or Bengali corpus audio ship.** Browser speech recognition provides text where
-   the host exposes it. `vclass_ai/asr.py` and `POST /asr` are a working offline whisper.cpp path only
-   when an operator installs the MIT binary and weights; otherwise they raise `AsrUnavailable`. `vclass_ai/corpus.py` builds a Common Voice
+14. **No ASR/TTS weights or Bengali corpus audio are committed.** Browser speech recognition provides text
+   where the host exposes it. `vclass_ai/asr.py` runs the int8 ONNX Bengali model when
+   `models/wav2vec2-bengali/model_int8.onnx` exists (the release build fetches and converts it), the
+   PyTorch directory when only `pytorch_model.bin` exists, and whisper.cpp when an operator installs the MIT
+   binary and weights; with none of them it raises `AsrUnavailable` and the app keeps teaching. `vclass_ai/corpus.py` builds a Common Voice
    manifest and refuses a short corpus; `benchmark.py` measures WER/CER and reports audio hours, with
    `--require-hours 5` for a publishable number. No WER number has been published. `SpeechCard` uses the
    host browser/OS voice and approximate text visemes, not a neural voice. `ModelsCard` reports candidate
