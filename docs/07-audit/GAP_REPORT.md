@@ -134,24 +134,28 @@ Python 29.
 
 ---
 
-## 6. What does not work at all in the installed app (verified 2026-12-27)
+## 6. What does not work at all in the installed app (re-checked 2026-12-29)
 
-These are not "partial" — with the current code they cannot work, and each has the reason next to it.
+The first version of this section was written on 2026-12-27, when the desktop app was an Electron shell.
+That shell was deleted in ADR-048 and most of its rows are now false — audio commands, two-way media, the
+quiz API, image upload and the class feed all exist. The rows below are the ones that still hold; each has
+the reason next to it, so nothing here is a wish.
 
-| Feature | Why it cannot work | Evidence |
+| Feature | Why it cannot work today | Where |
 |---|---|---|
-| Voice input / voice commands | The only speech path is the browser Speech API (`TeacherView.tsx:307`). Electron ships Chromium without Google's speech key, and the Electron main process installs **no microphone permission handler** (`main.mjs` has no `setPermissionRequestHandler`), so the app has neither a working recogniser nor a mic grant. Nothing else reads audio: `getUserMedia` appears nowhere. | grep: 1 hit, browser API only; `engine/vad.ts` exists but is not wired to any stream |
-| The teacher speaking | No TTS (`speechSynthesis` = 0) and no viseme data, so the avatar's mouth never moves with sound. | grep |
-| Teacher's own face/voice as the avatar | No photo/video upload, no consent record, no embedding store; the avatar is a fixed drawing. | `planResident`/ADR-036 |
-| Audio/video in class | No WebRTC, no LiveKit, no TURN. The student receives board snapshots over SSE only. | code=0 hits for WebRTC/LiveKit |
-| Accounts, MFA, per-student identity | `mfa` exists only in an unused SQL schema file. | `infrastructure/database/schema/0001_init.sql` |
-| Quiz, attendance, assignments, reports | No table, no screen, no test: `quiz|attendance|assignment` = 0 files. | grep |
-| PDF or image on the board | No PDF.js, no image object, no upload path. | grep |
-| Remote classrooms | LAN only; no internet media. Restart closes live streams, but persisted links can rejoin. | `KNOWN_LIMITATIONS.md` #5 |
-| Auto-update, crash report, repair | No `autoUpdater`, no crash reporter, no repair step in the installer. | grep |
-| Code signing | Installer unsigned; SmartScreen warns. | release notes |
-| Linux/macOS installers | `install.mjs` launchers only, not installers. | `KNOWN_LIMITATIONS.md` #14 |
-| Anything at 100 students in one class | Not tested; the relay was never loaded beyond two windows. | `TESTING.md` |
+| Voice input **offline** | the only recogniser is the browser Speech API, which needs Chrome/Edge with Google's key; no model ships. `POST /asr` accepts a 16 kHz WAV but only calls a whisper.cpp model the operator installs. | `TeacherView.tsx` mic, `engine/offline-asr.ts`, `crates/vclass-server/src/asr.rs` |
+| Bengali accuracy | never measured: the benchmark harness exists, the model and corpus do not. Do not claim Bengali ASR. | `services/ai/vclass_ai/benchmark.py`, `docs/06-delivery/mvp-verification.md` |
+| Text-to-speech | removed on purpose (ADR-041). The only voice is the real teacher's; the mouth follows that voice by an energy envelope, not visemes. | `engine/lipsync.ts` |
+| The teacher's own face | no photo or video upload and no consent record, because every "one photo → talking head" pipeline here is licence-trapped. Five coded presets only (ADR-061). | `engine/look.ts`, licensing matrix |
+| Internet audio/video on a strict NAT | WebRTC runs as a mesh with host candidates and a free STUN server; there is no TURN and no SFU, so symmetric NATs fail. | `engine/rtc.ts`, `services/gateway/README.md` |
+| Accounts, MFA, per-student identity | none. Teacher authority is a token and a UI boundary; a share link is a capability; student names are self-declared. | `share.rs`, gateway `assessment` |
+| Attendance, assignments, gradebook, reports | no table, no screen, no test. The quiz/exam API marks answers; it is not a gradebook. | `services/gateway` |
+| A PDF page **on the board** | a PDF can be sent to students through the class feed, but nothing rasterises a page onto the board; images can be placed, PDFs cannot. | `components/TeacherView.tsx` feed, `BoardLayer.tsx` |
+| Calculus and cubics offline | the offline engine stops at polynomials, linear/quadratic and pairs of linear equations; the rest needs the SymPy sidecar running. No graphs of functions. | `engine/math/`, ADR-018/019 |
+| Auto-update, crash report, repair | no updater, no crash reporter, no repair step. | `packaging/windows` |
+| Code signing | the NSIS installer is unsigned, so SmartScreen warns. | release notes |
+| Linux/macOS installers | none; the Windows zip/NSIS is the only packaged build, and Tauri is not built. | `packaging/`, ADR-019 |
+| 100 students in one class | never loaded: the relay was exercised with two windows, the gateway with unit tests. The missing tier is SFU/TURN plus persistent stores, not a rewrite. | `docs/03-architecture/language-and-stack-matrix.md` §4 |
 
 ## 7. Verification of this report (CI, checked 2026-12-27 with the maintainer's token)
 
