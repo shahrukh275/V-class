@@ -1556,5 +1556,19 @@ function looksLikeBoardContent(raw: string): boolean {
   const line = written.text.trim();
   // "ইইকস যোগ ৫ সমান ৭" converts to "+5=7" and "এক্স যোগ ভাগ সমান ৭" to "x+/7": a line with a
   // missing side or two operators in a row is a mis-hearing, not a lesson, and must not be written
-  return written.converted && !/^[+*/=×÷]/.test(line) && !/[+\-*/×÷]{2,}/.test(line) && !/[+\-*/×÷]=/.test(line);
+  // "এই রাশিটির সমাকলন করো x^2 + 1" carries an operation: it is a command with maths inside it and
+  // must reach the command parser, not the board
+  if (COMMAND_VERB.test(text)) return false;
+  const pure = /^[0-9a-zA-Z+\-*/^=().,\s]+$/.test(line);
+  return (
+    written.converted &&
+    pure &&
+    !/^[+*/=×÷]/.test(line) &&
+    !/[+\-*/×÷]{2,}/.test(line) &&
+    !/[+\-*/×÷]=/.test(line)
+  );
 }
+
+/** Words that turn a sentence into an operation on the mathematics rather than the line itself. */
+const COMMAND_VERB =
+  /(সমাধান|সমাকলন|অন্তরীকরণ|অবকলন|সরল|বিস্তার|উৎপাদক|মান\s*নির্ণয়|লেখচিত্র|গ্রাফ|solve|integrate|differentiate|simplify|expand|factor|evaluate|plot|explain|ব্যাখ্যা)/iu;
