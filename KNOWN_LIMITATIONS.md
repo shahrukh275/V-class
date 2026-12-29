@@ -16,8 +16,10 @@ Real limits of the code in this repository today, not roadmap wishes.
    deterministic text estimate, not phoneme alignment; no measured lip-sync offset or Bengali voice quality
    is claimed. The relayed voice still uses the energy envelope (ADR-042).
 3. **The avatar is a stylised human**, not a photorealistic model (ADR-026). The default is a 2D SVG figure
-   with human proportions and a face (ADR-036); a low-poly 3D figure (ADR-043, Three.js, lazy chunk) replaces
-   it by default where WebGL2 exists, and is not photoreal either. Neither is a scanned teacher or a likeness.
+   with human proportions, hair, a jacket and a face (ADR-036, redrawn in ADR-063); a low-poly 3D figure
+   (ADR-043, Three.js, lazy chunk) is available behind the teacher's toggle and `?avatar3d=1`, and is not
+   photoreal either. A photoreal talking head is licence-trapped (see the licensing matrix), so neither
+   figure is a scanned teacher or a likeness, and the face is a drawing.
    The 3D figure has been watched in Chromium here, not on Windows/macOS or student devices. The arm now aims
    at the last written line or the pointed object (planar two-bone, near-side arm, ADR-044); it aims rather
    than reaches, and there is no wrist or full-body IK.

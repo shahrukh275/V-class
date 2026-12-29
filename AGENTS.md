@@ -86,9 +86,17 @@ sees in sync.
   renderers paint from that one table (`AvatarLayer`, `scene3d.setLook`), so switching to 3D never changes
   the teacher's clothes. Ink follows the surface (`Classroom.inkColour`, `resultInk`): chalk on a dark board,
   navy on paper, and an answer's green is a role `BoardLayer` resolves per theme.
-- **3D avatar** (ADR-043; on by default where WebGL2 exists): `avatar3d/scene3d.ts` builds a low-poly humanoid from Three.js primitives
-  (no mesh download; MIT only) driven by the pure `engine/rig3d.ts` rig. Three.js is a lazy chunk behind the
-  teacher's `3D avatar` toggle; a missing WebGL2 context or a context loss falls back to the SVG figure.
+- **Avatar** (ADR-036/043/063): the **2D illustrated teacher is the default** (`avatar3d/flag.ts`,
+  `vclass.avatar3d` starts false). `AvatarLayer.tsx` draws it: face with hair that follows the hairline,
+  jacket, tie, tapered legs, sleeves with cuffs, and arm rotation pinned to the shoulder in user units
+  (`transform-box: view-box`), so a raised arm stays attached. `avatar3d/scene3d.ts` is the low-poly 3D rig
+  (ADR-043, Three.js primitives, MIT, no mesh download, lazy chunk) available behind the teacher's
+  `3D avatar` toggle and `?avatar3d=1`; a missing WebGL2 context or a context loss falls back to the SVG.
+- **Student presentation** (ADR-063): the student view is a room — top bar with the class name, subject
+  chip, live pill and clock; the board keeps 16:9 inside the window (a wide screen letterboxes into a dark
+  room); the teacher is drawn at 62 % (`STUDENT_TEACHER_SCALE`); the "waiting for the teacher" curtain
+  appears only while the board is empty. `Classroom.title` / `Classroom.subject` (60/40 chars) travel in
+  the snapshot and are restored with a saved class.
 - **Windows build**: the portable zip and NSIS installer carry an embeddable Python 3.12.10 + SymPy and
   `services/ai`; `AiService` prefers `python/python.exe` beside the server. CI artifact run
   `52233584861` contains `python/python.exe`, SymPy and `services/ai/vclass_ai/server.py`; it is still
@@ -352,10 +360,11 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
 - **A browser measurement from a hidden tab is a lie.** Chrome clamps timers in background tabs to ~1 s, so a
   poll-based latency figure read 658–995 ms for work that takes 5–21 ms. Activate the tab
   (`Target.activateTarget`) and poll with microtasks, or record the moment from a `MutationObserver`.
-- **The 3D avatar is a lazy chunk with a fallback.** `scene3d` is imported on demand; keep Three.js out of the
-  main bundle. It is on by default but only watched in this container's Chromium — verify on Windows/macOS and
-  low-end GPUs before removing the SVG fallback, and a failed or lost WebGL context must call `onFail` so
-  `Stage` falls back to `AvatarLayer` instead of blanking the teacher.
+- **The 3D avatar is a lazy chunk behind a toggle, not the default.** `scene3d` is imported on demand; keep
+  Three.js out of the main bundle. The illustrated 2D figure is what a student sees (ADR-063); the 3D rig
+  needs the teacher's toggle or `?avatar3d=1`. Only watched in this container's Chromium — verify on
+  Windows/macOS and low-end GPUs before changing the default, and a failed or lost WebGL context must call
+  `onFail` so `Stage` falls back to `AvatarLayer` instead of blanking the teacher.
 - **The resume slot is per classroom file, not per room.** `__resume` is one row in the SQLite file, so every
   window — and every new room — opens the same restored class. A "clean" measurement needs a fresh `--data`
   file, not just a new room name.

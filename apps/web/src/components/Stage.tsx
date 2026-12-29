@@ -21,6 +21,13 @@ interface Props {
   children?: ReactNode;
 }
 
+/**
+ * The student view is watched from the back of a room, so the teacher stands smaller there: feet still on
+ * the board floor and the same board coordinates, but 62% of the teacher-view size, which leaves the
+ * writing visible instead of filling the screen with a person (ADR-063).
+ */
+const PRESENTATION_SCALE = 0.62;
+
 /** Shared presentation stage: board layer + avatar layer. Both views render from the same state. */
 export function Stage({ classroom, interactive, avatarSelected, onSelectObject, onSelectAvatar, onSelectRect, onRotateStart, onRotate, onRotateEnd, onBoardClick, children }: Props) {
   const objects = classroom.board.live();
@@ -54,7 +61,7 @@ export function Stage({ classroom, interactive, avatarSelected, onSelectObject, 
       {use3d ? (
         <Avatar3D
           avatar={avatar}
-          scale={avatar.scale}
+          scale={avatar.scale * (interactive ? 1 : PRESENTATION_SCALE)}
           look={classroom.teacherLook()}
           interactive={interactive}
           selected={avatarSelected}
@@ -65,7 +72,7 @@ export function Stage({ classroom, interactive, avatarSelected, onSelectObject, 
       ) : (
         <AvatarLayer
           avatar={avatar}
-          scale={avatar.scale}
+          scale={avatar.scale * (interactive ? 1 : PRESENTATION_SCALE)}
           look={classroom.teacherLook()}
           interactive={interactive}
           selected={avatarSelected}

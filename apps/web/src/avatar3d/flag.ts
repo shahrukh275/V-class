@@ -8,10 +8,10 @@ function read(): boolean {
     if (query === '1') return true;
     if (query === '0') return false;
     const stored = window.localStorage.getItem(KEY);
-    // on by default now that the figure has been watched in a browser; WebGL2 absence still falls back
-    return stored === null ? true : stored === '1';
+    // the illustrated figure is the default; a teacher can switch the 3D rig on per browser
+    return stored === '1';
   } catch {
-    return true;
+    return false;
   }
 }
 

@@ -1465,3 +1465,42 @@ would look like identity without being it); putting attendance on the board (it 
 it would appear in replays and exports); storing the marks sheet (a second copy of the answers that can
 disagree with them); a public roll read so students could see each other's names (it leaks the class list to
 anyone who guesses a room).
+
+## ADR-063 — The illustrated teacher is the default, and the student screen is a room
+
+**Context.** The owner tried the built build and said two things plainly: the virtual teacher on the
+student page was too small and did not look like a person, and the student page itself did not feel like
+being in a class. The 3D figure had been the default wherever WebGL2 existed (ADR-043), but it is a
+low-poly mannequin with a Lit sphere for a head: at the size the student page drew it, the sphere was the
+only thing a student could see. The 2D figure was better drawn but plainer: stick-thin limbs, a smiley
+circle with no hair, and a sleeve that detached from the shoulder whenever the arm posed.
+
+**Decision.**
+1. **The 2D illustrated teacher is the default** (`avatar3d/flag.ts`, `vclass.avatar3d` starts false). The
+   3D rig stays available behind the teacher's toggle and behind `?avatar3d=1`; a missing WebGL2 context or
+   a lost context still falls back to the SVG figure.
+2. The student view draws the teacher at **62 %** (`STUDENT_TEACHER_SCALE`), a figure standing by the board
+   rather than a head filling it. The board keeps its 16:9 shape inside the window, so a wide screen
+   letterboxes into a dark room instead of showing white paper margins.
+3. The student page is a **room**: a top bar with the class name, a live pill and the clock; the board in a
+   wooden frame with a border; a curtain with "waiting for the teacher" only while the board is empty —
+   content on the board, from a relay or from a same-browser snapshot, is shown immediately.
+4. The teacher may name the class (`title`, 60 characters) and its paper (`subject`, 40). Both live on the
+   `Classroom`, travel in the snapshot, and are restored with a saved class. A student opening the link
+   sees what they joined.
+5. The drawn figure was rebuilt rather than retouched: tapered trouser legs with shoe soles, curved sleeves
+   with cuffs and hands, hair that follows the hairline, a nose, and arm rotation pinned to the shoulder in
+   user units (`transform-box: view-box`), so a raised writing arm stays attached to the body.
+
+**Consequences.** The default student screen shows a teacher a student can recognise as a person and a board
+they can read, with the class name above it. The 3D figure is no longer what a student sees unless the
+teacher asks for it, so the earlier claim that 3D "replaces it by default" is no longer true and the docs
+say so. Nothing here is photoreal and nothing here is a likeness of a real person: the style is flat
+illustration, and the face is still a drawing, not a scan. Arm posing remains planar; there is no wrist IK.
+
+**Rejected.** A photoreal talking head (licence-trapped by InsightFace-derived weights and a heavy model
+download — see `docs/01-discovery/licensing-matrix.md`); deleting the 3D path (it is the start of the
+avatar tier and the toggle already exists); drawing the teacher larger and cropping the board to make room
+(a student loses the lesson); a bitmap illustration (it cannot follow the look book, the palette or the
+mouth); deriving the share id from the room name to make the student link shorter (privacy, ADR-consistency
+with the existing test that forbids the id in the query).

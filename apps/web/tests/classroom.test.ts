@@ -719,3 +719,50 @@ describe('both-sides operations from the teacher', () => {
     expect(results[0].action).toMatchObject({ kind: 'MATH', op: 'multiply', input: '2' });
   });
 });
+
+describe('class name and subject (ADR-063)', () => {
+  it('names the class for the student screen and trims whitespace', () => {
+    const c = new Classroom();
+    c.setTitle('  নবম শ্রেণি — বিজ্ঞান  ');
+    c.setSubject(' পদার্থবিজ্ঞান  ');
+
+    expect(c.title).toBe('নবম শ্রেণি — বিজ্ঞান');
+    expect(c.subject).toBe('পদার্থবিজ্ঞান');
+    expect(c.snapshot().title).toBe('নবম শ্রেণি — বিজ্ঞান');
+    expect(c.snapshot().subject).toBe('পদার্থবিজ্ঞান');
+  });
+
+  it('caps the lengths so a pasted paragraph cannot stretch the top bar', () => {
+    const c = new Classroom();
+    c.setTitle('x'.repeat(200));
+    c.setSubject('y'.repeat(200));
+
+    expect(c.title).toHaveLength(60);
+    expect(c.subject).toHaveLength(40);
+  });
+
+  it('survives a save and restore', () => {
+    const c = new Classroom();
+    c.setTitle('Class 9 Science');
+    c.setSubject('Chemistry');
+    const saved = JSON.parse(JSON.stringify(c.snapshot())) as ReturnType<Classroom['snapshot']>;
+
+    const restored = new Classroom();
+    restored.load(saved);
+
+    expect(restored.title).toBe('Class 9 Science');
+    expect(restored.subject).toBe('Chemistry');
+  });
+
+  it('loads a class saved before the fields existed without inventing a name', () => {
+    const c = new Classroom();
+    const saved: Record<string, unknown> = { ...c.snapshot() };
+    delete saved.title;
+    delete saved.subject;
+
+    c.load(saved as unknown as ReturnType<Classroom['snapshot']>);
+
+    expect(c.title).toBe('');
+    expect(c.subject).toBe('');
+  });
+});

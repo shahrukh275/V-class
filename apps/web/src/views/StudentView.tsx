@@ -51,6 +51,12 @@ export function StudentView() {
   const [closed, setClosed] = useState('');
   const [expired, setExpired] = useState(false);
   const [source, setSource] = useState<'local' | 'relay' | 'reconnecting'>('local');
+  const [clock, setClock] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(new Date()), 20_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   // portable link: what the payload itself can enforce
   useEffect(() => {
@@ -235,31 +241,77 @@ export function StudentView() {
     );
   }
 
+  // the board can also arrive through the same-browser BroadcastChannel (no server at all), so content
+  // on the board counts as a live class even when no relay stream is open
+  const hasContent = classroom.board.live().length > 0;
+  const live = linked || hasContent;
+  const time = clock.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
   return (
     <div className="student-view">
-      <Stage classroom={classroom} interactive={false} />
+      <header className="student-topbar">
+        <div className="student-brand">
+          <span className="student-logo" aria-hidden="true">V</span>
+          V-Class<span className="student-brand-dot" aria-hidden="true" />
+          <strong>ক্লাস · Live class</strong>
+        </div>
+        <div className={`student-live${live ? ' on' : ''}`} role="status">
+          <span className="dot" aria-hidden="true" />
+          {source === 'reconnecting'
+            ? 'সংযোগ আবার খোঁজা হচ্ছে · Reconnecting'
+            : linked
+              ? classroom.writing.state === 'PAUSED'
+                ? 'বিরতি · Paused'
+                : 'ক্লাস চলছে · Live'
+              : hasContent
+                ? 'বোর্ড লাইভ · Board live'
+                : 'অপেক্ষা · Waiting'}
+        </div>
+        <div className="student-topbar-right">
+          <span className="student-ai-pill" title="This is an AI avatar; your teacher directs the lesson.">
+            AI avatar
+          </span>
+          <time className="student-clock" aria-label="Class clock">{time}</time>
+        </div>
+      </header>
+
+      <div className="student-stage-wrap">
+        <Stage classroom={classroom} interactive={false} />
+      </div>
+
+      <footer className="student-statusbar">
+        <span className="student-status-text">
+          {source === 'reconnecting'
+            ? 'সংযোগ আবার খোঁজা হচ্ছে — Reconnecting'
+            : linked
+              ? classroom.writing.state === 'PAUSED'
+                ? 'শিক্ষক বিরতিতে — Live'
+                : 'শিক্ষক পাঠ পরিচালনা করছেন — Live'
+              : hasContent
+                ? 'শিক্ষকের বোর্ড আপনার সামনে — live board'
+                : 'শিক্ষকের জন্য অপেক্ষা… / waiting for the teacher'}
+          {source === 'relay' && <span className="relay-tag"> · LAN</span>}
+        </span>
+        <span className="student-disclosure">
+          এটি AI avatar; আপনার শিক্ষক পাঠ পরিচালনা করছেন। · This is an AI avatar; your teacher directs the lesson.
+        </span>
+      </footer>
+
+      {!linked && !hasContent && !closed && !expired && (
+        <div className="student-curtain" role="status">
+          <div className="student-curtain-card">
+            <div className="student-curtain-spinner" aria-hidden="true" />
+            <strong>শিক্ষকের অপেক্ষায় · Waiting for the teacher</strong>
+            <small>ক্লাস শুরু হলে বোর্ড নিজে থেকেই আসবে। · The board appears by itself once the class starts.</small>
+          </div>
+        </div>
+      )}
+
       <StudentAudio hasRelay={hasRelay} />
       <StudentVideo hasRelay={hasRelay} />
       <StudentCheckIn hasRelay={hasRelay} />
       <StudentQuiz hasRelay={hasRelay} />
       <StudentFeed hasRelay={hasRelay} />
-      <div className="student-badge" role="note" aria-label="Virtual teacher disclosure">
-        <span className="dot" aria-hidden="true" />
-        <span className="student-badge-copy">
-          <strong>ভার্চুয়াল শিক্ষক · Virtual teacher</strong>
-          <small>এটি AI avatar; আপনার শিক্ষক পাঠ পরিচালনা করছেন। · This is an AI avatar; your teacher directs the lesson.</small>
-        </span>
-      </div>
-      <div className="student-hint">
-        {source === 'reconnecting'
-          ? 'সংযোগ আবার খোঁজা হচ্ছে — Reconnecting'
-          : linked
-            ? classroom.writing.state === 'PAUSED'
-              ? 'শিক্ষক বিরতিতে — Live'
-              : 'ক্লাস চলছে — Live'
-            : 'শিক্ষকের জন্য অপেক্ষা… / waiting for the teacher'}
-        {source === 'relay' && <span className="relay-tag"> · LAN</span>}
-      </div>
       {(legacyShare || serverShareId) && (
         <div className="student-share-tag">
           shared link · {legacyShare ? legacyShare.id : serverShareId}

@@ -573,7 +573,7 @@ export function TeacherView() {
             className="ghost"
             onClick={() => setAvatar3D(!avatar3d)}
             aria-pressed={avatar3d}
-            title="Procedural 3D avatar (beta). Free, runs in this browser; falls back to 2D when WebGL2 is unavailable."
+            title="Procedural 3D avatar (beta, off by default). Free, runs in this browser; the illustrated 2D teacher is used otherwise."
           >
             {avatar3d ? (supportsWebGL2() ? '3D avatar · on' : '3D avatar · no WebGL2') : '3D avatar · off'}
           </button>
@@ -652,6 +652,26 @@ export function TeacherView() {
         </section>
 
         <aside className="sidebar">
+          <div className="panel">
+            <h3>ক্লাস · class</h3>
+            <div className="lesson-name">
+              <span>নাম ও বিষয় — শিক্ষার্থীরা দেখবে · name and subject, students see this</span>
+              <input
+                value={classroom.title}
+                maxLength={60}
+                placeholder="নবম শ্রেণি — বিজ্ঞান · Class 9 Science"
+                aria-label="Class name"
+                onChange={(e) => classroom.setTitle(e.target.value)}
+              />
+              <input
+                value={classroom.subject}
+                maxLength={40}
+                placeholder="বিষয় · subject"
+                aria-label="Subject"
+                onChange={(e) => classroom.setSubject(e.target.value)}
+              />
+            </div>
+          </div>
           <div className="panel">
             <h3>Teacher speech</h3>
             <div className="row">

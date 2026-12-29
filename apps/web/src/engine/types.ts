@@ -125,6 +125,9 @@ export interface ClassroomSnapshot {
   wallpaper?: BoardWallpaper;
   /** appearance preset id (engine/look.ts) */
   look?: string;
+  /** class name and paper shown on the student screen (ADR-063) */
+  title?: string;
+  subject?: string;
 }
 
 export const BOARD_WIDTH = 1280;

@@ -96,6 +96,9 @@ export class Classroom {
   lang: Lang = 'bn';
   boardTheme: BoardTheme = 'black';
   wallpaper: BoardWallpaper = 'grid';
+  /** what the class is called and which paper it is, shown on the student screen (ADR-063) */
+  title = '';
+  subject = '';
 
   /** appearance preset id — the look the 2D figure and the 3D rig both paint from (ADR-061) */
   look: string = LOOKS[0].id;
@@ -141,6 +144,21 @@ export class Classroom {
   /** The green an answer is written in; a dark green on white, a light green on a dark board. */
   private resultInk(): string {
     return this.boardTheme === 'white' ? '#0b6b3a' : '#8ef0b4';
+  }
+
+  /** The student screen names the class, so a student opening the link knows what they joined. */
+  setTitle(title: string): void {
+    const next = title.trim().slice(0, 60);
+    if (next === this.title) return;
+    this.title = next;
+    this.emit();
+  }
+
+  setSubject(subject: string): void {
+    const next = subject.trim().slice(0, 40);
+    if (next === this.subject) return;
+    this.subject = next;
+    this.emit();
   }
 
   setBoardTheme(theme: BoardTheme): void {
@@ -393,6 +411,8 @@ export class Classroom {
       boardTheme: this.boardTheme,
       wallpaper: this.wallpaper,
       look: this.look,
+      title: this.title,
+      subject: this.subject,
     };
   }
 
@@ -408,6 +428,8 @@ export class Classroom {
     this.writing.load(s.writing);
     this.problem = s.problem ?? null;
     this.dictationMode = s.dictation ?? true;
+    this.title = typeof s.title === 'string' ? s.title.slice(0, 60) : '';
+    this.subject = typeof s.subject === 'string' ? s.subject.slice(0, 40) : '';
     this.boardTheme = Classroom.THEMES.includes(s.boardTheme as BoardTheme) ? (s.boardTheme as BoardTheme) : 'black';
     this.wallpaper = Classroom.WALLPAPERS.includes(s.wallpaper as BoardWallpaper) ? (s.wallpaper as BoardWallpaper) : 'grid';
     this.look = lookById(s.look).id;
