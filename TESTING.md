@@ -3,13 +3,13 @@
 ## Run everything
 
 ```bash
-# classroom (537 tests in 42 files, tsc, build)
+# classroom (760 tests in 56 files, tsc, build)
 cd apps/web && npm ci && npx tsc --noEmit && npx vitest run && npm run build
 
 # Rust server: relay, share tickets, store API, AI proxy, hardware report, app launch (11 tests)
 cargo test -p vclass-server
 
-# Go online gateway: teacher auth, proxy, SSE, quizzes, feed, shard routing (23 tests)
+# Go online gateway: teacher auth, proxy, SSE, quizzes, register, feed, shard routing (37 tests)
 cd services/gateway && go vet ./... && go test ./... && go build ./...
 
 # Rust classroom store (31 tests)

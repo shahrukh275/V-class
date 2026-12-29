@@ -6,6 +6,7 @@ import { Stage } from '../components/Stage';
 import { StudentAudio } from '../components/StudentAudio';
 import { StudentVideo } from '../components/StudentVideo';
 import { StudentQuiz } from '../components/StudentQuiz';
+import { StudentCheckIn } from '../components/StudentCheckIn';
 import { StudentFeed } from '../components/StudentFeed';
 import {
   ShareRequestError,
@@ -239,6 +240,7 @@ export function StudentView() {
       <Stage classroom={classroom} interactive={false} />
       <StudentAudio hasRelay={hasRelay} />
       <StudentVideo hasRelay={hasRelay} />
+      <StudentCheckIn hasRelay={hasRelay} />
       <StudentQuiz hasRelay={hasRelay} />
       <StudentFeed hasRelay={hasRelay} />
       <div className="student-badge" role="note" aria-label="Virtual teacher disclosure">

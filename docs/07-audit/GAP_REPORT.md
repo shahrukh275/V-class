@@ -108,12 +108,12 @@ need accounts, media/AI infrastructure or speech.
 
 ## 4. What is genuinely built (so the gaps above have context)
 
-13.6k lines: board engine with 37 tests, exact maths (rationals, linear/quadratic/simultaneous,
+13.6k lines at that commit: board engine with 37 tests, exact maths (rationals, linear/quadratic/simultaneous,
 factoring, statistics, polynomial plots), command registry with Bengali+English aliases and history,
 intent parser for typed Bengali/English/mixed, writing state machine, LAN share with tickets and
 revocation, Rust SQLite store with schema 3 + migrations + chain checksums, hardware probe with profiles,
-model requirements table, lesson filing and search, replay, backup. Suites: web 436, launcher 82, Rust 31,
-Python 29.
+model requirements table, lesson filing and search, replay, backup. Suites at that commit: web 436, launcher 82, Rust 31,
+Python 29. (Today: 760 web tests in 56 files, 37 Go, 43 Rust, 49 Python — the launcher is gone, ADR-048.)
 
 ---
 
@@ -149,7 +149,8 @@ the reason next to it, so nothing here is a wish.
 | The teacher's own face | no photo or video upload and no consent record, because every "one photo → talking head" pipeline here is licence-trapped. Five coded presets only (ADR-061). | `engine/look.ts`, licensing matrix |
 | Internet audio/video on a strict NAT | WebRTC runs as a mesh with host candidates and a free STUN server; there is no TURN and no SFU, so symmetric NATs fail. | `engine/rtc.ts`, `services/gateway/README.md` |
 | Accounts, MFA, per-student identity | none. Teacher authority is a token and a UI boundary; a share link is a capability; student names are self-declared. | `share.rs`, gateway `assessment` |
-| Attendance, assignments, gradebook, reports | no table, no screen, no test. The quiz/exam API marks answers; it is not a gradebook. | `services/gateway` |
+| ~~Attendance~~ — **closed 2026-12-29** | the gateway now keeps a per-room register (open/close, student check-in, teacher correction, CSV) and the teacher panel folds a paper's answers into a per-student mark sheet; ADR-062. It is a roll call with self-declared names, not identity. | `services/gateway/attendance.go`, `src/attendance.ts`, ADR-062 |
+| Assignments, term reports, a subject gradebook | still nothing: a paper produces one mark sheet, and there is no assignment object, no per-subject aggregation and no report card. | `services/gateway` |
 | A PDF page **on the board** | a PDF can be sent to students through the class feed, but nothing rasterises a page onto the board; images can be placed, PDFs cannot. | `components/TeacherView.tsx` feed, `BoardLayer.tsx` |
 | Calculus and cubics offline | the offline engine stops at polynomials, linear/quadratic and pairs of linear equations; the rest needs the SymPy sidecar running. No graphs of functions. | `engine/math/`, ADR-018/019 |
 | Auto-update, crash report, repair | no updater, no crash reporter, no repair step. | `packaging/windows` |
@@ -173,12 +174,22 @@ free-model planner — is in `main` and in CI, but not in any installer the teac
 
 ## 8. Documentation that describes software which does not exist
 
+Re-checked 2026-12-29 against the tree. Two rows of the original table no longer hold and have moved to
+their own list below; the rest still describe nothing that exists.
+
+**No longer true (code exists since this report was written):**
+
+| Claimed in docs | Code today |
+|---|---|
+| LiveKit | `apps/web/src/engine/sfu.ts` joins a room when the gateway hands out a token and falls back to the mesh; `deploy/media` + `/api/gateway/sfu/token` are started and smoke-tested, never joined by a real browser pair |
+| WebRTC | `apps/web/src/engine/rtc.ts`, `TeacherCamera`, `StudentVideo` — a mesh that works on a LAN; no TURN/SFU on a strict NAT |
+
+**Still documentation only:**
+
 | Claimed in docs | Files mentioning it | Code |
 |---|---|---|
-| LiveKit | 20 | 0 |
-| PostgreSQL | 20 | 0 |
-| WebRTC | 13 | 0 |
-| Tauri 2 | 10 | 3 (only in prose/comments) |
+| PostgreSQL | 20 | 0 (the schema applies, nothing runs it) |
+| Tauri 2 | 10 | 0 (prose only; the shell is the Rust server) |
 | pgvector | 9 | 0 |
 | Redis/Valkey | 8 | 0 |
 | `docker compose` | 6 | 0 |
@@ -187,4 +198,5 @@ free-model planner — is in `main` and in CI, but not in any installer the teac
 
 Those documents are design proposals, not descriptions of this build; `README.md` and `ARCHITECTURE.md` say
 so, but `Languages.md` and `vclass.md` do not, which is why a reader can come away believing the app is
-Tauri + Postgres + LiveKit when it is Node + Electron + SQLite + SSE.
+Tauri + Postgres + LiveKit when it is a Rust local server + SQLite + SSE, with an optional Go gateway and an
+optional LiveKit tier.

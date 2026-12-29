@@ -124,6 +124,41 @@ export async function closeQuiz(): Promise<void> {
   await parse(await fetch(url, { method: 'DELETE', headers: teacherHeaders() }));
 }
 
+export interface ScoreRow {
+  student: string;
+  correct: number;
+  answered: number;
+  /** the number of questions on the paper, so a row always says "3/5", not "3" */
+  total: number;
+}
+
+/**
+ * One row per student. The quiz API keeps one answer per (student, question) key, but a student can
+ * answer only part of the paper, so `answered` is counted rather than assumed.
+ */
+export function scoreSheet(results: Pick<QuizResults, 'answers' | 'questions'>): ScoreRow[] {
+  const rows = new Map<string, ScoreRow>();
+  for (const answer of results.answers) {
+    const row = rows.get(answer.student) ?? { student: answer.student, correct: 0, answered: 0, total: results.questions };
+    row.answered += 1;
+    if (answer.correct) row.correct += 1;
+    rows.set(answer.student, row);
+  }
+  return [...rows.values()].sort(
+    (a, b) => b.correct - a.correct || a.student.localeCompare(b.student),
+  );
+}
+
+/** The mark register as CSV: a teacher keeps this, not a screenshot of the panel. */
+export function scoreSheetCsv(rows: ScoreRow[], title = ''): string {
+  const escape = (value: string) => (/[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
+  const lines = [['paper', 'student', 'correct', 'answered', 'questions'].join(',')];
+  for (const row of rows) {
+    lines.push([escape(title), escape(row.student), row.correct, row.answered, row.total].join(','));
+  }
+  return lines.join('\n') + '\n';
+}
+
 /** Whole seconds left on a timed paper, or null when it has no timer. */
 export function remainingSeconds(quiz: Pick<ActiveQuiz, 'durationSec' | 'expiresAt'>, now = Date.now()): number | null {
   if (!quiz.durationSec || !quiz.expiresAt) return null;

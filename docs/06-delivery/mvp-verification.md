@@ -9,6 +9,31 @@ What was actually run, on what, and what it showed. Anything not in this file is
 Date: 2026-12-27. Environment: Chromium via the Agent Canvas browser, app served by `vite` on
 `localhost:12000` from `/workspace/project/V-class/apps/web`.
 
+## Milestone 62 — the class register in two windows (2026-12-29)
+
+The register was built and then exercised the way a class would use it: a real gateway, two real browser
+windows, and the app served through the gateway so the browser and the API share an origin.
+
+| Check | What was run | Result |
+|---|---|---|
+| Gateway build + tests | `go build -o /tmp/vclass-gateway .`, `go vet ./...`, `go test ./...` | 37 Go tests green, including 9 register cases |
+| API over TLS | `curl` against `https://work-2…/api/gateway/attendance/s_a_demo1` on port 12001 | open `200`; check-in of `  রহিম   আহমেদ ` stored as `রহিম আহমেদ`; second check-in of the same name did not add a row; roll without a teacher token `401`; `mark` absent `200`; `/csv` `text/csv` with `Content-Disposition: attachment; filename=attendance-s_a_demo1.csv`; blank name `400` |
+| Public read | `GET …/status` without a token | `{"open":true,"openedAt":…,"present":2}` — no names |
+| Restart | killed and relaunched the gateway with the same `--data` | `attendance.json` reloaded; `/status` still `2` present, roll still open |
+| Teacher panel | teacher view opened through the gateway with `?relay=…&room=s_a_demo1&token=teacher-a` | the panel showed `হাজিরা খোলা · roll open`, `2/3 উপস্থিত`, three rows (two ✓, one teacher-marked ✗) |
+| Student check-in | student view `?view=student&relay=…&room=s_a_demo1`, typed `সাদিয়া`, pressed **হাজিরা দিন** | button turned green `✓ হাজিরা দেওয়া হয়েছে · checked in`, count `(4 জন)`, note `হাজিরা নেওয়া হয়েছে · you are marked present` |
+| Teacher sees it | back to the teacher tab after the 4 s poll | `সাদিয়া` on the roll as a new name, `3/4 উপস্থিত` |
+| Teacher correction | pressed her ✓ | row flipped to ✗, `2/4 উপস্থিত`, note `সাদিয়া অনুপস্থিত` |
+| Close | pressed **হাজিরা বন্ধ · close roll**, reloaded the student tab | the check-in card was gone; a check-in after the close is a `409` (unit test `TestRegisterRefusesCheckInWhenClosed`) |
+
+**Defects this run found, both fixed before the commit:** the student card inherited the dark `.card` surface,
+so its label and button were dark on dark, and it sat in normal flow behind the "virtual teacher" badge; it
+now has its own light top-right surface with explicit text colours. A background tab also never refreshed
+the card because Chrome throttles its timer, so it now re-reads on `visibilitychange`.
+
+**Not verified:** a class of 30+ checking in at once, a register on a second gateway replica (the snapshot is
+one directory), and any identity claim — names are self-declared.
+
 ## Milestone 45 — Windows installer and app-window launch (2026-12-27)
 
 The Windows release now has a per-user NSIS installer beside the portable zip. The launcher also stopped

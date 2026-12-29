@@ -914,3 +914,183 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194
   font: inherit;
 }
 .speech-note { color: #9fb3c8; }
+
+.attendance-card label,
+.attendance-card input {
+  font-size: 12px;
+}
+
+.attendance-state {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  margin: 6px 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #eef2f6;
+}
+
+.attendance-state.open {
+  background: #e3f6ea;
+  color: #0a6a3d;
+}
+
+.attendance-state.closed strong {
+  color: #5a6b7c;
+}
+
+.attendance-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.attendance-add {
+  display: flex;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+.attendance-add input {
+  flex: 1;
+  min-width: 0;
+}
+
+.attendance-roll {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.attendance-roll li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.attendance-toggle {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid #b7c4d1;
+  background: #fff;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  flex: none;
+}
+
+.attendance-roll li.present .attendance-toggle {
+  border-color: #0a7d43;
+  background: #0a7d43;
+  color: #fff;
+}
+
+.attendance-roll li.absent .attendance-toggle {
+  border-color: #c2261f;
+  color: #c2261f;
+}
+
+.attendance-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attendance-new {
+  font-style: normal;
+  font-size: 11px;
+  color: #0a5aa8;
+}
+
+.attendance-note {
+  display: block;
+  margin-top: 6px;
+  color: #5a6b7c;
+}
+
+.student-checkin {
+  position: absolute;
+  right: 18px;
+  top: 18px;
+  z-index: 25;
+  width: min(320px, calc(100vw - 36px));
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.97);
+  color: #12263a;
+  box-shadow: 0 10px 30px rgba(18, 38, 58, 0.22);
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.student-checkin h3 {
+  margin: 0;
+  font-size: 14px;
+  color: #12263a;
+}
+
+.student-checkin small {
+  color: #5a6b7c;
+}
+
+.student-checkin label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #12263a;
+}
+
+.student-checkin input {
+  background: #fff;
+  border: 1px solid #d9e1ea;
+  border-radius: 8px;
+  color: #12263a;
+  padding: 6px 8px;
+}
+
+.student-checkin button {
+  border: none;
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: #12263a;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.student-checkin button:disabled {
+  background: #0a7d43;
+  cursor: default;
+}
+
+.assessment-sheet table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 6px 0;
+  font-size: 12px;
+}
+
+.assessment-sheet th,
+.assessment-sheet td {
+  text-align: left;
+  padding: 3px 6px;
+  border-bottom: 1px solid #dbe3ea;
+}
+
+.assessment-sheet em {
+  font-style: normal;
+  color: #5a6b7c;
+}

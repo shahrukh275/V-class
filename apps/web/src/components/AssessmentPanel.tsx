@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { closeQuiz, fetchResults, gatewayAvailable, publishQuiz, type ActiveQuiz, type NewQuestion, type QuizResults } from '../assessment';
+import { closeQuiz, fetchResults, gatewayAvailable, publishQuiz, scoreSheet, scoreSheetCsv, type ActiveQuiz, type NewQuestion, type QuizResults } from '../assessment';
 import { onRelayConfigChange, readRelayConfig } from '../relay';
 
 /** Teacher-side quiz/exam authoring for the online gateway. Local-only classes still use the board. */
@@ -132,6 +132,49 @@ export function AssessmentPanel() {
               <div>
                 {results.correct}/{results.total} সঠিক · correct · {results.questions} প্রশ্ন
               </div>
+              {(() => {
+                const sheet = scoreSheet(results);
+                if (sheet.length === 0) return null;
+                return (
+                  <div className="assessment-sheet">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>ছাত্র · student</th>
+                          <th>নম্বর · score</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {sheet.map((row) => (
+                          <tr key={row.student}>
+                            <td>{row.student}</td>
+                            <td>
+                              {row.correct}/{row.total}
+                              {row.answered < row.total && <em> ({row.answered} উত্তর)</em>}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const csv = scoreSheetCsv(sheet, active.title);
+                        const href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+                        const link = document.createElement('a');
+                        link.href = href;
+                        link.download = 'marks.csv';
+                        document.body.appendChild(link);
+                        link.click();
+                        link.remove();
+                        URL.revokeObjectURL(href);
+                      }}
+                    >
+                      নম্বরপত্র CSV · marks CSV
+                    </button>
+                  </div>
+                );
+              })()}
               {results.answers.slice(-8).map((answer, index) => (
                 <div key={`${answer.student}-${answer.question}-${index}`} className={answer.correct ? 'ok' : 'bad'}>
                   {answer.student} · {answer.correct ? '✓' : '✗'} {answer.question.slice(0, 18)}

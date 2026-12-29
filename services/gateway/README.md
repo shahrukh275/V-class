@@ -103,6 +103,30 @@ directory for the whole gateway, not a shared multi-replica store. An `exam` pap
 not proof that a camera was on. The teacher panel polls the results every three seconds; the student card appears
 when a paper is published.
 
+## The class register (attendance)
+
+A per-room roll that survives a restart with `--data` (`services/gateway/attendance.go`):
+
+| Method | Path | Who |
+|---|---|---|
+| `POST` | `/api/gateway/attendance/{room}` | teacher (open the roll) |
+| `DELETE` | `/api/gateway/attendance/{room}` | teacher (close it) |
+| `POST` | `/api/gateway/attendance/{room}/present` | student (put a name on the roll) |
+| `POST` | `/api/gateway/attendance/{room}/mark` | teacher (set present/absent, add a name) |
+| `GET` | `/api/gateway/attendance/{room}` | teacher (the roll, with names) |
+| `GET` | `/api/gateway/attendance/{room}/status` | anyone (`{open, openedAt, present}`, no names) |
+| `GET` | `/api/gateway/attendance/{room}/csv` | teacher (download) |
+
+Names are whitespace-collapsed and capped at 64 bytes; a check-in needs the roll to be open (`409`
+otherwise) and a repeated name updates `lastAt` instead of adding a row. Only `status` is public: a
+student must be able to see that the roll is open, not who is on it. `mark` is how the teacher corrects
+a name or records a student who never checked in — that is why `firstAt` can be `0` for an absent row.
+At most 4096 rooms and 200 names per room; the snapshot is `attendance.json` in the `--data` directory.
+
+A name is self-declared and the room link is the only credential, so this is a roll call, not identity
+or proctoring. Two students can type the same name, and anyone who knows the room can check in while
+the roll is open.
+
 ## Class feed, links and exam-paper photos
 
 The gateway also owns a per-room notice board and a private student inbox (`services/gateway/feed.go`):

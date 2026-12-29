@@ -48,6 +48,8 @@ npm run preview    # serve the build
 | Students across the internet through the Go gateway | works on loopback; gateway shards rooms by prefix; TURN is configurable (`VITE_TURN_*`), LiveKit started and the token route was smoke-tested, but no coturn/browser join/load test ran | `services/gateway`, `src/relay.ts`, `src/engine/sfu.ts`, `deploy/media` |
 | Two-way media: student camera/mic to teacher, teacher camera to student, teacher mute controls | LiveKit SFU first, browser mesh fallback; unit tests and token smoke test pass, no two-device camera run | `src/engine/sfu.ts`, `src/engine/rtc.ts`, `TeacherCamera`, `StudentVideo` |
 | Online quiz/exam: teacher publishes, student answers, teacher sees a live report | works on loopback; optional server-enforced timer with student countdown; link-scoped, in-memory by default, opt-in gateway snapshots with `--data` | `src/assessment.ts`, `AssessmentPanel`, `StudentQuiz`, `services/gateway/assessment.go` |
+| Class register: teacher opens the roll, students check in by name, teacher corrects it, CSV download | works on loopback; a name is self-declared and the room link is the only credential, so it is a roll call, not identity; the public `/status` read carries counts, never names | `src/attendance.ts`, `AttendancePanel`, `StudentCheckIn`, `services/gateway/attendance.go` |
+| Mark sheet for a quiz: one row per student, best first, CSV export | works from the results the quiz API already returns; `answered` is counted because a paper can be partial | `scoreSheet`/`scoreSheetCsv` in `src/assessment.ts`, `AssessmentPanel` |
 | Class messages, links and PDF/image delivery | works on loopback; teacher posts public to the room | `src/roomfeed.ts`, `ClassFeed`, `StudentFeed`, `services/gateway/feed.go` |
 | Private student messages/links and exam-paper photos | works on loopback; teacher token required to read | `StudentFeed`, `services/gateway/feed.go` |
 | Exam camera gate | UI gate plus `camera: true`; submit stays disabled until a video track is active; the classroom media link auto-joins so the teacher can see it | `StudentQuiz`, `StudentVideo`, `services/gateway/assessment.go` |
@@ -76,7 +78,9 @@ Read this before trusting a demo.
 
 1. **No accounts.** Teacher authority is a token boundary: the Rust server checks a publish token and the
    Go gateway maps teacher tokens to a Rust shard, but there are no user accounts or per-classroom permissions. The
-   quiz answer endpoint is link-scoped and names are self-declared, so it is not proctoring. Server-side
+   quiz answer endpoint and the register are link-scoped and names are self-declared, so neither is
+   proctoring or a gradebook. A register sheet and a marks CSV can be downloaded, but there is no
+   per-student account behind either. Server-side
    identity remains Phase 2 work (`docs/03-architecture/`).
 2. **No speaker verification.** The microphone path uses the browser's own speech recognition, so
    "only the teacher can command the class" is not enforced by audio identity.
@@ -212,6 +216,7 @@ npm test
 | `sfu-room.test.ts` | 1 | join, local publish, remote track merge, mute packet, local track switch, disconnect |
 | `assessment.test.ts` | 4 | quiz client: publish, student read without answers, submit answer, timer countdown |
 | `roomfeed.test.ts` | 4 | room feed URLs, teacher/student tokens, multipart upload, file allow-list |
+| `attendance.test.ts` | 11 | register client: check-in body and remembered name, blank-name refusal, teacher token on the roll but not on `/status`, 401 handled quietly, open/mark, CSV download filename, name normalisation, mark sheet and its CSV |
 
 Unit tests do not cover audio, rendering, or the two-window link; those were verified by hand — see
 `docs/06-delivery/mvp-verification.md`. The Rust server (`cargo test -p vclass-server`) covers the relay,

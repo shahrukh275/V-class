@@ -1421,3 +1421,47 @@ costs nothing and works offline.
 palette with no snapshot field (a restored class would lose the teacher); separate colour tables per
 renderer (that is exactly how the 2D and 3D figures drifted apart); painting text ink from a fixed table
 (the surface decides what reads).
+
+---
+
+## ADR-062 — A class register in the gateway, and a mark sheet from the paper it already keeps
+
+**Context.** `docs/07-audit/GAP_REPORT.md` listed "attendance, assignments, gradebook, reports" as a row
+with no table, no screen and no test, and the owner asked for the remaining gaps to be filled. The quiz API
+already keeps one answer per (student, question) for a room, so the marks existed but nothing turned them
+into a sheet a teacher could keep. Attendance did not exist at all: a teacher had no way to know who was
+in the class, and a student had no way to say so.
+
+**Decision.**
+1. `services/gateway/attendance.go` owns a per-room register: open, close, check in, mark, read, CSV.
+   A name is whitespace-collapsed and capped at 64 bytes; a repeated name updates `lastAt` and moves
+   nothing else, so a double tap cannot create a second row. Details live on the roll entry, not in a
+   second table, because there is nothing to join to without identity.
+2. **Only `status` is public.** A student must be able to learn whether the roll is open and how many are
+   on it; that answer carries counts, never names. The roll with names, the mark call and the CSV are behind
+   the gateway teacher token, through the same `needsTeacher` check every other teacher route uses.
+3. A check-in into a closed roll is a **409**, not a silent success. A student who reloads after the teacher
+   closed the roll must not believe they were recorded.
+4. `mark` is the teacher's correction: it flips present/absent and adds a name that never checked in, and
+   that added row is written with `firstAt = 0` so the sheet never claims a check-in that did not happen.
+5. With `--data` the register snapshots to `attendance.json` and is reloaded and re-validated on read; a
+   snapshot with an empty name, an unknown schema or more rooms than the cap is refused rather than loaded.
+6. `apps/web/src/attendance.ts` is the client; `AttendancePanel` (teacher) and `StudentCheckIn` (student)
+   are the screens. The student card shows itself only while the roll is open, polls every 10 s, re-reads
+   when the tab becomes visible again, and remembers the name in `vclass.student-name` between lessons.
+7. The marks sheet is derived, not stored: `scoreSheet` folds the existing answers into one row per student
+   (best first, `answered` counted because a paper can be partial) and `scoreSheetCsv` writes it out. No new
+   endpoint, no second copy of the truth.
+
+**Consequences.** A teacher can take the roll and download it, and a finished paper now ends in a marks CSV
+instead of a screenshot. Nothing here is identity: two students who type the same name share a row, anyone
+holding the room link can check in while the roll is open, and the marks are the same self-declared answers
+the quiz API already had. The snapshot is one directory per gateway, like the quiz and the feed, so it is
+not a shared fleet store. The register is a roll call and a teaching aid, not proctoring, not a gradebook
+with an audit trail.
+
+**Rejected.** Per-student tokens or a join code per student (that is the accounts project, and a half-step
+would look like identity without being it); putting attendance on the board (it is not teaching content, and
+it would appear in replays and exports); storing the marks sheet (a second copy of the answers that can
+disagree with them); a public roll read so students could see each other's names (it leaks the class list to
+anyone who guesses a room).

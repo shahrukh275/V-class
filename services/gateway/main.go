@@ -49,6 +49,7 @@ type gateway struct {
 	teacherShards map[string]string // sha256(token) -> shard id
 	defaultShard  string
 	assessment    *Assessment
+	register      *Register
 	feed          *Feed
 	sfu           *SFU
 }
@@ -121,11 +122,15 @@ func New(cfg Config) (*gateway, error) {
 	if err != nil {
 		return nil, err
 	}
+	register, err := NewRegisterAt(cfg.DataDir)
+	if err != nil {
+		return nil, err
+	}
 	feed, err := NewFeedAt(cfg.DataDir)
 	if err != nil {
 		return nil, err
 	}
-	g := &gateway{shards: map[string]*shard{}, teacherShards: map[string]string{}, assessment: assessment, feed: feed, sfu: NewSFUFromEnv()}
+	g := &gateway{shards: map[string]*shard{}, teacherShards: map[string]string{}, assessment: assessment, register: register, feed: feed, sfu: NewSFUFromEnv()}
 	for _, config := range shardConfigs {
 		if err := validShard(config); err != nil {
 			return nil, err
@@ -198,6 +203,13 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		g.sfu.ServeHTTP(w, r, func(req *http.Request) bool {
+			_, ok := g.authorizedShard(req)
+			return ok
+		})
+		return
+	}
+	if strings.HasPrefix(r.URL.Path, "/api/gateway/attendance/") {
+		g.register.ServeHTTP(w, r, func(req *http.Request) bool {
 			_, ok := g.authorizedShard(req)
 			return ok
 		})

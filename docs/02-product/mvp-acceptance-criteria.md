@@ -136,8 +136,13 @@ All 18 steps must pass **in one continuous session**. A pass built from separate
 | AC-CLASS-5 | Recording scope is honest | The teacher can record their own camera/mic and download a WebM; the UI states that student cameras are not recorded | `RecordingPanel` code review; no server recording path |
 | AC-CLASS-6 | Room separation | Board, share, quiz and feed for room A do not appear in room B | `feed_test.go`; gateway shard tests |
 
+| AC-CLASS-7 | The class register works end to end | The teacher opens the roll; a student with the room link checks in by name; a repeated name updates instead of adding a row; a check-in into a closed roll returns 409; only the teacher can read names or set a mark; the count survives a gateway restart with `--data`; the CSV downloads with a teacher token | `TestRegisterCheckInAndRoll`, `TestRegisterRefusesCheckInWhenClosed`, `TestRegisterNeedsTeacherForTheSheet`, `TestRegisterStatusIsPublicButTheRollIsNot`, `TestRegisterCsv`, `TestRegisterSurvivesARestart`; `attendance.test.ts`; live two-window run on 2026-12-29 |
+| AC-CLASS-8 | A paper produces a mark sheet | One row per student, best first, with `correct/total` and the pages a student actually answered; the CSV carries the paper title, the student, the score, the answered count and the question count | `scoreSheet`/`scoreSheetCsv` cases in `attendance.test.ts` |
+
 The camera gate and local recording are **UI/device features**, not server-enforced identity or a recording
-store. They must not be described as proctoring or cloud recording.
+store. They must not be described as proctoring or cloud recording. The register is a roll call: a name is
+self-declared, the room link is the only credential, so it is neither identity nor a gradebook, even though
+it exports a CSV.
 
 ---
 

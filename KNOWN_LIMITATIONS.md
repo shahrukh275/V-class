@@ -23,7 +23,9 @@ Real limits of the code in this repository today, not roadmap wishes.
    than reaches, and there is no wrist or full-body IK.
 4. **No accounts.** "Teacher only" is enforced by a publish token, the loopback rule and the Go gateway's
    teacher-token mapping, not by a signed-in person. A share link is a capability for a class, not for a
-   named student. Quiz answers are link-scoped and names are self-declared.
+   named student. Quiz answers and the class register are link-scoped and their names are self-declared: two
+   students who type the same name share one register row, and anyone holding the room link can check in while
+   the roll is open. The register is a roll call and the mark sheet is per paper, not a subject gradebook.
 5. **Sharing is relay + WebRTC, with an optional internet gateway.** The relay carries the teacher's
    microphone as base64 PCM16 by default and as C++-encoded IMA ADPCM when the student asks for
    `?codec=adpcm` (`event: audio`, ADR-041/054); a failed encode falls back to PCM. ADPCM is ~4× smaller,

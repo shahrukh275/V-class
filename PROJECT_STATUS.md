@@ -1,6 +1,6 @@
 # V-Class — Project Status
 
-Updated: 2026-12-29 (milestone 61)
+Updated: 2026-12-29 (milestone 62)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 Current code notes after the milestone log: browser speech recognition feeds finalized transcripts to the
@@ -8,7 +8,7 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 749 web tests in 55 files (740 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
+Latest local verification after these changes: 760 web tests in 56 files (751 green here; the 9 server-dependent session-store cases were skipped), 37 Go gateway tests and 43 Rust
 tests pass; Python tests need SymPy and run in CI.
 
 ## Offline ↔ online parity audit (2026-12-29)
@@ -18,6 +18,37 @@ internet, teacher plus students on one Wi-Fi, and students over the internet —
 that decides each row, and gives the free (MIT/Apache/BSD) fix for every gap. Headline: the board, maths,
 save/restore, export and LAN sharing are full in all three modes; Bengali speech **in** is the one gap in
 every mode and the one that needs a measured benchmark before a model can ship.
+
+## Milestone 62 — the class register, and a mark sheet a teacher can keep (2026-12-29)
+
+ADR-062. The last "no table, no screen, no test" row in the gap report was attendance; it now has all three,
+and a finished paper ends in a CSV instead of a screenshot.
+
+| What the teacher does | What happens |
+|---|---|
+| presses **হাজিরা শুরু · open roll** | every student view shows a check-in card until the roll closes |
+| a student types a name and presses **হাজিরা দিন · I am here** | the name appears on the teacher's roll within four seconds, with the count `n/total` |
+| presses a name's ✓ / ✗ | present ⇄ absent; the row is marked as the teacher's decision, not a check-in |
+| types a name under **অনুপস্থিত ছাত্রের নাম** | a student who never checked in is added as absent |
+| presses **CSV** | `attendance-<room>.csv` downloads, with the room, student, present, who decided, first check-in and last seen |
+| presses **হাজিরা বন্ধ · close roll** | the student card disappears and a late check-in is refused with 409 |
+| publishes a quiz, then reads the results | one row per student, best first, `correct/total`, and how many questions that student answered |
+| presses **নম্বরপত্র CSV · marks CSV** | `marks.csv` with the paper title and one row per student |
+
+Verified in two live windows through the gateway on 2026-12-29: the teacher's roll read `2/3 উপস্থিত` for
+three names seeded by curl, the student window checked `সাদিয়া` in (`3/4`), the teacher flipped her to
+absent (`2/4`, note `সাদিয়া অনুপস্থিত`), the roll closed, and the student card went away. The sheet
+survived a gateway restart (`attendance.json`, re-validated on read). Tests: `attendance_test.go` (9 cases,
+including that `/status` carries no names and that the roll is teacher-only) and `attendance.test.ts`
+(11 cases).
+
+### Known gaps in this milestone
+
+- A name is self-declared and the room link is the only credential: two students can type the same name and
+  share one row, and anyone holding the link can check in while the roll is open. This is a roll call.
+- Assignments and term reports still do not exist; the mark sheet is one paper, not a subject gradebook.
+- The register snapshot is one directory per gateway, like the quiz and the feed, so it is not a shared
+  multi-replica store.
 
 ## Milestone 61 — a look book for the virtual teacher, and ink that reads (2026-12-29)
 

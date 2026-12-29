@@ -21,8 +21,8 @@ sees in sync.
   sharing (link, QR, password, expiry), spoken mathematics, any single unknown, offline server, LAN
   relay, drawing and pointing, lesson replay, simultaneous equations in two unknowns, a saved class on
   disk (`crates/vclass-core` + `crates/vclass-server/src/store_api.rs`, ADR-017), crash-recovery autosave, the optional SymPy service (ADR-018), and the online
-  gateway with sharded rooms, quizzes, class messages/materials and private student submissions
-  (ADR-050/051/052), and the language/scale review that keeps the working stack and names SFU/TURN plus
+  gateway with sharded rooms, quizzes, a class register (attendance) and a derived mark sheet, class
+  messages/materials and private student submissions (ADR-050/051/052/062), and the language/scale review that keeps the working stack and names SFU/TURN plus
   persistent distributed stores as the missing scale tier (milestone 42).
 - **Optional AI sidecar** (`services/ai`, ADR-018/020): Python + SymPy for the mathematics the offline
   engine does not own (calculus, cubics, equation pairs) and a second opinion on speech the fast parser
@@ -150,13 +150,14 @@ sees in sync.
   an equation line 96 tall so a display-mode fraction cannot collide with the next line.
 - **A dictation verb is not board content.** `লিখো`/`লেখো`/`write`/`note down` at the start of a sentence is
   stripped before dictation (`লিখো আমরা জানি` → `আমরা জানি`); without that the verb itself was written.
-- **Verified**: 738 web tests in 54 files (729 green here; the 9 `session-store` cases need a built Rust
-  server), 57 Pytest cases (`services/ai`; the 8 `test_science.py` cases run without SymPy), 28 Go gateway tests
-  (`go test ./...` in `services/gateway`) and 43 Rust workspace tests (`cargo test`, core + server) plus 1
-  new `/science` allow-list test that could not be compiled here (no `cargo` in this workspace); teacher→student
+- **Verified**: 760 web tests in 56 files (751 green here; the 9 `session-store` cases need a built Rust
+  server), 57 Pytest cases (`services/ai`; the 8 `test_science.py` cases run without SymPy), 37 Go gateway tests
+  (`go test ./...` in `services/gateway`) and 43 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
-  narration writing nothing while dictation writes; Bengali → English switch inside one lesson. Evidence,
+  narration writing nothing while dictation writes; Bengali → English switch inside one lesson; the class
+  register end to end in two windows through the gateway (open roll → student check-in → teacher marks
+  absent → close → the student card goes away, and the sheet survives a gateway restart). Evidence,
   and the defects each run found: `docs/06-delivery/mvp-verification.md`.
 - **Verified (schema)**: `infrastructure/database/schema/0001_init.sql` applies to
   `pgvector/pgvector:pg17`; event idempotency and the single-writer session lease were tested (see
@@ -166,8 +167,9 @@ sees in sync.
   same-browser windows also share a `BroadcastChannel`. Teacher authority is a token/UI boundary (no accounts),
   the microphone uses the browser Speech API (not self-hosted), the virtual teacher stays silent and lip-syncs
   only by energy envelope, the 3D figure is a low-poly beta, internet media still needs TURN/SFU on strict NATs,
-  the gateway shards rooms across Rust processes but its quiz/feed snapshot is one directory per gateway,
-  not a shared fleet store; the offline maths engine stops at polynomials, linear/quadratic equations and pairs of linear
+  the gateway shards rooms across Rust processes but its quiz/register/feed snapshot is one directory per
+  gateway, not a shared fleet store; the register and the quiz answers are link-scoped with self-declared
+  names, so neither is identity, proctoring or a subject gradebook; the offline maths engine stops at polynomials, linear/quadratic equations and pairs of linear
   equations (calculus and cubics need `services/ai` running), there are no graphs, and Tauri is not built
   (ADR-019). The exam camera gate and local teacher recording are UI/device features, not proctoring or a
   cloud recording store. Keep this list in `apps/web/README.md` current whenever a gap closes.
@@ -286,6 +288,12 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
 - **Several teacher tokens share one Rust publisher id.** That is what lets two teachers write in one room,
   but it also means the last board snapshot wins (no CRDT merge) and two teacher windows must not both answer
   the same student's media offer. Only one teacher should start the student-media link.
+- **A student must be able to ask whether the roll is open, and nothing more.** `/api/gateway/attendance/{room}/status`
+  returns `{open, openedAt, present}` — counts, never names. The roll, the mark call and the CSV stay behind
+  the teacher token, and a test asserts the public answer carries no `students` key. A check-in into a closed
+  roll is a 409 so a student who reloads cannot believe they were recorded; a teacher-added absent row is
+  written with `firstAt = 0` so the sheet never claims a check-in that did not happen. The register is a roll
+  call: the room link is the only credential, so do not describe it as attendance evidence or a gradebook.
 - **The quiz answer endpoint is link-scoped.** Anyone who knows the room can submit; names are self-declared.
   Do not present it as proctoring or as a gradebook. Quiz and feed state is in gateway memory unless
   `--data` is set; with `--data` it survives a restart, but the snapshot is one directory per gateway, not

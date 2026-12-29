@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.1.24 — 2026-12-29
+### Added
+- **Class register** (`services/gateway/attendance.go`, `src/attendance.ts`, `AttendancePanel`,
+  `StudentCheckIn`, ADR-062): the teacher opens the roll, each student checks in by name from the student
+  view, the teacher flips present/absent or adds a name who never checked in, and the sheet downloads as
+  CSV. A repeated name updates instead of adding a row; a check-in into a closed roll is refused with 409.
+  The only public read is `{open, openedAt, present}` — names, marks and the CSV need the teacher token.
+  With `--data` the register snapshots to `attendance.json` and survives a restart.
+- **Mark sheet for a paper** (`scoreSheet`, `scoreSheetCsv` in `src/assessment.ts`): the teacher panel turns
+  the answers it already polls into one row per student, best first, with `correct/total` and how many
+  questions that student actually answered, and exports it as CSV.
+
+### Fixed
+- **The student check-in card was unreadable and misplaced**: it inherited the dark `.card` surface and sat
+  in normal flow behind the "virtual teacher" badge, so the label and the button were dark on dark. It now
+  sits top-right with its own light surface and contrast-checked text, and re-reads the roll when the tab
+  becomes visible again (a background tab is throttled).
+
+### Tests
+- 760 web tests in 56 files (751 green locally; the 9 server-dependent cases skipped); 37 Go (8 register
+  cases plus the `/status` privacy case), 43 Rust, 49 Python.
+
 ## 0.1.23 — 2026-12-29
 ### Added
 - **Teacher look book** (`engine/look.ts`, ADR-061): five presets — Classic, Navy suit, Maroon, Teal,
