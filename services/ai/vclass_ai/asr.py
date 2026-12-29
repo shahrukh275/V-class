@@ -143,9 +143,33 @@ MATH_WORDS = (
 ).split()
 
 
+# Bengali letters that a CTC model confuses with each other sound the same or nearly so. Comparing
+# the *sound* instead of the glyph turns "জোভ" into a one-step miss of "যোগ" (j-o-b vs j-o-g) while
+# leaving an unrelated word alone.
+_PHONETIC = {
+    "অ": "o", "আ": "a", "ই": "i", "ঈ": "i", "উ": "u", "ঊ": "u", "ঋ": "ri", "এ": "e", "ঐ": "oi",
+    "ও": "o", "ঔ": "ou",
+    "ক": "k", "খ": "k", "গ": "g", "ঘ": "g", "ঙ": "ng",
+    "চ": "c", "ছ": "c", "জ": "j", "ঝ": "j", "ঞ": "n",
+    "ট": "t", "ঠ": "t", "ড": "d", "ঢ": "d", "ণ": "n",
+    "ত": "t", "থ": "t", "দ": "d", "ধ": "d", "ন": "n",
+    "প": "p", "ফ": "p", "ব": "b", "ভ": "b", "ম": "m",
+    "য": "j", "র": "r", "ল": "l", "শ": "s", "ষ": "s", "স": "s", "হ": "h",
+    "ড়": "r", "ঢ়": "r", "য়": "y", "ৎ": "t", "ং": "ng", "ঃ": "h", "ঁ": "n",
+    "া": "a", "ি": "i", "ী": "i", "ু": "u", "ূ": "u", "ৃ": "ri", "ে": "e", "ৈ": "oi",
+    "ো": "o", "ৌ": "ou", "ৗ": "ou", "্": "", "়": "",
+    "০": "0", "১": "1", "২": "2", "৩": "3", "৪": "4", "৫": "5", "৬": "6", "৭": "7", "৮": "8", "৯": "9",
+}
+
+
+def phonetic_key(word: str) -> str:
+    """A rough sound skeleton: enough to compare two Bengali words, never shown to anyone."""
+    return "".join(_PHONETIC.get(ch, ch) for ch in word)
+
+
 def _distance(left: str, right: str) -> int:
-    if abs(len(left) - len(right)) > 1:
-        return 2
+    if abs(len(left) - len(right)) > 2:
+        return 3
     previous = list(range(len(right) + 1))
     for i, a in enumerate(left, 1):
         current = [i]
@@ -155,24 +179,65 @@ def _distance(left: str, right: str) -> int:
     return previous[-1]
 
 
+def _closest(token: str, vocabulary: tuple[str, ...], limit: int) -> tuple[str | None, int]:
+    key = phonetic_key(token)
+    best: str | None = None
+    best_distance = limit + 1
+    for word in vocabulary:
+        distance = _distance(key, phonetic_key(word))
+        if distance < best_distance:
+            best, best_distance = word, distance
+    return (best, best_distance) if best_distance <= limit else (None, best_distance)
+
+
 def repair_command_words(text: str, vocabulary: tuple[str, ...] = tuple(MATH_WORDS)) -> str:
-    """Undo the recogniser's near-misses on the command vocabulary, and detach digits from words."""
+    """Undo the recogniser's near-misses on the command vocabulary, and detach digits from words.
+
+    Comparison is phonetic, because the model's misses are the letters that sound alike ("জোভ" for
+    "যোগ"). A token that is two glued words ("পাচসমান") is split when both halves are known words.
+    Nothing outside the vocabulary is rewritten: a wrong guess is worse than a miss.
+    """
     import re
 
     # "৫াসমান" is a digit glued to the next word by an orphan matra; the matra belongs to nothing
     text = re.sub(r"(?<=[\u09E6-\u09EF])[\u09BE-\u09CD]+", "", text)
     text = re.sub(r"(?<=[\u09E6-\u09EF])(?=[\u0980-\u09FF])", " ", text)
-    tokens = []
-    for token in text.split():
-        if token in vocabulary or any(ch.isdigit() for ch in token) or len(token) < 2:
+    # Prose must survive untouched: a lesson sentence that carries no number and no operator word
+    # ("আজকের পাঠ শুরু করি") is not repaired at all, because "পাঠ" is one sound from "সাত".
+    operators = {"যোগ", "বিয়োগ", "গুণ", "ভাগ", "সমান", "এক্স", "সমাধান", "মুছে", "লেখো"}
+    words = text.split()
+    limit = 1 if any(ch.isdigit() for ch in text) or any(word in operators for word in words) else 0
+    tokens: list[str] = []
+    for token in words:
+        # a case ending is the same word ("বোর্ডে" is "বোর্ড" + "ে"), and a two-letter fragment is
+        # too short to compare — both stay exactly as the recogniser heard them
+        if (
+            token in vocabulary
+            or any(ch.isdigit() for ch in token)
+            or len(token) < 3
+            or any(token.startswith(word) for word in vocabulary if len(word) >= 3)
+        ):
             tokens.append(token)
             continue
-        best, best_distance = token, 2
-        for word in vocabulary:
-            distance = _distance(token, word)
-            if distance < best_distance:
-                best, best_distance = word, distance
-        tokens.append(best)
+        if limit == 0:
+            tokens.append(token)
+            continue
+        best, _ = _closest(token, vocabulary, limit)
+        if best:
+            tokens.append(best)
+            continue
+        split = None
+        if len(token) >= 4:
+            for cut in range(2, len(token) - 1):
+                left, _ = _closest(token[:cut], vocabulary, limit)
+                right, _ = _closest(token[cut:], vocabulary, limit)
+                if left and right:
+                    split = (left, right)
+                    break
+        if split:
+            tokens.extend(split)
+        else:
+            tokens.append(token)
     return " ".join(tokens)
 
 

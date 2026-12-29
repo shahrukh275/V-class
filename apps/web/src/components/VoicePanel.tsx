@@ -5,7 +5,7 @@ import { createRecognitionController } from '../engine/recognition';
 import { downsample, encodeFrame, rms } from '../engine/audio';
 import { pushMouthLevel, resetMouth, rmsToMouth } from '../engine/lipsync';
 import { publishAudio, readRelayConfig } from '../relay';
-import { aiBaseFrom } from '../engine/ai-client';
+import { aiBaseFrom, probeAiService } from '../engine/ai-client';
 import { transcribeOffline, wavFromSamples, WavRecorder } from '../engine/offline-asr';
 
 /**
@@ -51,6 +51,7 @@ export function VoicePanel({
   recognitionLang?: 'bn' | 'en' | 'mixed';
 } = {}) {
   const [state, setState] = useState<ListenState>(EMPTY_LISTEN);
+  const stateRef = useRef<ListenState>(EMPTY_LISTEN);
   const [error, setError] = useState<string | null>(null);
   const [heard, setHeard] = useState('');
   const [activeLang, setActiveLang] = useState('');
@@ -62,6 +63,10 @@ export function VoicePanel({
   const pcmRateRef = useRef(48000);
   const lastUtteranceRef = useRef(0);
   const localBusyRef = useRef(false);
+  // a reachable local service means the microphone never dies with the browser recogniser
+  const [localReady, setLocalReady] = useState(false);
+  const localReadyRef = useRef(false);
+  localReadyRef.current = localReady;
   const [muted, setMuted] = useState(false);
   const [asrState, setAsrState] = useState<'idle' | 'recording' | 'sending'>('idle');
   const [asrNote, setAsrNote] = useState<string | null>(null);
@@ -91,15 +96,19 @@ export function VoicePanel({
       undefined,
       (issue) => {
         const code = issue.code;
-        if (code === 'language-not-supported' && langRef.current !== 'en' && recognitionRef.current) {
-          // the browser has no Bengali service: recognise on this machine instead of giving up
-          recognitionRef.current.stop();
-          asrModeRef.current = 'local';
-          setAsrMode('local');
-          setActiveLang('local');
-          setError(null);
-          setAsrNote('ব্রাউজার বাংলা চেনে না — লোকাল ASR চলছে · browser has no Bengali service; recognising locally');
+        // The host recogniser dies for reasons the teacher cannot fix (no Bengali service, no
+        // network, no capture device). When this machine can recognise speech itself, that is the
+        // answer — an error message on a microphone that is working is the bug the teacher reports.
+        const fatal = code !== 'not-allowed' && code !== 'service-not-allowed';
+        if (fatal && localReadyRef.current && asrModeRef.current !== 'local') {
+          switchToLocal(
+            `ব্রাউজার recogniser বন্ধ (${code}) — এই মেশিনেই শুনছি · browser recogniser stopped; recognising on this machine`,
+          );
           return;
+        }
+        if (code === 'language-not-supported' && langRef.current !== 'en' && recognitionRef.current) {
+          // no local model either: say what to do rather than leaving the panel silent
+          setAsrNote('ব্রাউজার বাংলা চেনে না — লোকাল মডেল নেই · browser has no Bengali service and no local model is installed');
         }
         setError(
           code === 'not-allowed' || code === 'service-not-allowed'
@@ -114,6 +123,29 @@ export function VoicePanel({
       (lang) => setActiveLang(lang),
     );
   }
+
+  stateRef.current = state;
+
+  const switchToLocal = (reason: string) => {
+    recognitionRef.current?.stop();
+    asrModeRef.current = 'local';
+    setAsrMode('local');
+    setActiveLang('local');
+    setError(null);
+    setAsrNote(reason);
+  };
+
+  useEffect(() => {
+    const base = aiBaseFrom(window.location.search, document);
+    if (!base) return;
+    let cancelled = false;
+    void probeAiService(base).then((ok) => {
+      if (!cancelled) setLocalReady(ok);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const stop = (forgetPreference = false) => {
     if (forgetPreference) rememberListening(false);
@@ -164,10 +196,11 @@ export function VoicePanel({
       pcmRateRef.current = context.sampleRate;
       processor.onaudioprocess = (event) => {
         const input = event.inputBuffer.getChannelData(0);
-        // keep the last ~9 s: enough for one spoken sentence, small enough to stay cheap
+        // keep the last 15 s: the detector tells us where the utterance started, so a long sentence
+        // is never cut, and a short one never drags the previous sentence along with it
         const ring = pcmRef.current;
         ring.push(new Float32Array(input));
-        while (ring.length > Math.ceil((9 * context.sampleRate) / input.length)) ring.shift();
+        while (ring.length > Math.ceil((15 * context.sampleRate) / input.length)) ring.shift();
         pushMouthLevel(rmsToMouth(rms(input)));
         if (relay?.token && !mutedRef.current) {
           publishAudio(relay, encodeFrame(downsample(input, context.sampleRate)));
@@ -199,10 +232,9 @@ export function VoicePanel({
       if (asrModeRef.current === 'local') {
         setActiveLang('local');
       } else if (!recognitionRef.current?.start(LANG_CHAIN[recognitionLang])) {
-        // no host recogniser at all: the bundled sidecar takes over instead of leaving the mic dead
-        asrModeRef.current = 'local';
-        setAsrMode('local');
-        setActiveLang('local');
+        // no host recogniser at all: the local model takes over instead of leaving the mic dead
+        if (localReadyRef.current) switchToLocal('ব্রাউজারে recogniser নেই — লোকাল ASR চলছে · no browser recogniser; recognising locally');
+        else setActiveLang('local');
       } else {
         setActiveLang(recognitionRef.current.activeLanguage());
       }
@@ -293,10 +325,16 @@ export function VoicePanel({
       joined.set(chunk, offset);
       offset += chunk.length;
     }
+    // the detector already knows how long the finished utterance was: send that, not the whole ring
+    // (a ring of continuous speech sends three sentences at once, and no recogniser survives that)
+    // 600 ms of pre-roll: the detector needs a few frames of speech before it calls it speech, and
+    // the first word of a sentence ("দুই এক্স…") is otherwise clipped off the front
+    const speechSamples = Math.round(((stateRef.current.lastSpeechMs + 900) / 1000) * pcmRateRef.current);
+    const utterance = joined.subarray(Math.max(0, joined.length - Math.min(speechSamples, joined.length)));
     localBusyRef.current = true;
     setAsrState('sending');
     try {
-      const wav = wavFromSamples(downsample(joined, pcmRateRef.current));
+      const wav = wavFromSamples(downsample(utterance, pcmRateRef.current));
       const blob = new Blob([wav as BlobPart], { type: 'audio/wav' });
       const result = await transcribeOffline(base, blob, recognitionLang === 'en' ? 'en' : 'bn');
       if (result.ok) {
@@ -352,9 +390,9 @@ export function VoicePanel({
       <h3>মাইক শোনা · listening</h3>
       <p>
         <small>
-          ব্রাউজারের speech recognition থাকলে ব্যবহার হবে; এটি provider-এ audio পাঠাতে পারে। V-Class audio রাখে
-          না, offline model নেই। · Browser recognition may send audio to its provider; V-Class does not store it.
-          No offline model ships, and the level meter alone never creates a command.
+          কথা বললেই কমান্ড চলে — কোনো বোতাম নেই। ব্রাউজারের recogniser থাকলে সেটি আগে, না থাকলে এই মেশিনের
+          বাংলা মডেল। V-Class audio রাখে না। · Speak and the class acts — no button. The browser recogniser
+          goes first; when it has no Bengali service this machine's own model listens. Nothing is stored.
         </small>
       </p>
       {error && <p className="voice-error">{error}</p>}
@@ -390,14 +428,17 @@ export function VoicePanel({
           {asrState === 'recording' ? '◉ ৮ সেকেন্ড শুনছি…' : asrState === 'sending' ? 'offline ASR…' : '◉ offline ASR (৮ সেকেন্ড)'}
         </button>
         <small>
-          {asrNote ?? 'whisper.cpp model থাকলে local sidecar দিয়ে চলে; model bundled নয় · needs VCLASS_ASR_MODEL, no cloud.'}
+          {asrNote ??
+            (localReady
+              ? 'এই মেশিনেই বাংলা ASR তৈরি · local model ready — no cloud'
+              : 'লোকাল মডেল নেই · no local model (run scripts/fetch-asr-model.mjs)')}
         </small>
       </div>
       <div className="voice-row">
         <span className={`voice-mode${asrMode === 'local' ? ' local' : ''}`}>
           {asrMode === 'local'
             ? 'লোকাল বাংলা ASR · on this machine'
-            : `ব্রাউজার ASR${activeLang ? ` · ${activeLang}` : ''}`}
+            : `ব্রাউজার ASR${activeLang ? ` · ${activeLang}` : ''}${localReady ? ' · লোকালও তৈরি' : ''}`}
         </span>
         <button
           type="button"

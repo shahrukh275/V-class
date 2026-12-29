@@ -108,3 +108,27 @@ def test_missing_bengali_dependency_is_a_message_not_a_crash(tmp_path: Path, mon
     monkeypatch.setattr(asr, "_bengali_pipeline", missing)
     with pytest.raises(AsrUnavailable, match="transformers"):
         asr.transcribe_bengali(audio, tmp_path)
+
+
+def test_phonetic_repair_fixes_the_measured_transcript():
+    from vclass_ai.asr import repair_command_words
+
+    # what the local Bengali model actually returned for "দুই এক্স যোগ পাঁচ সমান সাত"
+    assert repair_command_words("দিকস জোভ ৫াসমান ৭") == "দুই এক্স যোগ ৫ সমান ৭"
+    assert repair_command_words("এক্স জোভ পাচসমান সাত") == "এক্স যোগ পাঁচ সমান সাত"
+
+
+def test_repair_leaves_prose_and_case_endings_alone():
+    from vclass_ai.asr import repair_command_words
+
+    # no number and no operator: "পাঠ" is one sound from "সাত" and must survive
+    assert repair_command_words("আজকের পাঠ শুরু করি") == "আজকের পাঠ শুরু করি"
+    # "বোর্ডে" is "বোর্ড" with a case ending, not a miss
+    assert repair_command_words("বোর্ডে লেখো") == "বোর্ডে লেখো"
+
+
+def test_phonetic_key_collapses_sounds_not_glyphs():
+    from vclass_ai.asr import phonetic_key
+
+    assert phonetic_key("জোভ") == "job"
+    assert phonetic_key("যোগ") == "jog"

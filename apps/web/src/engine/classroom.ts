@@ -2,6 +2,7 @@ import { isPhotoDataUrl } from './avatar-photo';
 import { Board, type AlignMode, type DistributeAxis, type NewObjectInput } from './board';
 import { commandToAction, matchCommands, type CustomCommand } from './commands';
 import { isCancel, isConfirm, parseUtterance, type ParseResult } from './intent';
+import { spokenMath } from './spoken';
 import { looksMathematical, runMath, type MathOp, type MathOutcome } from './math';
 import { parseTwoVar, solvePair, twoVarLatex } from './math/system';
 import { parseEquationWithVar, parseExpressionWithVar } from './math/parser';
@@ -700,6 +701,14 @@ export class Classroom {
         parse: { actions: [action], confidence: custom.score, needsConfirmation: false, reason, speech: 'action' },
         results: [result],
       };
+    }
+
+    // A teacher who speaks an equation means it to be written. Waiting for "লিখছি" first is a step
+    // nobody knows about, and the classroom used to answer a perfectly clear equation with "not
+    // understood" — the exact complaint that voice commands did nothing.
+    if (!this.writing.isActive() && this.dictationMode && looksLikeBoardContent(raw)) {
+      this.writing.start();
+      this.log.push({ at: Date.now(), kind: 'info', message: 'writing started by the spoken line', transcript: raw });
     }
 
     const lastEq = this.lastEquationSource();
@@ -1533,4 +1542,19 @@ export class Classroom {
     if (pose !== 'write' && pose !== 'erase' && pose !== 'point') gesture = null;
     return { ...this.avatar, pose, gesture, scale: 1 + this.avatar.depth * 0.12 };
   }
+}
+
+/**
+ * Whether an utterance is board content rather than talk. Spoken mathematics is the reliable signal:
+ * "দুই এক্স যোগ পাঁচ সমান সাত" converts to notation, "আজকের পাঠ শুরু করি" does not.
+ */
+function looksLikeBoardContent(raw: string): boolean {
+  const text = raw.trim();
+  if (!text) return false;
+  if (/(বোর্ডে|board|লিখো|লেখো|লিখে\s+(?:দাও|রাখো)|write)/iu.test(text)) return true;
+  const written = spokenMath(text);
+  const line = written.text.trim();
+  // "ইইকস যোগ ৫ সমান ৭" converts to "+5=7" and "এক্স যোগ ভাগ সমান ৭" to "x+/7": a line with a
+  // missing side or two operators in a row is a mis-hearing, not a lesson, and must not be written
+  return written.converted && !/^[+*/=×÷]/.test(line) && !/[+\-*/×÷]{2,}/.test(line) && !/[+\-*/×÷]=/.test(line);
 }
