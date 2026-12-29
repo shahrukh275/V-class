@@ -14,6 +14,7 @@ import {
   type ServerShare,
   type ShareSettings,
 } from '../share';
+import { teacherToken } from '../session-store';
 import {
   parseRelayBase,
   relayStatus,
@@ -45,7 +46,7 @@ export function SharePanel() {
   const [qr, setQr] = useState('');
   const [note, setNote] = useState('');
   const [relayBase, setRelayBase] = useState(() => readStored()?.base ?? '');
-  const [relayToken, setRelayToken] = useState(() => readStored()?.token ?? '');
+  const [relayToken, setRelayToken] = useState(() => readStored()?.token ?? teacherToken() ?? '');
   const [relayUse, setRelayUse] = useState(() => Boolean(readStored()?.base));
   const [relay, setRelay] = useState<RelayStatus>(relayStatus);
 
@@ -69,7 +70,15 @@ export function SharePanel() {
         setRelayBase(location.origin);
         setRelayUse(true);
       }
-      await refreshSessions(readStored()?.token ?? '');
+      // A teacher page opened with `#token=…` (the Android app's own flow) already holds the token:
+      // adopt it so the class publishes without the teacher typing it a second time.
+      const held = readStored()?.token || teacherToken();
+      if (held && !readStored()?.token) {
+        saveRelayConfig({ base: location.origin, room: readStored()?.room ?? 'classroom', token: held });
+        setRelayToken(held);
+        setRelayUse(true);
+      }
+      await refreshSessions(held ?? '');
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

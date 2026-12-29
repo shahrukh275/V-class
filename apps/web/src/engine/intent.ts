@@ -1,3 +1,4 @@
+import { looksMathematical } from './math';
 import { nounOf } from './nouns';
 import { detectScience } from './science';
 import { spokenMath, spokenNumbers } from './spoken';
@@ -516,6 +517,12 @@ export function parseUtterance(raw: string, ctx: ParseContext): ParseResult {
       written.converted ? 'dictation: spoken maths written as notation' : 'dictation into the active writing task',
       'dictation',
     );
+  }
+
+  // 14. an equation typed or spoken into a box with no writing task open is still board content:
+  // a teacher who types "x^2 + 5x + 6 = 0" means "write this", not "explain it" (DICTATE opens the task)
+  if (looksMathematical(raw) && /[=<>≤≥]/.test(raw)) {
+    return done([{ kind: 'DICTATE', text: raw.trim() }], 0.7, 'an equation written with no writing task open', 'dictation');
   }
 
   return unknown(raw, 'no intent matched and no writing task is active');

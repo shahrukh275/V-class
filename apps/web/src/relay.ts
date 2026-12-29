@@ -1,4 +1,5 @@
 import type { ClassroomSnapshot } from './engine/types';
+import { teacherToken } from './session-store';
 
 /**
  * LAN classroom relay.
@@ -67,7 +68,9 @@ export function readRelayConfig(): RelayConfig | null {
   const base = parseRelayBase(fromUrl ?? fromStore?.base ?? '');
   if (!base) return null;
   const room = sanitiseRoom(params.get('room') ?? fromStore?.room ?? 'classroom');
-  const token = params.get('token') ?? fromStore?.token ?? undefined;
+  // the teacher's token lives in the URL fragment (`#token=…`, ADR-073) so a proxy log never sees it;
+  // reading only `?token=` left the Android teacher page unable to publish at all
+  const token = teacherToken() ?? params.get('token') ?? fromStore?.token ?? undefined;
   return { base, room, token };
 }
 
