@@ -3,6 +3,9 @@
     <string name="app_name">V-Class</string>
     <string name="choose_role">আপনি কে? · Who is this device for?</string>
     <string name="choose_role_hint">একই অ্যাপ শিক্ষক ও শিক্ষার্থী দুজনেই ব্যবহার করে। · One app, two roles.</string>
+    <string name="offline_role">অফলাইন ক্লাস · Offline class (no server)</string>
+    <string name="offline_role_hint">অ্যাপের ভেতরেই রাখা ক্লাস — ইন্টারনেট বা স্কুল সার্ভার ছাড়াই বোর্ড, লেখা, মুছে ফেলা</string>
+    <string name="open_offline">অফলাইন ক্লাস খুলুন · Open the offline class</string>
     <string name="teacher_role">শিক্ষক · Teacher</string>
     <string name="teacher_role_hint">ক্লাস শুরু করুন · start the class</string>
     <string name="student_role">শিক্ষার্থী · Student</string>

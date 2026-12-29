@@ -1,6 +1,6 @@
 # V-Class — Project Status
 
-Updated: 2026-12-29 (milestone 64)
+Updated: 2026-12-29 (milestone 65)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 Current code notes after the milestone log: browser speech recognition feeds finalized transcripts to the
@@ -18,6 +18,33 @@ internet, teacher plus students on one Wi-Fi, and students over the internet —
 that decides each row, and gives the free (MIT/Apache/BSD) fix for every gap. Headline: the board, maths,
 save/restore, export and LAN sharing are full in all three modes; Bengali speech **in** is the one gap in
 every mode and the one that needs a measured benchmark before a model can ship.
+
+## Milestone 65 — the classroom inside the APK: a teacher with no server (2026-12-29)
+
+The teacher asked for the offline copy of the teacher view, and the same drawing in both modes. The
+Windows app was already self-contained (it serves `web/` from its own Rust process); the Android app was
+not — it only loaded a school URL, so with no server or no internet it had no classroom at all.
+
+- **The APK now carries the built classroom** in `assets/web` (built with `--base=./`), served by a
+  hand-written `OfflineAssets` client at `https://vclass.local`. Written by hand rather than with
+  `WebViewAssetLoader` because the app carries no AndroidX, and a **https** origin is what makes
+  `localStorage` work (a `file://` page gets none, and the lesson lives there).
+- The chooser's first button is now **অফলাইন ক্লাস · Offline class (no server)**; the teacher form has the
+  same escape hatch under *Open class*.
+- The teacher header shows an **অফলাইন · offline** pill when `/api/health` does not answer, so nobody
+  wonders why the share link is missing: the board, the maths and drawing work; sharing, saving and the
+  student relay need the school server.
+- The student screen now says **"শিক্ষার্থীর পর্দা — এখানে লেখা যায় না · read-only"**: a teacher who
+  opened the student link on the class tablet and tried to write saw nothing happen, and nothing told
+  them why.
+- CI builds the offline bundle into the APK (`apps/web/**` is now a trigger path) and `.gitignore` keeps
+  the generated directory out of the repository.
+
+Verified against the offline bundle served as a plain static site with **no API at all**: default tool
+`চক · Chalk`, a finger stroke made 1 object, a finger drag moved it 80 × 40 px, the duster took it back to
+0, a reload 4 s later still showed 0 (the earlier 1 was only the autosave debounce), the offline pill
+appeared, and there were no page errors. Web 848 tests / 68 files, `tsc`, build, free gate clean.
+**Not verified**: a real phone, a real pen, a real Windows touchscreen.
 
 ## Milestone 64 — The phone still could not draw: address, WebView, build stamp (2026-12-29)
 

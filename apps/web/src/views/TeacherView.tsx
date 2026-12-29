@@ -135,6 +135,9 @@ export function TeacherView() {
   const [listening, setListening] = useState(false);
   const [avatarSelected, setAvatarSelected] = useState(false);
   const [savingState, setSavingState] = useState<string>('');
+  // The board is local; the share link, the saved class and the student relay are not. A teacher who
+  // opens the copy packed inside the app deserves to know which half is missing and why.
+  const [offline, setOffline] = useState(false);
   const sync = useRef<SyncChannel | null>(null);
   const publishTimer = useRef<number | null>(null);
   const relay = useRef<Publisher | null>(null);
@@ -224,6 +227,16 @@ export function TeacherView() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [classroom]);
+
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/health')
+      .then((response) => alive && setOffline(!response.ok))
+      .catch(() => alive && setOffline(true));
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => onRelayConfigChange(() => setRelayRevision((n) => n + 1)), []);
 
@@ -523,6 +536,11 @@ export function TeacherView() {
         </div>
         <div className="topbar-right">
           <span className={`chip state-${writing.toLowerCase()}`}>{stateLabel(writing)}</span>
+          {offline && (
+            <span className="chip offline" title="board, maths and drawing work; sharing and saving need the school server">
+              অফলাইন · offline
+            </span>
+          )}
           <div className="seg">
             {(['bn', 'en', 'mixed'] as const).map((l) => (
               <button key={l} className={classroom.lang === l ? 'on' : ''} onClick={() => classroom.apply({ kind: 'SET_LANG', lang: l })}>

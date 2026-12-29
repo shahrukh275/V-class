@@ -7,6 +7,7 @@ on:
   push:
     paths:
       - "apps/android/**"
+      - "apps/web/**"
       - ".github/workflows/android.yml"
 
 permissions:
@@ -35,6 +36,19 @@ jobs:
           # fetch branch refs, not a bare commit sha: a sha fetch needs server-side support this
           # repository's runner does not have (observed: "couldn't find remote ref <sha>")
           fetch-depth: 0
+
+      # The APK carries a copy of the classroom so it works with no school server and no internet.
+      # It is built with a relative base because it is served from a private origin inside the app.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: build the offline classroom into the APK assets
+        working-directory: apps/web
+        run: |
+          npm ci
+          npx vite build --base=./ --outDir ../android/app/src/main/assets/web --emptyOutDir
+          test -s ../android/app/src/main/assets/web/index.html
 
       - uses: actions/setup-java@v4
         with:

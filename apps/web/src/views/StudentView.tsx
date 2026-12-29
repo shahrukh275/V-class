@@ -289,6 +289,12 @@ export function StudentView() {
       )}
 
       <div className="student-stage-wrap">
+        {/* A teacher who opened the student link on the class tablet tried to write on this board and
+            saw nothing happen: this screen is read-only by design, and it says so. */}
+        <div className="student-readonly">
+          <span aria-hidden="true">✋</span>
+          শিক্ষার্থীর পর্দা — এখানে লেখা যায় না · student screen, read-only
+        </div>
         <Stage classroom={classroom} interactive={false} teacherLive={teacherLive} />
         {classroom.teacherHidden && (
           <div className="student-voice-only">

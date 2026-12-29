@@ -8,6 +8,9 @@ coverage/
 .env.*
 !.env.example
 
+# the classroom packed into the APK: built by CI from apps/web, never committed
+apps/android/app/src/main/assets/web/
+
 # rust core build output
 target/
 *.sqlite

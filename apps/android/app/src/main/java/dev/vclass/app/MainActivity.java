@@ -98,6 +98,7 @@ public class MainActivity extends Activity {
         hint.setPadding(0, dp(8), 0, dp(24));
         root.addView(hint);
 
+        root.addView(roleButton(R.string.offline_role, R.string.offline_role_hint, this::openOffline));
         root.addView(roleButton(R.string.teacher_role, R.string.teacher_role_hint, this::showTeacherForm));
         root.addView(roleButton(R.string.student_role, R.string.student_role_hint, this::showStudentForm));
         root.addView(roleButton(R.string.check_device, R.string.check_device_hint, this::showDeviceCheck));
@@ -123,6 +124,15 @@ public class MainActivity extends Activity {
         params.setMargins(0, 0, 0, dp(12));
         button.setLayoutParams(params);
         return button;
+    }
+
+    /**
+     * The classroom that is packed inside the APK: no address, no token, no network. A school with no
+     * server, or a class with no internet, still gets the full teacher board — and the same touch code
+     * that the online copy runs.
+     */
+    private void openOffline() {
+        openClass(OfflineAssets.START);
     }
 
     /** Teacher: the school's address and the monthly licence token. */
@@ -162,6 +172,10 @@ public class MainActivity extends Activity {
             openClass(base + "/#token=" + key);
         });
         root.addView(open);
+
+        Button offline = primary(getString(R.string.open_offline));
+        offline.setOnClickListener(view -> openOffline());
+        root.addView(offline);
         setContentView(scroll(root));
     }
 
@@ -340,10 +354,18 @@ public class MainActivity extends Activity {
         web.setLongClickable(false);
         web.setOnLongClickListener(view -> true);
 
+        final OfflineAssets offline = new OfflineAssets(getAssets());
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return false; // the classroom is a single origin; everything else is handled by it
+            }
+
+            @Override
+            public android.webkit.WebResourceResponse shouldInterceptRequest(
+                    WebView view, WebResourceRequest request) {
+                // the copy packed inside the APK answers https://vclass.local; anything else goes out
+                return offline.shouldInterceptRequest(view, request);
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
