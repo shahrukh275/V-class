@@ -35,8 +35,10 @@ export function Stage({ classroom, interactive, avatarSelected, onSelectObject, 
   const wants3d = useSyncExternalStore(subscribeAvatar3D, avatar3DFlag);
   const [failed3d, setFailed3d] = useState(false);
   useEffect(() => setFailed3d(false), [wants3d]);
+  // a hidden silicon teacher leaves an empty stage on purpose: the board and the voice are the lesson
+  const showTeacher = !classroom.teacherHidden;
   // a teacher who gave their own photograph is drawn from it, whichever figure style is configured
-  const use3d = !classroom.photo && wants3d && !failed3d && supportsWebGL2();
+  const use3d = showTeacher && !classroom.photo && wants3d && !failed3d && supportsWebGL2();
   // a portrait needs more room than a line drawing to read as a person at the back of the room
   const presentationScale = classroom.photo ? 0.62 : PRESENTATION_SCALE;
   return (
@@ -61,7 +63,7 @@ export function Stage({ classroom, interactive, avatarSelected, onSelectObject, 
         onMoveObject={(id, dx, dy) => classroom.moveObject(id, dx, dy)}
         onResizeObject={(id, w, h) => classroom.resizeObject(id, w, h)}
       />
-      {use3d ? (
+      {!showTeacher ? null : use3d ? (
         <Avatar3D
           avatar={avatar}
           scale={avatar.scale * (interactive ? 1 : presentationScale)}

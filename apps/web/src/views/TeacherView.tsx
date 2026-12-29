@@ -300,8 +300,9 @@ export function TeacherView() {
       if (!restored.current || !dirty.current) return;
       dirty.current = false;
       const snapshot = classroom.snapshot();
-      // an empty board is never worth a recovery write, and it must never replace a real class
-      if (snapshot.objects.length === 0) return;
+      // an empty board is never worth a recovery write, and it must never replace a real class —
+      // but a voice-only class has no figure to remember it by, so the hidden flag travels alone (ADR-066)
+      if (snapshot.objects.length === 0 && !snapshot.teacherHidden) return;
       void saveResume(snapshot).catch((e: Error) => setSavingState(`Autosave failed: ${e.message}`));
     }, 3000);
     return () => window.clearInterval(timer);
@@ -724,6 +725,31 @@ export function TeacherView() {
                 )}
               </div>
               {photoNote && <small className={photoBad ? 'photo-note warn' : 'photo-note'}>{photoNote}</small>}
+              <div className="presence-switch" role="group" aria-label="শিক্ষক দেখানো · teacher on the student screen">
+                <button
+                  type="button"
+                  className={!classroom.teacherHidden ? 'on' : ''}
+                  aria-pressed={!classroom.teacherHidden}
+                  onClick={() => classroom.setTeacherHidden(false)}
+                >
+                  দেখাও · show
+                </button>
+                <button
+                  type="button"
+                  className={classroom.teacherHidden ? 'on' : ''}
+                  aria-pressed={classroom.teacherHidden}
+                  onClick={() => classroom.setTeacherHidden(true)}
+                >
+                  লুকাও · hide
+                </button>
+              </div>
+              <small className="presence-note">
+                {classroom.teacherHidden
+                  ? 'ছাত্ররা শিক্ষক দেখবে না, কিন্তু বোর্ডে লেখা ও আপনার কণ্ঠ শুনবে · students see the board and hear you, no figure'
+                  : classroom.photo
+                    ? 'ছাত্ররা আপনার ছবিকেই শিক্ষক হিসেবে দেখছে · students see your own photo'
+                    : 'ছাত্ররা আঁকা শিক্ষক দেখছে · students see the illustrated teacher'}
+              </small>
             </div>
           </div>
           <div className="panel">

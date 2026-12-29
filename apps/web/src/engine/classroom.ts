@@ -102,6 +102,11 @@ export class Classroom {
   subject = '';
   /** the teacher's own photograph, as a small data URL; empty draws the illustrated figure (ADR-064) */
   photo = '';
+  /**
+   * False hides the silicon teacher from the student screen entirely: the board keeps writing and the
+   * class keeps hearing the real teacher, so a voice-only lesson needs no figure (ADR-066).
+   */
+  teacherHidden = false;
 
   /** appearance preset id — the look the 2D figure and the 3D rig both paint from (ADR-061) */
   look: string = LOOKS[0].id;
@@ -170,6 +175,17 @@ export class Classroom {
     }
     if (!isPhotoDataUrl(photo) || photo === this.photo) return false;
     this.photo = photo;
+    this.emit();
+    return true;
+  }
+
+  /**
+   * Show or hide the silicon teacher on the student screen (ADR-066). Hiding it changes nothing else:
+   * the board, the writing and the relayed voice carry the lesson on their own.
+   */
+  setTeacherHidden(hidden: boolean): boolean {
+    if (hidden === this.teacherHidden) return false;
+    this.teacherHidden = hidden;
     this.emit();
     return true;
   }
@@ -434,6 +450,7 @@ export class Classroom {
       title: this.title,
       subject: this.subject,
       ...(this.photo ? { photo: this.photo } : {}),
+      ...(this.teacherHidden ? { teacherHidden: true } : {}),
     };
   }
 
@@ -450,6 +467,7 @@ export class Classroom {
     this.problem = s.problem ?? null;
     this.dictationMode = s.dictation ?? true;
     this.photo = typeof s.photo === 'string' && isPhotoDataUrl(s.photo) ? s.photo : '';
+    this.teacherHidden = s.teacherHidden === true;
     this.title = typeof s.title === 'string' ? s.title.slice(0, 60) : '';
     this.subject = typeof s.subject === 'string' ? s.subject.slice(0, 40) : '';
     this.boardTheme = Classroom.THEMES.includes(s.boardTheme as BoardTheme) ? (s.boardTheme as BoardTheme) : 'black';

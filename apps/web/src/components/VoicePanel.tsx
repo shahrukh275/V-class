@@ -15,6 +15,26 @@ import { transcribeOffline, WavRecorder } from '../engine/offline-asr';
  * detector knows: the room's level, whether the teacher is speaking, and how many utterances were heard.
  * The host browser's speech API may provide transcripts; model-free VAD only reports speech activity.
  */
+const LISTEN_KEY = 'vclass.listen';
+
+/** True when this teacher wants the microphone listening as soon as the page allows it. */
+function wantedListening(): boolean {
+  try {
+    return localStorage.getItem(LISTEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function rememberListening(on: boolean) {
+  try {
+    if (on) localStorage.setItem(LISTEN_KEY, '1');
+    else localStorage.removeItem(LISTEN_KEY);
+  } catch {
+    // a browser with storage blocked simply does not remember; the mic button still works
+  }
+}
+
 export function VoicePanel({
   onUtterance,
   recognitionLang = 'bn-BD',
@@ -54,7 +74,8 @@ export function VoicePanel({
     );
   }
 
-  const stop = () => {
+  const stop = (forgetPreference = false) => {
+    if (forgetPreference) rememberListening(false);
     if (asrTimerRef.current !== null) window.clearTimeout(asrTimerRef.current);
     asrTimerRef.current = null;
     const recorder = recorderRef.current;
@@ -81,10 +102,11 @@ export function VoicePanel({
     setState(EMPTY_LISTEN);
   };
 
-  useEffect(() => stop, []);
+  useEffect(() => () => stop(), []);
 
   const start = async () => {
     setError(null);
+    rememberListening(true);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
@@ -139,9 +161,40 @@ export function VoicePanel({
           ? 'মাইকের অনুমতি দেওয়া হয়নি · microphone permission was refused'
           : `মাইক খোলা যায়নি · the microphone could not be opened (${err instanceof Error ? err.message : 'unknown'})`,
       );
-      stop();
+      stop(true);
     }
   };
+
+  // Hands-free: a teacher who listened last lesson gets the microphone back on the first click
+  // anywhere in the page. Browsers refuse getUserMedia without a gesture, so that one click is the
+  // minimum — after it, speaking is the only control the lesson needs.
+  const startRef = useRef(start);
+  startRef.current = start;
+  useEffect(() => {
+    if (!wantedListening()) return;
+    let cancelled = false;
+    const arm = async () => {
+      const granted = await navigator.permissions
+        ?.query({ name: 'microphone' as PermissionName })
+        .then((status) => status.state === 'granted')
+        .catch(() => false);
+      if (cancelled || !granted) return;
+      const once = () => {
+        document.removeEventListener('pointerdown', once);
+        if (!cancelled) void startRef.current();
+      };
+      document.addEventListener('pointerdown', once);
+      return once;
+    };
+    let detach: (() => void) | undefined;
+    void arm().then((once) => {
+      detach = once;
+    });
+    return () => {
+      cancelled = true;
+      if (detach) document.removeEventListener('pointerdown', detach);
+    };
+  }, []);
 
   const finishOffline = async (base: string) => {
     if (asrTimerRef.current !== null) window.clearTimeout(asrTimerRef.current);
@@ -201,7 +254,9 @@ export function VoicePanel({
       </p>
       {error && <p className="voice-error">{error}</p>}
       <div className="voice-row">
-        <button onClick={state.running ? stop : start}>{state.running ? 'থামাও · stop' : 'মাইক চালু · listen'}</button>
+        <button onClick={() => (state.running ? stop(true) : void start())}>
+          {state.running ? 'থামাও · stop' : 'মাইক চালু · listen'}
+        </button>
         <span className={`voice-dot${state.speaking ? ' on' : ''}`} aria-hidden />
         <span>
           {state.running ? (state.speaking ? 'কথা শোনা যাচ্ছে · speech' : 'নীরব · quiet') : 'বন্ধ · off'}

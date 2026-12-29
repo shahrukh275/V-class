@@ -130,6 +130,8 @@ export interface ClassroomSnapshot {
   subject?: string;
   /** the teacher's own photograph, a small data URL (ADR-064) */
   photo?: string;
+  /** the silicon teacher is hidden from the student screen; board and voice carry the class (ADR-066) */
+  teacherHidden?: boolean;
 }
 
 export const BOARD_WIDTH = 1280;

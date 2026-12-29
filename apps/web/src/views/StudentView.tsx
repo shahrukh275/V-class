@@ -269,8 +269,17 @@ export function StudentView() {
                 : 'অপেক্ষা · Waiting'}
         </div>
         <div className="student-topbar-right">
-          <span className="student-ai-pill" title="This is an AI avatar; your teacher directs the lesson.">
-            AI avatar
+          <span
+            className="student-ai-pill"
+            title={
+              classroom.teacherHidden
+                ? 'The teacher is with you by voice; the board carries the lesson.'
+                : classroom.photo
+                  ? 'A still portrait of your teacher; your teacher directs the lesson.'
+                  : 'This is an AI avatar; your teacher directs the lesson.'
+            }
+          >
+            {classroom.teacherHidden ? 'কণ্ঠে শিক্ষক · voice' : classroom.photo ? 'শিক্ষকের ছবি · teacher' : 'AI avatar'}
           </span>
           <time className="student-clock" aria-label="Class clock">{time}</time>
         </div>
@@ -285,6 +294,12 @@ export function StudentView() {
 
       <div className="student-stage-wrap">
         <Stage classroom={classroom} interactive={false} />
+        {classroom.teacherHidden && (
+          <div className="student-voice-only">
+            <span className="dot" aria-hidden="true" />
+            শিক্ষক কণ্ঠে উপস্থিত · your teacher is here by voice
+          </div>
+        )}
       </div>
 
       <footer className="student-statusbar">
@@ -296,6 +311,8 @@ export function StudentView() {
                 ? 'শিক্ষক বিরতিতে — Live'
                 : classroom.writing.state === 'WRITING'
                   ? 'শিক্ষক লিখছেন… — teacher is writing'
+                  : classroom.teacherHidden
+                  ? 'শিক্ষক কণ্ঠে পাঠ পরিচালনা করছেন — teaching by voice'
                   : 'শিক্ষক পাঠ পরিচালনা করছেন — Live'
               : hasContent
                 ? 'শিক্ষকের বোর্ড আপনার সামনে — live board'
@@ -303,7 +320,9 @@ export function StudentView() {
           {source === 'relay' && <span className="relay-tag"> · LAN</span>}
         </span>
         <span className="student-disclosure">
-          এটি AI avatar; আপনার শিক্ষক পাঠ পরিচালনা করছেন। · This is an AI avatar; your teacher directs the lesson.
+          {classroom.teacherHidden
+            ? 'শিক্ষক কণ্ঠে উপস্থিত; বোর্ড ও কণ্ঠই পাঠ। · Your teacher is here by voice; the board and the voice are the lesson.'
+            : 'এটি AI avatar; আপনার শিক্ষক পাঠ পরিচালনা করছেন। · This is an AI avatar; your teacher directs the lesson.'}
         </span>
       </footer>
 

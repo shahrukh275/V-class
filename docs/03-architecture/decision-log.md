@@ -1571,3 +1571,30 @@ into the README and the panel's own wording.
 **Rejected.** Storing a score (no identity, no rubric, invites a false claim of assessment); allowing every
 student to read all answers (a class must not see who failed); deleting an assignment (a teacher retires it by
 closing it, so the record of what was set survives).
+
+## ADR-066 — The silicon teacher can be hidden; the lesson does not need a figure
+
+**Context.** The owner asked for three things at once: students should see a copy of their own teacher, that
+copy must be able to disappear, and the class must run perfectly with no teacher on screen — board writing
+and the real voice only. A figure that cannot be hidden also means a teacher who does not want to be
+photographed cannot use the product.
+
+**Decision.** The silicon teacher has two honest forms — the illustrated figure, or the teacher's own
+photograph (ADR-064) — and one switch, `Classroom.teacherHidden` (saved in the class snapshot):
+1. Hidden removes the figure from the student stage only. The board, the writing machine, the maths, the
+   relayed voice, the quizzes, the register and the homework are untouched, because none of them reads
+   the avatar.
+2. The student screen must never look broken or abandoned: it shows "your teacher is here by voice", the
+   top-right pill changes from "AI avatar" to "voice", and the status line says "teaching by voice".
+3. The teacher page keeps showing where the teacher *would* stand, so the toggle is reversible and the
+   teacher can see what the class sees.
+4. A photograph is never lip-synced and never animated into a video: that is Wav2Lip/SadTalker territory
+   and those weights are banned. The portrait breathes; the mouth does not move. This is stated in the
+   panel and in `KNOWN_LIMITATIONS.md` so nobody mistakes it for a talking head.
+
+**Consequences.** A voice-only class is a first-class mode, a teacher can teach without being seen or
+photographed, and the "silicon copy" claim stays inside what the licences allow: a real photograph of the
+real teacher, shown still.
+
+**Rejected.** Hiding the board too (the board is the lesson); auto-hiding when the camera is off (a camera
+and a figure are different choices); generating a moving face from the photo (banned weights, false claim).
