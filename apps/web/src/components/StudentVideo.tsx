@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { newPeerId, StudentCameraLink } from '../engine/rtc';
+import { loadTurnCredentials, newPeerId, StudentCameraLink } from '../engine/rtc';
 import { openSfu, type CameraLink } from '../engine/sfu';
 import { onRelayRtc, readRelayConfig } from '../relay';
 
@@ -125,6 +125,7 @@ export function StudentVideo({
           void remoteVideoRef.current.play().catch(() => {});
         }
       };
+      await loadTurnCredentials();
       const sfu = await openSfu(relay, `student-${newPeerId()}`, false, local, {
         onStream: (_peer, stream) => onStream(stream),
         onStreamRemoved: () => {

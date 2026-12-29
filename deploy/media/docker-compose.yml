@@ -24,5 +24,11 @@ services:
       - --max-port=49200
       - --lt-cred-mech
       - --fingerprint
-      - --realm=vclass.local
-      - --user=${TURN_USER:-vclass}:${TURN_PASSWORD:-change-me}
+      - --realm=${TURN_REALM:-vclass.local}
+      # short-lived credentials: the gateway mints username=<expiry>:<name> and its HMAC-SHA1 with the
+      # same secret, so no static password ever reaches a browser (see deploy/media/turn.md)
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SECRET:?set TURN_SECRET, the same value as VCLASS_TURN_SECRET}
+      - --no-cli
+      - --no-tlsv1
+      - --no-tlsv1_1

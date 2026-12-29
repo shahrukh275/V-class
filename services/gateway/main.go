@@ -53,6 +53,7 @@ type gateway struct {
 	feed          *Feed
 	homework      *Homework
 	sfu           *SFU
+turn          *TURN
 }
 
 func main() {
@@ -135,7 +136,7 @@ func New(cfg Config) (*gateway, error) {
 	if err != nil {
 		return nil, err
 	}
-	g := &gateway{shards: map[string]*shard{}, teacherShards: map[string]string{}, assessment: assessment, register: register, feed: feed, homework: homework, sfu: NewSFUFromEnv()}
+	g := &gateway{shards: map[string]*shard{}, teacherShards: map[string]string{}, assessment: assessment, register: register, feed: feed, homework: homework, sfu: NewSFUFromEnv(), turn: NewTURNFromEnv()}
 	for _, config := range shardConfigs {
 		if err := validShard(config); err != nil {
 			return nil, err
@@ -202,7 +203,18 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	if r.URL.Path == "/api/gateway/sfu/token" {
+	if r.URL.Path == "/api/gateway/turn" {
+if g.turn == nil {
+http.Error(w, "TURN is not configured", http.StatusServiceUnavailable)
+return
+}
+g.turn.ServeHTTP(w, r, func(req *http.Request) bool {
+_, ok := g.authorizedShard(req)
+return ok
+})
+return
+}
+if r.URL.Path == "/api/gateway/sfu/token" {
 		if g.sfu == nil {
 			http.Error(w, "LiveKit is not configured", http.StatusServiceUnavailable)
 			return

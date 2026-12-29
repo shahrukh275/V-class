@@ -23,9 +23,14 @@ This directory holds a **free-software deployment** for a public classroom:
 
 ## Run (on a host with public IP and open UDP ports)
 
+TURN with short-lived credentials is documented step by step in [`turn.md`](turn.md): coturn uses
+`--use-auth-secret`, the gateway mints `<expiry>:<name>` + HMAC at `GET /api/gateway/turn`, and the browser
+asks for it (a LAN classroom never does). Never bake a static TURN password into the web build.
+
 ```bash
 cd deploy/media
-TURN_USER=vclass TURN_PASSWORD='change-me' sudo -E docker compose up -d
+TURN_SECRET="$(openssl rand -hex 32)" TURN_REALM=class.example.com \
+  sudo -E docker compose up -d livekit turn
 ```
 
 Point the gateway at it:
@@ -36,14 +41,12 @@ export VCLASS_LIVEKIT_KEY=devkey
 export VCLASS_LIVEKIT_SECRET=secret
 ```
 
-For the browser TURN path, build the web app with:
+The browser gets TURN from the gateway:
 
 ```bash
-VITE_TURN_URL='turn:media.example.com:3478?transport=udp,turns:media.example.com:5349?transport=tcp' \
-VITE_TURN_USERNAME=vclass \
-VITE_TURN_CREDENTIAL='change-me' \
-npm run build
+export VCLASS_TURN_URLS='turn:media.example.com:3478?transport=udp,turn:media.example.com:3478?transport=tcp'
+export VCLASS_TURN_SECRET='<the coturn static-auth-secret>'
 ```
 
-Use short-lived TURN credentials in production; a static credential in a `VITE_*` variable is visible
-to every browser.
+`VITE_TURN_*` still exists as a fallback, but a static credential in a `VITE_*` variable is visible to
+every browser and never expires; use it only for a throwaway test.

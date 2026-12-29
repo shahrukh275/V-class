@@ -184,6 +184,11 @@ const BENGALI_OPERATORS: Array<[string, string]> = [
 
 const BENGALI_VARIABLES: Array<[string, string]> = [
   ['এক্স', 'x'],
+  // the Bengali recognisers' measured miss for "এক্স" (কস, একস, ইইকস); only a maths sentence reaches
+  // this table, so an ordinary "কস" word is never rewritten
+  ['কস', 'x'],
+  ['একস', 'x'],
+  ['ইকস', 'x'],
   ['ওয়াই', 'y'],
   ['জেড', 'z'],
   ['এফ', 'f'],

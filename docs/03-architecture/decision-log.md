@@ -1693,6 +1693,41 @@ the drawing stands in, and the student screen never claims more than that.
 load (it would open the student's own camera without consent); overlaying the camera on the board as a small
 tile (it reads as a video call, not as a teacher at the board).
 
+## ADR-070 amendment — the shipped Bengali model is int8 ONNX, 357 MB, and needs no torch
+
+**Context.** ADR-070 shipped the 1.26 GB PyTorch checkpoint and installed `torch` + `transformers` beside the
+embeddable Python. That is a multi-gigabyte installer for one feature, and it was never verified on Windows.
+The owner's budget is 300–500 MB with offline Bengali speech working.
+
+**Decision.** `scripts/build-asr-onnx.py` exports the same weights to ONNX, embeds them and quantizes the
+MatMul weights to int8 (the feature extractor's first convolution has a computed weight and stays fp32):
+
+| artefact | size | runtime |
+|---|---|---|
+| `pytorch_model.bin` (fp32) | 1.26 GB | torch 2.16 + transformers 5.27 |
+| `model.onnx` (fp32, external data) | 1.27 GB | onnxruntime |
+| **`model_int8.onnx`** | **357.4 MB** | **onnxruntime 1.32, numpy** |
+
+`transcribe_onnx` in `vclass_ai/asr.py` does the whole job without torch: Wav2Vec2 normalisation (zero mean,
+unit variance) in numpy, one `session.run`, and a CTC collapse that skips the `[PAD]` blank this model uses.
+`engine_for` prefers `model_int8.onnx` whenever it exists, so `requirements-asr.txt` now lists
+`onnxruntime`/`numpy` and the release workflow no longer installs torch.
+
+**Measured** on the same 4.4 s synthetic sentence (CPU, this container):
+
+| backend | transcript | repaired | latency |
+|---|---|---|---|
+| fp32 torch pipeline | `দিকস জোভ ৫াসমান ৭` | `দুই এক্স যোগ ৫ সমান ৭` | 2.3 s |
+| **int8 ONNX** | `এইক্সজোভ ৫সমান ৭` | `এক্স যোগ ৫ সমান ৭` | **0.47 s** |
+
+The int8 graph is faster and its errors are the same class (glued words, `জোভ` for `যোগ`), which the
+phonetic repair now handles. "২ কস যোগ ৫ সমান ৭" is read as `2x+5=7` because `কস`/`একস`/`ইকস` are added as
+measured aliases of `এক্স` in `spoken.ts`.
+
+**Consequences.** The installer grows by ~357 MB + ~15 MB of onnxruntime instead of >2 GB. The int8 model is
+a build artefact: it is produced by the fetch step, never committed, and the app still falls back to the
+browser recogniser when the model is absent. Bengali WER is still unmeasured on real classroom audio.
+
 ## ADR-070 — Bengali speech is recognised on the machine, by a Bengali model
 
 **Context.** The browser recogniser is the fast path, but Chrome ships no Bengali service on every

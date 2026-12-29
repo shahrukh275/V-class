@@ -441,12 +441,7 @@ fn rtc(
     {
         return error(StatusCode::BAD_REQUEST, "the rtc message needs a peer id and an allowed kind");
     }
-    let allowed: &[&str] = if teacher {
-        &["answer", "ice", "bye", "control"]
-    } else {
-        &["offer", "ice", "bye"]
-    };
-    if !allowed.contains(&kind.as_str()) {
+    if !rtc_allowed(teacher, &kind) {
         return error(StatusCode::BAD_REQUEST, "the rtc message needs a peer id and an allowed kind");
     }
     let mut relay = ctx.0.relay.lock().unwrap();
@@ -617,9 +612,21 @@ fn snapshot_from_body(body: &Value) -> Value {
     body.get("state").cloned().unwrap_or_else(|| body.clone())
 }
 
+/// Which rtc messages each side may post. A student may offer, trickle and leave — never control:
+/// only the teacher can mute a student's microphone, and nobody can mute the teacher from a student
+/// window. This is the whole rule, in one place, so a new kind has to be added here deliberately.
+fn rtc_allowed(teacher: bool, kind: &str) -> bool {
+    let allowed: &[&str] = if teacher {
+        &["answer", "ice", "bye", "control"]
+    } else {
+        &["offer", "ice", "bye"]
+    };
+    allowed.contains(&kind)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::snapshot_from_body;
+    use super::{rtc_allowed, snapshot_from_body};
     use serde_json::json;
 
     #[test]
@@ -628,5 +635,16 @@ mod tests {
         assert_eq!(snapshot_from_body(&raw), raw);
         let wrapped = json!({"seq": 3, "state": {"schema": 1, "objects": []}});
         assert_eq!(snapshot_from_body(&wrapped), json!({"schema": 1, "objects": []}));
+    }
+
+    #[test]
+    fn only_the_teacher_may_send_control() {
+        assert!(rtc_allowed(true, "control"));
+        assert!(!rtc_allowed(false, "control"));
+        for kind in ["offer", "ice", "bye"] {
+            assert!(rtc_allowed(false, kind), "{kind} from a student");
+        }
+        assert!(rtc_allowed(true, "answer"));
+        assert!(!rtc_allowed(false, "answer"));
     }
 }

@@ -26,8 +26,14 @@ describe('a spoken equation writes itself', () => {
 
   it('does not write a line that lost its left side', () => {
     const c = new Classroom();
-    c.say('ইইকস যোগ ৫ সমান ৭ জ');
+    c.say('যোগ ৫ সমান ৭');
     expect(c.board.live()).toHaveLength(0);
+  });
+
+  it('reads the recogniser\'s "ইইকস" as x rather than dropping the variable', () => {
+    const c = new Classroom();
+    c.say('ইইকস যোগ ৫ সমান ৭ জ');
+    expect(c.board.live()[0]?.text).toBe('x+5=7');
   });
 
   it('refuses a line with two operators in a row', () => {

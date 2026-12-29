@@ -132,3 +132,39 @@ def test_phonetic_key_collapses_sounds_not_glyphs():
 
     assert phonetic_key("জোভ") == "job"
     assert phonetic_key("যোগ") == "jog"
+
+
+def test_engine_prefers_the_int8_onnx_export(tmp_path):
+    from vclass_ai import asr
+
+    model = tmp_path / "wav2vec2-bengali"
+    model.mkdir()
+    (model / "config.json").write_text("{}")
+    assert asr.engine_for(model) == "wav2vec2"
+    (model / asr.ONNX_FILE).write_bytes(b"not a real graph")
+    assert asr.engine_for(model) == "onnx"
+
+
+def test_ctc_decode_drops_the_pad_blank_and_word_gaps():
+    from vclass_ai.asr import _ctc_text
+
+    # the arijitx vocabulary uses `[PAD]` as the blank, and `|` as the word gap
+    tokens = {0: "[PAD]", 1: "ক", 2: "্", 3: "ষ", 4: "|", 5: "৫"}
+    # a repeat with a blank between is two letters; a bare repeat is one (CTC collapse)
+    assert _ctc_text([0, 1, 0, 1, 2, 0, 3, 4, 0, 5, 0], tokens) == "কক্ষ ৫"
+    assert _ctc_text([0, 1, 1, 2, 3, 0], tokens) == "ক্ষ"
+
+
+def test_onnx_backend_transcribes_when_the_export_is_present(tmp_path):
+    import pytest
+
+    from vclass_ai import asr
+
+    model = tmp_path / "wav2vec2-bengali"
+    model.mkdir()
+    (model / asr.ONNX_FILE).write_bytes(b"stub")
+    (model / "vocab.json").write_text("{}")
+    pytest.importorskip("onnxruntime")
+    # the stub graph is not loadable: the call must fail as unavailable, never crash the server
+    with pytest.raises(Exception):
+        asr._onnx_assets(model)

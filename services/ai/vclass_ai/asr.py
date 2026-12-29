@@ -40,15 +40,20 @@ class AsrResult:
     latency_ms: int
 
 
+ONNX_FILE = "model_int8.onnx"
+
+
 def engine_for(model: Path | None, explicit: str | None = None) -> str:
-    """`wav2vec2` for a model directory, `whisper` for a ggml file; an env value wins."""
+    """`onnx` for an int8 model file, `wav2vec2` for a model directory, `whisper` for a ggml file."""
     if explicit and explicit.strip():
         return explicit.strip().lower()
     env = os.environ.get("VCLASS_ASR_ENGINE", "").strip().lower()
-    if env in ("wav2vec2", "whisper"):
+    if env in ("onnx", "wav2vec2", "whisper"):
         return env
     if model is not None and model.is_dir():
-        return "wav2vec2"
+        # the int8 export is 357 MB against 1.2 GB of PyTorch weights, and needs no torch at all:
+        # prefer it whenever the fetch script has produced it
+        return "onnx" if (model / ONNX_FILE).is_file() else "wav2vec2"
     return "whisper"
 
 
@@ -241,9 +246,76 @@ def repair_command_words(text: str, vocabulary: tuple[str, ...] = tuple(MATH_WOR
     return " ".join(tokens)
 
 
+_ONNX = None  # (path, session, tokens)
+
+
+def _onnx_assets(model: Path):
+    """Load the int8 graph and the vocabulary once per process."""
+    global _ONNX
+    path = model / ONNX_FILE
+    if _ONNX and _ONNX[0] == path:
+        return _ONNX[1], _ONNX[2]
+    try:
+        import onnxruntime  # type: ignore
+    except ImportError as exc:  # pragma: no cover - the installer ships it
+        raise AsrUnavailable("onnxruntime is not installed; run pip install onnxruntime") from exc
+    vocab = json.loads((model / "vocab.json").read_text(encoding="utf-8"))
+    tokens = {index: token for token, index in vocab.items()}
+    session = onnxruntime.InferenceSession(str(path), providers=["CPUExecutionProvider"])
+    _ONNX = (path, session, tokens)
+    return session, tokens
+
+
+# The arijitx Bengali model uses `[PAD]` as its CTC blank, not `<pad>`: treating 0 as the blank leaves
+# a `[PAD]` between every character. Both spellings are skipped, as are the sequence markers.
+_SPECIAL = {"<pad>", "[PAD]", "<s>", "</s>", "<unk>", "[UNK]"}
+
+
+def _ctc_text(ids, tokens: dict[int, str]) -> str:
+    """Collapse a CTC path into text: drop blanks and repeats, `|` is a word gap."""
+    out: list[str] = []
+    previous = None
+    for index in ids:
+        value = int(index)
+        if value != previous:
+            token = tokens.get(value, "")
+            if token not in _SPECIAL:
+                out.append(token)
+        previous = value
+    return "".join(out).replace("|", " ").strip()
+
+
+def transcribe_onnx(audio: Path, model: Path, *, language: str = "bn") -> AsrResult:
+    """Bengali transcription without torch: numpy preprocessing + an int8 ONNX graph."""
+    try:
+        import numpy  # type: ignore
+    except ImportError as exc:  # pragma: no cover
+        raise AsrUnavailable("numpy is required for the onnx backend") from exc
+    if not audio.is_file():
+        raise AsrUnavailable(f"audio file was not found: {audio}")
+    session, tokens = _onnx_assets(model)
+    samples, rate = _read_wav(audio)
+    values = numpy.asarray(samples, dtype="float32")
+    if values.ndim > 1:
+        values = values.mean(axis=1)
+    if rate != 16000 and len(values):
+        target = max(1, int(len(values) * 16000 / rate))
+        values = numpy.interp(numpy.linspace(0, len(values) - 1, target), numpy.arange(len(values)), values).astype("float32")
+    # Wav2Vec2FeatureExtractor with do_normalize: zero mean, unit variance over the whole clip
+    values = (values - values.mean()) / numpy.sqrt(values.var() + 1e-7)
+    started = time.perf_counter()
+    logits = session.run(None, {"input_values": values[None, :]})[0]
+    text = _ctc_text(logits.argmax(-1)[0], tokens)
+    elapsed = int((time.perf_counter() - started) * 1000)
+    return AsrResult(text=text, language=language, model=f"{model.name}/{ONNX_FILE}", latency_ms=elapsed)
+
+
 def transcribe_any(audio: Path, model: Path, *, language: str = "bn", executable: str | None = None) -> AsrResult:
     """Dispatch to the backend the model shape asks for."""
-    if engine_for(model) == "wav2vec2":
+    engine = engine_for(model)
+    if engine == "onnx":
+        return transcribe_onnx(audio, model, language=language)
+    if engine == "wav2vec2":
         return transcribe_bengali(audio, model, language=language)
     return transcribe(audio, model, language=language, executable=executable)
 

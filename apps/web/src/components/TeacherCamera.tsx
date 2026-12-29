@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { newPeerId, TeacherCameraLink } from '../engine/rtc';
+import { loadTurnCredentials, newPeerId, TeacherCameraLink } from '../engine/rtc';
 import { openSfu, type CameraLink } from '../engine/sfu';
 import { readRelayConfig } from '../relay';
 
@@ -12,10 +12,12 @@ interface StudentFeed {
 
 function StudentTile({
   feed,
+  index,
   onAudio,
   onVideo,
 }: {
   feed: StudentFeed;
+  index: number;
   onAudio: () => void;
   onVideo: () => void;
 }) {
@@ -36,12 +38,24 @@ function StudentTile({
       <video ref={videoRef} playsInline autoPlay muted aria-label={`Student ${feed.peer} camera`} />
       <audio ref={audioRef} autoPlay aria-label={`Student ${feed.peer} microphone`} />
       <div className="student-tile-bar">
-        <span>{feed.peer.slice(0, 8)}</span>
-        <button type="button" className={feed.audio ? 'on' : ''} onClick={onAudio} aria-pressed={feed.audio}>
-          {feed.audio ? '◉' : '❚❚'}
+        <span className="student-name">শিক্ষার্থী · student {index + 1}</span>
+        <button
+          type="button"
+          className={feed.audio ? 'on' : ''}
+          onClick={onAudio}
+          aria-pressed={feed.audio}
+          title={feed.audio ? 'মাইক বন্ধ করুন · mute this microphone' : 'মাইক চালু করুন · unmute this microphone'}
+        >
+          {feed.audio ? '🎙 মাইক' : '🔇 মিউট'}
         </button>
-        <button type="button" className={feed.video ? 'on' : ''} onClick={onVideo} aria-pressed={feed.video}>
-          {feed.video ? '📷' : '🚫'}
+        <button
+          type="button"
+          className={feed.video ? 'on' : ''}
+          onClick={onVideo}
+          aria-pressed={feed.video}
+          title={feed.video ? 'ক্যামেরা বন্ধ করুন · turn this camera off' : 'ক্যামেরা চালু করুন · turn this camera on'}
+        >
+          {feed.video ? '📷 ক্যামেরা' : '🚫 ক্যামেরা'}
         </button>
       </div>
     </div>
@@ -95,6 +109,8 @@ export function TeacherCamera() {
       });
       streamRef.current = stream;
       setOn(true);
+      // a public classroom gets short-lived TURN credentials before any peer is created
+      await loadTurnCredentials();
       const relay = readRelayConfig();
       if (relay?.token) {
         const onStudentStream = (peer: string, studentStream: MediaStream) => {
@@ -196,10 +212,11 @@ export function TeacherCamera() {
       {on && <video ref={videoRef} className="camera-preview" muted playsInline autoPlay aria-label="Teacher camera preview" />}
       {feeds.length > 0 && (
         <div className="student-feeds">
-          {feeds.map((feed) => (
+          {feeds.map((feed, index) => (
             <StudentTile
               key={feed.peer}
               feed={feed}
+              index={index}
               onAudio={() => setStudentTrack(feed.peer, 'audio')}
               onVideo={() => setStudentTrack(feed.peer, 'video')}
             />

@@ -1,6 +1,8 @@
-# Optional: offline Bengali speech recognition (ADR-070). Installed only where a teacher wants
-# speech without a cloud service; the classroom works without it.
-# arijitx/wav2vec2-xls-r-300m-bengali is Apache-2.0; torch is BSD-3; transformers is Apache-2.0.
-torch>=2.2
-transformers>=4.40
+# Optional: offline Bengali speech recognition (ADR-070).
+# The shipped model is a 357 MB int8 ONNX graph, so the app needs onnxruntime and numpy only.
+# torch/transformers are NOT installed for a teacher: they are needed only on a developer machine
+# that runs scripts/build-asr-onnx.py to produce model_int8.onnx from the PyTorch weights.
+# arijitx/wav2vec2-xls-r-300m-bengali is Apache-2.0; onnxruntime is MIT; numpy is BSD-3.
+onnxruntime>=1.17
+numpy>=1.26
 soundfile>=0.12

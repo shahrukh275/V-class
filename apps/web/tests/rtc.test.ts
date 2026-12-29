@@ -268,3 +268,42 @@ describe('ICE configuration (TURN foundation)', () => {
     expect(iceServers('class.example.com', { stunUrl: 'stun:x' })).toEqual([{ urls: 'stun:x' }]);
   });
 });
+
+describe('short-lived TURN credentials', () => {
+  it('asks the gateway and then offers the relay to every peer', async () => {
+    const { loadTurnCredentials, rtcConfiguration } = await import('../src/engine/rtc');
+    const calls: string[] = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      calls.push(String(input));
+      return new Response(
+        JSON.stringify({ urls: ['turn:media.example.com:3478'], username: '1800003600:class', credential: 'abc' }),
+        { status: 200 },
+      );
+    }) as typeof fetch;
+    try {
+      await loadTurnCredentials('media.example.com');
+      const servers = rtcConfiguration('media.example.com').iceServers as RTCIceServer[];
+      expect(calls[0]).toBe('/api/gateway/turn');
+      expect(servers.some((server) => String(server.urls).includes('turn:media.example.com'))).toBe(true);
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
+  it('stays host-only on a LAN host', async () => {
+    const { loadTurnCredentials } = await import('../src/engine/rtc');
+    const original = globalThis.fetch;
+    let called = false;
+    globalThis.fetch = (async () => {
+      called = true;
+      return new Response('{}');
+    }) as typeof fetch;
+    try {
+      await loadTurnCredentials('192.168.1.20');
+      expect(called).toBe(false);
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+});

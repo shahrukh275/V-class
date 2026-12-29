@@ -67,8 +67,33 @@ function envIceSettings(): IceSettings {
   };
 }
 
-export function rtcConfiguration(): RTCConfiguration {
-  return { iceServers: iceServers(globalThis.location?.hostname ?? '', envIceSettings()) };
+// The gateway mints short-lived coturn credentials (RFC 5766 REST); a static credential in a build
+// variable is visible to every student and never expires, so it is only the fallback.
+let turnCache: IceSettings | null = null;
+
+export async function loadTurnCredentials(host = globalThis.location?.hostname ?? ''): Promise<void> {
+  if (isPrivateHost(host)) return;
+  try {
+    const response = await fetch('/api/gateway/turn', { credentials: 'same-origin' });
+    if (!response.ok) return;
+    const reply = (await response.json()) as {
+      urls?: string[];
+      username?: string;
+      credential?: string;
+    };
+    if (!reply.urls?.length || !reply.username || !reply.credential) return;
+    turnCache = {
+      turnUrl: reply.urls.join(','),
+      turnUsername: reply.username,
+      turnCredential: reply.credential,
+    };
+  } catch {
+    // no gateway (a LAN classroom): host candidates are all that is needed
+  }
+}
+
+export function rtcConfiguration(host = globalThis.location?.hostname ?? ''): RTCConfiguration {
+  return { iceServers: iceServers(host, { ...envIceSettings(), ...(turnCache ?? {}) }) };
 }
 
 export interface PeerLike {

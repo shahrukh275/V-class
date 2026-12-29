@@ -46,6 +46,16 @@ sees in sync.
   ADR-021): aliases in bn/en/mixed bound to one allow-listed action, validated before storage, matched
   before the built-in phrases, ambiguous ties ask, destructive commands confirm, packs import/export with
   version rules. The book lives in this browser for now.
+- **Offline Bengali speech ships as a 357 MB int8 ONNX graph** (ADR-070 amendment). `scripts/build-asr-onnx.py`
+  exports `arijitx/wav2vec2-xls-r-300m-bengali` (1.26 GB fp32) and quantizes the MatMul weights;
+  `vclass_ai/asr.py` `transcribe_onnx` needs only `onnxruntime` + numpy, never torch. Measured on the 4.4 s
+  test sentence: int8 gives `এইক্সজোভ ৫সমান ৭` → repaired `এক্স যোগ ৫ সমান ৭` in 0.47 s, fp32 torch gave
+  `দিকস জোভ ৫াসমান ৭` in 2.3 s. `engine_for` prefers `model_int8.onnx`; the file is a build artefact and is
+  never committed. Bengali WER on real audio is still unmeasured.
+- **TURN uses short-lived credentials** (`services/gateway/turn.go`, `GET /api/gateway/turn`,
+  `deploy/media/turn.md`): coturn runs `--use-auth-secret`, the gateway mints `<expiry>:<name>` + HMAC-SHA1
+  and the browser (`loadTurnCredentials` in `rtc.ts`) asks for it after the share check. A static
+  `VITE_TURN_CREDENTIAL` is only a fallback — it is visible to every student and never expires.
 - **Free-only gate** (`scripts/check-free.mjs`, CI job `free`): runtime/dev/Python/Rust dependencies must be on
   a reviewed free list, and shipped code must not mention a paid service host or provider credential. Adding a
   dependency without updating the list fails the build.
