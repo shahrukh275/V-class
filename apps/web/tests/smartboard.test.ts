@@ -81,7 +81,7 @@ describe('the smart board', () => {
     c.clearBoard();
     expect(c.board.scroll).toBe(0);
     const fresh = c.board.add({ type: 'text', text: 'নতুন' });
-    expect(fresh.geometry.y).toBe(70);
+    expect(fresh.geometry.y).toBe(60);
   });
 
   it('a saved lesson keeps all four themes and drops the old dark ink', () => {

@@ -1630,3 +1630,41 @@ step (show the live feed in the teacher's place on the student stage).
 **Rejected.** A white mat or caption naming the figure (it looks like a photo, and a caption would name what
 the software is instead of showing the class); a synthetic talking face (banned weights, and a false claim);
 removing the teacher-facing disclosure (the operator must know).
+
+## ADR-068 — The recogniser that keeps listening, and a board written like a board
+
+**Context.** Two reports from the owner, both reproduced in code: "voice detection does not work" and "the
+board writing does not look good".
+
+*Voice.* `TeacherView` handed `bn-BD` to the browser recogniser. Chrome has no `bn-BD` service, so the first
+session ended with `language-not-supported`, the controller set `listening = false`, and the microphone stayed
+dead until the teacher pressed stop and start again — with one red line of text that did not say why. Even
+where the locale existed, the controller forwarded final results only (so the teacher saw nothing while
+speaking) and asked for `interimResults = false` with no retry on `no-speech`.
+
+*Board.* Each written line reserved 96 units and the next line started 26 units below it, so five lines filled
+a 720-unit board and a worked solution looked like a poster. Text was plain vector type with no relation to
+chalk.
+
+**Decision.**
+1. `createRecognitionController` takes a **list of locales** and walks it: `language-not-supported` or
+   `bad-grammar` moves to the next entry instead of stopping, `no-speech`/`aborted` restart silently, a normal
+   `end` restarts after 200 ms while the teacher still wants the microphone, `start()` is guarded because it
+   throws while a previous session closes, and `activeLanguage()` reports the locale actually in use.
+2. `VoicePanel` maps the class language to a chain — Bangla `bn-IN → bn-BD → en-IN`, Mixed
+   `bn-IN → bn-BD → en-IN → en-US`, English `en-US → en-GB → en-IN` — shows the interim words as they arrive
+   ("শুনছি · …"), prints the live locale beside the counters, and turns each error code into an action the
+   teacher can take (permission, offline, no Bengali service, retry).
+3. The board writes like a chalkboard: equation objects reserve 84 units, text 46, the gap between lines is
+   12 (top margin 60), so seven lines of a solution sit on one screen. Text carries a faint dust halo and a
+   grain-displacement filter, and each line after the first tilts by ±0.18°, so the surface looks written
+   rather than typeset. The bundled Bengali face is unchanged, so offline rendering still holds.
+
+**Consequences.** Speaking works without touching the keyboard, and a Bengali class degrades in a way the
+teacher can see and act on. Accuracy is still the browser provider's; Bengali accuracy remains unmeasured
+(the benchmark harness is `services/ai/vclass_ai/benchmark.py`) and a self-hosted model is the next step.
+
+**Rejected.** Silently falling back to English for a Bengali class (it produces confident nonsense commands);
+guessing speech from the VAD level (the metre is not a transcript); a handwriting font download (offline rule,
+and Bengali handwriting faces are not free); tighter line spacing without the dust/grain (it looked cramped
+rather than chalky).

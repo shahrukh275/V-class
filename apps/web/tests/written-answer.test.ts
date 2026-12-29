@@ -139,8 +139,8 @@ describe('the written answer script', () => {
     c.say('1/f = 1/v + 1/c');
     c.say('f = v*c/(v+c)');
     const [first, second] = c.board.live();
-    expect(first.geometry.h).toBe(96);
-    expect(second.geometry.y).toBeGreaterThanOrEqual(first.geometry.y + 96);
+    expect(first.geometry.h).toBe(84);
+    expect(second.geometry.y).toBeGreaterThanOrEqual(first.geometry.y + 84);
   });
 
   it('a dictation verb is not written on the board', () => {

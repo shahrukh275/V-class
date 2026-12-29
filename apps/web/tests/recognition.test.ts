@@ -42,7 +42,9 @@ describe('free browser recognition controller', () => {
       ],
       resultIndex: 0,
     });
-    expect(received).toHaveBeenCalledWith({
+    // interim words are forwarded so the panel can show what it hears, then the final one
+    expect(received).toHaveBeenNthCalledWith(1, { transcript: 'interim', confidence: 0, isFinal: false });
+    expect(received).toHaveBeenNthCalledWith(2, {
       transcript: 'দুই এক্স সমান দশ',
       confidence: 0.91,
       isFinal: true,
@@ -110,6 +112,82 @@ describe('free browser recognition controller', () => {
 
     expect(Recognition.instances).toHaveLength(1);
     expect(first.stop).toHaveBeenCalledOnce();
+    vi.useRealTimers();
+  });
+
+  it('walks the language chain when the browser has no service for that locale', () => {
+    vi.useFakeTimers();
+    class Recognition {
+      static instances: Recognition[] = [];
+      lang = '';
+      continuous = false;
+      interimResults = false;
+      onresult: ((event: unknown) => void) | null = null;
+      onend: (() => void) | null = null;
+      onerror: ((event: unknown) => void) | null = null;
+      start = vi.fn();
+      stop = vi.fn();
+      constructor() {
+        Recognition.instances.push(this);
+      }
+    }
+    const failed = vi.fn();
+    const langs: string[] = [];
+    const controller = createRecognitionController(
+      () => {},
+      { SpeechRecognition: Recognition as never },
+      failed,
+      (lang) => langs.push(lang),
+    );
+
+    controller.start(['bn-BD', 'bn-IN', 'en-US']);
+    expect(Recognition.instances[0].lang).toBe('bn-BD');
+    // Chrome rejects bn-BD outright; the controller must move on instead of going silent
+    Recognition.instances[0].onerror?.({ error: 'language-not-supported' });
+    vi.advanceTimersByTime(150);
+    expect(Recognition.instances).toHaveLength(2);
+    expect(Recognition.instances[1].lang).toBe('bn-IN');
+    expect(controller.activeLanguage()).toBe('bn-IN');
+    expect(langs.at(-1)).toBe('bn-IN');
+    expect(failed).not.toHaveBeenCalled();
+
+    Recognition.instances[1].onerror?.({ error: 'language-not-supported' });
+    vi.advanceTimersByTime(150);
+    expect(Recognition.instances[2].lang).toBe('en-US');
+    vi.useRealTimers();
+  });
+
+  it('keeps listening through silence and reports an exhausted language chain', () => {
+    vi.useFakeTimers();
+    class Recognition {
+      static instances: Recognition[] = [];
+      lang = '';
+      continuous = false;
+      interimResults = false;
+      onresult: ((event: unknown) => void) | null = null;
+      onend: (() => void) | null = null;
+      onerror: ((event: unknown) => void) | null = null;
+      start = vi.fn();
+      stop = vi.fn();
+      constructor() {
+        Recognition.instances.push(this);
+      }
+    }
+    const failed = vi.fn();
+    const controller = createRecognitionController(
+      () => {},
+      { SpeechRecognition: Recognition as never },
+      failed,
+    );
+
+    controller.start(['bn-IN']);
+    Recognition.instances[0].onerror?.({ error: 'no-speech' });
+    vi.advanceTimersByTime(250);
+    expect(Recognition.instances).toHaveLength(2);
+    expect(failed).not.toHaveBeenCalled();
+
+    Recognition.instances[1].onerror?.({ error: 'language-not-supported' });
+    expect(failed).toHaveBeenCalledWith({ code: 'language-not-supported' });
     vi.useRealTimers();
   });
 

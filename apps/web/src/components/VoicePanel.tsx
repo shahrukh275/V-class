@@ -35,15 +35,25 @@ function rememberListening(on: boolean) {
   }
 }
 
+/** The locales to try, best first. Chrome ships no bn-BD service at all and no Bengali at some
+ *  versions, so the recogniser walks the list and the panel says which one it settled on. */
+const LANG_CHAIN: Record<'bn' | 'en' | 'mixed', string[]> = {
+  bn: ['bn-IN', 'bn-BD', 'en-IN'],
+  mixed: ['bn-IN', 'bn-BD', 'en-IN', 'en-US'],
+  en: ['en-US', 'en-GB', 'en-IN'],
+};
+
 export function VoicePanel({
   onUtterance,
-  recognitionLang = 'bn-BD',
+  recognitionLang = 'mixed',
 }: {
   onUtterance?: (text: string) => void;
-  recognitionLang?: 'bn-BD' | 'en-US';
+  recognitionLang?: 'bn' | 'en' | 'mixed';
 } = {}) {
   const [state, setState] = useState<ListenState>(EMPTY_LISTEN);
   const [error, setError] = useState<string | null>(null);
+  const [heard, setHeard] = useState('');
+  const [activeLang, setActiveLang] = useState('');
   const [muted, setMuted] = useState(false);
   const [asrState, setAsrState] = useState<'idle' | 'recording' | 'sending'>('idle');
   const [asrNote, setAsrNote] = useState<string | null>(null);
@@ -57,20 +67,33 @@ export function VoicePanel({
   const onUtteranceRef = useRef(onUtterance);
   onUtteranceRef.current = onUtterance;
   const recognitionRef = useRef<ReturnType<typeof createRecognitionController> | null>(null);
+  const heardTimer = useRef<number | null>(null);
+  const langRef = useRef(recognitionLang);
+  langRef.current = recognitionLang;
   const voiceRef = useRef<{ processor: ScriptProcessorNode; sink: GainNode } | null>(null);
   if (!recognitionRef.current) {
     recognitionRef.current = createRecognitionController(
       (result) => {
+        // interim words prove the microphone is being understood before the sentence ends
+        setHeard(result.transcript);
+        if (heardTimer.current !== null) window.clearTimeout(heardTimer.current);
+        heardTimer.current = window.setTimeout(() => setHeard(''), 4000);
         if (result.isFinal) onUtteranceRef.current?.(result.transcript);
       },
       undefined,
       (issue) => {
+        const code = issue.code;
         setError(
-          issue.code === 'not-allowed'
-            ? 'মাইকের অনুমতি মেলেনি · browser speech permission was refused. টাইপ করে কমান্ড দিন · type instead.'
-            : `কথা চেনা বন্ধ (${issue.code}) · speech recognition stopped. টাইপ করুন বা আবার চেষ্টা করুন · type or retry.`,
+          code === 'not-allowed' || code === 'service-not-allowed'
+            ? 'মাইকের অনুমতি মেলেনি বা ব্রাউজার সার্ভিস বন্ধ · microphone permission was refused. টাইপ করে কমান্ড দিন · type the command instead.'
+            : code === 'network'
+              ? 'ইন্টারনেট ছাড়া ব্রাউজারের recognizer চলে না · the browser recogniser needs the network. অফলাইনে "offline ASR" বা টাইপিং ব্যবহার করুন · use offline ASR or typing here.'
+              : code === 'language-not-supported'
+                ? `এই ব্রাউজার বাংলা চেনে না · this browser has no service for ${langRef.current === 'en' ? 'this' : 'Bengali'} speech. English মোডে চেষ্টা করুন, "offline ASR" চালান, বা টাইপ করুন · switch the class to English, run offline ASR, or type.`
+                : `কথা চেনা বন্ধ (${code}) · speech recognition stopped. আবার "মাইক চালু" চাপুন বা টাইপ করুন · press listen again or type.`,
         );
       },
+      (lang) => setActiveLang(lang),
     );
   }
 
@@ -148,12 +171,12 @@ export function VoicePanel({
       listenerRef.current = listener;
       listener.start();
       timerRef.current = window.setInterval(() => listener.tick(), frameMs);
-      if (!recognitionRef.current?.start(recognitionLang)) {
+      if (!recognitionRef.current?.start(LANG_CHAIN[recognitionLang])) {
         setError(
-          recognitionLang === 'en-US'
-            ? 'No browser recogniser is available. The microphone meter and typing controls still work.'
-            : 'ব্রাউজারে recognizer নেই। মাইকের meter এবং typing control চালু থাকবে।',
+          'ব্রাউজারে speech recogniser নেই · no browser recogniser is available (Chrome or Edge has one). মাইকের meter, "offline ASR" আর typing control চালু থাকবে · the level meter, offline ASR and typing still work.',
         );
+      } else {
+        setActiveLang(recognitionRef.current.activeLanguage());
       }
     } catch (err) {
       setError(
@@ -205,7 +228,7 @@ export function VoicePanel({
     setAsrState('sending');
     try {
       const blob = await recorder.stop();
-      const result = await transcribeOffline(base, blob, recognitionLang === 'en-US' ? 'en' : 'bn');
+      const result = await transcribeOffline(base, blob, recognitionLang === 'en' ? 'en' : 'bn');
       if (result.ok) {
         setAsrNote(`offline ASR: ${result.text} · ${result.latencyMs} ms`);
         onUtteranceRef.current?.(result.text);
@@ -277,6 +300,7 @@ export function VoicePanel({
         )}
         <span className="voice-count">
           {state.utterances} utterance(s) · last {state.lastSpeechMs} ms
+          {state.running && activeLang ? ` · ${activeLang}` : ''}
         </span>
       </div>
       <div className="voice-row">
@@ -287,6 +311,7 @@ export function VoicePanel({
           {asrNote ?? 'whisper.cpp model থাকলে local sidecar দিয়ে চলে; model bundled নয় · needs VCLASS_ASR_MODEL, no cloud.'}
         </small>
       </div>
+      {heard && <p className="voice-heard">শুনছি · &ldquo;{heard}&rdquo;</p>}
       <div className="voice-meter" role="img" aria-label={`level ${Math.round(state.level * 100)} percent`}>
         <div className="voice-meter-fill" style={{ width: `${Math.round(state.level * 100)}%` }} />
       </div>

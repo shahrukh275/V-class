@@ -60,6 +60,13 @@ function renderLatex(latex: string, fontSize: number): string {
 }
 
 /** Board content only. The avatar is a separate layer (see AvatarLayer) so it can never touch content. */
+/**
+ * Board typography. The Bengali face is bundled (offline rule), and the line spacing grows a hair
+ * per line so a long explanation does not set like a paragraph from a book — chalk drifts down.
+ */
+const CHALK_FONT = '"VClass Bengali", "Noto Sans Bengali", "Hind Siliguri", Inter, system-ui, sans-serif';
+const chalkLineHeight = (line: number) => 1.42 + (line % 2) * 0.03;
+
 export function BoardLayer({ objects, scroll = 0, selected, interactive, theme = 'white', wallpaper = 'grid', tool = 'select', lang = 'bn', onBoardClick, onSelect, onMoveObject, onResizeObject, onSelectRect, onErase, onStroke, onRotateStart, onRotate, onRotateEnd }: Props) {
   /** Where the pointer started, in screen pixels, and what is being dragged. */
   const drag = useRef<{ id: string; x: number; y: number; w: number; h: number; mode: 'move' | 'resize' } | null>(null);
@@ -210,6 +217,15 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
           <stop offset="0%" stopColor="rgba(255,255,255,0.05)" />
           <stop offset="100%" stopColor="rgba(255,255,255,0)" />
         </radialGradient>
+        {/* chalk: a faint grain displacement makes the glyph edges rough, the way chalk breaks up on
+            a slate, and a soft halo stands in for the dust that comes off the stick (ADR-068) */}
+        <filter id="board-chalk" x="-6%" y="-12%" width="112%" height="130%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="grain" />
+          <feDisplacementMap in="SourceGraphic" in2="grain" scale="1.1" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+        <filter id="board-chalk-dust" x="-8%" y="-14%" width="116%" height="134%">
+          <feGaussianBlur stdDeviation="0.85" />
+        </filter>
       </defs>
       {/* keyed by look, so changing the theme or wallpaper replays a short wipe instead of a flash */}
       <g key={`${theme}-${wallpaper}`} className="board-surface">
@@ -375,17 +391,43 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
                   </g>
                 )}
                 {obj.style.highlight && <rect x={x - 6} y={y - 4} width={w} height={h} fill={obj.style.highlight} opacity={0.35} rx={4} />}
+                {/* chalk on a board: dust halo, rough edges, and a hand that is not a typewriter */}
+                {!obj.style.note && (
+                  <text
+                    x={x}
+                    y={y + obj.style.fontSize}
+                    fill={resolveInk(obj.style.ink)}
+                    fontSize={obj.style.fontSize}
+                    fontFamily={CHALK_FONT}
+                    opacity={0.28}
+                    filter="url(#board-chalk-dust)"
+                    aria-hidden
+                  >
+                    {obj.text.split('\n').map((line, i) => (
+                      <tspan key={i} x={x} dy={i === 0 ? 0 : obj.style.fontSize * chalkLineHeight(i)}>
+                        {line}
+                      </tspan>
+                    ))}
+                  </text>
+                )}
                 <text
                   x={x}
                   y={y + obj.style.fontSize}
                   fill={obj.style.note ? '#23231a' : resolveInk(obj.style.ink)}
                   fontSize={obj.style.fontSize}
-                  fontFamily={'"VClass Bengali", "Noto Sans Bengali", "Hind Siliguri", Inter, system-ui, sans-serif'}
+                  fontFamily={CHALK_FONT}
                   textDecoration={obj.style.underline ? 'underline' : undefined}
+                  filter={obj.style.note ? undefined : 'url(#board-chalk)'}
                   className="board-text"
                 >
                   {obj.text.split('\n').map((line, i) => (
-                    <tspan key={i} x={x} dy={i === 0 ? 0 : obj.style.fontSize * 1.45}>
+                    <tspan
+                      key={i}
+                      x={x}
+                      dy={i === 0 ? 0 : obj.style.fontSize * chalkLineHeight(i)}
+                      /* every line sits a hair differently, the way a hand writes it */
+                      transform={i === 0 ? undefined : `rotate(${((i % 3) - 1) * 0.18} ${x} ${y + obj.style.fontSize * 1.45 * i})`}
+                    >
                       {line}
                     </tspan>
                   ))}

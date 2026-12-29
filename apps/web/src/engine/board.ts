@@ -180,8 +180,9 @@ export class Board {
         x: input.x ?? 80,
         y: input.y ?? this.nextY(),
         w: input.w ?? 360,
-        // a display-mode fraction is taller than a line of prose
-        h: input.h ?? (input.type === 'equation' ? 96 : input.type === 'figure' ? 420 : 52),
+        // a display-mode fraction is taller than a line of prose; 84 still clears the tallest
+        // fraction while letting seven lines of a solution sit on one board (ADR-068)
+        h: input.h ?? (input.type === 'equation' ? 84 : input.type === 'figure' ? 420 : 46),
         rotation: 0,
         scale: 1,
       },
@@ -607,7 +608,8 @@ export class Board {
   private nextY(): number {
     const lines = this.live().filter((o) => o.type === 'text' || o.type === 'equation');
     const last = lines.length ? lines[lines.length - 1].geometry : null;
-    return last ? last.y + last.h + 26 : 70;
+    // a chalkboard is written densely: the gap is a breath between lines, not a paragraph break
+    return last ? last.y + last.h + 12 : 60;
   }
 }
 

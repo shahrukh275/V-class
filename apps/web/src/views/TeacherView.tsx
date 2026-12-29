@@ -693,7 +693,7 @@ export function TeacherView() {
             </div>
           </div>
           <VoicePanel
-            recognitionLang={classroom.lang === 'en' ? 'en-US' : 'bn-BD'}
+            recognitionLang={classroom.lang}
             onUtterance={(text) => {
               void classroom.sayWithAi(text).then(({ results, parse }) => report(results, parse.speech));
             }}
