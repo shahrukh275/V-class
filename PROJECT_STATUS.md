@@ -1475,7 +1475,7 @@ than trust in earlier status reports. This is that audit, section by section, at
   stays visible when the silicon teacher is hidden. Touch: `touch-action: none`, `overscroll-behavior`,
   user-select and callout off on `.board-svg`, so a finger draws with the chalk, rubs with the duster
   and drops a note.
-- **Verified**: web **827 tests / 65 files** green (12 new in `tests/fit-board.test.ts`: 50 and 100
+- **Verified**: web **831 tests / 65 files** green (12 new in `tests/fit-board.test.ts` plus 4 present-screen cases in `tests/teacher-live.test.ts`: 50 and 100
   lines land inside the board with every font ≥ 18 px and order kept, undo restores the page exactly, a
   sticky note does not move, presenting survives a reload, a hidden teacher does not hide the screen,
   four spoken phrases fire `FIT_BOARD`); `tsc`, `vite build`, `check-free` clean; the existing hidden

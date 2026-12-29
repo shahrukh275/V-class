@@ -71,3 +71,30 @@ describe('a hidden teacher shows no picture at all', () => {
     expect(view).toContain('teacherHidden={classroom.teacherHidden}');
   });
 });
+
+describe('presenting a screen', () => {
+  const source = readFileSync(resolve(__dirname, '../src/components/TeacherCamera.tsx'), 'utf8');
+
+  it('captures a screen, not the microphone, and publishes it over the same link', () => {
+    expect(source).toContain('getDisplayMedia({ video: { frameRate: 15 }, audio: false })');
+    expect(source).toMatch(/await openLink\(screen\)/);
+  });
+
+  it('tells the classroom, so the student stage knows to show it', () => {
+    expect(source).toContain('onPresenting?.(true)');
+    expect(source).toContain('onPresenting?.(false)');
+    const view = readFileSync(resolve(__dirname, '../src/views/TeacherView.tsx'), 'utf8');
+    expect(view).toContain('onPresenting={(on) => classroom.setPresenting(on)}');
+  });
+
+  it('returns to the camera when the screen stops, or stops when there is none', () => {
+    expect(source).toMatch(/const stopPresent = \(\) => \{[\s\S]*if \(streamRef\.current\) \{[\s\S]*void openLink\(streamRef\.current\)[\s\S]*stop\(\);/);
+    expect(source).toContain("getVideoTracks()[0]?.addEventListener('ended'");
+  });
+
+  it('never lets a student mute the teacher: only the teacher sends rtc control', () => {
+    const relay = readFileSync(resolve(__dirname, '../../../crates/vclass-server/src/relay.rs'), 'utf8');
+    expect(relay).toContain('fn only_the_teacher_may_send_control');
+    expect(relay).toMatch(/&\["offer", "ice", "bye"\]/);
+  });
+});

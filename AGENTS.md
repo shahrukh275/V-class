@@ -210,7 +210,7 @@ sees in sync.
   step, spoken as **সব দেখাও**/**fit the board** (`FIT_BOARD`) or the toolbar's **এক পাতায় · Fit all**;
   `present screen` publishes `getDisplayMedia()` over the camera's peer link and `presenting` rides the
   snapshot, so the student stage shows it full width — even when the silicon teacher is hidden.
-- **Verified**: 827 web tests in 65 files (the `session-store` cases need a built Rust server; all 827
+- **Verified**: 831 web tests in 65 files (the `session-store` cases need a built Rust server; all 831
   ran green here on 2026-12-29), 57 Pytest cases (`services/ai`; the 8 `test_science.py` cases run without
   SymPy), 52 Go gateway tests
   (`go test ./...` in `services/gateway`) and 43 Rust workspace tests (`cargo test`, core + server); teacher→student
