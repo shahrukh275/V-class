@@ -272,7 +272,7 @@ export function VoicePanel({
             }}
             aria-pressed={!muted}
           >
-            {muted ? '🔇 কণ্ঠ মিউট · voice muted' : '🔊 কণ্ঠ ক্লাসে · voice live'}
+            {muted ? '❚❚ কণ্ঠ মিউট · voice muted' : '▶ কণ্ঠ ক্লাসে · voice live'}
           </button>
         )}
         <span className="voice-count">
@@ -281,7 +281,7 @@ export function VoicePanel({
       </div>
       <div className="voice-row">
         <button type="button" disabled={asrState !== 'idle'} onClick={() => void startOffline()}>
-          {asrState === 'recording' ? '🎙 ৮ সেকেন্ড শুনছি…' : asrState === 'sending' ? 'offline ASR…' : '🎙 offline ASR (৮ সেকেন্ড)'}
+          {asrState === 'recording' ? '◉ ৮ সেকেন্ড শুনছি…' : asrState === 'sending' ? 'offline ASR…' : '◉ offline ASR (৮ সেকেন্ড)'}
         </button>
         <small>
           {asrNote ?? 'whisper.cpp model থাকলে local sidecar দিয়ে চলে; model bundled নয় · needs VCLASS_ASR_MODEL, no cloud.'}

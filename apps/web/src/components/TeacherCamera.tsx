@@ -38,7 +38,7 @@ function StudentTile({
       <div className="student-tile-bar">
         <span>{feed.peer.slice(0, 8)}</span>
         <button type="button" className={feed.audio ? 'on' : ''} onClick={onAudio} aria-pressed={feed.audio}>
-          {feed.audio ? '🎙' : '🔇'}
+          {feed.audio ? '◉' : '❚❚'}
         </button>
         <button type="button" className={feed.video ? 'on' : ''} onClick={onVideo} aria-pressed={feed.video}>
           {feed.video ? '📷' : '🚫'}
@@ -189,7 +189,7 @@ export function TeacherCamera() {
         {on && <span className="camera-count">{peers} student(s) · {peers === 1 ? 'viewer' : 'viewers'}</span>}
         {on && feeds.length > 0 && (
           <button type="button" onClick={muteAll}>
-            🔇 সব মিউট · mute all
+            ❚❚ সব মিউট · mute all
           </button>
         )}
       </div>

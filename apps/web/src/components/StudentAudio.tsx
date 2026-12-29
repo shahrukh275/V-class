@@ -76,7 +76,7 @@ export function StudentAudio({ hasRelay }: { hasRelay: boolean }) {
       onClick={() => void toggle()}
       aria-pressed={on}
     >
-      {on ? '🔊 শিক্ষকের কথা শুনছেন · hearing the teacher' : '🔊 শিক্ষকের কথা শুনুন · hear the teacher'}
+      {on ? '▶ শিক্ষকের কথা শুনছেন · hearing the teacher' : '▶ শিক্ষকের কথা শুনুন · hear the teacher'}
     </button>
   );
 }

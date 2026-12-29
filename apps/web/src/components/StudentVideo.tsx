@@ -176,7 +176,7 @@ export function StudentVideo({ hasRelay }: { hasRelay: boolean }) {
         {on && (
           <>
             <button type="button" className={micOn ? 'on' : ''} onClick={toggleMic} aria-pressed={micOn}>
-              {micOn ? '🎙 মাইক চালু · mic on' : '🔇 মাইক বন্ধ · mic muted'}
+              {micOn ? '◉ মাইক চালু · mic on' : '❚❚ মাইক বন্ধ · mic muted'}
             </button>
             <button type="button" className={camOn ? 'on' : ''} onClick={toggleCam} aria-pressed={camOn}>
               {camOn ? '📷 ক্যামেরা চালু · camera on' : '🚫 ক্যামেরা বন্ধ · camera off'}

@@ -55,7 +55,7 @@ export function SpeechCard({ lang }: { lang: 'bn' | 'en' | 'mixed' }) {
       />
       <div className="row">
         <button type="button" className="primary" onClick={speak}>
-          🔊 বলাও · speak
+          ▶ বলাও · speak
         </button>
         <button
           type="button"

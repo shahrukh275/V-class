@@ -692,6 +692,13 @@ export function TeacherView() {
               />
             </div>
           </div>
+          <VoicePanel
+            recognitionLang={classroom.lang === 'en' ? 'en-US' : 'bn-BD'}
+            onUtterance={(text) => {
+              void classroom.sayWithAi(text).then(({ results, parse }) => report(results, parse.speech));
+            }}
+          />
+
           <div className="panel">
             <h3>শিক্ষকের ছবি · your photo</h3>
             <div className="lesson-name">
@@ -766,7 +773,7 @@ export function TeacherView() {
             </div>
             <div className="row">
               <button className={listening ? 'rec on' : 'rec'} onClick={toggleMic}>
-                {listening ? '● Listening' : '🎙 Mic'}
+                {listening ? '● Listening' : '◉ Mic'}
               </button>
               <small>Mic uses the browser speech API (needs network). Offline: type the sentence.</small>
             </div>
@@ -864,13 +871,6 @@ export function TeacherView() {
           <TeacherCamera />
           <RecordingPanel />
           <SpeechCard lang={classroom.lang} />
-          <VoicePanel
-            recognitionLang={classroom.lang === 'en' ? 'en-US' : 'bn-BD'}
-            onUtterance={(text) => {
-              void classroom.sayWithAi(text).then(({ results, parse }) => report(results, parse.speech));
-            }}
-          />
-
           <div className="panel">
             <h3>Session</h3>
             <small className="store-note">
