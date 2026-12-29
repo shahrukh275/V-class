@@ -1,6 +1,6 @@
 # V-Class — Project Status
 
-Updated: 2026-12-29 (milestone 62)
+Updated: 2026-12-29 (milestone 64)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 Current code notes after the milestone log: browser speech recognition feeds finalized transcripts to the
@@ -18,6 +18,70 @@ internet, teacher plus students on one Wi-Fi, and students over the internet —
 that decides each row, and gives the free (MIT/Apache/BSD) fix for every gap. Headline: the board, maths,
 save/restore, export and LAN sharing are full in all three modes; Bengali speech **in** is the one gap in
 every mode and the one that needs a measured benchmark before a model can ship.
+
+## Milestone 64 — The phone still could not draw: address, WebView, build stamp (2026-12-29)
+
+Milestone 60 fixed the gesture itself, yet the teacher still saw no stroke. Three more causes were found
+and closed, each one visible on a real device:
+
+1. **The address could never resolve.** The teacher form accepts `Shahrukh`, normalises it to
+   `https://Shahrukh`, and the WebView shows an empty page — which reads as "the board does not draw".
+   `MainActivity.looksLikeHost()` now refuses a host without a dot (or `localhost`) with a message that
+   shows the shape of a real address; the connection test uses the same guard.
+2. **The WebView stole the gesture.** Pinch-zoom, double-tap zoom and the text-selection popup are now
+   off (`setSupportZoom(false)`, `setBuiltInZoomControls(false)`, `setTextZoom(100)`,
+   `setLongClickable(false)`), and the board carries `touch-action: none` **inline** as well as in the
+   stylesheet, so a stale or overridden CSS bundle cannot turn a stroke into a scroll.
+3. **No way to tell which build the phone loaded.** The board footer prints `v<version> · <build time>`
+   (`src/build-stamp.ts`, stamped by `vite.config.ts`), so "it does not work" becomes a checkable fact.
+
+Defensive work in the same wave:
+- a **touch-event fallback** in `BoardLayer` for WebViews that deliver touch but no usable pointer
+  events, silenced for 1 s whenever a real touch pointer was seen (so a working browser never draws twice);
+- a **stale-gesture watchdog**: a gesture that never received `pointerup` (app switch, pulled
+  notification) can no longer lock the board for the rest of the lesson;
+- the gesture code is now `startAt`/`moveTo`/`finish`, shared by pointer and touch, instead of two paths;
+- `?view=device` gained a **live finger pad** that reports the input kind and the stroke count.
+
+Verified by emulating an Android phone in Chromium after the refactor: default tool `চক · Chalk`, build
+stamp `v0.1.6 · 2026-12-29 17:01`, two finger strokes 1 → 3 objects, the student page 1 → 3 (live
+mirror), a finger drag moved a line 81.6 × 55.4 px for an 81 × 54 px drag, the duster took the board from
+3 to 2 objects, and the device pad reported `✓ ইনপুট পাওয়া গেছে: touch · টান 1`. Web 848 tests / 68
+files, `tsc`, `vite build`, free gate clean. **Not verified**: a real phone, a real pen, a real Windows
+touchscreen.
+
+---
+
+## Milestone 63 — A finger and a pen could not write on the board (2026-12-29)
+
+- **The defect, found by emulating a phone in a real Chromium** (`Input.dispatchTouchEvent`): a touch or
+  pen drag fires `pointerleave` **while the pointer is still down**, `BoardLayer` ended the stroke there,
+  and the board stayed empty. A mouse never fired it, so every desktop test passed. The same code runs in
+  the Windows build, so a Windows touchscreen and a pen tablet failed the same way.
+- **Fixed in `components/BoardLayer.tsx`**:
+  - the gesture has an owner (`owner` ref); `pointerleave` no longer ends anything, only
+    `pointerup`/`pointercancel` do, and a second finger (a palm) is ignored;
+  - pointer capture moved to the stable `<svg>`; capturing the object group lost the drag after one frame
+    because React re-renders it on every move;
+  - capture is best-effort (`capture()` helper): a browser that refuses it still draws;
+  - **chalk and the duster own the whole surface** — an object used to swallow the press and start a
+    drag, so a teacher could not write across an existing line or rub one out;
+  - every object carries an invisible grab box, so a thin freehand line can be grabbed anywhere in its
+    box and moved with a finger;
+  - a pen sets `lastPenAt`, so a palm landing within 1.5 s does not draw its own line.
+- **Touch-first default** (`engine/device.ts` `readPointerHints`/`touchFirst`): a phone, tablet or Android
+  WebView opens the board on the **chalk**; a mouse device keeps the hand tool. The device page says which
+  it is.
+- **Verified by emulation, then read back from the DOM**: finger stroke lands (board objects 0 → 1),
+  writing over an existing line adds a second stroke, a finger drag moves a line by the dragged delta
+  (89.5 × 71.1 px for a 90 × 72 px drag), the duster removes strokes, the default tool reads
+  "চক · Chalk" on a phone and "হাত · Select" on a laptop, and a **student page opened with a share link
+  went from 8 to 9 objects** as the teacher drew (screenshot read). Web **848 tests / 68 files** green
+  (`tests/board-touch.test.ts` is new), `tsc`, `vite build`, the free gate clean.
+- **Not verified**: a real Android phone, a real pen, and a real Windows touchscreen. The mechanism is
+  the same in all three; only the emulated Chromium was measured here.
+
+---
 
 ## Milestone 62 — the class register, and a mark sheet a teacher can keep (2026-12-29)
 
@@ -1528,63 +1592,3 @@ than trust in earlier status reports. This is that audit, section by section, at
   **841 tests / 67 files** green; `tsc`, `vite build`, `check-free` clean.
 - **Not verified**: the same flow on a real Android phone (no device in this container); a signed release
   APK (no keystore in this repository).
-
-## Milestone 60 — A finger and a pen could not write on the board (2026-12-29)
-
-- **The defect, found by emulating a phone in a real Chromium** (`Input.dispatchTouchEvent`): a touch or
-  pen drag fires `pointerleave` **while the pointer is still down**, `BoardLayer` ended the stroke there,
-  and the board stayed empty. A mouse never fired it, so every desktop test passed. The same code runs in
-  the Windows build, so a Windows touchscreen and a pen tablet failed the same way.
-- **Fixed in `components/BoardLayer.tsx`**:
-  - the gesture has an owner (`owner` ref); `pointerleave` no longer ends anything, only
-    `pointerup`/`pointercancel` do, and a second finger (a palm) is ignored;
-  - pointer capture moved to the stable `<svg>`; capturing the object group lost the drag after one frame
-    because React re-renders it on every move;
-  - capture is best-effort (`capture()` helper): a browser that refuses it still draws;
-  - **chalk and the duster own the whole surface** — an object used to swallow the press and start a
-    drag, so a teacher could not write across an existing line or rub one out;
-  - every object carries an invisible grab box, so a thin freehand line can be grabbed anywhere in its
-    box and moved with a finger;
-  - a pen sets `lastPenAt`, so a palm landing within 1.5 s does not draw its own line.
-- **Touch-first default** (`engine/device.ts` `readPointerHints`/`touchFirst`): a phone, tablet or Android
-  WebView opens the board on the **chalk**; a mouse device keeps the hand tool. The device page says which
-  it is.
-- **Verified by emulation, then read back from the DOM**: finger stroke lands (board objects 0 → 1),
-  writing over an existing line adds a second stroke, a finger drag moves a line by the dragged delta
-  (89.5 × 71.1 px for a 90 × 72 px drag), the duster removes strokes, the default tool reads
-  "চক · Chalk" on a phone and "হাত · Select" on a laptop, and a **student page opened with a share link
-  went from 8 to 9 objects** as the teacher drew (screenshot read). Web **848 tests / 68 files** green
-  (`tests/board-touch.test.ts` is new), `tsc`, `vite build`, the free gate clean.
-- **Not verified**: a real Android phone, a real pen, and a real Windows touchscreen. The mechanism is
-  the same in all three; only the emulated Chromium was measured here.
-
-## Milestone 61 — The phone could not draw for three separate reasons (2026-12-29)
-
-Milestone 60 fixed the gesture itself, yet the teacher still saw no stroke. Three more causes were found
-and closed, each one visible on a real device:
-
-1. **The address could never resolve.** The teacher form accepts `Shahrukh`, normalises it to
-   `https://Shahrukh`, and the WebView shows an empty page — which reads as "the board does not draw".
-   `MainActivity.looksLikeHost()` now refuses a host without a dot (or `localhost`) with a message that
-   shows the shape of a real address; the connection test uses the same guard.
-2. **The WebView stole the gesture.** Pinch-zoom, double-tap zoom and the text-selection popup are now
-   off (`setSupportZoom(false)`, `setBuiltInZoomControls(false)`, `setTextZoom(100)`,
-   `setLongClickable(false)`), and the board carries `touch-action: none` **inline** as well as in the
-   stylesheet, so a stale or overridden CSS bundle cannot turn a stroke into a scroll.
-3. **No way to tell which build the phone loaded.** The board footer prints `v<version> · <build time>`
-   (`src/build-stamp.ts`, stamped by `vite.config.ts`), so "it does not work" becomes a checkable fact.
-
-Defensive work in the same wave:
-- a **touch-event fallback** in `BoardLayer` for WebViews that deliver touch but no usable pointer
-  events, silenced for 1 s whenever a real touch pointer was seen (so a working browser never draws twice);
-- a **stale-gesture watchdog**: a gesture that never received `pointerup` (app switch, pulled
-  notification) can no longer lock the board for the rest of the lesson;
-- the gesture code is now `startAt`/`moveTo`/`finish`, shared by pointer and touch, instead of two paths;
-- `?view=device` gained a **live finger pad** that reports the input kind and the stroke count.
-
-Verified by emulating an Android phone in Chromium after the refactor: default tool `চক · Chalk`, build
-stamp `v0.1.6 · 2026-12-29 17:01`, two finger strokes 1 → 3 objects, the student page 1 → 3 (live
-mirror), a finger drag moved a line 81.6 × 55.4 px for an 81 × 54 px drag, the duster took the board from
-3 to 2 objects, and the device pad reported `✓ ইনপুট পাওয়া গেছে: touch · টান 1`. Web 848 tests / 68
-files, `tsc`, `vite build`, free gate clean. **Not verified**: a real phone, a real pen, a real Windows
-touchscreen.
