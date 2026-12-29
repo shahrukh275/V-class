@@ -1,0 +1,24 @@
+# TLS is automatic: Caddy gets and renews a Let's Encrypt certificate for $DOMAIN.
+{$DOMAIN} {
+	encode zstd gzip
+
+	# Board uploads are capped at 5 MB per file by the gateway; leave headroom for the form wrapper.
+	request_body {
+		max_size 64MB
+	}
+
+	# The classroom board arrives as Server-Sent Events. Without flush_interval -1 Caddy buffers
+	# them and the board appears frozen until a burst fills the buffer.
+	reverse_proxy gateway:8080 {
+		flush_interval -1
+		transport http {
+			read_timeout 0
+		}
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+}

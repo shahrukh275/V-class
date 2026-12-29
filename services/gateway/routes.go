@@ -25,20 +25,38 @@ type ShardConfig struct {
 type RouteConfig struct {
 	Shards   []ShardConfig     `json:"shards"`
 	Teachers map[string]string `json:"teachers"`
+	// Licences are the paid teacher tokens, keyed by the token itself, with a last valid day.
+	// A live licence is also a teacher token; the expiry is checked when the token is used.
+	Licences map[string]*Licence `json:"licences,omitempty"`
 }
 
 var shardID = regexp.MustCompile(`^[a-z0-9]{1,8}$`)
 
-func loadRoutes(path string) ([]ShardConfig, map[string]string, error) {
+func loadRoutes(path string) ([]ShardConfig, map[string]string, map[string]*Licence, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		return nil, nil, fmt.Errorf("read routes: %w", err)
+		return nil, nil, nil, fmt.Errorf("read routes: %w", err)
 	}
+	return parseRoutes(raw)
+}
+
+func parseRoutes(raw []byte) ([]ShardConfig, map[string]string, map[string]*Licence, error) {
 	var cfg RouteConfig
 	if err := json.Unmarshal(raw, &cfg); err != nil {
-		return nil, nil, fmt.Errorf("parse routes: %w", err)
+		return nil, nil, nil, fmt.Errorf("parse routes: %w", err)
 	}
-	return cfg.Shards, cfg.Teachers, nil
+	if cfg.Teachers == nil {
+		cfg.Teachers = map[string]string{}
+	}
+	for token, licence := range cfg.Licences {
+		if licence == nil || strings.TrimSpace(token) == "" {
+			continue
+		}
+		if _, exists := cfg.Teachers[token]; !exists {
+			cfg.Teachers[token] = licence.Shard
+		}
+	}
+	return cfg.Shards, cfg.Teachers, cfg.Licences, nil
 }
 
 func validShard(cfg ShardConfig) error {

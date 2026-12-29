@@ -1420,3 +1420,39 @@ than trust in earlier status reports. This is that audit, section by section, at
   cases); web **788 green / 9 skipped**; `tsc`, build and free gate clean.
 - **Not verified**: accuracy on real classroom speech. The sample is synthetic; no Bengali WER exists yet.
   The installer grows by ~1.7 GB when the model is bundled, so that release step is `continue-on-error`.
+
+## Milestone 54 — A month is a licence, and the classroom runs on one VPS (2026-12-29)
+
+- **Found**: the online gateway could route a teacher token to a shard, mint TURN credentials and sign
+  LiveKit tokens, but nothing bound a teacher to a paid month, and nothing started the stack: a school
+  would have had to assemble Docker, TLS, coturn and a proxy itself.
+- **Added**: `services/gateway/licence.go` — a licence is a row in `routes.json` under `licences`
+  (`name`, `shard`, `expiresAt`); while the date holds, the token is a teacher token on that shard; after
+  it, teacher routes answer **403 `licence_expired`** with the last valid day in Bangla and English.
+  `scripts/issue-license.mjs` issues/lists/renews. `deploy/vps/` — `docker compose` with Caddy (auto TLS,
+  `flush_interval -1` for the SSE board), a distroless Go gateway, a multi-stage classroom image (Node
+  bundle + Rust release + `python3-sympy`) and coturn on host networking with `--use-auth-secret`.
+  `install.sh` writes the secrets, the routes file and starts everything.
+- **Verified**: live licence → 200, back-dated licence → 403 `licence_expired` (Bangla + English),
+  `renew` → 200 with **no restart**; the same over HTTP through the real gateway against the real Rust
+  server; both Docker images build; the shard container serves the bundle and starts the SymPy sidecar;
+  the gateway container answers health, serves the page, and mints a TURN credential that matches an
+  independently computed `base64(HMAC-SHA1(secret, "<expiry>:vclass"))`. Go **52 tests**, web **815
+  tests / 64 files**, `go vet` and the web suite clean.
+- **Not verified**: Let's Encrypt on a real domain, a coturn relay on a public IP, LiveKit on a public
+  address, and any 100-student load test. Those need the machine.
+
+## Milestone 55 — One Android app for teacher and student (2026-12-29)
+
+- **Found**: the classroom ran in a browser only; a school that hands out phones had nothing to install.
+- **Added**: `apps/android` — one APK, two roles on the first screen. The teacher enters the school
+  address and the monthly token once; the app opens `https://<school>/#token=<token>` (the fragment never
+  reaches a server). The student pastes the share link. Camera and microphone come from Android runtime
+  permissions through `WebChromeClient.onPermissionRequest`, the screen stays awake, and audio may start
+  without a tap. No AndroidX, no Compose, no Play Services: one `Activity` in Java, ~300 lines, 17 KB APK.
+  CI job `.github/workflows/android.yml` builds and uploads `app-debug.apk`.
+- **Verified**: `gradle assembleDebug` produces `app-debug.apk` (package `dev.vclass.app`, minSdk 24,
+  targetSdk 34, internet/camera/microphone declared); `apps/web/tests/teacher-token.test.ts` (5 cases)
+  pins the fragment-first token contract the app depends on; web **815 green / 64 files**.
+- **Not verified**: a run on a real phone or an emulator, echo cancellation on a device, the camera over a
+  real TURN relay, and a Play Store listing (the APK is debug-signed).

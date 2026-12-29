@@ -77,6 +77,30 @@ Real limits of the code in this repository today, not roadmap wishes.
    selection.
 9. **Deletions of custom commands do not replicate** between devices (no tombstones).
 
+## Money, hosting and the phone
+
+1. **There is no billing integration.** A licence is a row in `deploy/vps/routes.json`
+   (`licences`: `name`, `shard`, `expiresAt`) that an operator writes with
+   `scripts/issue-license.mjs`. Nothing takes a payment, sends an invoice or reminds anyone; the school pays
+   by whatever means the operator already uses, and the operator runs `renew --days 30` by hand. A licence is
+   **not an account**: the name is a label, and whoever holds the token is the teacher. There is no per-student
+   seat count, no trial logic and no refund path. An expired licence stops teacher actions (403
+   `licence_expired`); it does not delete a class, and the boards a student already holds stay readable.
+2. **The VPS stack has been started in a container, not on a VPS.** `deploy/vps` (Caddy + gateway + one shard +
+   coturn, optional LiveKit) builds and runs here: the images build, the shard serves the bundle and starts
+   SymPy, the gateway enforces the licence and mints a TURN credential whose HMAC matches an independent
+   calculation. **Not measured:** a real Let's Encrypt certificate for a real domain, a coturn relay on a
+   public IP, LiveKit on a public address, and any load test. Do not tell a school that 100 students work
+   until that run exists on that machine.
+3. **The Android app is a shell, and it is debug-signed.** `apps/android` builds `app-debug.apk` (17 KB, package
+   `dev.vclass.app`, minSdk 24, targetSdk 34) with one `Activity` in Java around the same web bundle; the
+   teacher's monthly token arrives in the URL fragment. It needs a reachable server — there is no offline APK —
+   and it inherits the device's WebView. It has **not** been run on a physical phone or an emulator here, so
+   echo cancellation, the camera over TURN, and behaviour on a low-end device are unmeasured. The APK is signed
+   with the debug key: a school can install it by hand, but Google Play needs an upload keystore, a release build
+   and a store listing (a one-off developer account), none of which exist. There is no QR scanner (the share
+   link is pasted), no push notification and no offline class list.
+
 ## The Class 9 science pack
 
 - **It is a curated table, not a solver for every NCTB problem.** `apps/web/src/engine/science.ts` owns

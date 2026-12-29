@@ -1,0 +1,339 @@
+package dev.vclass.app;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.webkit.PermissionRequest;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+/**
+ * One classroom app with two roles.
+ *
+ * The school runs the classroom itself (its own server, its own domain); this app is the shell a
+ * teacher or a student installs once. The teacher opens the teacher view with the licence token it
+ * was given for the month; the student opens the share link from the teacher. Nothing here talks to
+ * any service of its own — there is no account, no telemetry and no Google Play Services.
+ */
+public class MainActivity extends Activity {
+
+    private static final String PREFS = "vclass";
+    private static final String KEY_SERVER = "server";
+    private static final String KEY_TOKEN = "token";
+    private static final String KEY_LINK = "link";
+    private static final int ASK_PERMISSIONS = 41;
+
+    private SharedPreferences prefs;
+    private WebView web;
+    private PermissionRequest pendingRequest;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        String last = prefs.getString(KEY_LINK, "");
+        if (state == null && last != null && !last.isEmpty()) {
+            openClass(last);
+        } else {
+            showChooser();
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (web != null && web.canGoBack()) {
+            web.goBack();
+        } else if (web != null) {
+            showChooser();
+        } else {
+            super.onBackPressed();
+        }
+    }
+
+    /** The first screen: which side of the class is this device on. */
+    private void showChooser() {
+        detachWeb();
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(24), dp(32), dp(24), dp(24));
+        root.setBackgroundColor(Color.WHITE);
+
+        TextView title = new TextView(this);
+        title.setText(getString(R.string.choose_role));
+        title.setTextSize(22);
+        title.setTextColor(Color.rgb(17, 24, 39));
+        root.addView(title);
+
+        TextView hint = new TextView(this);
+        hint.setText(getString(R.string.choose_role_hint));
+        hint.setTextSize(14);
+        hint.setTextColor(Color.rgb(75, 85, 99));
+        hint.setPadding(0, dp(8), 0, dp(24));
+        root.addView(hint);
+
+        root.addView(roleButton(R.string.teacher_role, R.string.teacher_role_hint, this::showTeacherForm));
+        root.addView(roleButton(R.string.student_role, R.string.student_role_hint, this::showStudentForm));
+
+        setContentView(root);
+    }
+
+    private Button roleButton(int label, int hint, Runnable action) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setAllCaps(false);
+        button.setTextSize(18);
+        button.setOnClickListener(view -> action.run());
+        LinearLayout.LayoutParams params =
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64));
+        params.setMargins(0, 0, 0, dp(12));
+        button.setLayoutParams(params);
+        return button;
+    }
+
+    /** Teacher: the school's address and the monthly licence token. */
+    private void showTeacherForm() {
+        LinearLayout root = form(getString(R.string.teacher_role), getString(R.string.teacher_form_hint));
+        EditText server = field(getString(R.string.server_hint), prefs.getString(KEY_SERVER, ""),
+                InputType.TYPE_TEXT_VARIATION_URI);
+        EditText token = field(getString(R.string.token_hint), prefs.getString(KEY_TOKEN, ""),
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        root.addView(server);
+        root.addView(token);
+
+        Button open = primary(getString(R.string.open_class));
+        open.setOnClickListener(view -> {
+            String base = normaliseServer(server.getText().toString());
+            String key = token.getText().toString().trim();
+            if (base.isEmpty()) {
+                toast(R.string.need_server);
+                return;
+            }
+            if (key.isEmpty()) {
+                toast(R.string.need_token);
+                return;
+            }
+            prefs.edit().putString(KEY_SERVER, base).putString(KEY_TOKEN, key).apply();
+            // the token travels in the fragment: it is read by the classroom and never leaves the device
+            openClass(base + "/#token=" + key);
+        });
+        root.addView(open);
+        setContentView(scroll(root));
+    }
+
+    /** Student: the share link the teacher sent. */
+    private void showStudentForm() {
+        LinearLayout root = form(getString(R.string.student_role), getString(R.string.student_form_hint));
+        EditText link = field(getString(R.string.link_hint), prefs.getString(KEY_LINK, ""),
+                InputType.TYPE_TEXT_VARIATION_URI);
+        link.setMinLines(3);
+        root.addView(link);
+
+        Button open = primary(getString(R.string.join_class));
+        open.setOnClickListener(view -> {
+            String value = link.getText().toString().trim();
+            if (!value.startsWith("https://")) {
+                toast(R.string.need_link);
+                return;
+            }
+            openClass(value);
+        });
+        root.addView(open);
+        setContentView(scroll(root));
+    }
+
+    private LinearLayout form(String title, String hint) {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(24), dp(32), dp(24), dp(24));
+        root.setBackgroundColor(Color.WHITE);
+
+        TextView heading = new TextView(this);
+        heading.setText(title);
+        heading.setTextSize(22);
+        heading.setTextColor(Color.rgb(17, 24, 39));
+        root.addView(heading);
+
+        TextView note = new TextView(this);
+        note.setText(hint);
+        note.setTextSize(14);
+        note.setTextColor(Color.rgb(75, 85, 99));
+        note.setPadding(0, dp(8), 0, dp(16));
+        root.addView(note);
+        return root;
+    }
+
+    private ScrollView scroll(View content) {
+        ScrollView view = new ScrollView(this);
+        view.setBackgroundColor(Color.WHITE);
+        view.addView(content, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return view;
+    }
+
+    private EditText field(String hint, String value, int type) {
+        EditText edit = new EditText(this);
+        edit.setHint(hint);
+        edit.setText(value);
+        edit.setInputType(type);
+        edit.setTextSize(16);
+        edit.setSingleLine(false);
+        edit.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return edit;
+    }
+
+    private Button primary(String label) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setAllCaps(false);
+        button.setTextSize(18);
+        button.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));
+        return button;
+    }
+
+    private void openClass(String url) {
+        prefs.edit().putString(KEY_LINK, url).apply();
+        web = new WebView(this);
+        WebSettings settings = web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true); // the classroom keeps its session and board state here
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return false; // the classroom is a single origin; everything else is handled by it
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                runOnUiThread(() -> {
+                    boolean wantsVideo = grants(request, PermissionRequest.RESOURCE_VIDEO_CAPTURE);
+                    boolean wantsAudio = grants(request, PermissionRequest.RESOURCE_AUDIO_CAPTURE);
+                    if (!wantsVideo && !wantsAudio) {
+                        request.deny();
+                        return;
+                    }
+                    pendingRequest = request;
+                    askAndroidPermission(wantsVideo, wantsAudio);
+                });
+            }
+        });
+
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        setContentView(web);
+        web.loadUrl(url);
+    }
+
+    private static boolean grants(PermissionRequest request, String resource) {
+        for (String wanted : request.getResources()) {
+            if (wanted.equals(resource)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The WebView needs the Android runtime permission before it may use the camera. */
+    private void askAndroidPermission(boolean video, boolean audio) {
+        java.util.List<String> wanted = new java.util.ArrayList<>();
+        if (video && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            wanted.add(Manifest.permission.CAMERA);
+        }
+        if (audio && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            wanted.add(Manifest.permission.RECORD_AUDIO);
+        }
+        if (wanted.isEmpty()) {
+            answerPendingRequest();
+            return;
+        }
+        requestPermissions(wanted.toArray(new String[0]), ASK_PERMISSIONS);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code == ASK_PERMISSIONS) {
+            answerPendingRequest();
+        }
+    }
+
+    private void answerPendingRequest() {
+        if (pendingRequest == null) {
+            return;
+        }
+        boolean camera = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+        boolean mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+        java.util.List<String> allowed = new java.util.ArrayList<>();
+        for (String resource : pendingRequest.getResources()) {
+            if (resource.equals(PermissionRequest.RESOURCE_VIDEO_CAPTURE) && camera) {
+                allowed.add(resource);
+            }
+            if (resource.equals(PermissionRequest.RESOURCE_AUDIO_CAPTURE) && mic) {
+                allowed.add(resource);
+            }
+        }
+        if (allowed.isEmpty()) {
+            pendingRequest.deny();
+            toast(R.string.need_camera);
+        } else {
+            pendingRequest.grant(allowed.toArray(new String[0]));
+        }
+        pendingRequest = null;
+    }
+
+    private void detachWeb() {
+        if (web != null) {
+            web.loadUrl("about:blank");
+            web.destroy();
+            web = null;
+        }
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    /** "class.example.com/" and "https://class.example.com" both become an https origin. */
+    static String normaliseServer(String raw) {
+        String value = raw.trim();
+        if (value.isEmpty()) {
+            return "";
+        }
+        if (!value.startsWith("http://") && !value.startsWith("https://")) {
+            value = "https://" + value;
+        }
+        while (value.endsWith("/")) {
+            value = value.substring(0, value.length() - 1);
+        }
+        return value;
+    }
+
+    private void toast(int message) {
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+}

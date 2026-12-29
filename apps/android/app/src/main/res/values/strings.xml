@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">V-Class</string>
+    <string name="choose_role">আপনি কে? · Who is this device for?</string>
+    <string name="choose_role_hint">একই অ্যাপ শিক্ষক ও শিক্ষার্থী দুজনেই ব্যবহার করে। · One app, two roles.</string>
+    <string name="teacher_role">শিক্ষক · Teacher</string>
+    <string name="teacher_role_hint">ক্লাস শুরু করুন · start the class</string>
+    <string name="student_role">শিক্ষার্থী · Student</string>
+    <string name="student_role_hint">ক্লাসে যোগ দিন · join a class</string>
+    <string name="teacher_form_hint">স্কুলের ঠিকানা আর মাসিক টোকেন দিন। · Enter the school address and the monthly token.</string>
+    <string name="student_form_hint">শিক্ষকের পাঠানো ক্লাস লিংক পেস্ট করুন। · Paste the class link your teacher sent.</string>
+    <string name="server_hint">https://class.example.com</string>
+    <string name="token_hint">vt_… (মাসিক টোকেন · monthly token)</string>
+    <string name="link_hint">https://class.example.com/?room=…</string>
+    <string name="open_class">ক্লাস খুলুন · Open class</string>
+    <string name="join_class">যোগ দিন · Join</string>
+    <string name="need_server">স্কুলের ঠিকানা দরকার · the school address is required</string>
+    <string name="need_token">টোকেন দরকার · the token is required</string>
+    <string name="need_link">https:// দিয়ে শুরু হওয়া লিংক দিন · paste the full https link</string>
+    <string name="need_camera">ক্যামেরা/মাইক অনুমতি ছাড়া ভিডিও চলবে না · the class needs camera and microphone permission</string>
+</resources>

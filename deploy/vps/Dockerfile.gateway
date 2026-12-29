@@ -1,0 +1,11 @@
+FROM golang:1.24-bookworm AS build
+WORKDIR /src
+COPY services/gateway/go.mod ./
+RUN go mod download
+COPY services/gateway ./
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/vclass-gateway .
+
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY --from=build /out/vclass-gateway /usr/local/bin/vclass-gateway
+EXPOSE 8080
+ENTRYPOINT ["/usr/local/bin/vclass-gateway", "-listen", ":8080"]

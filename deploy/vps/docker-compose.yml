@@ -1,0 +1,110 @@
+# One VPS, one classroom service. Everything here is free software: Caddy (Apache-2.0),
+# coturn (BSD), LiveKit (Apache-2.0), PostgreSQL-free storage (one SQLite file per shard).
+#
+#   ./install.sh          # first run: creates .env, secrets and routes.json, then builds and starts
+#   docker compose up -d  # afterwards
+#
+# Public ports: 80/443 (Caddy), 3478 tcp+udp and 49160-49200/udp (TURN), 7881 tcp + 7882 udp (LiveKit).
+services:
+  caddy:
+    image: caddy:2.8
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env, for example class.example.com}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - gateway
+
+  gateway:
+    build:
+      context: ../..
+      dockerfile: deploy/vps/Dockerfile.gateway
+    restart: unless-stopped
+    environment:
+      # the loopback trust of the Rust server cannot protect a public path, so the gateway checks
+      # every teacher route itself with the tokens in routes.json
+      VCLASS_ROUTES_FILE: /etc/vclass/routes.json
+      VCLASS_TURN_URLS: ${TURN_URLS:-}
+      VCLASS_TURN_SECRET: ${TURN_SECRET:-}
+      VCLASS_TURN_TTL: ${TURN_TTL:-3600}
+      VCLASS_LIVEKIT_URL: ${LIVEKIT_URL:-}
+      VCLASS_LIVEKIT_KEY: ${LIVEKIT_KEY:-}
+      VCLASS_LIVEKIT_SECRET: ${LIVEKIT_SECRET:-}
+    volumes:
+      - ./routes.json:/etc/vclass/routes.json:ro
+      - ./data/gateway:/data
+    command:
+      - -listen
+      - :8080
+      - -routes
+      - /etc/vclass/routes.json
+      - -data
+      - /data
+    depends_on:
+      - shard
+
+  shard:
+    build:
+      context: ../..
+      dockerfile: deploy/vps/Dockerfile.shard
+      args:
+        VITE_SFU_URL: ${LIVEKIT_URL:-}
+    restart: unless-stopped
+    environment:
+      VCLASS_TOKEN: ${SHARD_TOKEN:?set SHARD_TOKEN in .env}
+      VCLASS_ROOM_PREFIX: a
+      VCLASS_DATA: /data/class.sqlite
+      VCLASS_MAX_ROOMS: ${MAX_ROOMS:-4096}
+      VCLASS_MAX_VIEWERS: ${MAX_VIEWERS:-1000}
+    volumes:
+      - ./data/shard:/data
+
+  # Short-lived TURN credentials are minted by the gateway (GET /api/gateway/turn); coturn only
+  # verifies the HMAC, so no static password is ever shipped to a browser.
+  turn:
+    image: coturn/coturn:4.6.3
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - -n
+      - --log-file=stdout
+      - --min-port=49160
+      - --max-port=49200
+      - --fingerprint
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SECRET:?set TURN_SECRET in .env}
+      - --realm=${DOMAIN}
+      - --external-ip=${VPS_IP}
+      - --no-cli
+      - --no-tlsv1
+      - --no-tlsv1_1
+      - --no-multicast-peers
+      - --denied-peer-ip=0.0.0.0-0.255.255.255
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+
+  # Optional SFU: only started with `docker compose --profile sfu up -d`, and only useful when the
+  # gateway has VCLASS_LIVEKIT_* set. Without it the classroom falls back to the browser mesh.
+  livekit:
+    image: livekit/livekit-server:v1.9.0
+    profiles: ["sfu"]
+    restart: unless-stopped
+    command: --config /etc/livekit.yaml
+    ports:
+      - "7881:7881"
+      - "7882:7882/udp"
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml:ro
+
+volumes:
+  caddy-data:
+  caddy-config:

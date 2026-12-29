@@ -53,7 +53,8 @@ type gateway struct {
 	feed          *Feed
 	homework      *Homework
 	sfu           *SFU
-turn          *TURN
+	turn          *TURN
+	licences      *licenceBook
 }
 
 func main() {
@@ -99,7 +100,7 @@ func New(cfg Config) (*gateway, error) {
 	var shardConfigs []ShardConfig
 	teacherMap := map[string]string{}
 	if cfg.RoutesFile != "" {
-		loaded, teachers, err := loadRoutes(cfg.RoutesFile)
+		loaded, teachers, _, err := loadRoutes(cfg.RoutesFile)
 		if err != nil {
 			return nil, err
 		}
@@ -136,7 +137,7 @@ func New(cfg Config) (*gateway, error) {
 	if err != nil {
 		return nil, err
 	}
-	g := &gateway{shards: map[string]*shard{}, teacherShards: map[string]string{}, assessment: assessment, register: register, feed: feed, homework: homework, sfu: NewSFUFromEnv(), turn: NewTURNFromEnv()}
+	g := &gateway{shards: map[string]*shard{}, teacherShards: map[string]string{}, assessment: assessment, register: register, feed: feed, homework: homework, sfu: NewSFUFromEnv(), turn: NewTURNFromEnv(), licences: newLicenceBook(cfg.RoutesFile)}
 	for _, config := range shardConfigs {
 		if err := validShard(config); err != nil {
 			return nil, err
@@ -204,17 +205,17 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Path == "/api/gateway/turn" {
-if g.turn == nil {
-http.Error(w, "TURN is not configured", http.StatusServiceUnavailable)
-return
-}
-g.turn.ServeHTTP(w, r, func(req *http.Request) bool {
-_, ok := g.authorizedShard(req)
-return ok
-})
-return
-}
-if r.URL.Path == "/api/gateway/sfu/token" {
+		if g.turn == nil {
+			http.Error(w, "TURN is not configured", http.StatusServiceUnavailable)
+			return
+		}
+		g.turn.ServeHTTP(w, r, func(req *http.Request) bool {
+			_, ok := g.authorizedShard(req)
+			return ok
+		})
+		return
+	}
+	if r.URL.Path == "/api/gateway/sfu/token" {
 		if g.sfu == nil {
 			http.Error(w, "LiveKit is not configured", http.StatusServiceUnavailable)
 			return
@@ -254,6 +255,15 @@ if r.URL.Path == "/api/gateway/sfu/token" {
 	}
 	shardID, authorized := g.authorizedShard(r)
 	if g.needsTeacher(r) && !authorized {
+		if expired := g.expiredLicence(r); expired != nil {
+			writeJSON(w, http.StatusForbidden, map[string]any{
+				"ok":        false,
+				"error":     "licence_expired",
+				"message":   "এই শিক্ষকের সাবস্ক্রিপশন শেষ হয়েছে · this teacher's subscription has ended",
+				"expiresAt": expired.Format("2006-01-02"),
+			})
+			return
+		}
 		w.Header().Set("WWW-Authenticate", `Bearer realm="vclass-teacher"`)
 		http.Error(w, "teacher token required", http.StatusUnauthorized)
 		return
@@ -311,6 +321,27 @@ func (g *gateway) needsTeacher(r *http.Request) bool {
 	return false
 }
 
+// expiredLicence answers with the last valid day of a licence that has run out, so the teacher
+// sees "subscription ended" instead of a generic 401.
+func (g *gateway) expiredLicence(r *http.Request) *time.Time {
+	if g.licences == nil {
+		return nil
+	}
+	candidates := []string{r.Header.Get(teacherHeader), r.URL.Query().Get("token")}
+	if cookie, err := r.Cookie("vclass_gateway"); err == nil {
+		candidates = append(candidates, cookie.Value)
+	}
+	for _, candidate := range candidates {
+		if candidate == "" {
+			continue
+		}
+		if _, expired := g.licences.lookup(candidate); expired != nil {
+			return expired
+		}
+	}
+	return nil
+}
+
 func (g *gateway) authorizedShard(r *http.Request) (string, bool) {
 	candidates := []string{r.Header.Get(teacherHeader)}
 	if token := r.URL.Query().Get("token"); token != "" {
@@ -322,6 +353,11 @@ func (g *gateway) authorizedShard(r *http.Request) (string, bool) {
 	for _, candidate := range candidates {
 		if candidate == "" {
 			continue
+		}
+		if g.licences != nil {
+			if _, expired := g.licences.lookup(candidate); expired != nil {
+				continue // a paid licence past its last day authorises nothing
+			}
 		}
 		if id, ok := g.teacherShards[tokenKey(candidate)]; ok {
 			return id, true

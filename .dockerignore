@@ -1,0 +1,10 @@
+# Keep the build context small: the images compile their own web bundle and server.
+.git
+**/node_modules
+**/dist
+target
+models
+deploy/vps/data
+deploy/vps/.env
+**/*.sqlite
+apps/android

@@ -1,0 +1,12 @@
+# LiveKit SFU for one school. Keys come from .env (LIVEKIT_KEY / LIVEKIT_SECRET); the gateway
+# signs the same values, so a student token is read-only unless the join asks to publish.
+port: 7880
+rtc:
+  tcp_port: 7881
+  udp_port: 7882
+  use_external_ip: true
+room:
+  empty_timeout: 300
+  max_participants: 120
+turn:
+  enabled: false

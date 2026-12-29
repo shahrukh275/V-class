@@ -190,8 +190,24 @@ sees in sync.
   an equation line 96 tall so a display-mode fraction cannot collide with the next line.
 - **A dictation verb is not board content.** `লিখো`/`লেখো`/`write`/`note down` at the start of a sentence is
   stripped before dictation (`লিখো আমরা জানি` → `আমরা জানি`); without that the verb itself was written.
-- **Verified**: 760 web tests in 56 files (751 green here; the 9 `session-store` cases need a built Rust
-  server), 57 Pytest cases (`services/ai`; the 8 `test_science.py` cases run without SymPy), 37 Go gateway tests
+- **Monthly licence + one VPS** (`services/gateway/licence.go`, `deploy/vps/`, ADR-071/072): a licence is a
+  row in `routes.json` under `licences` (`name`, `shard`, `expiresAt`); a live one is a teacher token on that
+  shard, an expired one answers **403 `licence_expired`** with the last valid day in bn+en. The gateway re-reads
+  the file, so `scripts/issue-license.mjs renew` restores a classroom with **no restart**. `deploy/vps` is
+  `docker compose` (Caddy, distroless Go gateway, one classroom image = web bundle + Rust release + `python3-sympy`,
+  coturn with `--use-auth-secret`, optional `sfu` profile); `install.sh` writes the secrets, the routes file and
+  the data dirs. Verified: 200 → 403 → 200 through the real gateway, both images built, the shard container
+  started the SymPy sidecar, and a minted TURN credential matched an independent HMAC. Not verified: real TLS, a
+  public coturn relay, a LiveKit run, any load test.
+- **Android app** (`apps/android`, ADR-073): one APK, two roles. The teacher enters the school address and the
+  monthly token once and opens `https://<school>/#token=<token>` (the fragment never reaches a server); the
+  student pastes the share link. One Java `Activity` around a `WebView`, **no AndroidX/Compose/Play Services**,
+  camera and microphone through Android runtime permissions, a 17 KB debug APK built by
+  `.github/workflows/android.yml`. The token contract is pinned by `apps/web/tests/teacher-token.test.ts`. Not
+  run on a real phone, and debug-signed, so there is no Play listing.
+- **Verified**: 815 web tests in 64 files (the `session-store` cases need a built Rust server; all 815
+  ran green here on 2026-12-29), 57 Pytest cases (`services/ai`; the 8 `test_science.py` cases run without
+  SymPy), 52 Go gateway tests
   (`go test ./...` in `services/gateway`) and 43 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
@@ -283,8 +299,10 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
 ## Conventions
 
 - **Languages**: TypeScript (UI), Go (api, rt), Python (ai), Rust (the local server and classroom store,
-  `crates/vclass-server` + `crates/vclass-core`, ADR-017/048). C++/Kotlin/Swift are deliberately *not* in the MVP — adding one
-  requires an ADR in `docs/03-architecture/decision-log.md`.
+  `crates/vclass-server` + `crates/vclass-core`, ADR-017/048), and **Java, only for the Android shell**
+  (`apps/android`, ADR-073 — one `Activity` around the same web bundle; no Kotlin, no Compose, no AndroidX).
+  Kotlin/Swift and any second UI layer are deliberately *not* in the MVP — adding one requires an ADR in
+  `docs/03-architecture/decision-log.md`.
 - **Go**: `gofmt`, `go vet`, table tests, `internal/<module>` packages that own their tables, one HTTP
   framework only (Gin). New DB access goes through `sqlc`-style generated code, never string SQL.
 - **Python**: FastAPI + gRPC; type hints; `ruff` + `black`; heavy deps isolated to the `ai` service.
@@ -434,6 +452,25 @@ Toolchains available in this workspace as of 2026-12-27: Node 24, Python 3.13, D
 and Go 1.24 (installed this session). The PostgreSQL client is **not** installed — install it before
 running the schema check. Go code lives in `services/gateway`; there is no `services/api` or
 `services/rt` in the shipped tree.
+
+## Traps: the licence, the container images, and the phone
+
+- **A licence is a row in `routes.json`, and the gateway re-reads it.** `renew` must not need a restart; an
+  expired licence must answer 403 `licence_expired` (not 401), because the teacher has to read "your month
+  ended" in Bangla. A licence is not an account: the name is the operator's, and anyone with the token is the
+  teacher.
+- **The classroom image must ship the "shipped" layout.** The server finds the SymPy sidecar at
+  `<dir>/services/ai` beside `web/` beside the binary; `deploy/vps/Dockerfile.shard` puts them at `/srv/app`
+  for exactly that reason. The Rust stage needs **≥ 1.85** (`base64ct 1.8` uses `edition2024`); `rust:1.83`
+  fails with a manifest error, not a code error.
+- **A buffering proxy freezes the board.** The board is SSE: Caddy needs `flush_interval -1` and the transport
+  `read_timeout 0`, or the student board updates only in bursts.
+- **The gateway image runs as uid 65532.** A bind-mounted `data/gateway` must be writable by that user
+  (`install.sh` chowns it); otherwise the gateway exits with `mkdir /data/feed-files: permission denied`.
+- **The APK hands the token in the URL fragment, never the query.** `#token=` never reaches a server; a change
+  to `teacherToken()`'s lookup order breaks the app silently, which is why
+  `apps/web/tests/teacher-token.test.ts` pins it. The APK is **debug-signed**: installable by hand, not
+  publishable on Play. It is a shell — no server, no classroom.
 
 ## Trap: the installer is unsigned, and `HOME` decides whether Python finds SymPy
 

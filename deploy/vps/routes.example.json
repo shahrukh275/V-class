@@ -1,0 +1,11 @@
+{
+  "shards": [
+    {
+      "id": "a",
+      "upstream": "http://shard:7777",
+      "token": "the value of SHARD_TOKEN in .env"
+    }
+  ],
+  "teachers": {},
+  "licences": {}
+}

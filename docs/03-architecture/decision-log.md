@@ -1776,3 +1776,99 @@ Accuracy on real classroom speech is **not** measured; the sentence above is syn
 has Gujarati and Hindi, no Bengali); IndicWhisper and IndicConformer (heavier, and no measured advantage here);
 shipping the model inside the repository (a 1.26 GB binary in git); a cloud recogniser (offline-first, and no
 paid host is allowed by the free-only gate).
+
+## ADR-071 — A monthly charge is an expiring licence row, not an account system
+
+**Context.** Schools and teachers pay monthly, collected by hand (bank transfer, bKash, cash). The
+gateway already maps teacher tokens to shards and enforces its own auth (`needsTeacher`). What was
+missing was a way to stop a classroom whose school has stopped paying, and to restart it the moment a
+payment arrives — without inventing sign-in, passwords or a billing integration.
+
+**Decision.** A licence is one row in `routes.json` under `licences`: the token is the key, and the row
+holds `name`, `shard` and `expiresAt` (a date, inclusive). The gateway treats a licence token as a
+teacher token on that shard while `today() <= expiresAt`. Past that date the teacher route answers
+**403 `licence_expired`** with the last valid day and a `bn`+`en` message, so the teacher sees
+"subscription ended" rather than a generic 401. `scripts/issue-license.mjs` issues (`issue --name
+--days`), lists (`list`, with days left and an expired marker) and extends (`renew --days`) a licence by
+editing that file; the gateway re-reads the file within a few seconds, so a renewal needs **no restart
+and no reinstall**. Students are unaffected by an expired licence: the boards they already hold stay
+readable, and a new class needs a live licence to be created.
+
+**Consequences.** Verified end to end against the real gateway and the real Rust server: a live licence
+answered 200, the same token after the date rolled back answered 403 `licence_expired`, and one `renew`
+call returned it to 200 without a restart. Manual charging stays manual — the operator sends a
+reminder, takes the money, runs one command. The ledger is a file, so it is easy to back up and easy to
+inspect; it is also the whole source of truth, so it must live in the backup set.
+
+**Rejected.** A payment processor (Stripe/bKash API) — the owner charges by hand and no free-only host
+may be assumed. Full accounts with passwords — bigger attack surface, and the school still has to be
+told the fee by a person. A licence baked into the APK — a phone would need a new build every month.
+Hard deletion of an expired classroom — the teacher would lose the file, not just the month.
+
+## ADR-072 — One VPS runs the whole classroom: Caddy, one gateway, one shard, coturn
+
+**Context.** The classroom must be reachable by a school over the internet, and every component must
+be free software with a free TLS story. The repository already had a Go gateway in front of loopback
+Rust shards, a TURN credential minter, and a LiveKit token endpoint, but nothing that starts them.
+
+**Decision.** `deploy/vps/` is a `docker compose` stack, installed by one script:
+
+- **Caddy** terminates TLS (automatic Let's Encrypt) and proxies to the gateway with
+  `flush_interval -1`, because the board arrives as Server-Sent Events and a buffering proxy freezes it.
+- **gateway** is a distroless static Go binary, `-routes /etc/vclass/routes.json -data /data`. It checks
+  teacher auth itself; the Rust server's loopback trust cannot protect a public path.
+- **shard** is a multi-stage image: Node builds the web bundle, Rust builds `vclass-server`, and the
+  runtime is Debian slim with `python3-sympy`. The layout is the "shipped" one the server detects
+  (`web/` beside the binary, `services/ai/` beside that), so no flag is needed and the SymPy sidecar
+  starts by itself.
+- **coturn** runs on the host network with `--use-auth-secret`; the gateway mints short-lived
+  credentials (`GET /api/gateway/turn`) and coturn verifies the HMAC. No static TURN password is ever
+  shipped to a browser.
+- **livekit** is a pinned optional profile (`--profile sfu`); without it the classroom uses the browser
+  mesh, exactly as it does offline.
+
+**Consequences.** Measured in this container: both images build; the shard container serves the app and
+starts the SymPy sidecar; the gateway container answers `/api/gateway/health`, returns the page, answers
+200 for a live licence and 401 without a token; a minted TURN credential matches an independently
+computed `base64(HMAC-SHA1(secret, "<expiry>:<realm>"))` byte for byte. What is **not** measured: a real
+TLS certificate, a real coturn relay on a public IP, and a 100-student load test — those need a VPS.
+
+**Rejected.** Kubernetes (one school does not need it). Serving TLS from the Rust server (certificate
+renewal and ACME belong to something that already does it). Putting coturn behind Docker's default
+bridge (relay allocation needs host networking). Docker Swarm/Nomad (a second orchestrator to learn).
+
+## ADR-073 — The Android app is a role-choosing shell around the same classroom
+
+**Context.** Teachers and students need an app. Two UI codebases (web + Android native) would drift
+within a month, and every board, maths and speech feature would have to be built twice.
+
+**Decision.** `apps/android` is one APK with two roles chosen on the first screen. Both roles open a
+`WebView` on the school's own server — the same bundle the browser loads:
+
+- **Teacher**: asks once for the school address and the monthly token, remembers both, and opens
+  `https://<school>/#token=<licence token>`. The fragment never reaches the server, so the token cannot
+  appear in a proxy log or a `Referer`; a test pins that this is the shape `teacherToken()` reads.
+- **Student**: pastes the share link the teacher sent (the same link the QR code carries).
+- Camera and microphone requests from the page are handed to Android's runtime permissions
+  (`WebChromeClient.onPermissionRequest` → `requestPermissions` → grant/deny), the screen stays awake
+  during a class, and `setMediaPlaybackRequiresUserGesture(false)` lets the teacher's voice start
+  without a tap.
+
+The app has **no** AndroidX, no Compose, no Google Play Services, no analytics and no network calls of
+its own: one `Activity` in Java, a `WebView`, and about 300 lines. Java was chosen because it builds
+with nothing but the Android Gradle Plugin — no Kotlin plugin, no dependency resolution beyond AGP —
+which keeps the APK 17 KB and the build reproducible on a machine that has only a JDK and the SDK.
+
+**Consequences.** A new classroom feature reaches phones the moment it reaches the server; a broken
+feature is fixed once. The cost is that the app is a shell: it needs a reachable server (no offline
+APK), it inherits the WebView of the device (Chrome 100+ for the camera and speech paths), and it
+cannot use device features the page does not call. The debug APK produced here is signed with the debug
+key, so it installs by hand ("unknown sources") but cannot be published on Play without a real upload
+key and a store listing. It has not been run on a physical phone or an emulator in this container; the
+build (`assembleDebug` → `app-debug.apk`), the manifest, and the URL contract are what is verified.
+
+**Rejected.** A second native UI (drift, and every maths/board feature twice). A PWA-only answer (the
+owner asked for an installable app; Android still needs a keystore + Play listing for the store, which a
+PWA avoids only in the browser). React Native or Flutter (two more toolchains and a bridging layer for
+a page we already have). WebView with a custom scheme handler serving a bundled copy (a second, stale
+copy of the classroom, and no way to reach a school's own server).

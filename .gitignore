@@ -28,3 +28,9 @@ apps/web/public/sw.js
 models/
 bin/whisper-cli
 bin/whisper-cli.exe
+
+# Android build output and machine-specific SDK path
+apps/android/.gradle/
+apps/android/app/build/
+apps/android/build/
+apps/android/local.properties
