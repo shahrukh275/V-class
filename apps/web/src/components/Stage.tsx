@@ -33,7 +33,10 @@ export function Stage({ classroom, interactive, avatarSelected, onSelectObject, 
         selected={classroom.selected}
         interactive={interactive}
         theme={classroom.boardTheme}
+        tool={classroom.tool}
         lang={classroom.lang}
+        onErase={(rect) => classroom.duster(rect)}
+        onStroke={(points) => classroom.chalk(points)}
         onSelect={onSelectObject}
         onSelectRect={onSelectRect}
         onRotateStart={onRotateStart}

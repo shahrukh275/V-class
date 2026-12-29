@@ -7,12 +7,13 @@ import { parseEquationWithVar, parseExpressionWithVar } from './math/parser';
 import { polyToLatex } from './math/poly';
 import { spokenMathToLatex } from './math/dictate';
 import { plotFunction } from './math/plot';
-import type { Action, ActionResult, AvatarPose, AvatarState, BoardObject, BoardTheme, ClassroomSnapshot, Lang } from './types';
+import type { Action, ActionResult, AvatarPose, AvatarState, BoardObject, BoardTheme, BoardTool, ClassroomSnapshot, Lang } from './types';
 import { BOARD_WIDTH, BOARD_HEIGHT } from './types';
 import { WritingMachine } from './writing';
 import { validateRemoteAction, type RemoteIntent, type RemoteMath } from './ai-client';
 import { balanceEquation, chemNumeric, lookupDefinition, molarMass, solvePhysics, type ScienceOp } from './science';
 import { higherMath } from './higher';
+import { solveCircle, solveRectangle, solveTriangle } from './geometry';
 
 /** LaTeX → short readable text for teacher-facing messages (never shown to students). */
 export function plainFromLatex(latex: string): string {
@@ -93,6 +94,8 @@ export class Classroom {
   readonly writing = new WritingMachine();
   lang: Lang = 'bn';
   boardTheme: BoardTheme = 'black';
+  /** what a pointer does on the board: pick and move, rub out with the duster, or chalk free-hand */
+  tool: BoardTool = 'select';
   /** true: everything said while writing goes to the board. false: only explicit board markers write. */
   dictationMode = true;
   /** write a solution one line at a time, on the teacher's cue */
@@ -129,6 +132,58 @@ export class Classroom {
     if (this.boardTheme === theme) return;
     this.boardTheme = theme;
     this.emit();
+  }
+
+  /** The four board looks, in the order a teacher would cycle them. */
+  static readonly THEMES: BoardTheme[] = ['black', 'white', 'green', 'navy'];
+
+  cycleBoardTheme(): BoardTheme {
+    const at = Classroom.THEMES.indexOf(this.boardTheme);
+    const next = Classroom.THEMES[(at + 1) % Classroom.THEMES.length];
+    this.setBoardTheme(next);
+    return next;
+  }
+
+  setTool(tool: BoardTool): void {
+    if (this.tool === tool) return;
+    this.tool = tool;
+    this.emit();
+  }
+
+  /** The duster: wipe everything the rubber passed over, one undo step. */
+  duster(rect: { x: number; y: number; w: number; h: number }): number {
+    return this.board.eraseRegion(rect).length;
+  }
+
+  /** Wipe the whole board, one undo step. The voice path asks first; this is the button's direct call. */
+  clearBoard(): number {
+    const n = this.board.eraseAll();
+    this.writing.setCursor(null);
+    this.emit();
+    return n;
+  }
+
+  /** Free-hand chalk, in board units. */
+  chalk(points: { x: number; y: number }[]): BoardObject | null {
+    const ink = this.boardTheme === 'white' ? '#12263a' : '#f7f7ef';
+    const obj = this.board.addStroke(points, 6, ink);
+    if (obj) this.emit();
+    return obj;
+  }
+
+  /**
+   * A measured figure from the sizes the teacher spoke. The solver throws for an impossible shape,
+   * so a "triangle" 1-1-9 is refused with a reason instead of drawn wrong.
+   */
+  drawFigure(kind: 'triangle' | 'rectangle' | 'circle', sizes: number[], unit = ''): BoardObject | Error {
+    let spec;
+    try {
+      spec = kind === 'triangle' ? solveTriangle(sizes, unit) : kind === 'rectangle' ? solveRectangle(sizes, unit) : solveCircle(sizes, unit);
+    } catch (err) {
+      return err instanceof Error ? err : new Error('bad figure');
+    }
+    const label = `${kind} ${spec.sideLabels.join(' · ')}`;
+    return this.board.add({ type: 'figure', figure: spec, label, text: label, w: 520, h: 420 });
   }
 
   /** Null when there is room; a refusal message when the budget is spent. */
@@ -272,13 +327,18 @@ export class Classroom {
   }
 
   load(s: ClassroomSnapshot) {
-    this.board.load({ objects: s.objects, zCounter: s.zCounter, idCounter: s.idCounter, scroll: s.scroll });
+    // a class saved before themes were ink-aware carries the old dark default; drop it so the board
+    // supplies its own chalk colour instead of printing navy on a blackboard
+    const objects = s.objects.map((o) =>
+      o.style?.ink === '#12263a' ? { ...o, style: { ...o.style, ink: '' } } : o,
+    );
+    this.board.load({ objects, zCounter: s.zCounter, idCounter: s.idCounter, scroll: s.scroll });
     this.lang = s.lang;
     this.avatar = { ...s.avatar };
     this.writing.load(s.writing);
     this.problem = s.problem ?? null;
     this.dictationMode = s.dictation ?? true;
-    this.boardTheme = s.boardTheme === 'white' ? 'white' : 'black';
+    this.boardTheme = Classroom.THEMES.includes(s.boardTheme as BoardTheme) ? (s.boardTheme as BoardTheme) : 'black';
     this.pending = null;
     this.emit();
   }
@@ -723,7 +783,42 @@ export class Classroom {
       }
       case 'SET_BOARD_THEME': {
         this.setBoardTheme(action.theme);
-        return { ok: true, action, message: action.theme === 'black' ? 'blackboard' : 'whiteboard' };
+        return { ok: true, action, message: `board: ${action.theme}` };
+      }
+      case 'CYCLE_BOARD_THEME': {
+        const next = this.cycleBoardTheme();
+        return { ok: true, action, message: `board: ${next}` };
+      }
+      case 'CLEAR_BOARD': {
+        const n = this.clearBoard();
+        return { ok: true, action, message: n ? `board cleared: ${n} object(s)` : 'the board was already empty' };
+      }
+      case 'SET_TOOL': {
+        this.setTool(action.tool);
+        return {
+          ok: true,
+          action,
+          message:
+            action.tool === 'duster'
+              ? 'duster: drag over the board to rub out'
+              : action.tool === 'chalk'
+                ? 'chalk: drag on the board to write free-hand'
+                : 'select: drag to move, tap to pick',
+        };
+      }
+      case 'CHALK': {
+        const obj = this.chalk(action.points);
+        return obj ? { ok: true, action, message: 'chalk line', createdObjectId: obj.id } : { ok: false, action, message: 'too short to be a line' };
+      }
+      case 'DUSTER': {
+        const n = this.duster(action.rect);
+        return { ok: true, action, message: n ? `duster: ${n} object(s) wiped` : 'duster: nothing there' };
+      }
+      case 'DRAW_FIGURE': {
+        const result = this.drawFigure(action.figureKind, action.sizes, action.unit);
+        if (result instanceof Error) return { ok: false, action, message: `${result.message}; nothing drawn` };
+        this.emit();
+        return { ok: true, action, message: `figure: ${result.label}`, createdObjectId: result.id };
       }
       case 'NEXT_LINE': {
         const line = this.pendingLines.shift();

@@ -493,3 +493,24 @@ Honest limits of this verification: no display, so the app window (`--app=`) cou
 only the command it would run was tested; no Windows or macOS machine was available, so those launchers
 are covered by unit tests over the exact paths and contents, not by running them; LAN latency was not
 measured across a real network, only on loopback.
+
+## Milestone 59 — the smart board, verified in a live window
+
+Verified on 2026-12-29 on this machine (Linux, Chromium, dev server on port 12000).
+
+| Step | What was checked | Result |
+|---|---|---|
+| Theme | toolbar chip + `থিম বদলাও` | white → black → green → navy; text follows the ink (chalk on dark, navy on white) |
+| Ink on a dark board | restored class from before the change | the old dark default is dropped on load; the heading is now chalk-white |
+| Duster | `ডাস্টার · Duster` + a drag | the dragged-over object disappeared as one undo step |
+| Chalk | `চক · Chalk` + a drag | a `stroke` object in the theme ink, saved with the class |
+| Clear board | toolbar button, then `বোর্ড পরিষ্কার করো` | the button wipes at once; the voice asks "মুছে ফেলব? হ্যাঁ / না" and only then clears, scroll back to 0 |
+| Triangle | `ত্রিভুজ আঁকো ৩, ৪, ৫ সেমি` | vertices A, B, C; labels 3 cm / 5 cm / 4 cm outside the sides; right-angle mark at A |
+| Formula | `1/f = 1/v + 1/c` | three book fractions, KaTeX on screen |
+| PNG export | `Export PNG` | 2560×1440, board only, no editor chrome; Bengali heading and fractions both render |
+| Tests | `npm test` | 726 tests in 53 files, 717 green, 9 skipped (server-dependent) |
+| Build | `npm run build` | exit 0 |
+
+Honest limits: the duster and chalk were exercised through the engine's tests and by hand in the browser,
+not by an automated pointer drag (the browser harness here has no drag gesture); the exported PNG was
+checked by eye, not by a pixel diff.

@@ -318,6 +318,15 @@ function tokenise(input: string): { text: string; changed: boolean } {
   return { text: out, changed };
 }
 
+/** Bengali digits and number words → ASCII digits. Used where a size is spoken, not an expression. */
+export function spokenNumbers(raw: string): string {
+  let out = raw.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
+  for (const [word, value] of [...BENGALI_NUMBERS].sort((a, b) => b[0].length - a[0].length)) {
+    out = out.split(word).join(value);
+  }
+  return out;
+}
+
 export function spokenMath(raw: string): SpokenMath {
   const original = raw.trim();
   if (!original) return { text: original, converted: false };

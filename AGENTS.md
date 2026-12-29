@@ -73,6 +73,13 @@ sees in sync.
 - **Bounded audio fan-out** (ADR-042): `/audio` refuses a frame over 24 000 base64 chars with 413 and a
   publisher over 40 frames/second with 429, before parsing — one POST fans out to every student, so an
   unbounded sender would be an amplifier.
+- **Smart board** (ADR-060): four themes (white / black / green / navy) that the ink follows, a duster and
+  free-hand chalk, "clear the board" (asks first by voice), and measured figures from spoken sizes
+  (`engine/geometry.ts`, `FigureBody.tsx`): triangle (3 sides / SAS / ASA / right legs), rectangle, circle,
+  with vertices, side labels, unit and a right-angle mark. `FigureBody` never guesses a missing side.
+  The PNG export rebuilds KaTeX equations as SVG text+rules (`engine/latex-svg.ts`) because a
+  `foreignObject` taints the canvas, and embeds the Bengali woff2 when the board holds Bengali — without
+  it the exported lesson was a page of tofu.
 - **3D avatar** (ADR-043; on by default where WebGL2 exists): `avatar3d/scene3d.ts` builds a low-poly humanoid from Three.js primitives
   (no mesh download; MIT only) driven by the pure `engine/rig3d.ts` rig. Three.js is a lazy chunk behind the
   teacher's `3D avatar` toggle; a missing WebGL2 context or a context loss falls back to the SVG figure.
@@ -122,7 +129,7 @@ sees in sync.
   an equation line 96 tall so a display-mode fraction cannot collide with the next line.
 - **A dictation verb is not board content.** `লিখো`/`লেখো`/`write`/`note down` at the start of a sentence is
   stripped before dictation (`লিখো আমরা জানি` → `আমরা জানি`); without that the verb itself was written.
-- **Verified**: 702 web tests in 50 files (693 green here; the 9 `session-store` cases need a built Rust
+- **Verified**: 726 web tests in 53 files (717 green here; the 9 `session-store` cases need a built Rust
   server), 57 Pytest cases (`services/ai`; the 8 `test_science.py` cases run without SymPy), 28 Go gateway tests
   (`go test ./...` in `services/gateway`) and 43 Rust workspace tests (`cargo test`, core + server) plus 1
   new `/science` allow-list test that could not be compiled here (no `cargo` in this workspace); teacher→student

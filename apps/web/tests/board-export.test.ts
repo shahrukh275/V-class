@@ -16,13 +16,28 @@ function svgWithChrome(): SVGSVGElement {
 }
 
 describe('board export', () => {
-  it('keeps lesson content and strips editor chrome', () => {
-    const markup = boardSvgMarkup(svgWithChrome());
+  it('keeps lesson content and strips editor chrome', async () => {
+    const markup = await boardSvgMarkup(svgWithChrome());
     expect(markup).toContain('x + 1');
     expect(markup).not.toContain('class="selection"');
     expect(markup).toContain('xmlns="http://www.w3.org/2000/svg"');
     expect(markup).toContain('width="1280"');
     expect(markup).toContain('height="720"');
+  });
+
+  it('rebuilds a KaTeX foreignObject from plain SVG so the canvas is never tainted', async () => {
+    const svg = svgWithChrome();
+    const fo = document.createElementNS('http://www.w3.org/2000/svg', 'foreignObject');
+    fo.setAttribute('x', '10');
+    fo.setAttribute('y', '20');
+    fo.setAttribute('data-latex', '\\frac{1}{f}');
+    fo.setAttribute('data-size', '30');
+    fo.setAttribute('data-ink', '#ffffff');
+    svg.appendChild(fo);
+    const markup = await boardSvgMarkup(svg);
+    expect(markup).not.toContain('foreignObject');
+    expect(markup).toContain('<line');
+    expect(markup).toContain('#ffffff');
   });
 });
 

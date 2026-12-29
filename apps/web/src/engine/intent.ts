@@ -1,6 +1,6 @@
 import { nounOf } from './nouns';
 import { detectScience } from './science';
-import { spokenMath } from './spoken';
+import { spokenMath, spokenNumbers } from './spoken';
 import type { Action, Lang, ShapeKind, WritingState } from './types';
 
 /**
@@ -220,6 +220,15 @@ export function stripBoardMarker(raw: string): string | null {
  * when it looks like notation. Returns null when the teacher named no expression at all, so the
  * classroom asks instead of drawing an empty axes pair.
  */
+/**
+ * The sizes a teacher spoke for a figure: "৩, ৪, ৫" and "3 4 5" are the same list. A counting word
+ * ("একটা বৃত্ত", "৩টি বাহু") is not a measurement, so it is dropped before the numbers are read.
+ */
+export function figureSizes(raw: string): number[] {
+  const text = spokenNumbers(raw).replace(/\d\s*(?:টা|টি|টো|খানা)/gu, ' ');
+  return (text.match(/\d+(?:\.\d+)?/g) ?? []).map(Number).filter((n) => n > 0);
+}
+
 export function extractPlotExpression(raw: string): string | null {
   const spoken = spokenMath(raw);
   if (spoken.converted && !/[\u0980-\u09FF]/u.test(spoken.text) && /[0-9a-z]/i.test(spoken.text)) return spoken.text;
@@ -299,6 +308,15 @@ export function parseUtterance(raw: string, ctx: ParseContext): ParseResult {
   if (has(text, NEXT_LINE)) return done([{ kind: 'NEXT_LINE' }], 0.9, 'next line', 'action');
   if (has(text, BLACKBOARD)) return done([{ kind: 'SET_BOARD_THEME', theme: 'black' }], 0.9, 'blackboard', 'action');
   if (has(text, WHITEBOARD)) return done([{ kind: 'SET_BOARD_THEME', theme: 'white' }], 0.9, 'whiteboard', 'action');
+  if (/(ডাস্টার|duster|রাবার|rubber)/iu.test(text)) return done([{ kind: 'SET_TOOL', tool: 'duster' }], 0.9, 'duster tool', 'action');
+  if (/(চক|chalk|হাতে লিখি|free ?hand)/iu.test(text)) return done([{ kind: 'SET_TOOL', tool: 'chalk' }], 0.9, 'chalk tool', 'action');
+  if (/(থিম|theme)/iu.test(text) && /(বদল|পরের|change|next|switch|cycle)/iu.test(text)) {
+    return done([{ kind: 'CYCLE_BOARD_THEME' }], 0.9, 'next board theme', 'action');
+  }
+  // wiping the whole board is destructive, so it always asks first
+  if (/(বোর্ড|board|স্লেট)/iu.test(text) && /(পরিষ্কার|সাফ|মুছে ফেল|clear|wipe|clean)/iu.test(text)) {
+    return ask([{ kind: 'CLEAR_BOARD' }], 'বোর্ডের সব মুছে ফেলব? হ্যাঁ / না · clear the whole board? yes / no', 'clear board needs confirmation');
+  }
 
   // 2. finishing a writing task beats pausing it
   if (has(text, STOP)) return done([{ kind: 'WRITING_STOP' }], 0.95, 'teacher finished writing', 'action');
@@ -363,6 +381,25 @@ export function parseUtterance(raw: string, ctx: ParseContext): ParseResult {
       'কোন রাশির গ্রাফ আঁকব? যেমন: "এক্স স্কোয়ার বিয়োগ চার এর গ্রাফ আঁকো" / which expression should I plot?',
       'plot intent without an expression',
     );
+  }
+
+  // 7a2. a measured figure: "ত্রিভুজ আঁকো ৩, ৪, ৫" is solved exactly before it is drawn
+  if (DRAW_VERB.test(text)) {
+    const figureKind: 'triangle' | 'rectangle' | 'circle' | null = /(ত্রিভুজ|triangle)/iu.test(text)
+      ? 'triangle'
+      : /(আয়তক্ষেত্র|rectangle)/iu.test(text)
+        ? 'rectangle'
+        : /(বৃত্ত|circle)/iu.test(text)
+          ? 'circle'
+          : null;
+    if (figureKind) {
+      const sizes = figureSizes(raw);
+      const need = figureKind === 'triangle' ? 3 : figureKind === 'rectangle' ? 2 : 1;
+      if (sizes.length >= need) {
+        const unit = /(সেমি|সেন্টিমিটার|\bcm\b)/iu.test(raw) ? 'cm' : /(মিটার|metre|meter|\bm\b)/iu.test(raw) ? 'm' : '';
+        return done([{ kind: 'DRAW_FIGURE', figureKind, sizes: sizes.slice(0, need), unit }], 0.9, `figure:${figureKind}`, 'action');
+      }
+    }
   }
 
   // 7b. drawing a figure: "একটা বৃত্ত আঁকো" builds a board object the class can point at later

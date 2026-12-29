@@ -2,9 +2,9 @@
 import type { PlotSpec } from './math/plot';
 
 export type Lang = 'bn' | 'en' | 'mixed';
-export type BoardTheme = 'white' | 'black';
+export type BoardTheme = 'white' | 'black' | 'green' | 'navy';
 
-export type BoardObjectType = 'text' | 'equation' | 'shape' | 'plot' | 'image';
+export type BoardObjectType = 'text' | 'equation' | 'shape' | 'plot' | 'image' | 'stroke' | 'figure';
 
 export type ShapeKind = 'line' | 'arrow' | 'rect' | 'circle' | 'triangle' | 'numberline';
 
@@ -25,6 +25,26 @@ export interface BoardStyle {
   underline: boolean;
 }
 
+/** Free-hand chalk: points in board units, drawn as one polyline. */
+export interface StrokeSpec {
+  points: { x: number; y: number }[];
+  width: number;
+}
+
+/** A measured figure: the engine solves the geometry, the renderer only draws the result. */
+export interface FigureSpec {
+  kind: 'triangle' | 'rectangle' | 'circle';
+  /** vertices in local units, origin at the top-left of the figure box */
+  points: { x: number; y: number }[];
+  /** the true length of each side, in the unit the teacher spoke (cm, m, unit) */
+  sideLabels: string[];
+  radius?: number;
+  /** vertex index carrying a right-angle marker, when the sides really make one */
+  rightAngleAt?: number | null;
+  /** the true measurements, so a saved lesson can be re-drawn without the original sentence */
+  sizes: number[];
+}
+
 export interface BoardObject {
   id: string;
   type: BoardObjectType;
@@ -32,6 +52,10 @@ export interface BoardObject {
   plot?: PlotSpec | null;
   /** imported image as a data URL; never a remote URL, so a saved lesson stays offline */
   image?: { src: string; alt: string } | null;
+  /** free-hand chalk polyline */
+  stroke?: StrokeSpec | null;
+  /** a solved, measured figure */
+  figure?: FigureSpec | null;
   /** plain text (text objects) or the original expression (equation objects) */
   text: string;
   /** KaTeX source for equation objects */
@@ -50,6 +74,9 @@ export interface BoardObject {
   createdAt: number;
   deleted: boolean;
 }
+
+/** What a pointer does on the board: pick and move, rub out, or write free-hand. */
+export type BoardTool = 'select' | 'duster' | 'chalk';
 
 export type WritingState = 'IDLE' | 'WRITING' | 'PAUSED' | 'RESUMING' | 'COMPLETED';
 
@@ -152,6 +179,12 @@ export type Action =
   | { kind: 'NEXT_LINE' }
   /** whiteboard or the school blackboard look */
   | { kind: 'SET_BOARD_THEME'; theme: BoardTheme }
+  | { kind: 'CYCLE_BOARD_THEME' }
+  | { kind: 'CLEAR_BOARD' }
+  | { kind: 'SET_TOOL'; tool: BoardTool }
+  | { kind: 'CHALK'; points: { x: number; y: number }[] }
+  | { kind: 'DUSTER'; rect: { x: number; y: number; w: number; h: number } }
+  | { kind: 'DRAW_FIGURE'; figureKind: 'triangle' | 'rectangle' | 'circle'; sizes: number[]; unit: string }
   | { kind: 'UNKNOWN'; text: string };
 
 export type ActionResult =

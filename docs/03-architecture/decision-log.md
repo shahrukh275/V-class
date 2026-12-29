@@ -1327,3 +1327,42 @@ charge. The Rust allow-list remains explicit; `/science` is the only new public 
 **Rejected.** A second HTTP server for science; letting model output compute the answer; a generic
 tunnel from Rust to Python; duplicating the whole physics/maths table in Python (the browser owns the
 offline path; the service is the second opinion).
+
+## ADR-060 — The board becomes a smart board: themes, duster, chalk and measured figures
+
+**Context.** The owner asked for a board that behaves like a classroom board: change the surface and
+its animation, rub out a wrong line by hand, and draw geometry that is *correct* with its measurements
+written on it. The board until now was a whiteboard with typed lines, shapes and plots; the only eraser
+was "erase the last line", and a spoken "draw a triangle" produced an unlabelled sketch.
+
+**Decision.**
+1. `BoardTheme` grows from `'white' | 'black'` to `'white' | 'black' | 'green' | 'navy'`, each with its
+   own ink, grid, surface, frame and dust. `CYCLE_BOARD_THEME` and a toolbar button walk the four.
+   `Classroom.load` keeps every theme (it used to collapse anything but `white` to `black`).
+2. Object ink is no longer pinned to a dark default: an empty `style.ink` means "the board's ink", so
+   chalk-coloured text follows the theme. A saved class that carries the old `#12263a` default is
+   migrated on load, because navy on a blackboard is unreadable.
+3. `BoardTool` gains `duster` and `chalk`. The duster erases every object its box passes over as one
+   undo step (`Board.eraseRegion`); chalk is a real `stroke` object (`Board.addStroke`) in the theme's
+   ink, so it saves, replays and exports like any other object.
+4. `CLEAR_BOARD` wipes the whole board as one undo step and slides the surface back to the top. The
+   voice path always asks first; the toolbar button is the teacher's explicit act.
+5. `engine/geometry.ts` solves a triangle (3 sides, SAS, ASA or right-leg), a rectangle (two sides) and
+   a circle (radius or diameter) from the sizes the teacher spoke, and refuses an impossible shape with
+   a reason instead of drawing a wrong figure. `FigureBody.tsx` renders vertices, side labels, the
+   right-angle mark and the unit; `DRAW_FIGURE` carries the spoken sizes from `figureSizes()`.
+6. The PNG export no longer taints its canvas: KaTeX lives in a `foreignObject`, which Chromium refuses
+   to rasterise, so `board-export.ts` rebuilds every equation from SVG text and rules through
+   `engine/latex-svg.ts`, and embeds the bundled Bengali woff2 as a data URL when the board holds
+   Bengali. An exported Bengali lesson used to be a page of empty boxes.
+
+**Consequences.** The board now answers "change the theme", "rub this out", "clear the board" and "draw
+a triangle with sides 3, 4 and 5 cm" in bn/en/mixed. The geometry solver is deterministic: it never
+guesses a missing side, and a 2-4-9 triangle is refused by name. Export works with equations and
+Bengali text on the board, which it did not before. The duster and chalk are pointer gestures, so their
+tests drive the engine directly rather than a DOM drag.
+
+**Rejected.** Rendering figures as a picture (no measurements, no replay); a group entity for a figure
+(it is one `figure` object, like a number line); keeping the `foreignObject` and rasterising through a
+server (no server-side rasteriser exists, and the app must work offline); a second LaTeX engine for the
+export (the SVG rebuild uses the same source string KaTeX renders on screen).

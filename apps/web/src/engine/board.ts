@@ -1,6 +1,6 @@
 import type { PlotSpec } from './math/plot';
 import { nounOf } from './nouns';
-import { BOARD_HEIGHT, BOARD_WIDTH, type BoardObject, type BoardStyle, type BoardObjectType, type Geometry, type ShapeKind } from './types';
+import { BOARD_HEIGHT, BOARD_WIDTH, type BoardObject, type BoardStyle, type BoardObjectType, type FigureSpec, type Geometry, type ShapeKind, type StrokeSpec } from './types';
 
 /** Which edge or centre of the selection's bounding box the chosen objects line up on. */
 export type AlignMode = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom';
@@ -10,6 +10,8 @@ export interface NewObjectInput {
   type: BoardObjectType;
   plot?: PlotSpec | null;
   image?: { src: string; alt: string } | null;
+  stroke?: StrokeSpec | null;
+  figure?: FigureSpec | null;
   text?: string;
   latex?: string | null;
   shape?: ShapeKind | null;
@@ -27,7 +29,8 @@ export const MIN_FONT = 14;
 export const MAX_FONT = 96;
 
 const DEFAULT_STYLE: BoardStyle = {
-  ink: '#12263a',
+  // empty means "the board's own ink": dark on the whiteboard, chalk on the blackboard
+  ink: '',
   width: 3,
   fontSize: 30,
   highlight: null,
@@ -146,13 +149,15 @@ export class Board {
       shape: input.shape ?? null,
       plot: input.plot ?? null,
       image: input.image ?? null,
+      stroke: input.stroke ?? null,
+      figure: input.figure ?? null,
       label: input.label ?? (input.text ? deriveLabel(input.text) : input.image?.alt ?? ''),
       geometry: {
         x: input.x ?? 80,
         y: input.y ?? this.nextY(),
         w: input.w ?? 360,
         // a display-mode fraction is taller than a line of prose
-        h: input.h ?? (input.type === 'equation' ? 96 : 52),
+        h: input.h ?? (input.type === 'equation' ? 96 : input.type === 'figure' ? 420 : 52),
         rotation: 0,
         scale: 1,
       },
@@ -226,6 +231,8 @@ export class Board {
       shape: obj.shape,
       plot: obj.plot,
       image: obj.image,
+      stroke: obj.stroke,
+      figure: obj.figure,
       label: obj.label,
       x: clamp(obj.geometry.x + dx, 0, BOARD_WIDTH - obj.geometry.w),
       y: clamp(obj.geometry.y + dy, 0, BOARD_HEIGHT - obj.geometry.h),
@@ -274,6 +281,46 @@ export class Board {
       }
     }
     return changed;
+  }
+
+  /**
+   * A free-hand chalk line. The bounding box is the polyline's own, padded by the pen width, so the
+   * eraser, the rubber band and the saved file all treat it like any other object.
+   */
+  addStroke(points: { x: number; y: number }[], width = 5, ink?: string): BoardObject | null {
+    if (points.length < 2) return null;
+    const xs = points.map((p) => p.x);
+    const ys = points.map((p) => p.y);
+    const pad = Math.ceil(width);
+    const x = Math.min(...xs) - pad;
+    const y = Math.min(...ys) - pad;
+    const w = Math.max(...xs) - Math.min(...xs) + pad * 2;
+    const h = Math.max(...ys) - Math.min(...ys) + pad * 2;
+    return this.add({
+      type: 'stroke',
+      stroke: { points: points.map((p) => ({ x: p.x - x, y: p.y - y })), width },
+      label: 'chalk',
+      x,
+      y,
+      w: Math.max(w, pad * 2),
+      h: Math.max(h, pad * 2),
+      ...(ink ? { style: { ink } } : {}),
+    });
+  }
+
+  /** Wipe the whole board as one undo step, and slide the surface back to the top. */
+  eraseAll(): number {
+    const ids = this.live().map((o) => o.id);
+    if (ids.length === 0) return 0;
+    this.scroll = 0;
+    return this.eraseIds(ids).length;
+  }
+
+  /** The duster: everything whose box the rubber passes over is wiped, as one undo step. */
+  eraseRegion(rect: { x: number; y: number; w: number; h: number }): BoardObject[] {
+    const hits = this.objectsInRect(rect);
+    if (hits.length === 0) return [];
+    return this.eraseIds(hits.map((o) => o.id));
   }
 
   /** Everything a rubber band touched, in paint order. */

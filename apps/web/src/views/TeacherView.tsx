@@ -436,14 +436,14 @@ export function TeacherView() {
 
   const printBoard = () => window.print();
 
-  const exportBoard = () => {
+  const exportBoard = async () => {
     const svg = document.querySelector<SVGSVGElement>('.board-svg');
     if (!svg) {
       setSavingState('বোর্ড পাওয়া যায়নি · board not found');
       return;
     }
     const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
-    downloadBoardSvg(svg, `v-class-board-${stamp}.svg`);
+    await downloadBoardSvg(svg, `v-class-board-${stamp}.svg`);
     setSavingState('বোর্ড SVG নামানো হয়েছে · board exported as SVG');
   };
 
@@ -486,11 +486,31 @@ export function TeacherView() {
           </div>
           <button
             className="ghost"
-            onClick={() => classroom.setBoardTheme(classroom.boardTheme === 'white' ? 'black' : 'white')}
-            aria-label="Toggle smartboard theme"
+            onClick={() => classroom.cycleBoardTheme()}
+            aria-label="Change smartboard theme"
+            title="কালো → সাদা → সবুজ → নীল · black → white → green → navy"
           >
-            {classroom.boardTheme === 'white' ? 'সাদা বোর্ড · Whiteboard' : 'কালো বোর্ড · Blackboard'}
+            {classroom.boardTheme === 'white'
+              ? 'সাদা বোর্ড · Whiteboard'
+              : classroom.boardTheme === 'green'
+                ? 'সবুজ বোর্ড · Green board'
+                : classroom.boardTheme === 'navy'
+                  ? 'নীল বোর্ড · Navy board'
+                  : 'কালো বোর্ড · Blackboard'}
           </button>
+          <div className="seg" role="group" aria-label="Board tool">
+            {(
+              [
+                ['select', 'হাত · Select'],
+                ['duster', 'ডাস্টার · Duster'],
+                ['chalk', 'চক · Chalk'],
+              ] as const
+            ).map(([tool, text]) => (
+              <button key={tool} className={classroom.tool === tool ? 'on' : ''} onClick={() => classroom.setTool(tool)} title={text}>
+                {text}
+              </button>
+            ))}
+          </div>
           <button
             className="ghost"
             onClick={() => setAvatar3D(!avatar3d)}
@@ -607,6 +627,7 @@ export function TeacherView() {
               <button onClick={() => report([classroom.apply({ kind: 'UNDO' })])}>Undo</button>
               <button onClick={() => report([classroom.apply({ kind: 'REDO' })])}>Redo</button>
               <button onClick={() => report([classroom.apply({ kind: 'ERASE_LAST_LINE' })])}>Erase last line</button>
+              <button onClick={() => classroom.clearBoard()}>বোর্ড মুছো · Clear board</button>
             </div>
           </div>
 

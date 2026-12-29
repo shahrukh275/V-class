@@ -1,6 +1,6 @@
 # V-Class — Project Status
 
-Updated: 2026-12-27 (milestone 53)
+Updated: 2026-12-29 (milestone 59)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 Current code notes after the milestone log: browser speech recognition feeds finalized transcripts to the
@@ -8,8 +8,35 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 702 web tests in 50 files (693 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
+Latest local verification after these changes: 726 web tests in 53 files (717 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
 tests pass; Python tests need SymPy and run in CI.
+
+## Milestone 59 — the smart board: themes, duster, chalk, measured figures, a working PNG (2026-12-29)
+
+The board now behaves like the board in a classroom (ADR-060).
+
+| What the teacher does | What the board does |
+|---|---|
+| says "থিম বদলাও" / clicks the theme chip | cycles whiteboard → blackboard → green → navy; the ink follows the surface |
+| picks **ডাস্টার · Duster** and drags over a wrong line | that line and anything else the rubber passes over is gone, as one undo step |
+| picks **চক · Chalk** and drags | a real `stroke` object in the theme's ink, saved, replayed and exported like any other |
+| says "বোর্ড পরিষ্কার করো" | asks first, then wipes the board and slides it back to the top (one undo step) |
+| says "ত্রিভুজ আঁকো ৩, ৪, ৫ সেমি" | a triangle with vertices A/B/C, sides labelled 3 cm, 4 cm, 5 cm and a right-angle mark |
+| says "আয়তক্ষেত্র আঁকো ৬, ৪ সেমি" or "বৃত্ত আঁকো ৫ সেমি" | a labelled rectangle (two sides + diagonal) or a circle with its radius, diameter and circumference |
+| clicks **Export PNG** | a board-only PNG at 2x, equations rebuilt as SVG text and rules, Bengali font embedded |
+
+Measured here (headless Chromium, dev server on this container): the 3-4-5 triangle drew with the right
+angle at A and all three labels outside the figure; the lens formula `1/f = 1/v + 1/c` rendered as book
+fractions; `Export PNG` wrote a 2560×1440 PNG whose Bengali heading reads correctly — before this
+milestone the same button failed with "Tainted canvases may not be exported" and, once it worked, the
+Bengali text exported as empty boxes. Evidence image:
+[`docs/06-delivery/screenshots/smartboard-lens-triangle.png`](docs/06-delivery/screenshots/smartboard-lens-triangle.png).
+
+Defects this milestone fixed: the saved theme collapsed to black/white on reload; every object carried a
+dark ink that was unreadable on the dark themes; clearing the board left the surface scrolled away from
+the new content. Still missing: the duster and chalk are pointer gestures only (no spoken "rub this
+out" by area), figures are one object (no per-side edit), and there is no free-hand pressure or
+highlighter.
 
 ## Milestone 58 — exact GCD, LCM and percentage helpers (2026-12-27)
 The deterministic engine now answers whole-number GCD/LCM and percentage phrases without SymPy. It

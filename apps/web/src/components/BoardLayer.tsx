@@ -1,9 +1,10 @@
 import katex from 'katex';
+import { FigureBody } from './FigureBody';
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import 'katex/dist/katex.min.css';
 import { angleTo, boardDelta, boardPoint, normaliseRect, visibleObjects } from '../engine/board';
 import { formatTick, ticks, type PlotSpec } from '../engine/math/plot';
-import type { BoardObject, Lang } from '../engine/types';
+import type { BoardObject, BoardTheme, BoardTool, Lang } from '../engine/types';
 import { BOARD_HEIGHT, BOARD_WIDTH } from '../engine/types';
 
 interface Props {
@@ -12,8 +13,14 @@ interface Props {
   scroll?: number;
   selected: string[];
   interactive: boolean;
-  /** board theme: whiteboard or blackboard */
-  theme?: 'white' | 'black';
+  /** board theme: white, black, green or navy */
+  theme?: BoardTheme;
+  /** what a pointer drag means: pick, rub out, or chalk */
+  tool?: BoardTool;
+  /** the duster passed over this rectangle */
+  onErase?: (rect: { x: number; y: number; w: number; h: number }) => void;
+  /** a free-hand chalk line finished */
+  onStroke?: (points: { x: number; y: number }[]) => void;
   /** axis labels follow the language the teacher writes in */
   lang?: Lang;
   onSelect?: (id: string | null, additive?: boolean) => void;
@@ -29,6 +36,13 @@ interface Props {
   onRotateEnd?: () => void;
 }
 
+const PALETTES: Record<BoardTheme, { ink: string; grid: string; surface: string; frame: string; dust: boolean; label: string }> = {
+  white: { ink: '#12263a', grid: 'rgba(18,38,58,0.07)', surface: '#fbfaf6', frame: '#d8d3c4', dust: false, label: 'Whiteboard' },
+  black: { ink: '#f7f7ef', grid: 'rgba(247,247,239,0.09)', surface: '#1e3b32', frame: '#6b4b2a', dust: true, label: 'Blackboard' },
+  green: { ink: '#f2f8f1', grid: 'rgba(242,248,241,0.08)', surface: '#20492f', frame: '#7a5a33', dust: true, label: 'Green board' },
+  navy: { ink: '#eef4ff', grid: 'rgba(238,244,255,0.08)', surface: '#16324f', frame: '#3f5d7d', dust: true, label: 'Navy board' },
+};
+
 function renderLatex(latex: string, fontSize: number): string {
   return katex.renderToString(latex, {
     throwOnError: false,
@@ -42,7 +56,7 @@ function renderLatex(latex: string, fontSize: number): string {
 }
 
 /** Board content only. The avatar is a separate layer (see AvatarLayer) so it can never touch content. */
-export function BoardLayer({ objects, scroll = 0, selected, interactive, theme = 'white', lang = 'bn', onSelect, onMoveObject, onResizeObject, onSelectRect, onRotateStart, onRotate, onRotateEnd }: Props) {
+export function BoardLayer({ objects, scroll = 0, selected, interactive, theme = 'white', tool = 'select', lang = 'bn', onSelect, onMoveObject, onResizeObject, onSelectRect, onErase, onStroke, onRotateStart, onRotate, onRotateEnd }: Props) {
   /** Where the pointer started, in screen pixels, and what is being dragged. */
   const drag = useRef<{ id: string; x: number; y: number; w: number; h: number; mode: 'move' | 'resize' } | null>(null);
 
@@ -51,6 +65,11 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
   const [band, setBand] = useState<{ from: { x: number; y: number }; to: { x: number; y: number } } | null>(null);
   // A rotation drag needs the object's centre, captured when the handle is grabbed.
   const turning = useRef<{ center: { x: number; y: number } } | null>(null);
+  // Duster and chalk drags: a ref for the gesture, state only for what the screen must redraw.
+  const erasing = useRef<{ x: number; y: number } | null>(null);
+  const chalking = useRef<{ x: number; y: number }[] | null>(null);
+  const [chalkLine, setChalkLine] = useState<{ x: number; y: number }[] | null>(null);
+  const [dusterAt, setDusterAt] = useState<{ x: number; y: number } | null>(null);
 
   const startDrag = (e: ReactPointerEvent, obj: BoardObject, mode: 'move' | 'resize') => {
     if (!interactive) return;
@@ -59,6 +78,19 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
   };
 
   const onPointerMove = (e: ReactPointerEvent<SVGSVGElement>) => {
+    if (erasing.current || chalking.current) {
+      const box = e.currentTarget.getBoundingClientRect();
+      const at = boardPoint(box, e.clientX, e.clientY, box.left, box.top, scroll);
+      if (erasing.current) {
+        erasing.current = at;
+        setDusterAt(at);
+        onErase?.({ x: at.x - 26, y: at.y - 26, w: 52, h: 52 });
+      } else if (chalking.current) {
+        chalking.current = [...chalking.current, at];
+        setChalkLine(chalking.current);
+      }
+      return;
+    }
     if (turning.current) {
       const box = e.currentTarget.getBoundingClientRect();
       const at = boardPoint(box, e.clientX, e.clientY, box.left, box.top, scroll);
@@ -88,6 +120,18 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
   };
 
   const endDrag = () => {
+    if (erasing.current) {
+      erasing.current = null;
+      setDusterAt(null);
+      return;
+    }
+    if (chalking.current) {
+      const points = chalking.current;
+      chalking.current = null;
+      setChalkLine(null);
+      if (points.length > 1) onStroke?.(points);
+      return;
+    }
     if (turning.current) {
       turning.current = null;
       onRotateEnd?.();
@@ -102,21 +146,33 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
     onSelectRect?.(rect);
   };
 
-  const ink = theme === 'white' ? '#12263a' : '#f7f7ef';
-  const grid = theme === 'white' ? 'rgba(18,38,58,0.07)' : 'rgba(247,247,239,0.09)';
-  const surface = theme === 'white' ? '#fbfaf6' : '#1e3b32';
+  const palette = PALETTES[theme];
+  const { ink, grid, surface, frame } = palette;
 
   return (
     <svg
       className="board-svg"
       viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
       role="img"
-      aria-label={theme === 'white' ? 'Whiteboard' : 'Blackboard'}
+      aria-label={palette.label}
       onPointerDown={(e) => {
         if (!interactive || e.target !== e.currentTarget) return;
-        onSelect?.(null);
         const box = e.currentTarget.getBoundingClientRect();
         const at = boardPoint(box, e.clientX, e.clientY, box.left, box.top, scroll);
+        onSelect?.(null);
+        if (tool === 'duster') {
+          erasing.current = at;
+          setDusterAt(at);
+          (e.target as Element).setPointerCapture?.(e.pointerId);
+          onErase?.({ x: at.x - 26, y: at.y - 26, w: 52, h: 52 });
+          return;
+        }
+        if (tool === 'chalk') {
+          chalking.current = [at];
+          setChalkLine([at]);
+          (e.target as Element).setPointerCapture?.(e.pointerId);
+          return;
+        }
         setBand({ from: at, to: at });
       }}
       onPointerMove={onPointerMove}
@@ -133,16 +189,17 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
           <stop offset="100%" stopColor="rgba(255,255,255,0)" />
         </radialGradient>
       </defs>
-      <rect width={BOARD_WIDTH} height={BOARD_HEIGHT} fill={surface} />
+      {/* the fill animates, so a theme change reads as a wipe rather than a flash */}
+      <rect width={BOARD_WIDTH} height={BOARD_HEIGHT} fill={surface} style={{ transition: 'fill 480ms ease' }} />
       <rect width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="url(#board-grid)" />
-      {theme === 'black' && <rect width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="url(#board-dust)" />}
+      {palette.dust && <rect width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="url(#board-dust)" />}
       <rect
         x={7}
         y={7}
         width={BOARD_WIDTH - 14}
         height={BOARD_HEIGHT - 14}
         fill="none"
-        stroke={theme === 'white' ? '#d8d3c4' : '#6b4b2a'}
+        stroke={frame}
         strokeWidth={14}
         rx={6}
         pointerEvents="none"
@@ -183,6 +240,24 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
           </g>
         );
       })()}
+
+      {dusterAt && (
+        <g pointerEvents="none">
+          <rect x={dusterAt.x - 26} y={dusterAt.y - 26} width={52} height={52} rx={6} fill="rgba(255,255,255,0.10)" stroke="rgba(255,255,255,0.55)" strokeWidth={2} strokeDasharray="5 4" />
+        </g>
+      )}
+
+      {chalkLine && chalkLine.length > 1 && (
+        <polyline
+          points={chalkLine.map((p) => `${p.x},${p.y}`).join(' ')}
+          fill="none"
+          stroke={ink}
+          strokeWidth={6}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          pointerEvents="none"
+        />
+      )}
 
       {band && (() => {
         const rect = normaliseRect(band.from, band.to);
@@ -241,6 +316,22 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
               </g>
             )}
 
+            {obj.type === 'stroke' && obj.stroke && (
+              <polyline
+                points={obj.stroke.points.map((p) => `${p.x + x},${p.y + y}`).join(' ')}
+                fill="none"
+                stroke={obj.style.ink || ink}
+                strokeWidth={obj.stroke.width}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                style={{ pointerEvents: 'none' }}
+              />
+            )}
+
+            {obj.type === 'figure' && obj.figure && (
+              <FigureBody figure={obj.figure} x={x} y={y} ink={obj.style.ink || ink} />
+            )}
+
             {obj.type === 'shape' && obj.shape && (
               <ShapeBody shape={obj.shape} x={x} y={y} w={w} h={h} ink={obj.style.ink || ink} width={obj.style.width} lang={lang} />
             )}
@@ -271,7 +362,16 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
             )}
 
             {obj.type === 'equation' && obj.latex && (
-              <foreignObject x={x} y={y} width={Math.max(w, 240)} height={Math.max(h, 96)} style={{ overflow: 'visible' }}>
+              <foreignObject
+                x={x}
+                y={y}
+                width={Math.max(w, 240)}
+                height={Math.max(h, 96)}
+                style={{ overflow: 'visible' }}
+                data-latex={obj.latex}
+                data-size={obj.style.fontSize}
+                data-ink={obj.style.ink || ink}
+              >
                 <div
                   // KaTeX output for engine-produced LaTeX; trust:false keeps it inert.
                   dangerouslySetInnerHTML={{ __html: renderLatex(obj.latex, obj.style.fontSize) }}
