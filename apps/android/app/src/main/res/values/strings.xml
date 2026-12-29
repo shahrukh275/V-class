@@ -10,7 +10,7 @@
     <string name="teacher_form_hint">স্কুলের ঠিকানা আর মাসিক টোকেন দিন। · Enter the school address and the monthly token.</string>
     <string name="student_form_hint">শিক্ষকের পাঠানো ক্লাস লিংক পেস্ট করুন। · Paste the class link your teacher sent.</string>
     <string name="server_hint">https://class.example.com</string>
-    <string name="token_hint">vt_… (মাসিক টোকেন · monthly token)</string>
+    <string name="token_hint">vt_… বা সার্ভারের ছাপা টোকেন · the token your server printed</string>
     <string name="link_hint">https://class.example.com/?room=…</string>
     <string name="open_class">ক্লাস খুলুন · Open class</string>
     <string name="join_class">যোগ দিন · Join</string>
@@ -20,5 +20,9 @@
     <string name="check_device">এই যন্ত্রে কী কাজ করে · What works here</string>
     <string name="check_device_hint">স্কুলের ঠিকানা দিয়ে পরীক্ষা করুন · check with the school address</string>
     <string name="about_line">সংস্করণ %1$s · স্কুলের নিজের সার্ভারে চলে, কোনো অ্যাকাউন্ট নেই · version %1$s, no account</string>
+    <string name="test_connection">সংযোগ পরীক্ষা · Test connection</string>
+    <string name="testing">সার্ভারকে জিজ্ঞাসা করছি… · asking the school server…</string>
+    <string name="connection_ok">✓ সার্ভার ঠিক আছে — %1$s</string>
+    <string name="connection_failed">✗ সংযোগ হয়নি — %1$s</string>
     <string name="need_camera">ক্যামেরা/মাইক অনুমতি ছাড়া ভিডিও চলবে না · the class needs camera and microphone permission</string>
 </resources>

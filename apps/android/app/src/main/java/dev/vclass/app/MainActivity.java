@@ -25,6 +25,14 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 /**
  * One classroom app with two roles.
  *
@@ -44,6 +52,7 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private WebView web;
     private PermissionRequest pendingRequest;
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
 
     @Override
     protected void onCreate(Bundle state) {
@@ -126,6 +135,12 @@ public class MainActivity extends Activity {
         root.addView(server);
         root.addView(token);
 
+        TextView status = statusLine();
+        Button test = primary(getString(R.string.test_connection));
+        test.setOnClickListener(view -> testConnection(normaliseServer(server.getText().toString()), status));
+        root.addView(test);
+        root.addView(status);
+
         Button open = primary(getString(R.string.open_class));
         open.setOnClickListener(view -> {
             String base = normaliseServer(server.getText().toString());
@@ -165,6 +180,59 @@ public class MainActivity extends Activity {
         });
         root.addView(open);
         setContentView(scroll(root));
+    }
+
+    private TextView statusLine() {
+        TextView view = new TextView(this);
+        view.setTextSize(14);
+        view.setPadding(dp(4), dp(4), dp(4), dp(12));
+        return view;
+    }
+
+    /**
+     * Asks the school server whether it is there before the teacher opens a class: a wrong address, a
+     * server that is off, or a network that blocks it all look identical inside the WebView, and a school
+     * debugging its own install needs the difference.
+     */
+    private void testConnection(String base, TextView status) {
+        if (base.isEmpty()) {
+            toast(R.string.need_server);
+            return;
+        }
+        status.setTextColor(Color.rgb(75, 85, 99));
+        status.setText(getString(R.string.testing));
+        worker.execute(() -> {
+            String answer;
+            boolean ok = false;
+            try {
+                HttpURLConnection link = (HttpURLConnection) new URL(base + "/api/health").openConnection();
+                link.setConnectTimeout(6000);
+                link.setReadTimeout(6000);
+                link.setRequestMethod("GET");
+                int code = link.getResponseCode();
+                StringBuilder body = new StringBuilder();
+                try (BufferedReader reader = new BufferedReader(
+                        new InputStreamReader(code >= 400 ? link.getErrorStream() : link.getInputStream(),
+                                StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null && body.length() < 4000) {
+                        body.append(line);
+                    }
+                }
+                ok = code == 200 && body.toString().contains("\"ok\":true");
+                answer = ok
+                        ? getString(R.string.connection_ok, body.toString().replaceAll("\\s+", " "))
+                        : getString(R.string.connection_failed, "HTTP " + code + " " + body.toString().replaceAll("\\s+", " "));
+            } catch (Exception error) {
+                answer = getString(R.string.connection_failed, error.getClass().getSimpleName() + ": " + error.getMessage());
+            }
+            final String message = answer;
+            final boolean good = ok;
+            runOnUiThread(() -> {
+                status.setTextColor(good ? Color.rgb(21, 128, 61) : Color.rgb(185, 28, 28));
+                status.setText(message);
+            });
+        });
     }
 
     /**

@@ -32,6 +32,13 @@ ls app/build/outputs/apk/debug/app-debug.apk
 Installing on a phone: copy the APK, allow "install unknown apps" for that file manager, tap it.
 `adb install -r app-debug.apk` does the same over USB.
 
+## Trying it on a phone
+
+The teacher form has **সংযোগ পরীক্ষা · test connection**: it asks `https://<school>/api/health` and shows the
+server's own answer in green or red before a class is opened, because "wrong address", "server off" and
+"network blocked" look identical inside a WebView. The step-by-step checklist a school can follow —
+including what each pass looks like — is `docs/06-delivery/android-test-script.md`.
+
 ## Which parts of the lesson work on a phone
 
 The short answer, and the reason the third button exists: **a phone learns the whole lesson and can teach
