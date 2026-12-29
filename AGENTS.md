@@ -263,6 +263,7 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
 | Add a dependency or model | `docs/01-discovery/licensing-matrix.md` |
 | Money | `docs/05-infrastructure/cost-model.md` (+ `.csv` for unit prices) |
 | What to build next | `docs/06-delivery/roadmap.md` |
+| Offline vs online parity, and the free fix for each gap | `docs/06-delivery/offline-online-parity.md` |
 
 ## Known traps (learned the hard way, keep them)
 

@@ -1,0 +1,92 @@
+# Offline ↔ online parity — what runs where, what is missing, and the free fix
+
+Date 2026-12-29. Owner's goal: *the same classroom, working well, with no internet, on a school LAN, and
+over the internet — spending nothing on licences or hosted services.* This page is the side-by-side
+answer. Every row names the code that decides it, so the claim can be re-tested.
+
+Status words: **full** = works and is tested here; **partial** = works with a documented condition;
+**missing** = not built.
+
+## 1. The three modes we must satisfy
+
+| Mode | Situation | What "good" means |
+|---|---|---|
+| **A — Solo offline** | Teacher's laptop, no internet, no students | Board, voice (or typing), maths, save/restore, export — no error dialogs |
+| **B — LAN offline** | Teacher + students on one Wi-Fi/hotspot, no internet | A shows for every student, live, board and voice in sync |
+| **C — Public online** | Students anywhere, some behind strict NAT | A+B plus quiz/feed/uploads, camera, and a media path that survives NAT |
+
+## 2. The matrix
+
+| Capability | A solo | B LAN | C internet | Decided by | Why not "full" |
+|---|---|---|---|---|---|
+| Smart board (write, theme+wipe, wallpaper, duster, chalk, notes, undo/redo, groups, lock, layers, resize/turn) | **full** | **full** | **full** | `apps/web/src/engine/board.ts`, `components/BoardLayer.tsx` | — |
+| Measured geometry, number line, plots | **full** | **full** | **full** | `engine/geometry.ts`, `math/plot.ts` | — |
+| Maths / science / grammar / higher-maths answers | **full** | **full** | **full** | `engine/*.ts` | off-engine cases (cubic, calculus, pairs beyond linear) need the SymPy sidecar |
+| Cubic / calculus / equation pairs | **partial** | **partial** | **partial** | `services/ai` (SymPy) | needs the sidecar running; the Windows build bundles Python+SymPy, a dev checkout needs `pip install sympy` |
+| Save, autosave, crash restore, replay | **full** | **full** | **full** | `crates/vclass-core/src/store.rs` | — |
+| Import image / PDF, export PNG/SVG, print | **full** | **full** | **full** | `board-export.ts`, `pdfjs-dist` (bundled) | PDF is a rendered JPEG per page, not a live PDF view |
+| App loads with no network at all | **full** | **full** | **full** | `sw/sw.ts` service worker, bundled woff2 | must be loaded once from the local server (or the installed app) |
+| Teacher voice **in** (speech → command) | **missing** | **missing** | **partial** | browser `SpeechRecognition` | the browser API needs the vendor's network service; no bundled model. **The single biggest gap** |
+| Typing → command (offline fallback) | **full** | **full** | **full** | `engine/intent.ts` | — |
+| Teacher voice **out** to students | **full** | **full** | **partial** | PCM16/ADPCM over SSE (`relay.rs`) | C needs TURN/SFU for strict NAT |
+| Virtual teacher speaks | **missing** | **missing** | **missing** | none | no TTS model ships; the figure is silent and mimes the teacher (ADR-041/042) |
+| Avatar (2D + 3D) and lip-sync by energy | **full** | **full** | **full** | `avatar3d/scene3d.ts`, `rig3d.ts` | lip-sync is an energy envelope, not phonemes |
+| Share link / QR / password / expiry | **full** | **full** | **partial** | `share.rs`, `share.ts` | C needs a public-TLs listener (gateway) and a reachable host |
+| Student view live over LAN | **full** | **full** | **full** | SSE relay | — |
+| Student view over internet | — | — | **partial** | Go gateway | needs a host with a public address; the gateway itself is free software |
+| Quiz / exam | — | **missing** | **partial** | `services/gateway/assessment.go` | lives in the gateway; a LAN-only class still has no quiz card |
+| Class messages / links / PDFs, private student uploads | — | **missing** | **partial** | `services/gateway/feed.go` | gateway only; snapshot is one directory per gateway |
+| Student camera/mic back to teacher | — | **full** | **partial** | `engine/rtc.ts` | mesh + host candidates on LAN; C needs TURN/SFU |
+| Recording (teacher camera+mic) | **full** | **full** | **full** | `TeacherCamera` | local file only; no student recording |
+| TURN / SFU media tier | — | not needed | **missing** | `deploy/media`, `engine/sfu.ts` | coturn not run, LiveKit join not exercised, no load test |
+| Accounts / MFA / RBAC / audit | **missing** | **missing** | **missing** | schema only | deliberately token-scoped in the MVP; ids live in unused SQL |
+| Fleet store for quiz/feed | — | — | **missing** | gateway `--data` | one dir per gateway process, not shared |
+
+## 3. The free fix for every missing row
+
+All of these are licence-free for commercial use in the school sense (self-hosted, no per-seat fee).
+The licence column matches `docs/01-discovery/licensing-matrix.md`.
+
+| Gap | Free choice | Licence | Zero-cost part | Effort |
+|---|---|---|---|---|
+| Bengali ASR offline | `whisper.cpp` + a small model, or `sherpa-onnx`; benchmark `IndicConformer-600m` | MIT / Apache-2.0 / MIT-gated | code + weights downloaded on the teacher's machine; nothing metered | M–L: WER benchmark first (8/16/32 GB), then bundle |
+| Bengali TTS | `ai4bharat/IndicF5` (MIT, gated) via ONNX; `Piper` only after a Bengali voice check | MIT / MIT | self-hosted inference | M |
+| Strict NAT / 100+ cameras | self-hosted **LiveKit** SFU + **coturn** | Apache-2.0 / BSD-3 | software free; needs *a* machine with a public IP |
+| LAN quiz without a gateway | move paper + answers into the Rust store (`vclass-core`) and serve them on the relay | MIT | free | M: duplicates gateway logic, so it must be one code path |
+| Sharded/replicated store | **Valkey** + **PostgreSQL** + **SeaweedFS** | BSD-3 / PostgreSQL / Apache-2.0 | self-hosted | L |
+| Password hashing to Argon2id (§21) | `argon2` crate (MIT/Apache-2.0); keep scrypt verification for old shares | MIT/Apache-2.0 | free | S |
+| Accounts / RBAC | build on the existing `0001_init.sql`; no vendor | — | free | L |
+| Public reachability without paying | school/college server, or IPv6, or a free tunnel run by the operator | — | only if the operator owns a reachable machine | S per site |
+
+## 4. Where "free" stops being possible (say it plainly)
+
+1. **A public address.** Mode C needs *some* machine the internet can reach. That can be a school
+   server the school already owns, but it cannot be conjured for free on a home connection behind CGNAT.
+2. **Windows code signing.** Without a certificate (~$200–400/year) every installer shows SmartScreen
+   "unknown publisher". This is the only line item I would call unavoidable for distribution.
+3. **Scale.** 100,000 teachers / 1,000,000 students is a fleet with a hosting bill; free self-hosting
+   works for one school, not for a national service.
+
+## 5. Order of work (each step ends with evidence)
+
+**P0 — make the promise true**
+1. Bengali ASR benchmark on this machine (Common Voice bn, CC0) → measured WER per model; only then
+   bundle a model behind `VCLASS_ASR_MODEL` with the typed path as the always-working fallback.
+2. `docker compose up` for LiveKit + coturn, one browser joins through the SFU, a 100-viewer SSE soak
+   with 0 divergence, and one strict-NAT description in `KNOWN_LIMITATIONS.md`.
+
+**P1 — remove the surprises**
+3. LAN quiz: the same paper/answer API on the Rust relay, so mode B is not missing a shipped feature.
+4. Argon2id for share passwords (scrypt kept for verification).
+5. Offline guarantee test: load the app with `--offline`, reload, assert the board still renders
+   (service worker), so mode A cannot regress silently.
+
+**P2 — scale and identity**
+6. Accounts/RBAC/audit on the existing schema; gate public share creation behind a teacher login.
+7. Valkey + Postgres + SeaweedFS for quiz/feed/uploads; load test at 100 students per room, 1,000 rooms.
+
+## 6. What this page does not claim
+
+No WER, latency, capacity or price figure here is measured — they are targets. The only measured numbers
+live in `docs/06-delivery/mvp-verification.md` (engine 5–21 ms, plot 0.64 ms, 60 fps writing, 250 KB
+gzip main bundle, sub-ms loopback relay).

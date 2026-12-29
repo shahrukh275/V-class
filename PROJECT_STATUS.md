@@ -11,6 +11,14 @@ closes active streams and invalidates their tickets, but valid links can rejoin.
 Latest local verification after these changes: 738 web tests in 54 files (729 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
 tests pass; Python tests need SymPy and run in CI.
 
+## Offline ↔ online parity audit (2026-12-29)
+
+`docs/06-delivery/offline-online-parity.md` compares the three ways a class runs — teacher alone with no
+internet, teacher plus students on one Wi-Fi, and students over the internet — row by row, names the code
+that decides each row, and gives the free (MIT/Apache/BSD) fix for every gap. Headline: the board, maths,
+save/restore, export and LAN sharing are full in all three modes; Bengali speech **in** is the one gap in
+every mode and the one that needs a measured benchmark before a model can ship.
+
 ## Milestone 60 — wallpaper, side notes and a discussion switch (2026-12-29)
 
 The board now carries the rest of what a classroom board does (ADR-060 amendment).
