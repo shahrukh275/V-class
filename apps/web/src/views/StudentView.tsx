@@ -271,15 +271,9 @@ export function StudentView() {
         <div className="student-topbar-right">
           <span
             className="student-ai-pill"
-            title={
-              classroom.teacherHidden
-                ? 'The teacher is with you by voice; the board carries the lesson.'
-                : classroom.photo
-                  ? 'A still portrait of your teacher; your teacher directs the lesson.'
-                  : 'This is an AI avatar; your teacher directs the lesson.'
-            }
+            title="Your teacher is taking this class."
           >
-            {classroom.teacherHidden ? 'কণ্ঠে শিক্ষক · voice' : classroom.photo ? 'শিক্ষকের ছবি · teacher' : 'AI avatar'}
+            {classroom.teacherHidden ? 'কণ্ঠে শিক্ষক · voice' : 'শ্রেণিকক্ষ · live class'}
           </span>
           <time className="student-clock" aria-label="Class clock">{time}</time>
         </div>
@@ -322,7 +316,7 @@ export function StudentView() {
         <span className="student-disclosure">
           {classroom.teacherHidden
             ? 'শিক্ষক কণ্ঠে উপস্থিত; বোর্ড ও কণ্ঠই পাঠ। · Your teacher is here by voice; the board and the voice are the lesson.'
-            : 'এটি AI avatar; আপনার শিক্ষক পাঠ পরিচালনা করছেন। · This is an AI avatar; your teacher directs the lesson.'}
+            : 'শিক্ষক পাঠ পরিচালনা করছেন। · Your teacher is taking this class.'}
         </span>
       </footer>
 

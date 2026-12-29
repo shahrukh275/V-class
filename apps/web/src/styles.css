@@ -1200,12 +1200,16 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194
   color: #5a6b7c;
 }
 
-/* the teacher's own photograph, standing where the drawing would stand (ADR-064) */
+/* the teacher's own photograph, standing where the drawing would stand (ADR-064, ADR-067).
+   The bust breathes and sways a fraction of a degree, the way a person waiting at a board does;
+   it is still a still photograph, and nothing here pretends the mouth moves. */
 .teacher-photo { animation: teacher-breathe 6s ease-in-out infinite; transform-origin: 50% 100%; }
 .teacher-photo.speaking { animation-duration: 3.6s; }
 @keyframes teacher-breathe {
-  0%, 100% { transform: translateY(0) scale(1); }
-  50% { transform: translateY(-1.2px) scale(1.004); }
+  0% { transform: translateY(0) rotate(-0.25deg) scale(1); }
+  35% { transform: translateY(-1.1px) rotate(0.15deg) scale(1.004); }
+  70% { transform: translateY(-0.5px) rotate(0.3deg) scale(1.002); }
+  100% { transform: translateY(0) rotate(-0.25deg) scale(1); }
 }
 @media (prefers-reduced-motion: reduce) {
   .teacher-photo { animation: none; }

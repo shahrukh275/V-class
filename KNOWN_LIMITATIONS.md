@@ -21,10 +21,13 @@ Real limits of the code in this repository today, not roadmap wishes.
    photoreal either. A photoreal talking head is licence-trapped (see the licensing matrix), so neither
    figure is a scanned teacher or a likeness, and the face is a drawing.
    A teacher may put their **own photograph** on the board instead (ADR-064): it is downscaled in the
-   browser to a 480 px JPEG, travels in the class snapshot, and stands where the figure stood. The portrait
-   breathes with the voice but its mouth does not move, and no video or talking-head animation is made from
-   it — lip-sync from a still photo is Wav2Lip, which this project will not license. Without a photo the
-   drawing stays, so a class needs no camera and no file.
+   browser to a 480 px JPEG, travels in the class snapshot, and stands where the figure stood, drawn as a
+   head-and-shoulders bust with a floor shadow, a rim light and a slow breath (ADR-067). The mouth does not
+   move and the gaze does not follow; no video or talking-head animation is made from the photograph, because
+   lip-sync from a still photo is Wav2Lip/SadTalker, which this project will not license. A student can
+   therefore notice, on a long look, that the figure is still. The only 1:1 presence is the teacher's **live
+   camera** (`teacher-feed`), and putting that feed in the teacher's place on the student stage is the next
+   step, not a shipped feature. Without a photo the drawing stays, so a class needs no camera and no file.
    The 3D figure has been watched in Chromium here, not on Windows/macOS or student devices. The arm now aims
    at the last written line or the pointed object (planar two-bone, near-side arm, ADR-044); it aims rather
    than reaches, and there is no wrist or full-body IK.

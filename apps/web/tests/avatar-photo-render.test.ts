@@ -37,7 +37,7 @@ describe('the teacher stands as their own photograph (ADR-064)', () => {
     expect(el.querySelector('.leg')).not.toBeNull();
   });
 
-  it('draws the photo in a portrait frame sized to the figure, and keeps the drawing out', () => {
+  it('draws the photo as a standing bust sized to the figure, and keeps the drawing out', () => {
     const c = new Classroom();
     const el = render(createElement(AvatarLayer, { avatar: c.avatarView(), scale: 0.45, interactive: false, photo: PHOTO }));
     const image = el.querySelector('image');
@@ -46,5 +46,22 @@ describe('the teacher stands as their own photograph (ADR-064)', () => {
     expect(Number(image?.getAttribute('height'))).toBeGreaterThan(figure.height * 0.6);
     expect(el.querySelector('.leg')).toBeNull();
     expect(el.querySelector('.teacher-photo')).not.toBeNull();
+  });
+
+  it('has no mat or frame line, and fades into the board at the bottom (ADR-067)', () => {
+    const c = new Classroom();
+    const el = render(createElement(AvatarLayer, { avatar: c.avatarView(), scale: 0.45, interactive: false, photo: PHOTO }));
+    const group = el.querySelector('.teacher-photo');
+    // the white card that made the teacher look like a propped-up photo is gone
+    const mats = Array.from(group?.querySelectorAll('rect') ?? []).filter(
+      (r) => r.getAttribute('fill') === 'rgba(247, 251, 255, 0.92)',
+    );
+    expect(mats).toHaveLength(0);
+    // an oval head-and-shoulders mask, not a rounded rectangle
+    expect(group?.querySelector('clipPath ellipse')).not.toBeNull();
+    expect(group?.querySelector('mask')).not.toBeNull();
+    expect(group?.querySelector('linearGradient, lineargradient')).not.toBeNull();
+    // and a floor shadow so the bust stands on the board rather than floating
+    expect(group?.querySelectorAll('ellipse').length).toBeGreaterThanOrEqual(2);
   });
 });

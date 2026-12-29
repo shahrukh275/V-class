@@ -124,28 +124,54 @@ export function AvatarLayer({ avatar, scale, interactive, selected, look, photo,
           <ellipse cx={cx} cy={f.footY - 2} rx={f.hipHalf * 1.6} ry={head * 0.1} fill="rgba(0,0,0,0.16)" />
 
           {photo ? (
+            /* The teacher must read as a person standing at the board, not as a card propped on the
+               floor: an oval bust whose lower edge fades into the board, a rim light on the near side
+               and a soft floor shadow. No frame line, no white mat (ADR-067). */
             <g className={`teacher-photo${mouth > 0.06 ? ' speaking' : ''}`}>
               <defs>
                 <clipPath id={`${clipId}-photo`}>
-                  <rect x={photoX} y={photoY} width={photoW} height={photoH} rx={photoW * 0.28} />
+                  <ellipse cx={cx} cy={photoY + photoH * 0.42} rx={photoW * 0.54} ry={photoH * 0.5} />
                 </clipPath>
+                <linearGradient id={`${clipId}-fade`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0.72" stopColor="#ffffff" stopOpacity="1" />
+                  <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
+                </linearGradient>
+                <mask id={`${clipId}-mask`}>
+                  <rect
+                    x={cx - photoW}
+                    y={photoY - photoW}
+                    width={photoW * 2}
+                    height={photoH + photoW * 2}
+                    fill={`url(#${clipId}-fade)`}
+                  />
+                </mask>
               </defs>
-              <rect
-                x={photoX - photoW * 0.05}
-                y={photoY - photoW * 0.05}
-                width={photoW * 1.1}
-                height={photoH + photoW * 0.05}
-                rx={photoW * 0.3}
-                fill="rgba(247, 251, 255, 0.92)"
+              <ellipse
+                cx={cx}
+                cy={f.footY - head * 0.12}
+                rx={photoW * 0.62}
+                ry={head * 0.16}
+                fill="rgba(0, 0, 0, 0.22)"
               />
-              <image
-                href={photo}
-                x={photoX}
-                y={photoY}
-                width={photoW}
-                height={photoH}
-                clipPath={`url(#${clipId}-photo)`}
-                preserveAspectRatio="xMidYMin slice"
+              <g mask={`url(#${clipId}-mask)`}>
+                <image
+                  href={photo}
+                  x={photoX}
+                  y={photoY}
+                  width={photoW}
+                  height={photoH}
+                  clipPath={`url(#${clipId}-photo)`}
+                  preserveAspectRatio="xMidYMin slice"
+                />
+              </g>
+              <ellipse
+                cx={cx}
+                cy={photoY + photoH * 0.42}
+                rx={photoW * 0.54}
+                ry={photoH * 0.5}
+                fill="none"
+                stroke="rgba(255, 255, 255, 0.22)"
+                strokeWidth={head * 0.02}
               />
             </g>
           ) : (

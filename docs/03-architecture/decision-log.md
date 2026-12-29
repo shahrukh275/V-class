@@ -1598,3 +1598,35 @@ real teacher, shown still.
 
 **Rejected.** Hiding the board too (the board is the lesson); auto-hiding when the camera is off (a camera
 and a figure are different choices); generating a moving face from the photo (banned weights, false claim).
+
+## ADR-067 — The teacher's photograph stands as a person, not as a card on the floor
+
+**Context.** With ADR-064 a teacher could give their own photograph, but it was drawn inside a white rounded
+frame: the student saw a picture propped at the bottom of the board, which reads as a photo, not as a person
+standing in front of the class. The owner's test is simple — a student should see their teacher taking the
+class, not a picture of their teacher.
+
+**Decision.**
+1. The photograph is drawn as a **bust**: an oval head-and-shoulders clip (not a rectangle), a mask that fades
+   its lower edge into the board, a soft floor shadow, and a thin rim light. There is no mat, no border and
+   no caption.
+2. It **breathes and sways** a fraction of a degree on a slow cycle, and faster while the teacher's voice is
+   live, which is what a person waiting at a board does. Nothing morphs the face: no lip movement is
+   attempted, because every model that does it well (Wav2Lip, SadTalker, InsightFace weights) is banned by
+   `docs/01-discovery/licensing-matrix.md`.
+3. The student screen **never labels the teacher as an avatar or as AI**. It said "AI avatar" while showing a
+   human figure, which was the misleading label, not the honest one. The pill now reads "live class", and the
+   footer says "your teacher is taking this class". When the figure is hidden the screen says the teacher is
+   there by voice (ADR-066). The label describes the class; it does not claim the software invented a person.
+4. The teacher page keeps a plain disclosure — "Instructor is an AI-generated virtual teacher. Controls shown
+   here are teacher-only." — because the teacher is the operator and must know what the software does.
+
+**Consequences.** A student sees a head-and-shoulders figure of their own teacher at the board, standing and
+breathing, with the teacher's real voice in the room. What remains visibly still is the mouth and the gaze;
+only a live camera removes that, which is why `TeacherCamera`/`teacher-feed` (the real teacher, moving) is
+the recommended option for a class that wants a 1:1 presence, and why that path is documented as the next
+step (show the live feed in the teacher's place on the student stage).
+
+**Rejected.** A white mat or caption naming the figure (it looks like a photo, and a caption would name what
+the software is instead of showing the class); a synthetic talking face (banned weights, and a false claim);
+removing the teacher-facing disclosure (the operator must know).
