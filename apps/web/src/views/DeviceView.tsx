@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { deviceRows, deviceVerdict, readSurface } from '../engine/device';
+import { deviceRows, deviceVerdict, readPointerHints, readSurface, touchFirst } from '../engine/device';
 
 /**
  * "এই যন্ত্রে কী কাজ করে?" — the page the school opens after installing the APK or the Windows build.
@@ -8,6 +8,11 @@ import { deviceRows, deviceVerdict, readSurface } from '../engine/device';
 export function DeviceView() {
   const [lang, setLang] = useState<'bn' | 'en'>('bn');
   const rows = useMemo(() => deviceRows(readSurface(window)), []);
+  const writes = useMemo(() => {
+    const hints = readPointerHints(window);
+    const pen = (navigator as Navigator & { maxTouchPoints?: number }).maxTouchPoints ?? 0;
+    return { touch: touchFirst(hints), pen };
+  }, []);
   const verdict = deviceVerdict(rows);
   const [mic, setMic] = useState<'unknown' | 'granted' | 'refused'>('unknown');
 
@@ -48,6 +53,16 @@ export function DeviceView() {
           </button>
         </div>
       </header>
+
+      <p className="device-draw">
+        {lang === 'bn'
+          ? writes.touch
+            ? '✍ বোর্ডে আঙুল বা পেন দিয়েই লিখুন — বোর্ড খোলার সময় "চক" বেছে নেওয়া থাকে। সরাতে "হাত", মুছতে "ডাস্টার"।'
+            : '✍ মাউস দিয়ে বোর্ডে লিখুন ও টেনে সরান; এই যন্ত্রে টাচ নেই।'
+          : writes.touch
+            ? '✍ Write on the board with a finger or a pen — the chalk tool is selected when the board opens. Use the hand tool to move, the duster to rub out.'
+            : '✍ Write on the board with the mouse and drag to move things; this device has no touch.'}
+      </p>
 
       <p className="device-score">
         {lang === 'bn'

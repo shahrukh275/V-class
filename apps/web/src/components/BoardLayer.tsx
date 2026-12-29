@@ -67,6 +67,18 @@ function renderLatex(latex: string, fontSize: number): string {
 const CHALK_FONT = '"VClass Bengali", "Noto Sans Bengali", "Hind Siliguri", Inter, system-ui, sans-serif';
 const chalkLineHeight = (line: number) => 1.42 + (line % 2) * 0.03;
 
+/**
+ * Pointer capture keeps a stroke alive when the finger leaves the board's box. It is an optimisation,
+ * not a requirement: a browser that refuses it (or has no pointer state, as in a test) must still draw.
+ */
+function capture(element: Element, id: number) {
+  try {
+    (element as Element & { setPointerCapture?: (pointerId: number) => void }).setPointerCapture?.(id);
+  } catch {
+    /* the stroke still follows pointermove on the surface */
+  }
+}
+
 export function BoardLayer({ objects, scroll = 0, selected, interactive, theme = 'white', wallpaper = 'grid', tool = 'select', lang = 'bn', onBoardClick, onSelect, onMoveObject, onResizeObject, onSelectRect, onErase, onStroke, onRotateStart, onRotate, onRotateEnd }: Props) {
   /** Where the pointer started, in screen pixels, and what is being dragged. */
   const drag = useRef<{ id: string; x: number; y: number; w: number; h: number; mode: 'move' | 'resize' } | null>(null);
@@ -81,10 +93,23 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
   const chalking = useRef<{ x: number; y: number }[] | null>(null);
   const [chalkLine, setChalkLine] = useState<{ x: number; y: number }[] | null>(null);
   const [dusterAt, setDusterAt] = useState<{ x: number; y: number } | null>(null);
+  /**
+   * The pointer that owns the current gesture. A phone puts a palm down with the stylus, and a second
+   * pointer must not start a second stroke; the owner is also what lets `pointerleave` be ignored.
+   */
+  const owner = useRef<number | null>(null);
+  const lastPenAt = useRef(0);
+  /** The svg itself: a drag must be captured here, because the object under the finger is re-rendered. */
+  const root = useRef<SVGSVGElement | null>(null);
 
   const startDrag = (e: ReactPointerEvent, obj: BoardObject, mode: 'move' | 'resize') => {
     if (!interactive) return;
     e.stopPropagation();
+    const id = typeof e.pointerId === 'number' ? e.pointerId : 0;
+    if (owner.current !== null) return;
+    owner.current = id;
+    // the object group is replaced on every move, so capturing it loses the gesture after one frame
+    capture(root.current ?? (e.currentTarget as Element), id);
     drag.current = { id: obj.id, x: e.clientX, y: e.clientY, w: obj.geometry.w, h: obj.geometry.h, mode };
   };
 
@@ -130,7 +155,11 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
     onResizeObject?.(session.id, session.w, session.h);
   };
 
-  const endDrag = () => {
+  const endDrag = (e?: ReactPointerEvent<SVGSVGElement>) => {
+    // A touch drag fires pointerleave while the finger is still down; ending there threw the stroke
+    // away and is why a finger or a pen could not write on a touch screen.
+    if (e && typeof e.pointerId === 'number' && owner.current !== null && e.pointerId !== owner.current) return;
+    owner.current = null;
     if (erasing.current) {
       erasing.current = null;
       setDusterAt(null);
@@ -166,30 +195,38 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
 
   return (
     <svg
+      ref={root}
       className="board-svg"
       viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
       role="img"
       aria-label={palette.label}
       onPointerDown={(e) => {
         if (!interactive) return;
-        // the surface rects sit on top of the svg, so a click on empty board targets them, not the root
-        const target = e.target as Element;
-        const onSurface = target === e.currentTarget || target.getAttribute?.('data-board-surface') === '1';
-        if (!onSurface) return;
+        // A right click or a hover pen is not a stroke; a touch and a pen are.
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        // a palm that lands after the stylus must not draw its own line
+        if (e.pointerType === 'pen') lastPenAt.current = Date.now();
+        if (e.pointerType === 'touch' && Date.now() - lastPenAt.current < 1500) return;
+        const painting = tool === 'chalk' || tool === 'duster';
+        const onSurface = e.target === e.currentTarget
+          || (e.target as Element).getAttribute?.('data-board-surface') === '1';
+        if (!painting && !onSurface) return;
+        const id = typeof e.pointerId === 'number' ? e.pointerId : 0;
+        if (owner.current !== null) return;
+        owner.current = id;
+        capture(e.currentTarget, id);
         const box = e.currentTarget.getBoundingClientRect();
         const at = boardPoint(box, e.clientX, e.clientY, box.left, box.top, scroll);
         onSelect?.(null);
         if (tool === 'duster') {
           erasing.current = at;
           setDusterAt(at);
-          (e.target as Element).setPointerCapture?.(e.pointerId);
           onErase?.({ x: at.x - 26, y: at.y - 26, w: 52, h: 52 });
           return;
         }
         if (tool === 'chalk') {
           chalking.current = [at];
           setChalkLine([at]);
-          (e.target as Element).setPointerCapture?.(e.pointerId);
           return;
         }
         if (tool === 'note') {
@@ -201,7 +238,6 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
-      onPointerLeave={endDrag}
     >
       <defs>
         <pattern id="board-grid" width="40" height="40" patternUnits="userSpaceOnUse">
@@ -266,8 +302,11 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
               style={{ cursor: 'grab' }}
               onPointerDown={(e) => {
                 e.stopPropagation();
+                const id = typeof e.pointerId === 'number' ? e.pointerId : 0;
+                if (owner.current !== null) return;
+                owner.current = id;
+                capture(root.current ?? (e.currentTarget as Element), id);
                 turning.current = { center: { x: x + w / 2, y: y + obj.geometry.h / 2 } };
-                (e.target as Element).setPointerCapture?.(e.pointerId);
                 onRotateStart?.();
               }}
             />
@@ -331,7 +370,10 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
             key={obj.id}
             transform={rotation || scale !== 1 ? transform : undefined}
             onPointerDown={
-              interactive
+              // Only the hand tool grabs an object. With chalk or the duster the press belongs to the
+              // surface, so a teacher can write across a line or rub it out — swallowing it here was
+              // why a finger could not write anywhere near existing writing.
+              interactive && (tool === 'select' || tool === 'note')
                 ? (e) => {
                     e.stopPropagation();
                     onSelect?.(obj.id, e.shiftKey);
@@ -339,9 +381,20 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
                   }
                 : undefined
             }
-            style={interactive ? { cursor: 'grab' } : undefined}
+            style={interactive && (tool === 'select' || tool === 'note') ? { cursor: 'grab' } : undefined}
             className="board-object"
           >
+            {/* A press anywhere inside the object's box grabs it. A freehand line is a thin path, so
+                without this a teacher had to hit the line itself to move their own writing. */}
+            <rect
+              x={x}
+              y={y}
+              width={w}
+              height={h}
+              fill="none"
+              pointerEvents={interactive && (tool === 'select' || tool === 'note') ? 'all' : 'none'}
+              aria-hidden
+            />
             {obj.type === 'image' && obj.image && (
               <g>
                 <title>{obj.image.alt}</title>

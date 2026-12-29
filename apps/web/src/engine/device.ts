@@ -45,6 +45,42 @@ export interface DeviceSurface {
   androidWebView: boolean;
 }
 
+/** What the pointer input says about the device, read from `matchMedia`/`navigator` in one place. */
+export interface PointerHints {
+  coarse: boolean;
+  fine: boolean;
+  maxTouchPoints: number;
+  androidWebView: boolean;
+}
+
+export function readPointerHints(win: Window & typeof globalThis): PointerHints {
+  const query = (q: string) => {
+    try {
+      return win.matchMedia(q).matches;
+    } catch {
+      return false;
+    }
+  };
+  const nav = win.navigator as Navigator & { maxTouchPoints?: number };
+  return {
+    coarse: query('(pointer: coarse)'),
+    fine: query('(pointer: fine)'),
+    maxTouchPoints: Number(nav?.maxTouchPoints ?? 0),
+    androidWebView: /\bwv\b/.test(nav?.userAgent ?? ''),
+  };
+}
+
+/**
+ * True on a device whose board is used with a finger or a pen: a phone, a tablet, an Android WebView.
+ * The classroom starts on the chalk there, because a teacher who touches the board means to write,
+ * and the hand tool's rubber band looks like "nothing happened".
+ */
+export function touchFirst(hints: PointerHints): boolean {
+  if (hints.androidWebView) return true;
+  if (hints.coarse) return true;
+  return hints.maxTouchPoints > 0 && !hints.fine;
+}
+
 export interface DeviceRow {
   id: DeviceCapability;
   label: { bn: string; en: string };

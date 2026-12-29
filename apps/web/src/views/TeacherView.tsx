@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import type { Classroom } from '../engine/classroom';
 import { avatar3DFlag, setAvatar3D, subscribeAvatar3D, supportsWebGL2 } from '../avatar3d/flag';
 import { applyProfile, fetchSystemReport } from '../system';
+import { readPointerHints, touchFirst } from '../engine/device';
 import { runMath } from '../engine/math';
 import { BOARD_HEIGHT, BOARD_WIDTH, type ActionResult } from '../engine/types';
 import { PHOTO_PROBLEMS, photoFromFile } from '../engine/avatar-photo';
@@ -89,6 +90,12 @@ export function TeacherView() {
   useEffect(() => {
     void runSync();
   }, [runSync]);
+
+  // A phone or a pen tablet is held to write: the board opens on the chalk, not on the hand tool, whose
+  // rubber band reads as "nothing happened" to a teacher touching the board for the first time.
+  useEffect(() => {
+    if (touchFirst(readPointerHints(window))) classroom.setTool('chalk');
+  }, [classroom]);
 
   // A reload stops the screen capture, so the restored "presenting" flag would be a lie to the class.
   useEffect(() => {
