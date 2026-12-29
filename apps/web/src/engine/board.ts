@@ -28,6 +28,30 @@ export interface NewObjectInput {
 export const MIN_FONT = 14;
 export const MAX_FONT = 96;
 
+/** A side note is one narrow card, so a long sentence wraps at word boundaries instead of overflowing. */
+const NOTE_WIDTH = 300;
+const NOTE_CHARS = 22;
+
+function wrapNote(text: string, width: number): string {
+  return text
+    .split('\n')
+    .flatMap((line) => {
+      const out: string[] = [];
+      let current = '';
+      for (const word of line.split(/\s+/).filter(Boolean)) {
+        if (current && current.length + word.length + 1 > width) {
+          out.push(current);
+          current = word;
+        } else {
+          current = current ? `${current} ${word}` : word;
+        }
+      }
+      if (current) out.push(current);
+      return out.length ? out : [''];
+    })
+    .join('\n');
+}
+
 const DEFAULT_STYLE: BoardStyle = {
   // empty means "the board's own ink": dark on the whiteboard, chalk on the blackboard
   ink: '',
@@ -239,6 +263,27 @@ export class Board {
       w: obj.geometry.w,
       h: obj.geometry.h,
       style: { ...obj.style },
+    });
+  }
+
+  /**
+   * A side note: a sticky card the teacher drops anywhere. It is a text object with `note: true`, so
+   * move, erase, undo, save, replay and export already work on it without a second code path.
+   */
+  addNote(x: number, y: number, text: string, label?: string): BoardObject {
+    const fontSize = 22;
+    const w = NOTE_WIDTH;
+    const wrapped = wrapNote(text, NOTE_CHARS);
+    const h = Math.max(1, wrapped.split('\n').length) * fontSize * 1.45 + 12;
+    return this.add({
+      type: 'text',
+      text: wrapped,
+      label: label ?? text.slice(0, 24),
+      x: clamp(x, 0, BOARD_WIDTH - w),
+      y: clamp(y, 0, BOARD_HEIGHT - h),
+      w,
+      h,
+      style: { fontSize, note: true },
     });
   }
 

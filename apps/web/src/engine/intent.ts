@@ -313,6 +313,22 @@ export function parseUtterance(raw: string, ctx: ParseContext): ParseResult {
   if (/(থিম|theme)/iu.test(text) && /(বদল|পরের|change|next|switch|cycle)/iu.test(text)) {
     return done([{ kind: 'CYCLE_BOARD_THEME' }], 0.9, 'next board theme', 'action');
   }
+  if (/(ওয়ালপেপার|wallpaper|রুল|ruled|ডট|dots|গ্রিড|grid)/iu.test(text) && /(বদল|পরের|change|next|switch|cycle|দাও|করো)/iu.test(text)) {
+    return done([{ kind: 'CYCLE_WALLPAPER' }], 0.88, 'next wallpaper', 'action');
+  }
+  // a discussion is the opposite of dictation: writing stops, the class keeps talking
+  if (/(আলোচনা|discussion|গল্প|প্রশ্নোত্তর)/iu.test(text) && /(শুরু|কর|start|mode|begin|চালু|হোক)/iu.test(text)) {
+    return done([{ kind: 'DISCUSSION' }], 0.88, 'discussion mode: writing off', 'action');
+  }
+  if (/(লেখা|লিখা|writing|write|dictation)/iu.test(text) && /(চালু|শুরু|start|mode|begin|\bon\b)/iu.test(text) && !has(text, ERASE_VERB)) {
+    return done([{ kind: 'WRITE_MODE' }], 0.85, 'write mode: dictation on', 'action');
+  }
+  // a side note is content, so it is matched before the dictation fallback
+  const noteMatch = /^(?:সাইড\s*)?(?:নোট|note|side ?note)\s*(?:লেখো|লিখো|লেখ|দাও|করো|write|add|:|-)?\s*[:\-–]?\s*(.+)$/iu.exec(text);
+  if (noteMatch) {
+    // the spoken note lands in the free column between the lesson and the avatar
+    return done([{ kind: 'NOTE', x: 560, y: 96, text: noteMatch[1].trim() }], 0.86, 'side note', 'action');
+  }
   // wiping the whole board is destructive, so it always asks first
   if (/(বোর্ড|board|স্লেট)/iu.test(text) && /(পরিষ্কার|সাফ|মুছে ফেল|clear|wipe|clean)/iu.test(text)) {
     return ask([{ kind: 'CLEAR_BOARD' }], 'বোর্ডের সব মুছে ফেলব? হ্যাঁ / না · clear the whole board? yes / no', 'clear board needs confirmation');

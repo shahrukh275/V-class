@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { Classroom } from '../engine/classroom';
 import { avatar3DFlag, subscribeAvatar3D, supportsWebGL2 } from '../avatar3d/flag';
 import { Avatar3D } from './Avatar3D';
@@ -15,10 +15,14 @@ interface Props {
   onRotate?: (degrees: number) => void;
   onRotateEnd?: () => void;
   onSelectAvatar?: () => void;
+  /** a click on empty board while the note tool is active */
+  onBoardClick?: (point: { x: number; y: number }) => void;
+  /** drawn inside the stage box, above the board: the note composer */
+  children?: ReactNode;
 }
 
 /** Shared presentation stage: board layer + avatar layer. Both views render from the same state. */
-export function Stage({ classroom, interactive, avatarSelected, onSelectObject, onSelectAvatar, onSelectRect, onRotateStart, onRotate, onRotateEnd }: Props) {
+export function Stage({ classroom, interactive, avatarSelected, onSelectObject, onSelectAvatar, onSelectRect, onRotateStart, onRotate, onRotateEnd, onBoardClick, children }: Props) {
   const objects = classroom.board.live();
   const avatar = classroom.avatarView();
   const wants3d = useSyncExternalStore(subscribeAvatar3D, avatar3DFlag);
@@ -33,7 +37,9 @@ export function Stage({ classroom, interactive, avatarSelected, onSelectObject, 
         selected={classroom.selected}
         interactive={interactive}
         theme={classroom.boardTheme}
+        wallpaper={classroom.wallpaper}
         tool={classroom.tool}
+        onBoardClick={onBoardClick}
         lang={classroom.lang}
         onErase={(rect) => classroom.duster(rect)}
         onStroke={(points) => classroom.chalk(points)}
@@ -65,6 +71,7 @@ export function Stage({ classroom, interactive, avatarSelected, onSelectObject, 
           onDrag={(x, y) => classroom.dragAvatarTo(x, y)}
         />
       )}
+      {children}
     </div>
   );
 }

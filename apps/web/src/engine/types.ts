@@ -4,6 +4,9 @@ import type { PlotSpec } from './math/plot';
 export type Lang = 'bn' | 'en' | 'mixed';
 export type BoardTheme = 'white' | 'black' | 'green' | 'navy';
 
+/** What is printed on the board surface: a grid, ruled lines, dots, or nothing. */
+export type BoardWallpaper = 'grid' | 'ruled' | 'dots' | 'plain';
+
 export type BoardObjectType = 'text' | 'equation' | 'shape' | 'plot' | 'image' | 'stroke' | 'figure';
 
 export type ShapeKind = 'line' | 'arrow' | 'rect' | 'circle' | 'triangle' | 'numberline';
@@ -23,6 +26,8 @@ export interface BoardStyle {
   fontSize: number;
   highlight: string | null;
   underline: boolean;
+  /** a side note: the text is drawn on a sticky card, so it stays readable on any board */
+  note?: boolean;
 }
 
 /** Free-hand chalk: points in board units, drawn as one polyline. */
@@ -75,8 +80,8 @@ export interface BoardObject {
   deleted: boolean;
 }
 
-/** What a pointer does on the board: pick and move, rub out, or write free-hand. */
-export type BoardTool = 'select' | 'duster' | 'chalk';
+/** What a pointer does on the board: pick and move, rub out, write free-hand, or drop a note. */
+export type BoardTool = 'select' | 'duster' | 'chalk' | 'note';
 
 export type WritingState = 'IDLE' | 'WRITING' | 'PAUSED' | 'RESUMING' | 'COMPLETED';
 
@@ -117,6 +122,7 @@ export interface ClassroomSnapshot {
   scroll?: number;
   dictation?: boolean;
   boardTheme?: BoardTheme;
+  wallpaper?: BoardWallpaper;
 }
 
 export const BOARD_WIDTH = 1280;
@@ -180,6 +186,11 @@ export type Action =
   /** whiteboard or the school blackboard look */
   | { kind: 'SET_BOARD_THEME'; theme: BoardTheme }
   | { kind: 'CYCLE_BOARD_THEME' }
+  | { kind: 'SET_WALLPAPER'; wallpaper: BoardWallpaper }
+  | { kind: 'CYCLE_WALLPAPER' }
+  | { kind: 'NOTE'; x: number; y: number; text: string }
+  | { kind: 'DISCUSSION' }
+  | { kind: 'WRITE_MODE' }
   | { kind: 'CLEAR_BOARD' }
   | { kind: 'SET_TOOL'; tool: BoardTool }
   | { kind: 'CHALK'; points: { x: number; y: number }[] }

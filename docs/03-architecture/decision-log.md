@@ -1366,3 +1366,20 @@ tests drive the engine directly rather than a DOM drag.
 (it is one `figure` object, like a number line); keeping the `foreignObject` and rasterising through a
 server (no server-side rasteriser exists, and the app must work offline); a second LaTeX engine for the
 export (the SVG rebuild uses the same source string KaTeX renders on screen).
+
+**Amendment (milestone 60) — wallpaper, side notes, discussion/write and one top bar.**
+1. `BoardWallpaper` (`grid | ruled | dots | plain`) is a separate setting from the theme: a teacher changes
+   the surface colour and the printed pattern independently. It is saved in the snapshot and rendered as
+   an SVG pattern; the surface group is keyed by `theme-wallpaper`, so either change replays a 460 ms wipe
+   (no animation under `prefers-reduced-motion` or the low profile).
+2. A side note is a `text` object with `style.note: true`, drawn on a sticky card with dark ink whatever
+   the board colour is. `Board.addNote` wraps the text at word boundaries into the 300-unit card;
+   `Classroom.placeNote` slides a second note down when the spot is taken, so a spoken note never hides
+   the previous one. Being a text object, it moves, erases, undoes, saves, replays and exports with no new
+   code path. The **নোট · Note** tool opens a composer at the clicked board point; the voice form is
+   "নোট লেখো …" / "side note: …" and lands in the free column between the lesson and the avatar.
+3. `DISCUSSION` pauses the writing machine and turns dictation off in one action; `WRITE_MODE` turns
+   dictation back on and starts (or resumes) writing. Both are toolbar buttons and spoken commands, so the
+   teacher's "আলোচনা শুরু" stops the board from writing while the class talks.
+4. Undo, redo and the mode pair moved to the top bar, because they are used mid-sentence; the sidebar keeps
+   the task controls (start/continue/pause/resume/finish, erase last line, clear board).

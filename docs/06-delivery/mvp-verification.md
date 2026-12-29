@@ -514,3 +514,23 @@ Verified on 2026-12-29 on this machine (Linux, Chromium, dev server on port 1200
 Honest limits: the duster and chalk were exercised through the engine's tests and by hand in the browser,
 not by an automated pointer drag (the browser harness here has no drag gesture); the exported PNG was
 checked by eye, not by a pixel diff.
+
+## Milestone 60 — wallpaper, side notes and discussion/write, verified in a live window
+
+Verified on 2026-12-29 on this machine (Linux, Chromium, dev server on port 12000).
+
+| Step | What was checked | Result |
+|---|---|---|
+| Wallpaper | toolbar chip, twice | grid → ruled → dots; horizontal rules drawn on the green board; the surface wiped in, not flashed |
+| Persistence | full reload | the ruled wallpaper and the note came back with the class |
+| Spoken note | `নোট লেখো: কাল পরীক্ষা — অধ্যায় ৭ (লেন্স)` | a sticky card at (560, 96), two lines, pin on top, dark ink on the card |
+| Note erase | duster over the card | the card is gone as one undo step (engine test) |
+| Discussion | `আলোচনা · Discussion` | chip `Writing` → `Paused`, dictation off, avatar turns to the class |
+| Write | `লেখা · Write` | writing resumed, dictation on |
+| Undo/Redo | top bar buttons | one step back and forward after a board change (engine tests cover the history) |
+| PNG export | `Export PNG` | 2560×1440 board-only image with the ruled wallpaper, the triangle and the note |
+| Tests | `npm test` | 732 tests in 53 files, 723 green, 9 skipped (server-dependent) |
+| Build | `npm run build` | exit 0 |
+
+Honest limits: the note composer was exercised by the spoken path and by the engine tests, not by a real
+click in the board (the harness has no click-at-point gesture); the wipe animation was watched by eye.

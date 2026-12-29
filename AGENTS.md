@@ -123,13 +123,24 @@ sees in sync.
   chalk-white ink, chalk dust, wooden frame) and a snapshot without a theme restores to black;
   `সাদা বোর্ড`/`whiteboard` switches to white and `কালো বোর্ড`/`blackboard` back. Lines still stack in
   one left column, so it reads like a normal board.
+- **Wallpaper is a separate setting from the theme.** `BoardWallpaper` (`grid | ruled | dots | plain`)
+  draws the printed pattern; `Classroom.WALLPAPERS` is the cycle order and the value is saved in the
+  snapshot. The surface group is keyed by `theme-wallpaper` so a change replays a 460 ms wipe; keep the
+  animation off under `prefers-reduced-motion` and the low profile.
+- **A side note is a `text` object with `style.note: true`.** `Board.addNote` wraps at word boundaries
+  into a 300-unit card and `Classroom.placeNote` slides a second note down instead of stacking it. Do not
+  add a `note` object type: move, duster, undo, save, replay and export all work because it is text.
+  Ink is forced dark on the card, whatever the board colour is.
+- **Discussion and Write are one action each.** `DISCUSSION` pauses writing *and* turns dictation off;
+  `WRITE_MODE` turns dictation on and starts/resumes. Do not re-implement them as two separate clicks in
+  the UI: the toolbar pair and the spoken forms both go through `Classroom.apply`.
 - **The student board prints mathematics, not LaTeX.** `BoardLayer` renders `obj.latex` through KaTeX in
   `displayMode`, so `1/f = 1/v + 1/c` reaches a student as stacked fractions like an NCTB page. The activity
   list shows `obj.text` (the line the teacher said); never put LaTeX source in a user-facing message, and keep
   an equation line 96 tall so a display-mode fraction cannot collide with the next line.
 - **A dictation verb is not board content.** `লিখো`/`লেখো`/`write`/`note down` at the start of a sentence is
   stripped before dictation (`লিখো আমরা জানি` → `আমরা জানি`); without that the verb itself was written.
-- **Verified**: 726 web tests in 53 files (717 green here; the 9 `session-store` cases need a built Rust
+- **Verified**: 732 web tests in 53 files (723 green here; the 9 `session-store` cases need a built Rust
   server), 57 Pytest cases (`services/ai`; the 8 `test_science.py` cases run without SymPy), 28 Go gateway tests
   (`go test ./...` in `services/gateway`) and 43 Rust workspace tests (`cargo test`, core + server) plus 1
   new `/science` allow-list test that could not be compiled here (no `cargo` in this workspace); teacher→student

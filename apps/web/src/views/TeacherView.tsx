@@ -3,7 +3,7 @@ import type { Classroom } from '../engine/classroom';
 import { avatar3DFlag, setAvatar3D, subscribeAvatar3D, supportsWebGL2 } from '../avatar3d/flag';
 import { applyProfile, fetchSystemReport } from '../system';
 import { runMath } from '../engine/math';
-import type { ActionResult } from '../engine/types';
+import { BOARD_HEIGHT, BOARD_WIDTH, type ActionResult } from '../engine/types';
 import { deleteSession, listSessions, loadResume, loadSession, saveResume, saveSession, storeKind, type StoreKind } from '../persist';
 import { filingLabel, filterLessons, lessonTitle, whenLabel } from '../lessons';
 import { createSyncChannel, type SyncChannel } from '../sync';
@@ -101,6 +101,7 @@ export function TeacherView() {
   const [utterance, setUtterance] = useState('');
   const [lastResult, setLastResult] = useState<{ text: string; ok: boolean; speech?: string } | null>(null);
   const [mathInput, setMathInput] = useState('');
+  const [noteDraft, setNoteDraft] = useState<{ x: number; y: number; text: string } | null>(null);
   const [sessions, setSessions] = useState<{
     id: string;
     title: string;
@@ -290,6 +291,17 @@ export function TeacherView() {
     const r = results[0];
     if (!r) return;
     setLastResult({ text: r.message, ok: r.ok, speech });
+  };
+
+  /** Drop the note the composer holds at the spot the teacher clicked, then go back to selecting. */
+  const placeNote = () => {
+    if (!noteDraft) return;
+    const text = noteDraft.text.trim();
+    setNoteDraft(null);
+    classroom.setTool('select');
+    if (!text) return;
+    const note = classroom.placeNote(noteDraft.x, noteDraft.y, text);
+    report([{ ok: true, action: { kind: 'NOTE', x: noteDraft.x, y: noteDraft.y, text }, message: `note: ${text}`, createdObjectId: note.id }]);
   };
 
   const send = async () => {
@@ -498,18 +510,56 @@ export function TeacherView() {
                   ? 'নীল বোর্ড · Navy board'
                   : 'কালো বোর্ড · Blackboard'}
           </button>
+          <button
+            className="ghost"
+            onClick={() => classroom.cycleWallpaper()}
+            title="গ্রিড → রুল টানা → ডট → সাদা · grid → ruled → dots → plain"
+          >
+            {classroom.wallpaper === 'ruled'
+              ? 'রুল টানা · Ruled'
+              : classroom.wallpaper === 'dots'
+                ? 'ডট · Dots'
+                : classroom.wallpaper === 'plain'
+                  ? 'সাদা পৃষ্ঠা · Plain'
+                  : 'গ্রিড · Grid'}
+          </button>
           <div className="seg" role="group" aria-label="Board tool">
             {(
               [
                 ['select', 'হাত · Select'],
                 ['duster', 'ডাস্টার · Duster'],
                 ['chalk', 'চক · Chalk'],
+                ['note', 'নোট · Note'],
               ] as const
             ).map(([tool, text]) => (
               <button key={tool} className={classroom.tool === tool ? 'on' : ''} onClick={() => classroom.setTool(tool)} title={text}>
                 {text}
               </button>
             ))}
+          </div>
+          <div className="seg" role="group" aria-label="Write or discuss">
+            <button
+              className={classroom.dictationMode ? 'on' : ''}
+              onClick={() => report([classroom.apply({ kind: 'WRITE_MODE' })])}
+              title="Voice writing on: what you say is written on the board"
+            >
+              লেখা · Write
+            </button>
+            <button
+              className={classroom.dictationMode ? '' : 'on'}
+              onClick={() => report([classroom.apply({ kind: 'DISCUSSION' })])}
+              title="Discussion: writing stops, what you say is not written"
+            >
+              আলোচনা · Discussion
+            </button>
+          </div>
+          <div className="seg" role="group" aria-label="History">
+            <button onClick={() => report([classroom.apply({ kind: 'UNDO' })])} title="Undo the last board change">
+              ↶ Undo
+            </button>
+            <button onClick={() => report([classroom.apply({ kind: 'REDO' })])} title="Redo the last undone change">
+              ↷ Redo
+            </button>
           </div>
           <button
             className="ghost"
@@ -556,7 +606,33 @@ export function TeacherView() {
             onRotate={(deg) => classroom.setRotation(deg)}
             onRotateEnd={() => classroom.endRotate()}
             onSelectAvatar={() => setAvatarSelected(true)}
-          />
+            onBoardClick={(point) => setNoteDraft({ x: point.x, y: point.y, text: '' })}
+          >
+            {noteDraft && (
+              <div
+                className="note-composer"
+                style={{
+                  left: `${(noteDraft.x / BOARD_WIDTH) * 100}%`,
+                  top: `${(noteDraft.y / BOARD_HEIGHT) * 100}%`,
+                }}
+              >
+                <input
+                  autoFocus
+                  value={noteDraft.text}
+                  onChange={(e) => setNoteDraft({ ...noteDraft, text: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') placeNote();
+                    if (e.key === 'Escape') setNoteDraft(null);
+                  }}
+                  placeholder="সাইড নোট লিখুন…"
+                  aria-label="Side note text"
+                />
+                <button className="primary" onClick={placeNote}>
+                  বসাও · Add
+                </button>
+              </div>
+            )}
+          </Stage>
             <ObjectTools classroom={classroom} />
           <div className="board-footer">
             <span>
@@ -600,22 +676,6 @@ export function TeacherView() {
 
           <div className="panel">
             <h3>Writing</h3>
-            <div className="row">
-              <button
-                className={classroom.dictationMode ? 'on' : ''}
-                onClick={() => classroom.setDictationMode(true)}
-                title="Everything said while writing goes on the board"
-              >
-                লিখছি / Dictation
-              </button>
-              <button
-                className={classroom.dictationMode ? '' : 'on'}
-                onClick={() => classroom.setDictationMode(false)}
-                title="Talking to the class is not written; say “বোর্ডে লেখো” to write"
-              >
-                বুঝাচ্ছি / Explain only
-              </button>
-            </div>
             <div className="grid2">
               {QUICK.map((q) => (
                 <button key={q.label} onClick={() => report([classroom.apply(q.action)])}>
@@ -624,8 +684,6 @@ export function TeacherView() {
               ))}
             </div>
             <div className="row">
-              <button onClick={() => report([classroom.apply({ kind: 'UNDO' })])}>Undo</button>
-              <button onClick={() => report([classroom.apply({ kind: 'REDO' })])}>Redo</button>
               <button onClick={() => report([classroom.apply({ kind: 'ERASE_LAST_LINE' })])}>Erase last line</button>
               <button onClick={() => classroom.clearBoard()}>বোর্ড মুছো · Clear board</button>
             </div>

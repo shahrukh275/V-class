@@ -100,6 +100,50 @@ describe('the smart board', () => {
     expect(old.board.live()[0].style.ink).toBe('');
   });
 
+  it('the wallpaper cycles grid → ruled → dots → plain and survives a reload', () => {
+    const c = new Classroom();
+    expect(c.wallpaper).toBe('grid');
+    expect(c.cycleWallpaper()).toBe('ruled');
+    expect(c.cycleWallpaper()).toBe('dots');
+    expect(c.cycleWallpaper()).toBe('plain');
+    expect(c.cycleWallpaper()).toBe('grid');
+    c.setWallpaper('ruled');
+    const again = new Classroom();
+    again.load(c.snapshot());
+    expect(again.wallpaper).toBe('ruled');
+    const junk = new Classroom();
+    junk.load({ ...c.snapshot(), wallpaper: 'marble' as never });
+    expect(junk.wallpaper).toBe('grid');
+  });
+
+  it('a side note is a text object on a card, and a second note at the same spot slides down', () => {
+    const c = new Classroom();
+    const first = c.placeNote(300, 120, 'আজকের পড়া:\n১. আলো');
+    const second = c.placeNote(300, 120, 'বাড়ির কাজ');
+    expect(first.style.note).toBe(true);
+    expect(second.geometry.y).toBeGreaterThan(first.geometry.y);
+    expect(c.board.live()).toHaveLength(2);
+    expect(c.snapshot().objects.filter((o) => o.style.note)).toHaveLength(2);
+    expect(first.text).toContain('\n');
+    // the duster takes it away like any other object
+    c.duster({ x: 290, y: 110, w: 40, h: 40 });
+    expect(c.board.live()).toHaveLength(1);
+  });
+
+  it('discussion stops writing, write mode starts it again', () => {
+    const c = new Classroom();
+    c.apply({ kind: 'WRITE_MODE' });
+    expect(c.writing.state).toBe('WRITING');
+    expect(c.dictationMode).toBe(true);
+    const r = c.apply({ kind: 'DISCUSSION' });
+    expect(r.ok).toBe(true);
+    expect(c.writing.state).toBe('PAUSED');
+    expect(c.dictationMode).toBe(false);
+    c.apply({ kind: 'WRITE_MODE' });
+    expect(c.writing.state).toBe('WRITING');
+    expect(c.dictationMode).toBe(true);
+  });
+
   it('the theme cycles black → white → green → navy → black', () => {
     const c = new Classroom();
     expect(c.boardTheme).toBe('black');

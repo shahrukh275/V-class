@@ -7,7 +7,7 @@ import { parseEquationWithVar, parseExpressionWithVar } from './math/parser';
 import { polyToLatex } from './math/poly';
 import { spokenMathToLatex } from './math/dictate';
 import { plotFunction } from './math/plot';
-import type { Action, ActionResult, AvatarPose, AvatarState, BoardObject, BoardTheme, BoardTool, ClassroomSnapshot, Lang } from './types';
+import type { Action, ActionResult, AvatarPose, AvatarState, BoardObject, BoardTheme, BoardTool, BoardWallpaper, ClassroomSnapshot, Lang } from './types';
 import { BOARD_WIDTH, BOARD_HEIGHT } from './types';
 import { WritingMachine } from './writing';
 import { validateRemoteAction, type RemoteIntent, type RemoteMath } from './ai-client';
@@ -94,6 +94,7 @@ export class Classroom {
   readonly writing = new WritingMachine();
   lang: Lang = 'bn';
   boardTheme: BoardTheme = 'black';
+  wallpaper: BoardWallpaper = 'grid';
   /** what a pointer does on the board: pick and move, rub out with the duster, or chalk free-hand */
   tool: BoardTool = 'select';
   /** true: everything said while writing goes to the board. false: only explicit board markers write. */
@@ -136,6 +137,40 @@ export class Classroom {
 
   /** The four board looks, in the order a teacher would cycle them. */
   static readonly THEMES: BoardTheme[] = ['black', 'white', 'green', 'navy'];
+
+  /** What is printed on the surface, in the order a teacher would cycle it. */
+  static readonly WALLPAPERS: BoardWallpaper[] = ['grid', 'ruled', 'dots', 'plain'];
+
+  setWallpaper(wallpaper: BoardWallpaper): void {
+    if (this.wallpaper === wallpaper) return;
+    this.wallpaper = wallpaper;
+    this.emit();
+  }
+
+  cycleWallpaper(): BoardWallpaper {
+    const at = Classroom.WALLPAPERS.indexOf(this.wallpaper);
+    const next = Classroom.WALLPAPERS[(at + 1) % Classroom.WALLPAPERS.length];
+    this.setWallpaper(next);
+    return next;
+  }
+
+  /**
+   * A side note the teacher drops anywhere on the board. A second note asked for the same spot slides
+   * down until it is visible, so a spoken "নোট লেখো" never hides the previous note under a new one.
+   */
+  placeNote(x: number, y: number, text: string): BoardObject {
+    let at = y;
+    for (let i = 0; i < 8; i += 1) {
+      const clash = this.board
+        .live()
+        .some((o) => o.style.note && Math.abs(o.geometry.x - x) < 16 && Math.abs(o.geometry.y - at) < 16);
+      if (!clash) break;
+      at += 48;
+    }
+    const note = this.board.addNote(x, at, text);
+    this.emit();
+    return note;
+  }
 
   cycleBoardTheme(): BoardTheme {
     const at = Classroom.THEMES.indexOf(this.boardTheme);
@@ -323,6 +358,7 @@ export class Classroom {
       scroll: this.board.scroll,
       dictation: this.dictationMode,
       boardTheme: this.boardTheme,
+      wallpaper: this.wallpaper,
     };
   }
 
@@ -339,6 +375,7 @@ export class Classroom {
     this.problem = s.problem ?? null;
     this.dictationMode = s.dictation ?? true;
     this.boardTheme = Classroom.THEMES.includes(s.boardTheme as BoardTheme) ? (s.boardTheme as BoardTheme) : 'black';
+    this.wallpaper = Classroom.WALLPAPERS.includes(s.wallpaper as BoardWallpaper) ? (s.wallpaper as BoardWallpaper) : 'grid';
     this.pending = null;
     this.emit();
   }
@@ -788,6 +825,38 @@ export class Classroom {
       case 'CYCLE_BOARD_THEME': {
         const next = this.cycleBoardTheme();
         return { ok: true, action, message: `board: ${next}` };
+      }
+      case 'SET_WALLPAPER': {
+        this.setWallpaper(action.wallpaper);
+        return { ok: true, action, message: `wallpaper: ${action.wallpaper}` };
+      }
+      case 'CYCLE_WALLPAPER': {
+        const next = this.cycleWallpaper();
+        return { ok: true, action, message: `wallpaper: ${next}` };
+      }
+      case 'NOTE': {
+        const note = this.placeNote(action.x, action.y, action.text);
+        return { ok: true, action, message: 'side note placed', createdObjectId: note.id };
+      }
+      case 'DISCUSSION': {
+        const t = this.writing.pause();
+        this.dictationMode = false;
+        this.emit();
+        return {
+          ok: true,
+          action,
+          message:
+            t.effect === 'pause'
+              ? 'discussion: writing stopped, nothing you say is written'
+              : 'discussion: dictation off, nothing you say is written',
+        };
+      }
+      case 'WRITE_MODE': {
+        this.dictationMode = true;
+        const t = this.writing.state === 'PAUSED' ? this.writing.resume() : this.writing.start();
+        if (t.effect === 'resume') this.writing.confirmResume();
+        this.emit();
+        return { ok: true, action, message: 'write mode: what you say goes on the board' };
       }
       case 'CLEAR_BOARD': {
         const n = this.clearBoard();

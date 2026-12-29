@@ -131,6 +131,42 @@ input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194, 2
 .stage-presentation { border-radius: 0; border: 0; height: 100%; aspect-ratio: auto; }
 .stage-presentation .board-svg { height: 100%; width: 100%; }
 .board-svg { display: block; width: 100%; height: 100%; }
+
+/* a theme or wallpaper change wipes in rather than flashing */
+.board-surface { animation: board-wipe 460ms ease-out; transform-origin: center top; }
+@keyframes board-wipe {
+  from { opacity: 0.35; transform: translateY(-10px) scaleY(0.985); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .board-surface { animation: none; }
+}
+html[data-profile='low'] .board-surface { animation: none; }
+
+/* the note composer sits where the teacher clicked the board */
+.note-composer {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 10px;
+  background: rgba(12, 18, 26, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  transform: translate(-50%, -50%);
+  max-width: min(360px, 92%);
+}
+.note-composer input {
+  min-width: 160px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: #0f1720;
+  color: #eef4ff;
+  font-family: var(--bn-font);
+}
+.note-composer input::placeholder { color: rgba(238, 244, 255, 0.45); }
 .board-text { font-family: var(--bn-font); }
 .board-object { transition: opacity 120ms ease; }
 

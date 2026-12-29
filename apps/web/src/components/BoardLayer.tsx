@@ -4,7 +4,7 @@ import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import 'katex/dist/katex.min.css';
 import { angleTo, boardDelta, boardPoint, normaliseRect, visibleObjects } from '../engine/board';
 import { formatTick, ticks, type PlotSpec } from '../engine/math/plot';
-import type { BoardObject, BoardTheme, BoardTool, Lang } from '../engine/types';
+import type { BoardObject, BoardTheme, BoardTool, BoardWallpaper, Lang } from '../engine/types';
 import { BOARD_HEIGHT, BOARD_WIDTH } from '../engine/types';
 
 interface Props {
@@ -15,8 +15,12 @@ interface Props {
   interactive: boolean;
   /** board theme: white, black, green or navy */
   theme?: BoardTheme;
-  /** what a pointer drag means: pick, rub out, or chalk */
+  /** what is printed on the surface: grid, ruled lines, dots, or nothing */
+  wallpaper?: BoardWallpaper;
+  /** what a pointer drag means: pick, rub out, chalk, or drop a note */
   tool?: BoardTool;
+  /** a click on empty board with the note tool: where the note goes, in board units */
+  onBoardClick?: (point: { x: number; y: number }) => void;
   /** the duster passed over this rectangle */
   onErase?: (rect: { x: number; y: number; w: number; h: number }) => void;
   /** a free-hand chalk line finished */
@@ -56,7 +60,7 @@ function renderLatex(latex: string, fontSize: number): string {
 }
 
 /** Board content only. The avatar is a separate layer (see AvatarLayer) so it can never touch content. */
-export function BoardLayer({ objects, scroll = 0, selected, interactive, theme = 'white', tool = 'select', lang = 'bn', onSelect, onMoveObject, onResizeObject, onSelectRect, onErase, onStroke, onRotateStart, onRotate, onRotateEnd }: Props) {
+export function BoardLayer({ objects, scroll = 0, selected, interactive, theme = 'white', wallpaper = 'grid', tool = 'select', lang = 'bn', onBoardClick, onSelect, onMoveObject, onResizeObject, onSelectRect, onErase, onStroke, onRotateStart, onRotate, onRotateEnd }: Props) {
   /** Where the pointer started, in screen pixels, and what is being dragged. */
   const drag = useRef<{ id: string; x: number; y: number; w: number; h: number; mode: 'move' | 'resize' } | null>(null);
 
@@ -173,6 +177,10 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
           (e.target as Element).setPointerCapture?.(e.pointerId);
           return;
         }
+        if (tool === 'note') {
+          onBoardClick?.(at);
+          return;
+        }
         setBand({ from: at, to: at });
       }}
       onPointerMove={onPointerMove}
@@ -184,14 +192,22 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
         <pattern id="board-grid" width="40" height="40" patternUnits="userSpaceOnUse">
           <path d="M 40 0 L 0 0 0 40" fill="none" stroke={grid} strokeWidth="1" />
         </pattern>
+        <pattern id="board-ruled" width="40" height="36" patternUnits="userSpaceOnUse">
+          <path d="M 0 36 L 40 36" fill="none" stroke={grid} strokeWidth="1" />
+        </pattern>
+        <pattern id="board-dots" width="40" height="40" patternUnits="userSpaceOnUse">
+          <circle cx="20" cy="20" r="1.6" fill={grid} />
+        </pattern>
         <radialGradient id="board-dust" cx="50%" cy="45%" r="70%">
           <stop offset="0%" stopColor="rgba(255,255,255,0.05)" />
           <stop offset="100%" stopColor="rgba(255,255,255,0)" />
         </radialGradient>
       </defs>
-      {/* the fill animates, so a theme change reads as a wipe rather than a flash */}
-      <rect width={BOARD_WIDTH} height={BOARD_HEIGHT} fill={surface} style={{ transition: 'fill 480ms ease' }} />
-      <rect width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="url(#board-grid)" />
+      {/* keyed by look, so changing the theme or wallpaper replays a short wipe instead of a flash */}
+      <g key={`${theme}-${wallpaper}`} className="board-surface">
+        <rect width={BOARD_WIDTH} height={BOARD_HEIGHT} fill={surface} style={{ transition: 'fill 480ms ease' }} />
+        {wallpaper !== 'plain' && <rect width={BOARD_WIDTH} height={BOARD_HEIGHT} fill={`url(#board-${wallpaper})`} />}
+      </g>
       {palette.dust && <rect width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="url(#board-dust)" />}
       <rect
         x={7}
@@ -342,11 +358,17 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
 
             {obj.type === 'text' && (
               <g>
+                {obj.style.note && (
+                  <g style={{ pointerEvents: 'none' }}>
+                    <rect x={x - 12} y={y - 14} width={Math.max(w, 140) + 24} height={h + 28} rx={8} fill="#fdf3b8" stroke="#d9c96a" strokeWidth={1.5} />
+                    <circle cx={x + Math.max(w, 140) / 2} cy={y - 14} r={5} fill="#e05a4f" stroke="#a83a31" strokeWidth={1} />
+                  </g>
+                )}
                 {obj.style.highlight && <rect x={x - 6} y={y - 4} width={w} height={h} fill={obj.style.highlight} opacity={0.35} rx={4} />}
                 <text
                   x={x}
                   y={y + obj.style.fontSize}
-                  fill={obj.style.ink || ink}
+                  fill={obj.style.note ? '#23231a' : obj.style.ink || ink}
                   fontSize={obj.style.fontSize}
                   fontFamily={'"VClass Bengali", "Noto Sans Bengali", "Hind Siliguri", Inter, system-ui, sans-serif'}
                   textDecoration={obj.style.underline ? 'underline' : undefined}

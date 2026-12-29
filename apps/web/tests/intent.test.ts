@@ -166,3 +166,26 @@ describe('spoken arithmetic helpers', () => {
     expect(first('৮০ এর ২৫ শতাংশ')).toMatchObject({ kind: 'MATH', op: 'percent', input: '80 এর 25 শতাংশ' });
   });
 });
+
+describe('board look, notes and discussion', () => {
+  it('cycles the wallpaper and the theme', () => {
+    expect(first('ওয়ালপেপার বদলাও').kind).toBe('CYCLE_WALLPAPER');
+    expect(first('change the wallpaper').kind).toBe('CYCLE_WALLPAPER');
+    expect(first('থিম বদলাও').kind).toBe('CYCLE_BOARD_THEME');
+  });
+
+  it('reads a side note out of the sentence', () => {
+    const a = first('নোট লেখো: কাল পরীক্ষা');
+    expect(a).toEqual({ kind: 'NOTE', x: 560, y: 96, text: 'কাল পরীক্ষা' });
+    const b = first('side note: bring the lab copy');
+    expect(b.kind).toBe('NOTE');
+    expect(b.kind === 'NOTE' && b.text).toBe('bring the lab copy');
+  });
+
+  it('switches between discussion and voice writing', () => {
+    expect(first('আলোচনা শুরু করো').kind).toBe('DISCUSSION');
+    expect(first('start discussion').kind).toBe('DISCUSSION');
+    expect(first('লেখা চালু করো').kind).toBe('WRITE_MODE');
+    expect(first('write mode on').kind).toBe('WRITE_MODE');
+  });
+});

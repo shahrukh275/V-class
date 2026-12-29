@@ -1,6 +1,6 @@
 # V-Class — Project Status
 
-Updated: 2026-12-29 (milestone 59)
+Updated: 2026-12-29 (milestone 60)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 Current code notes after the milestone log: browser speech recognition feeds finalized transcripts to the
@@ -8,8 +8,31 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 726 web tests in 53 files (717 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
+Latest local verification after these changes: 732 web tests in 53 files (723 green here; the 9 server-dependent session-store cases were skipped), 28 Go gateway tests and 43 Rust
 tests pass; Python tests need SymPy and run in CI.
+
+## Milestone 60 — wallpaper, side notes and a discussion switch (2026-12-29)
+
+The board now carries the rest of what a classroom board does (ADR-060 amendment).
+
+| What the teacher does | What the board does |
+|---|---|
+| clicks the wallpaper chip | grid → ruled → dots → plain, saved with the class; the surface wipes in over 460 ms |
+| changes the theme | same wipe, and the ink follows the new surface |
+| picks **নোট · Note** and clicks a spot | a composer opens there; Enter drops a sticky card at that point |
+| says "নোট লেখো: কাল পরীক্ষা" | the note lands in the free column, wrapped to the card width, with a pin |
+| clicks **আলোচনা · Discussion** | writing pauses and dictation goes off in one action; the chip reads `Paused` |
+| clicks **লেখা · Write** | dictation returns and writing resumes where it stopped |
+| clicks **↶ Undo** / **↷ Redo** | in the top bar, next to the tools, for the change just made |
+
+Verified in a live window: the wallpaper chip walked grid → ruled; the spoken note became a two-line
+sticky card that the duster removes like any object; Discussion turned the chip to `Paused` and the
+sidebar said "discussion: writing stopped, nothing you say is written"; Write brought dictation back.
+Evidence image: [`docs/06-delivery/screenshots/smartboard-ruled-note.png`](docs/06-delivery/screenshots/smartboard-ruled-note.png).
+
+Still missing: notes are plain text (no pen, no checklist), a note does not auto-grow with long text
+(it wraps to more lines, the card follows), and the wallpaper does not animate between patterns beyond
+the wipe.
 
 ## Milestone 59 — the smart board: themes, duster, chalk, measured figures, a working PNG (2026-12-29)
 
