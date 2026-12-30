@@ -79,7 +79,7 @@ sees in sync.
   past-due assignment is not offered and a submit answers 409; a second answer from one name replaces the first.
   There is no score anywhere — `check` is "the teacher read this paper", and the CSV is the record. Do not add
   marks without an identity and a rubric.
-- **Raise-hand queue** (`services/gateway/hands.go` + `apps/web/src/hands.ts`): a student taps once, the
+- **Raise-hand queue** (`services/gateway/hands.go`, `crates/vclass-server/src/relay.rs` + `apps/web/src/hands.ts`): a student taps once, the
   teacher sees the self-declared name and lowers one or all; the waiting list needs the teacher token, the
   student write needs only the room link, and `hands.json` survives a gateway restart with `--data`. The
   Rust LAN relay has the same `/api/classroom/{room}/hand` endpoint with the share ticket, so a LAN-only
