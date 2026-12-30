@@ -161,7 +161,8 @@ Real limits of the code in this repository today, not roadmap wishes.
 
 10. **The Windows build is unsigned.** SmartScreen warns; there is no code-signing certificate in the project.
 11. **The Windows build is a per-user NSIS installer plus a portable zip.** The installer is unsigned,
-    built only on Windows CI, and never launched on a real Windows machine by this project. There is no
+    built only on Windows CI. CI silently installs it and starts the installed server, but no GUI browser
+    window is opened. There is no
     Tauri bundle or macOS/Linux installer. Nothing has been verified on a Core i3 / 8 GB laptop; performance
     numbers in the docs come from a container.
 12. **Python is bundled only in the Windows installer/portable build.** The workflow downloads the

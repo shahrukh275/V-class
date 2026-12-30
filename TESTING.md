@@ -37,7 +37,8 @@ push to `main`. The Windows job (`release-windows.yml`) builds the web app and `
 
 ## What is not tested
 
-- Anything on real Windows/macOS hardware (the portable zip and NSIS installer are built in CI, never launched by this project).
+- A GUI window on real Windows/macOS (the portable zip and NSIS installer are built in CI, and the
+  installed server is started silently on `windows-latest`, but no browser window is opened).
 - Audio: no bundled ASR or offline TTS. The energy-envelope lip-sync (`engine/lipsync.ts`) and the relay
   frame limits have unit tests, but no real browser voice-pack, microphone, acoustic, Bengali WER or
   on-device lip-sync accuracy has been measured.

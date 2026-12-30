@@ -136,8 +136,10 @@ sees in sync.
   the snapshot and are restored with a saved class.
 - **Windows build**: the portable zip and NSIS installer carry an embeddable Python 3.12.10 + SymPy and
   `services/ai`; `AiService` prefers `python/python.exe` beside the server. CI artifact run
-  `52233584861` contains `python/python.exe`, SymPy and `services/ai/vclass_ai/server.py`; it is still
-  unsigned and not launched on real Windows.
+  `52233584861` contains `python/python.exe`, SymPy and `services/ai/vclass_ai/server.py`. CI run
+  `52832052420` silently installed the NSIS setup on a `windows-latest` runner, found the bundled files,
+  started the installed server and read `{"ok":true,"ai":"offline engine","share":"ticket"}` from
+  `/api/health`. The installer is still unsigned and no GUI browser window was opened.
 - **Class 9 science pack** (`apps/web/src/engine/science.ts`, ADR-058/059): 28 formula entries (17 physics
   incl. momentum, heat and lens, 9 general/higher maths, and chemistry numerics for moles and molarity) each solved for
   every symbol with SI units; the separate `chem` op owns the gas law (PV = nRT, with atm/L/°C converted
@@ -207,9 +209,10 @@ sees in sync.
 - **Android app** (`apps/android`, ADR-073): one APK, two roles. The teacher enters the school address and the
   monthly token once and opens `https://<school>/#token=<token>` (the fragment never reaches a server); the
   student pastes the share link. One Java `Activity` around a `WebView`, **no AndroidX/Compose/Play Services**,
-  camera and microphone through Android runtime permissions, a 17 KB debug APK built by
-  `.github/workflows/android.yml`. The token contract is pinned by `apps/web/tests/teacher-token.test.ts`. Not
-  run on a real phone, and debug-signed, so there is no Play listing.
+  camera and microphone through Android runtime permissions, a 6.6 MB debug APK built by
+  `.github/workflows/android.yml`. The token contract is pinned by `apps/web/tests/teacher-token.test.ts`.
+  CI run `52863293216` built current main; the APK installed on an Android 34 x86_64 emulator and rendered
+  the bilingual role screen. It is not run on a real phone, and debug-signed, so there is no Play listing.
 - **Fitted page and presented screen** (ADR-074/075): `engine/fit.ts` + `Classroom.fitBoard()` lay the written
   page into up to **four columns** at the largest font ≥ 18 px (50 lines → 35 px, 100 lines → 18 px), one undo
   step, spoken as **সব দেখাও**/**fit the board** (`FIT_BOARD`) or the toolbar's **এক পাতায় · Fit all**;
@@ -242,7 +245,10 @@ sees in sync.
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
   narration writing nothing while dictation writes; Bengali → English switch inside one lesson; the class
   register end to end in two windows through the gateway (open roll → student check-in → teacher marks
-  absent → close → the student card goes away, and the sheet survives a gateway restart). Evidence,
+  absent → close → the student card goes away, and the sheet survives a gateway restart); the NSIS
+  installer silently installed on `windows-latest` and its server answered `/api/health` (run
+  `52832052420`); the current APK installed on an Android 34 emulator and rendered the role screen (run
+  `52863293216`). Evidence,
   and the defects each run found: `docs/06-delivery/mvp-verification.md`.
 - **Verified (schema)**: `infrastructure/database/schema/0001_init.sql` applies to
   `pgvector/pgvector:pg17`; event idempotency and the single-writer session lease were tested (see
@@ -505,8 +511,9 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
   the relay, share tickets, store and AI proxy share one `AppState` and one token. A new transport
   that serves board content must pass `ShareStore::authorize_viewer` too.
 - **Tauri is not built.** The Windows workflow publishes a per-user NSIS `V-Class-Setup-x64.exe` and
-  `V-Class-windows-x64.zip`; there is no Tauri bundle or macOS/Linux installer. The installer is unsigned
-  and has not been launched on real Windows. Do not claim a Tauri build.
+  `V-Class-windows-x64.zip`; there is no Tauri bundle or macOS/Linux installer. CI silently installs and
+  starts the server on `windows-latest` (run `52832052420`), but no GUI browser window is opened and the
+  installer is unsigned. Do not claim a Tauri build.
 
 ## Verification commands
 
@@ -550,8 +557,9 @@ running the schema check. Go code lives in `services/gateway`; there is no `serv
 
 The desktop app is `target/release/vclass-server --root apps/web/dist --app`; the Windows release is a
 portable zip and a per-user NSIS installer. `--app` needs a Chromium-family browser; otherwise the server
-falls back to the default handler, which is a tab, not a window. The installer is unsigned and has not
-been launched on a real Windows machine; do not claim a Tauri/Electron installer exists.
+falls back to the default handler, which is a tab, not a window. CI now silently installs the NSIS setup
+and starts the installed server on a `windows-latest` runner, but it does not open a GUI window and the
+installer is unsigned; do not claim a Tauri/Electron installer exists.
 
 `HOME` must stay the real home (`/home/openhands` here). A test that installs into a temporary `HOME`
 must restore it afterwards, because two things break quietly when it is wrong or unset:

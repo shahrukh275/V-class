@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.27 — 2026-12-30
+### Verified
+- **Windows install smoke passes.** `release-windows` run `52832052420` (commit `ef4190f`) silently
+  installed `V-Class-Setup-x64.exe` on `windows-latest`, found the bundled server, web app, Python and
+  SymPy sidecar, started the installed server, and read
+  `{"ai":"offline engine","ok":true,"rooms":0,"share":"ticket","store":"unavailable","viewers":0}` from
+  `/api/health`. The installer is still unsigned and no GUI browser window was opened.
+- **Current Android APK installs.** `android` run `52863293216` built the debug APK from current `main`;
+  it installed on an Android 34 x86_64 emulator and rendered the bilingual role screen. The host has no
+  KVM, so software TCG raised a System UI ANR before the offline-class tap-through.
+- **Documentation links.** The three missing diagram files referenced by
+  `VClass_Complete_Bangla_Requirements.md` now exist as SVG (`images/`), so the Markdown link check is clean.
+
 ## 0.1.26 — 2026-12-30
 ### Added
 - **LAN raise-hand queue**: the Rust relay now serves `GET/POST/DELETE

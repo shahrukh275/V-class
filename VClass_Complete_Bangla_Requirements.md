@@ -2,7 +2,7 @@
 
 > **নথির উদ্দেশ্য:** V-Class সম্পর্কে এখন পর্যন্ত ব্যবহারকারীর প্রকাশ করা সব গুরুত্বপূর্ণ চাহিদা, সিদ্ধান্ত, কার্যপ্রবাহ, ফিচার, প্রযুক্তিগত সীমা, নিরাপত্তা, পরীক্ষার শর্ত এবং ভবিষ্যৎ সম্প্রসারণ এক জায়গায় সংরক্ষণ করা। এটি একটি পণ্য-প্রয়োজনীয়তা ও বাস্তবায়ন নির্দেশিকা; এখানে কোনো অসম্পন্ন ফিচারকে সম্পন্ন বলে দাবি করা হচ্ছে না।
 
-![V-Class সর্বজনীন শ্রেণিকক্ষ](images/vclass_universal_classroom.png)
+![V-Class সর্বজনীন শ্রেণিকক্ষ](images/vclass_universal_classroom.svg)
 
 ## ১. V-Class কী এবং কেন তৈরি হবে
 
@@ -40,7 +40,7 @@ V-Class হবে:
 
 ## ৩. সব বিষয়, বিভাগ ও শিক্ষাস্তর
 
-![বিষয়ভিত্তিক ইকোসিস্টেম](images/subject_ecosystem.png)
+![বিষয়ভিত্তিক ইকোসিস্টেম](images/subject_ecosystem.svg)
 
 V-Class-এ নিচের বিষয়গুলোকে সমর্থনের লক্ষ্য রাখতে হবে। তালিকাটি সম্প্রসারণযোগ্য; নতুন বিষয় যোগ করতে মূল সফটওয়্যার পুনর্লিখন করা যাবে না।
 
@@ -483,7 +483,7 @@ Self-contained installer, signed installer, offline AI model bundle এবং br
 
 ## ১৯. প্রস্তাবিত প্রযুক্তিগত স্থাপত্য
 
-![V-Class architecture](images/system_architecture.png)
+![V-Class architecture](images/system_architecture.svg)
 
 বর্তমান repository-তে যা বাস্তবে আছে তা আগে যাচাই করতে হবে; নথির প্রযুক্তি-তালিকা কোনো অন্ধ rewrite নির্দেশ নয়। বিদ্যমান TypeScript/React, Node launcher ও Rust/SQLite অংশ থাকলে সেগুলো audit করে পুনর্ব্যবহারযোগ্য হলে বজায় রাখতে হবে।
 

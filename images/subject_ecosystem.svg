@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="420" viewBox="0 0 960 420" role="img" aria-label="V-Class subject ecosystem">
+  <rect width="960" height="420" fill="#f7f4ec"/>
+  <circle cx="480" cy="210" r="86" fill="#123b2a"/>
+  <text x="480" y="205" text-anchor="middle" fill="#f7f4ec" font-family="sans-serif" font-size="24">V-Class</text>
+  <text x="480" y="235" text-anchor="middle" fill="#c9e6d7" font-family="sans-serif" font-size="16">classroom</text>
+  <g font-family="sans-serif" font-size="20" fill="#123b2a" text-anchor="middle">
+    <rect x="60" y="60" width="190" height="64" rx="14" fill="#ffffff" stroke="#1d5c8a" stroke-width="3"/><text x="155" y="100">Mathematics</text>
+    <rect x="710" y="60" width="190" height="64" rx="14" fill="#ffffff" stroke="#1d5c8a" stroke-width="3"/><text x="805" y="100">Science</text>
+    <rect x="60" y="300" width="190" height="64" rx="14" fill="#ffffff" stroke="#1d5c8a" stroke-width="3"/><text x="155" y="340">Language</text>
+    <rect x="710" y="300" width="190" height="64" rx="14" fill="#ffffff" stroke="#1d5c8a" stroke-width="3"/><text x="805" y="340">ICT</text>
+  </g>
+  <g stroke="#1d5c8a" stroke-width="3">
+    <line x1="250" y1="92" x2="398" y2="180"/><line x1="710" y1="92" x2="562" y2="180"/>
+    <line x1="250" y1="332" x2="398" y2="240"/><line x1="710" y1="332" x2="562" y2="240"/>
+  </g>
+</svg>

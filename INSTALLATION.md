@@ -28,7 +28,8 @@ First run: the server opens the teacher view and prints the teacher token. **Cla
 student link to the same Wi-Fi. Everything except remote classrooms works offline.
 
 The installer is built by `.github/workflows/release-windows.yml` with NSIS on `windows-latest`; it is
-**not** built in this Linux development container and has not been launched on a real Windows machine
+**not** built in this Linux development container. CI silently installs the NSIS setup on a
+`windows-latest` runner and starts the installed server; no GUI window is opened
 yet. There is still no Tauri bundle or macOS/Linux installer.
 
 ## 2. From source, on Windows, macOS or Linux

@@ -18,8 +18,9 @@ Options: `--port`, `--host`, `--token`, `--data`, `--no-store`, `--no-ai`, `--ai
 The teacher token is printed at startup; paste it into the share panel on the teacher page.
 
 The Windows release workflow publishes a portable zip (`vclass-server.exe` + `apps/web/dist`) and a
-per-user NSIS installer (`V-Class-Setup-x64.exe`). The installer is unsigned and not launched on a real
-Windows machine yet; there is no Tauri bundle or macOS/Linux installer.
+per-user NSIS installer (`V-Class-Setup-x64.exe`). The installer is unsigned. CI silently installs it on
+a `windows-latest` runner and checks that the installed server answers `/api/health`; no GUI browser
+window is opened. There is no Tauri bundle or macOS/Linux installer.
 
 ## Offline Bengali speech (optional, large)
 

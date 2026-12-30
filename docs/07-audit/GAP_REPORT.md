@@ -99,7 +99,8 @@ need accounts, media/AI infrastructure or speech.
 8. **Hardware adaptivity** — a profile probe exists (`system-info.mjs`, budgets in `system.ts`) but no
    resource manager (load/unload on memory pressure), no measured frame times or startup times on real
    i3/8 GB/16 GB/32 GB hardware, no model-size ladder actually applied.
-9. **Packaging** — unsigned NSIS installer, never launched on Windows by this project, no code signing, no
+9. **Packaging** — unsigned NSIS installer; CI now silently installs it and starts the server, but no GUI
+   window is opened, no code signing, no
    auto-update, no crash reporting, no repair/uninstall drill, no macOS/Linux installer, Python not bundled.
 10. **Delivery and security gates** — no CodeQL, no Dependabot, no SBOM, no secret scan, no Trivy, no
     Playwright E2E, no `docker-compose.yml`, no OpenTelemetry trace, no load test.
@@ -218,7 +219,7 @@ map, not a claim that every product requirement is finished.
 | Class register / quiz / marks / feed / homework | link-scoped online features with CSV; `--data` snapshots; not identity or proctoring | `attendance.go`, `assessment.go`, `feed.go`, `assignments.go` |
 | Raise hand | per-room student cue on the gateway and the Rust LAN relay, teacher-only read/lower, 100/room cap; gateway `hands.json` | `hands.go`, `relay.rs`, `hands.test.ts`, ADR-077 |
 | Android APK | installs and opens on an Android 34 x86_64 emulator; debug-signed; no KVM in this container | `docs/06-delivery/mvp-verification.md` |
-| Windows installer | CI silently installs it, checks the installed files, starts the server and calls `/api/health` | `.github/workflows/release-windows.yml` |
+| Windows installer | CI silently installs it, checks the installed files, starts the server and calls `/api/health`; **run `52832052420` passed** (`{"ok":true,...}`) | `.github/workflows/release-windows.yml` |
 | TURN / LiveKit start | short-lived TURN credentials and SFU token endpoint exist; coturn/LiveKit not run for a real browser pair | `turn.go`, `sfu.go`, `deploy/media` |
 | PostgreSQL schema | applies to `pgvector/pgvector:pg17`; idempotency/lease tested; **not the shipped runtime** (SQLite) | `0001_init.sql`, `database-design.md` |
 | VPS compose | Caddy + Go gateway + classroom image + coturn, optional SFU profile | `deploy/vps` |
@@ -238,8 +239,10 @@ map, not a claim that every product requirement is finished.
 5. **No capacity proof.** No 100-student, 1,000-room or 100,000-teacher load test. One Rust shard caps
    rooms/viewers; the gateway's quiz/feed/hands snapshots are one directory per process, not a shared
    fleet store.
-6. **Windows is install-smoke only; Android is emulator/debug only.** No physical phone, no real Windows
-   GUI launch, no signed installer, no Play listing.
+6. **Windows is install-smoke only; Android is emulator/debug only.** Windows run `52832052420` passed
+   the silent install + `/api/health` smoke; Android run `52863293216` built and installed the current APK
+   and rendered the role screen. Still missing: a Windows GUI launch, a physical phone, a signed installer,
+   and a Play listing.
 7. **The cloud data tier is design only.** PostgreSQL/pgvector/Redis/Valkey/SeaweedFS/OpenTelemetry are
    not in the shipped runtime; there is no object storage, virus scan or media moderation.
 8. **Multi-teacher conflict.** Several teacher tokens share one publisher id; the last board snapshot

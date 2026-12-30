@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="420" viewBox="0 0 960 420" role="img" aria-label="V-Class classroom: teacher, board and students">
+  <rect width="960" height="420" fill="#f7f4ec"/>
+  <rect x="40" y="40" width="520" height="260" rx="16" fill="#123b2a"/>
+  <text x="70" y="90" fill="#f7f4ec" font-family="sans-serif" font-size="28">V-Class board</text>
+  <text x="70" y="135" fill="#c9e6d7" font-family="sans-serif" font-size="20">1/f = 1/v + 1/u</text>
+  <text x="70" y="175" fill="#c9e6d7" font-family="sans-serif" font-size="20">spoken Bengali / English</text>
+  <rect x="600" y="40" width="320" height="260" rx="16" fill="#ffffff" stroke="#123b2a" stroke-width="3"/>
+  <circle cx="760" cy="115" r="42" fill="#e8c9a8"/>
+  <rect x="710" y="165" width="100" height="80" rx="12" fill="#1d5c8a"/>
+  <text x="655" y="285" fill="#123b2a" font-family="sans-serif" font-size="20">teacher + students</text>
+  <text x="40" y="350" fill="#123b2a" font-family="sans-serif" font-size="20">One live board, many devices — LAN relay or online gateway.</text>
+</svg>

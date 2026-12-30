@@ -1,6 +1,6 @@
 # V-Class — Project Status
 
-Updated: 2026-12-29 (milestone 66)
+Updated: 2026-12-30 (milestone 66 + Windows/Android verification)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 Current code notes after the milestone log: browser speech recognition feeds finalized transcripts to the
@@ -8,8 +8,14 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification after these changes: 760 web tests in 56 files (751 green here; the 9 server-dependent session-store cases were skipped), 37 Go gateway tests and 43 Rust
-tests pass; Python tests need SymPy and run in CI.
+Latest local verification (2026-12-30): **893 web tests in 75 files all green** (including the 9
+server-dependent cases, with the Rust server built), **57 Go gateway tests**, **49 Rust workspace tests**,
+`tsc`, `vite build` and the free-only gate clean. Python tests need SymPy and run in CI. **Windows:**
+`release-windows` run `52832052420` silently installed the NSIS setup on `windows-latest` and the installed
+server answered `/api/health` with `{"ok":true,...}`; no GUI browser window was opened and the installer is
+unsigned. **Android:** `android` run `52863293216` built the current debug APK; it installed on an Android 34
+x86_64 emulator and rendered the bilingual role screen, then the no-KVM TCG emulator raised a System UI ANR
+before the offline-class tap-through.
 
 ## Offline ↔ online parity audit (2026-12-29)
 
@@ -1239,7 +1245,7 @@ than trust in earlier status reports. This is that audit, section by section, at
 | ১৪ | Student classroom and sharing | LAN relay or internet through the Go gateway; LiveKit SFU first with WebRTC mesh/TURN fallback; link and QR. No 100-student load test. |
 | ১৫ | Assessment | Online MCQ quiz/exam through the Go gateway with a teacher report and an optional server-enforced timer; no assignment, attendance, marks book or proctoring. |
 | ১৬ | Bilingual UI and typography | Bengali and English throughout; Bengali labels tested through the store round trip; no font QA on Windows yet. |
-| ১৭ | Desktop app and installer | One Rust server with the built web app and SQLite store; per-user NSIS `V-Class-Setup-x64.exe` plus portable Windows zip; **no Tauri bundle, no macOS/Linux installer, not launched on real Windows**. |
+| ১৭ | Desktop app and installer | One Rust server with the built web app and SQLite store; per-user NSIS `V-Class-Setup-x64.exe` plus portable Windows zip; CI silently installs and starts the installed server on `windows-latest` (run `52832052420`), but **no GUI window, no Tauri bundle, no macOS/Linux installer, unsigned**. |
 | ১৮ | Hardware-aware performance | Hardware probe picks a profile that caps board objects and background tasks; model table applies the memory rule. **No measurement on 8/16/32 GB hardware.** |
 | ১৯ | Technology architecture | TypeScript/React UI + Rust server/core + Go online gateway + Python sidecar for symbolic maths. Node/Electron deleted; Tauri not built yet. |
 | ২০ | Database and storage | SQLite (schema 3) with WAL, migrations, chain checksums, audit table, backups; single-writer by design, no file locking. |

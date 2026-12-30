@@ -597,14 +597,14 @@ and a teacher who can edit the page can bypass it. Bengali handwriting was not r
 
 ## Virtual Android device — install and first screen (2026-12-30)
 
-- **Device:** AVD `vclass34`, Android 34 `google_apis` x86_64, 1080 × 2340, 2 GB RAM, launched with
-  `-accel off -gpu swiftshader_indirect -no-snapshot -no-boot-anim`.
+- **Device:** AVD `vclass34`, Android 34 `google_apis` x86_64, 1080 × 1920, 2 GB RAM, 2 cores, launched
+  with `-accel off -gpu swiftshader_indirect -no-snapshot -no-boot-anim` and
+  `ANDROID_I_WANT_MY_TCG=yes`.
 - **Host limit:** the container exposes no `/dev/kvm` and the CPU has no VMX/SVM, so QEMU runs in software
-  TCG. Boot took about 18 minutes and the system server later raised an ANR while rendering the second
-  screen.
-- **APK:** `apps/android/app/build/outputs/apk/debug/app-debug.apk`, package `dev.vclass.app`, version
-  `1.5`, 6.3 MB, debug-signed. `adb install -r` answered `Success`; `am start -n
-  dev.vclass.app/.MainActivity` opened `MainActivity`; the role screen ("আপনি কে? · Who is this device
+  TCG. Boot took about 9 minutes and System UI later raised an ANR while opening the second screen.
+- **APK:** CI run `52863293216` built `app-debug.apk` from current `main` (commit `ef4190f`), package
+  `dev.vclass.app`, version `1.5`, 6.58 MB, debug-signed. `adb install -r` answered `Success`; `am start
+  -n dev.vclass.app/.MainActivity` opened `MainActivity`; the role screen ("আপনি কে? · Who is this device
   for?" with Offline class / Teacher / Student / What works here) rendered in Bengali and English.
 - **Packed offline class:** `unzip -l` shows `assets/web/index.html`, the hashed JS/CSS, the Bengali
   fonts and `sw.js`; the built JS contains the `vclass.local` offline-gate marker.
@@ -619,5 +619,9 @@ per-user installer silently (`V-Class-Setup-x64.exe /S`), checks that `%LOCALAPP
 `vclass-server.exe`, `web/index.html`, `python/python.exe` and `services/ai/vclass_ai/server.py`, starts
 the installed server with `--no-open --no-ai --no-store`, and calls `GET /api/health` before stopping it.
 This is a real Windows install + startup check on a `windows-latest` runner; it is **not** a GUI run and
-does not open a browser. The installer remains unsigned. The check was added on 2026-12-30; its first CI
-result is recorded with the workflow run.
+does not open a browser. The installer remains unsigned. **Result:** run `52832052420` (commit
+`ef4190f`, 2026-12-30) completed green; the installed server answered
+`{"ai":"offline engine","ok":true,"rooms":0,"share":"ticket","store":"unavailable","viewers":0}`.
+The APK side is run `52863293216`: current main built the debug APK, which installed on an Android 34
+emulator and rendered the bilingual role screen; the no-KVM TCG emulator then raised a System UI ANR
+before the offline-class tap-through.
