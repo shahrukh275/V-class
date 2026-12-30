@@ -109,6 +109,28 @@ jobs:
           MSYS_NO_PATHCONV=1 "$MAKENSIS" "/DSOURCE=$SOURCE" "/DOUTFILE=$OUTFILE" packaging/windows/vclass.nsi
           ls -la dist/V-Class-Setup-x64.exe
 
+      - name: Install the per-user installer and smoke-test the server
+        shell: pwsh
+        run: |
+          $installer = Join-Path $PWD 'dist/V-Class-Setup-x64.exe'
+          $p = Start-Process -FilePath $installer -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "installer exited $($p.ExitCode)" }
+          $dir = Join-Path $env:LOCALAPPDATA 'V-Class'
+          foreach ($name in @('vclass-server.exe', 'web/index.html', 'python/python.exe', 'services/ai/vclass_ai/server.py')) {
+            if (!(Test-Path (Join-Path $dir $name))) { throw "installed file missing: $name" }
+          }
+          $server = Start-Process -FilePath (Join-Path $dir 'vclass-server.exe') `
+            -ArgumentList '--root', (Join-Path $dir 'web'), '--port', '7791', '--no-open', '--no-ai', '--no-store' `
+            -WorkingDirectory $dir -PassThru
+          try {
+            Start-Sleep -Seconds 5
+            $health = Invoke-RestMethod -Uri 'http://127.0.0.1:7791/api/health' -TimeoutSec 10
+            if ($null -eq $health) { throw 'health returned nothing' }
+            Write-Output "installed server health: $($health | ConvertTo-Json -Compress)"
+          } finally {
+            Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
+          }
+
       - uses: actions/upload-artifact@v4
         with:
           name: v-class-windows-x64

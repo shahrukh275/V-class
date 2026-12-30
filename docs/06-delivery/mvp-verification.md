@@ -611,3 +611,13 @@ and a teacher who can edit the page can bypass it. Bengali handwriting was not r
 - **Not verified:** a full offline-class tap-through on the emulator (TCG stalled after the first screen),
   a physical phone, and the camera/microphone path. The emulator result is an install/launch check, not a
   classroom run.
+
+## Windows installer — install and server smoke test in CI (2026-12-30)
+
+The `release-windows` workflow now does more than build the artifacts. After `makensis` it runs the
+per-user installer silently (`V-Class-Setup-x64.exe /S`), checks that `%LOCALAPPDATA%\V-Class` contains
+`vclass-server.exe`, `web/index.html`, `python/python.exe` and `services/ai/vclass_ai/server.py`, starts
+the installed server with `--no-open --no-ai --no-store`, and calls `GET /api/health` before stopping it.
+This is a real Windows install + startup check on a `windows-latest` runner; it is **not** a GUI run and
+does not open a browser. The installer remains unsigned. The check was added on 2026-12-30; its first CI
+result is recorded with the workflow run.

@@ -1690,6 +1690,9 @@ identity system: a student can ask to speak, and the teacher can see and clear t
 - Go tests: repeated raise, teacher-only read, lower/clear, absent hand, room isolation, restart snapshot.
   Web tests: trimmed POST, empty-name refusal, teacher header, encoded lower, clear, name persistence.
 - Docs: `apps/web/README.md`, `AGENTS.md`, `docs/06-delivery/offline-online-parity.md`, ADR-077.
+- Windows: `release-windows` now silently installs the NSIS package on `windows-latest`, checks the
+  installed web/Python/SymPy files, starts the installed server and calls `/api/health` (a real install
+  and startup check, not a GUI run).
 
 **Verified.** `go test ./...` in `services/gateway` (57 tests, 5 of them the new raise-hand cases) and the
 web suite (883 tests in 75 files, 5 new cases). The gateway route was exercised with the real HTTP
