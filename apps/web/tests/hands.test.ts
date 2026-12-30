@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearHands, fetchHands, lowerHand, raiseHand, readStudentName, saveStudentName } from '../src/hands';
 
 vi.mock('../src/relay', () => ({
-  readRelayConfig: () => ({ base: 'https://school.example', room: 's_a_hand' }),
+  readRelayConfig: () => ({ base: 'https://school.example', room: 's_a_hand', token: 'relay-token' }),
 }));
 vi.mock('../src/roomfeed', () => ({ feedRoom: () => 's_a_hand' }));
 vi.mock('../src/session-store', () => ({ teacherToken: () => 'teacher-token' }));
@@ -57,6 +57,19 @@ describe('raise-hand client', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('https://school.example/api/gateway/hand/s_a_hand?name=Rima%20Ahmed');
     await clearHands();
     expect((fetchMock.mock.calls[1][1] as RequestInit).method).toBe('DELETE');
+  });
+
+  it('uses the LAN relay endpoint and the relay token in relay mode', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(response({ ok: true, count: 1 }))
+      .mockResolvedValueOnce(response({ hands: [] }));
+    vi.stubGlobal('fetch', fetchMock);
+    await raiseHand('Rima', 'relay');
+    expect(fetchMock.mock.calls[0][0]).toBe('https://school.example/api/classroom/s_a_hand/hand');
+    await fetchHands('relay');
+    const [, init] = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
+    expect((init.headers as Record<string, string>)['x-vclass-token']).toBe('relay-token');
   });
 
   it('persists a student name for the next visit', () => {

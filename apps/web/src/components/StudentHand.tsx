@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { gatewayAvailable } from '../assessment';
 import { onRelayConfigChange, readRelayConfig } from '../relay';
-import { raiseHand, readStudentName, saveStudentName } from '../hands';
+import { raiseHand, readStudentName, saveStudentName, type HandMode } from '../hands';
 
 /** The student's one-tap "I want to speak" cue. The teacher sees it in HandsPanel. */
 export function StudentHand({ hasRelay }: { hasRelay: boolean }) {
   const [online, setOnline] = useState(() => Boolean(readRelayConfig()));
-  const [gateway, setGateway] = useState(false);
+  const [mode, setMode] = useState<HandMode | null>(null);
   const [name, setName] = useState(() => readStudentName());
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -15,17 +15,20 @@ export function StudentHand({ hasRelay }: { hasRelay: boolean }) {
   useEffect(() => onRelayConfigChange(() => setOnline(Boolean(readRelayConfig()))), []);
 
   useEffect(() => {
-    if (!hasRelay || !online) return;
+    if (!hasRelay || !online) {
+      setMode(null);
+      return;
+    }
     let cancelled = false;
     void gatewayAvailable().then((ok) => {
-      if (!cancelled) setGateway(ok);
+      if (!cancelled) setMode(ok ? 'gateway' : 'relay');
     });
     return () => {
       cancelled = true;
     };
   }, [hasRelay, online]);
 
-  if (!hasRelay || !online || !gateway) return null;
+  if (!hasRelay || !online || !mode) return null;
 
   const raise = async () => {
     const clean = name.trim();
@@ -36,7 +39,7 @@ export function StudentHand({ hasRelay }: { hasRelay: boolean }) {
     saveStudentName(clean);
     setBusy(true);
     try {
-      await raiseHand(clean);
+      await raiseHand(clean, mode);
       setRaised(true);
       setNote('শিক্ষক দেখতে পাচ্ছেন · the teacher can see your hand');
     } catch (err) {

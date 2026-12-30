@@ -33,14 +33,17 @@ function base(): string | null {
   return null;
 }
 
-function endpoint(): string | null {
+export type HandMode = 'gateway' | 'relay';
+
+function endpoint(mode: HandMode): string | null {
   const root = base();
   if (!root) return null;
-  return `${root}/api/gateway/hand/${encodeURIComponent(feedRoom())}`;
+  const room = encodeURIComponent(feedRoom());
+  return mode === 'relay' ? `${root}/api/classroom/${room}/hand` : `${root}/api/gateway/hand/${room}`;
 }
 
-function teacherHeaders(json = false): Record<string, string> {
-  const token = teacherToken();
+function teacherHeaders(mode: HandMode, json = false): Record<string, string> {
+  const token = mode === 'relay' ? readRelayConfig()?.token : teacherToken();
   return { ...(json ? { 'Content-Type': 'application/json' } : {}), ...(token ? { 'x-vclass-token': token } : {}) };
 }
 
@@ -50,8 +53,8 @@ async function parse<T>(response: Response): Promise<T> {
   return body;
 }
 
-export async function raiseHand(name: string): Promise<number> {
-  const url = endpoint();
+export async function raiseHand(name: string, mode: HandMode = 'gateway'): Promise<number> {
+  const url = endpoint(mode);
   if (!url) throw new Error('no classroom relay');
   const clean = name.trim();
   if (!clean) throw new Error('আপনার নাম লিখুন · enter your name');
@@ -62,25 +65,25 @@ export async function raiseHand(name: string): Promise<number> {
   return body.count ?? 0;
 }
 
-export async function fetchHands(): Promise<RaisedHand[]> {
-  const url = endpoint();
+export async function fetchHands(mode: HandMode = 'gateway'): Promise<RaisedHand[]> {
+  const url = endpoint(mode);
   if (!url) return [];
-  const response = await fetch(url, { cache: 'no-store', headers: teacherHeaders() });
+  const response = await fetch(url, { cache: 'no-store', headers: teacherHeaders(mode) });
   if (!response.ok) return [];
   return (await parse<{ hands: RaisedHand[] }>(response)).hands ?? [];
 }
 
-export async function lowerHand(name: string): Promise<RaisedHand[]> {
-  const url = endpoint();
+export async function lowerHand(name: string, mode: HandMode = 'gateway'): Promise<RaisedHand[]> {
+  const url = endpoint(mode);
   if (!url) throw new Error('no classroom relay');
   const body = await parse<{ hands: RaisedHand[] }>(
-    await fetch(`${url}?name=${encodeURIComponent(name)}`, { method: 'DELETE', headers: teacherHeaders() }),
+    await fetch(`${url}?name=${encodeURIComponent(name)}`, { method: 'DELETE', headers: teacherHeaders(mode) }),
   );
   return body.hands ?? [];
 }
 
-export async function clearHands(): Promise<void> {
-  const url = endpoint();
+export async function clearHands(mode: HandMode = 'gateway'): Promise<void> {
+  const url = endpoint(mode);
   if (!url) throw new Error('no classroom relay');
-  await parse<{ ok: boolean }>(await fetch(url, { method: 'DELETE', headers: teacherHeaders() }));
+  await parse<{ ok: boolean }>(await fetch(url, { method: 'DELETE', headers: teacherHeaders(mode) }));
 }

@@ -1682,21 +1682,23 @@ than trust in earlier status reports. This is that audit, section by section, at
 identity system: a student can ask to speak, and the teacher can see and clear the queue.
 
 **Delivered.**
-- `services/gateway/hands.go`: per-room raise-hand list; a student POSTs a self-declared name with only the
-  room link, while `GET`/`DELETE` need the teacher token. A repeat name updates one row, 100 hands per room
-  and 4096 rooms are capped, and `hands.json` is written atomically with `--data`.
+- `services/gateway/hands.go` and `crates/vclass-server/src/relay.rs`: per-room raise-hand list; a student
+  POSTs a self-declared name with only the room link (or the LAN share ticket), while `GET`/`DELETE` need
+  the teacher token. A repeat name updates one row, 100 hands per room and 4096 gateway rooms are capped;
+  `hands.json` is written atomically with `--data`, and the LAN list is in memory.
 - `apps/web/src/hands.ts`, `StudentHand`, `HandsPanel`: one tap on the student page, a 3-second teacher
   queue with lower-one and clear-all; both strings are in Bengali and English.
 - Go tests: repeated raise, teacher-only read, lower/clear, absent hand, room isolation, restart snapshot.
-  Web tests: trimmed POST, empty-name refusal, teacher header, encoded lower, clear, name persistence.
+  Rust tests: name trimming/cap and the LAN cap helper. Web tests: trimmed POST, empty-name refusal,
+  teacher header, encoded lower, clear, name persistence, LAN endpoint and relay token.
 - Docs: `apps/web/README.md`, `AGENTS.md`, `docs/06-delivery/offline-online-parity.md`, ADR-077.
 - Windows: `release-windows` now silently installs the NSIS package on `windows-latest`, checks the
   installed web/Python/SymPy files, starts the installed server and calls `/api/health` (a real install
   and startup check, not a GUI run).
 
 **Verified.** `go test ./...` in `services/gateway` (57 tests, 5 of them the new raise-hand cases) and the
-web suite (883 tests in 75 files, 5 new cases). The gateway route was exercised with the real HTTP
+web suite (893 tests in 75 files, 6 hand cases). The gateway route was exercised with the real HTTP
 handler, not a mock.
 
-**Not verified.** A real two-device class, a phone browser, push/sound notification, and a LAN-only
-raise-hand path. The queue is online-gateway only and names are self-declared.
+**Not verified.** A real two-device class, a phone browser, push/sound notification, and the LAN hand
+card in two live windows. Names are self-declared.

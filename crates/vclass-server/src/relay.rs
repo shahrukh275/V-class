@@ -27,6 +27,8 @@ const MAX_AUDIO_PER_SECOND: u32 = 40;
 const MAX_RTC_BODY: usize = 64_000;
 const MAX_RTC_PER_SECOND: u32 = 40;
 const MAX_RTC_MESSAGES: usize = 200;
+const MAX_HANDS: usize = 100;
+const MAX_HAND_NAME: usize = 64;
 const DEFAULT_MAX_ROOMS: usize = 4096;
 const DEFAULT_MAX_VIEWERS: usize = 1000;
 
@@ -57,6 +59,12 @@ pub struct RtcMessage {
     pub control: Option<Value>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct RaisedHand {
+    pub name: String,
+    pub at: u64,
+}
+
 #[derive(Default)]
 pub struct Room {
     pub seq: u64,
@@ -71,6 +79,7 @@ pub struct Room {
     pub rtc: VecDeque<RtcMessage>,
     rtc_since: Option<Instant>,
     rtc_count: u32,
+    pub hands: Vec<RaisedHand>,
 }
 
 pub struct Relay {
@@ -211,6 +220,7 @@ pub async fn relay_handler(
         }
         "audio" => audio_post(&ctx, &room_id, &method, &headers, &body),
         "rtc" => rtc(&ctx, &room_id, &method, &headers, &body, &query),
+        "hand" => hand(&ctx, &room_id, &method, &headers, &body, &query),
         "stream" => stream(&ctx, &room_id, addr, &headers, &query),
         _ => error(StatusCode::NOT_FOUND, "unknown relay endpoint"),
     }
@@ -535,6 +545,124 @@ fn rtc(
     )
 }
 
+#[derive(Deserialize)]
+struct HandBody {
+    name: Option<String>,
+}
+
+/// Trim and collapse whitespace so "  Rima   Akter " is one stable name; 64 characters at most.
+fn hand_name(raw: &str) -> Option<String> {
+    let name = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+    if name.is_empty() || name.chars().count() > MAX_HAND_NAME {
+        return None;
+    }
+    Some(name)
+}
+
+fn can_add_hand(hands: &[RaisedHand], name: &str) -> bool {
+    hands.iter().any(|hand| hand.name == name) || hands.len() < MAX_HANDS
+}
+
+fn now_millis() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+/// The LAN raise-hand list. A student may write with the room's share ticket; only the teacher
+/// token may read, lower one hand or clear the room. This is a classroom cue, not an identity.
+fn hand(
+    ctx: &Ctx,
+    room_id: &str,
+    method: &Method,
+    headers: &HeaderMap,
+    body: &[u8],
+    query: &HashMap<String, String>,
+) -> Response {
+    let teacher = headers
+        .get("x-vclass-token")
+        .and_then(|v| v.to_str().ok())
+        == Some(ctx.0.token.as_str());
+    if !teacher {
+        let verdict = ctx
+            .0
+            .shares
+            .lock()
+            .unwrap()
+            .authorize_viewer(headers, room_id);
+        if let Err((status, message)) = verdict {
+            return error(status, &message);
+        }
+    }
+
+    if *method == Method::POST {
+        if body.len() > 2_000 {
+            return error(StatusCode::PAYLOAD_TOO_LARGE, "hand request is too large");
+        }
+        let parsed: HandBody = match serde_json::from_slice(body) {
+            Ok(parsed) => parsed,
+            Err(_) => return error(StatusCode::BAD_REQUEST, "a raise-hand request needs {name}"),
+        };
+        let Some(name) = parsed.name.as_deref().and_then(hand_name) else {
+            return error(
+                StatusCode::BAD_REQUEST,
+                "a student name is required (64 characters at most)",
+            );
+        };
+        let mut relay = ctx.0.relay.lock().unwrap();
+        let room = relay.room(room_id);
+        if !can_add_hand(&room.hands, &name) {
+            return error(
+                StatusCode::TOO_MANY_REQUESTS,
+                "too many raised hands in this classroom",
+            );
+        }
+        let at = now_millis();
+        if let Some(hand) = room.hands.iter_mut().find(|hand| hand.name == name) {
+            hand.at = at;
+        } else {
+            room.hands.push(RaisedHand { name, at });
+        }
+        let count = room.hands.len();
+        return json_response(
+            StatusCode::OK,
+            &json!({"ok": true, "count": count}),
+            &cors(),
+        );
+    }
+
+    if !teacher {
+        return error(StatusCode::UNAUTHORIZED, "teacher token required");
+    }
+    let mut relay = ctx.0.relay.lock().unwrap();
+    let room = relay.room(room_id);
+    if *method == Method::DELETE {
+        let raw = query.get("name").map(String::as_str).unwrap_or("");
+        if raw.trim().is_empty() {
+            room.hands.clear();
+        } else {
+            let Some(name) = hand_name(raw) else {
+                return error(StatusCode::BAD_REQUEST, "invalid student name");
+            };
+            let before = room.hands.len();
+            room.hands.retain(|hand| hand.name != name);
+            if room.hands.len() == before {
+                return error(StatusCode::NOT_FOUND, "that hand is not raised");
+            }
+        }
+    } else if *method != Method::GET {
+        return error(StatusCode::METHOD_NOT_ALLOWED, "raise-hand needs GET, POST or DELETE");
+    }
+    let mut hands = room.hands.clone();
+    hands.sort_by(|a, b| a.at.cmp(&b.at).then_with(|| a.name.cmp(&b.name)));
+    json_response(
+        StatusCode::OK,
+        &json!({"ok": true, "hands": hands, "count": hands.len()}),
+        &cors(),
+    )
+}
+
 fn stream(
     ctx: &Ctx,
     room_id: &str,
@@ -626,7 +754,7 @@ fn rtc_allowed(teacher: bool, kind: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{rtc_allowed, snapshot_from_body};
+    use super::{can_add_hand, hand_name, rtc_allowed, snapshot_from_body, RaisedHand, MAX_HANDS};
     use serde_json::json;
 
     #[test]
@@ -638,6 +766,22 @@ mod tests {
     }
 
     #[test]
+    #[test]
+    fn a_hand_name_is_trimmed_and_capped() {
+        assert_eq!(hand_name("  Rima   Akter ").as_deref(), Some("Rima Akter"));
+        assert_eq!(hand_name("   "), None);
+        assert_eq!(hand_name(&"x".repeat(65)), None);
+    }
+
+    #[test]
+    fn a_room_holds_at_most_one_hundred_hands() {
+        let hands: Vec<RaisedHand> = (0..MAX_HANDS)
+            .map(|i| RaisedHand { name: format!("S{i}"), at: i as u64 })
+            .collect();
+        assert!(!can_add_hand(&hands, "overflow"));
+        assert!(can_add_hand(&hands, "S0"));
+    }
+
     fn only_the_teacher_may_send_control() {
         assert!(rtc_allowed(true, "control"));
         assert!(!rtc_allowed(false, "control"));

@@ -216,7 +216,7 @@ map, not a claim that every product requirement is finished.
 | Move one line / a chosen block | a drag on an unselected painted line detaches it; a rubber band over part of a paragraph splits it first; a selected block drags whole; one undo step | `Board.splitLine`, `Board.moveMany`, `board-line-drag.test.ts`, `board-selection-move.test.ts` |
 | Fit a 50–100-line page | up to four columns at ≥ 18 px, one undo step, spoken `সব দেখাও` / `fit the board` | `engine/fit.ts`, ADR-074 |
 | Class register / quiz / marks / feed / homework | link-scoped online features with CSV; `--data` snapshots; not identity or proctoring | `attendance.go`, `assessment.go`, `feed.go`, `assignments.go` |
-| Raise hand | per-room student cue, teacher-only read/lower, 100/room cap, `hands.json` | `hands.go`, `hands.test.ts`, ADR-077 |
+| Raise hand | per-room student cue on the gateway and the Rust LAN relay, teacher-only read/lower, 100/room cap; gateway `hands.json` | `hands.go`, `relay.rs`, `hands.test.ts`, ADR-077 |
 | Android APK | installs and opens on an Android 34 x86_64 emulator; debug-signed; no KVM in this container | `docs/06-delivery/mvp-verification.md` |
 | Windows installer | CI silently installs it, checks the installed files, starts the server and calls `/api/health` | `.github/workflows/release-windows.yml` |
 | TURN / LiveKit start | short-lived TURN credentials and SFU token endpoint exist; coturn/LiveKit not run for a real browser pair | `turn.go`, `sfu.go`, `deploy/media` |
@@ -246,9 +246,7 @@ map, not a claim that every product requirement is finished.
    wins, no CRDT merge.
 9. **Offline maths is bounded.** Polynomials, linear/quadratic and linear pairs; calculus/cubics need the
    SymPy sidecar; no graphs.
-10. **LAN raise-hand is absent.** The new queue is gateway-only, like the quiz and feed; a LAN-only class
-    has no raise-hand card.
-11. **Accessibility and localisation are incomplete.** Most strings are bn/en, but there is no screen
+10. **Accessibility and localisation are incomplete.** Most strings are bn/en, but there is no screen
     reader pass, keyboard-only board workflow, or high-contrast audit.
 
 ### Language division (keep it, do not rewrite working layers)

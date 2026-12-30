@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { gatewayAvailable } from '../assessment';
 import { onRelayConfigChange, readRelayConfig } from '../relay';
-import { clearHands, fetchHands, lowerHand, type RaisedHand } from '../hands';
+import { clearHands, fetchHands, lowerHand, type HandMode, type RaisedHand } from '../hands';
 
 function timeLabel(at: number): string {
   try {
@@ -14,17 +14,20 @@ function timeLabel(at: number): string {
 /** Teacher-side waiting list. The room link is the student credential; names are self-declared. */
 export function HandsPanel() {
   const [online, setOnline] = useState(() => Boolean(readRelayConfig()));
-  const [gateway, setGateway] = useState(false);
+  const [mode, setMode] = useState<HandMode | null>(null);
   const [hands, setHands] = useState<RaisedHand[]>([]);
   const [note, setNote] = useState('');
 
   useEffect(() => onRelayConfigChange(() => setOnline(Boolean(readRelayConfig()))), []);
 
   useEffect(() => {
-    if (!online) return;
+    if (!online) {
+      setMode(null);
+      return;
+    }
     let cancelled = false;
     void gatewayAvailable().then((ok) => {
-      if (!cancelled) setGateway(ok);
+      if (!cancelled) setMode(ok ? 'gateway' : 'relay');
     });
     return () => {
       cancelled = true;
@@ -32,22 +35,22 @@ export function HandsPanel() {
   }, [online]);
 
   const refresh = useCallback(async () => {
-    if (!gateway) return;
-    setHands(await fetchHands());
-  }, [gateway]);
+    if (!mode) return;
+    setHands(await fetchHands(mode));
+  }, [mode]);
 
   useEffect(() => {
-    if (!gateway) return;
+    if (!mode) return;
     void refresh();
     const timer = window.setInterval(() => void refresh(), 3000);
     return () => window.clearInterval(timer);
-  }, [gateway, refresh]);
+  }, [mode, refresh]);
 
-  if (!online || !gateway) return null;
+  if (!online || !mode) return null;
 
   const lower = async (name: string) => {
     try {
-      setHands(await lowerHand(name));
+      setHands(await lowerHand(name, mode));
     } catch (err) {
       setNote(`নামানো যায়নি · could not lower: ${err instanceof Error ? err.message : 'unknown'}`);
     }
@@ -55,7 +58,7 @@ export function HandsPanel() {
 
   const clear = async () => {
     try {
-      await clearHands();
+      await clearHands(mode);
       setHands([]);
       setNote('');
     } catch (err) {

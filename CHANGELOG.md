@@ -1,17 +1,29 @@
 # Changelog
 
+## 0.1.26 — 2026-12-30
+### Added
+- **LAN raise-hand queue**: the Rust relay now serves `GET/POST/DELETE
+  /api/classroom/{room}/hand`. A student writes with the room's share ticket; only the teacher token
+  reads, lowers one hand or clears the room. The list is capped at 100 per room, names are trimmed and
+  de-duplicated, and the LAN list is in memory. The web card selects the gateway or LAN endpoint after
+  the health probe, so a LAN-only class has the same one-tap cue.
+
+### Changed
+- Test counts: web **893 / 75 files**, Go **57**, Rust **49**.
+
 ## 0.1.25 — 2026-12-30
 ### Added
-- **Raise-hand queue** (`services/gateway/hands.go`, `src/hands.ts`, `StudentHand`, `HandsPanel`, ADR-077):
-  a student taps once to ask to speak; the teacher sees the self-declared name, lowers one hand or clears
-  the room. The list needs the teacher token; the student write needs only the room link. It is capped at
-  100 hands per room, snapshots to `hands.json` with `--data`, and works through the online gateway only.
+- **Raise-hand queue** (`services/gateway/hands.go`, `crates/vclass-server/src/relay.rs`, `src/hands.ts`,
+  `StudentHand`, `HandsPanel`, ADR-077): a student taps once to ask to speak; the teacher sees the
+  self-declared name, lowers one hand or clears the room. The list needs the teacher token; the student
+  write needs only the room link or LAN share ticket. It is capped at 100 hands per room, snapshots to
+  `hands.json` with `--data` on the gateway, and the Rust LAN relay keeps the same card in memory.
 - **Virtual-device check**: the rebuilt debug APK (package `dev.vclass.app`, version 1.5) installs on an
   Android 34 x86_64 emulator and opens on the bilingual role screen. The container has no KVM, so software
   TCG stalled before a full offline-class tap-through; that limitation is recorded, not hidden.
 
 ### Changed
-- Documentation now reflects the shipped state: web **883 tests / 75 files**, Go **57**, Rust **43**,
+- Documentation now reflects the shipped state: web **884 tests / 75 files**, Go **57**, Rust **49**,
   Python **57**; the Android README says the APK packs `assets/web` (6.3 MB) and can run the offline class
   itself; the database design records that the PostgreSQL schema was applied and tested, while the
   shipped classroom still uses SQLite; the AI pipeline records that no Bengali WER is measured.

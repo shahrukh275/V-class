@@ -2015,10 +2015,14 @@ teacher needs one small, visible queue instead.
 - `apps/web/src/hands.ts`, `StudentHand` and `HandsPanel` are the client: a student taps once, the teacher
   polls every 3 s.
 
-**Consequences.** The queue works in mode C only, like the quiz and the feed; a LAN-only class still has
-no raise-hand card. A name is self-declared, so this is a classroom cue, not attendance, identity or a
+**Consequences.** A name is self-declared, so this is a classroom cue, not attendance, identity or a
 speaking order. There is no push notification, sound or automatic turn-taking; the teacher lowers a hand
 explicitly. The list is bounded so one room cannot grow without limit.
+
+**Amendment (2026-12-30).** The Rust LAN relay now has `GET/POST/DELETE
+/api/classroom/{room}/hand`; a student writes with the room's share ticket, the teacher token reads and
+lowers, the cap is 100 and the LAN list is in memory. The gateway still snapshots `hands.json` with
+`--data`. A LAN-only class is no longer missing the card.
 
 **Rejected.** A public student chat (needs moderation, reporting and retention the link-scoped room does
 not provide). A WebRTC data channel from student to teacher (the mesh answers the teacher's offers; there
