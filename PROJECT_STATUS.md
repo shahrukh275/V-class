@@ -1642,3 +1642,30 @@ than trust in earlier status reports. This is that audit, section by section, at
   **841 tests / 67 files** green; `tsc`, `vite build`, `check-free` clean.
 - **Not verified**: the same flow on a real Android phone (no device in this container); a signed release
   APK (no keystore in this repository).
+
+## Milestone 76 — The virtual phone, a movable line, and the offline password (2026-12-30)
+
+- **Found**: on a 390 x 844 phone the teacher header was **751 px** tall (the toolbar wrapped into the
+  board column), leaving a 210 px board at the bottom of the page. A dictated paragraph was one text
+  object, so dragging any painted line moved all of it, and a rubber band could only select whole blocks.
+  The copy packed inside the APK (and any static build) opened straight into a full teacher board.
+- **Added**: `Board.splitLine`/`splitText` detach one painted line (or every line) at the same y in one
+  undo step; a drag on an unselected painted line pulls it out, a selected block drags whole, and a rubber
+  band over part of a paragraph splits it first and picks only the lines it covers. A multiline text box
+  now follows its painted lines (`textBoxHeight`), so a band, a clamp and the selection box see the whole
+  paragraph; old saved classes grow on load. Selection drags move the whole chosen block, and the arrows /
+  ObjectTools arrows nudge it. `views/TeacherEntry.tsx` + `OfflineLock` gate the packed copy
+  (`vclass.local`), a static build with no classroom server, the Vite dev server, and `?offline=1` behind
+  the teacher password; `engine/offline-lock.ts` holds only its SHA-256 digest, the unlock is
+  `sessionStorage` for the tab, a wrong password opens nothing, and the offline chip re-locks. The
+  password is not in any doc/txt/md file or the shipped source; the only plaintext copy is
+  `apps/web/tests/offline-password.ts`, and a test scans the docs. The phone top bar is one sticky 51 px
+  row with the board tools first, the board at y = 63, and no horizontal page overflow.
+- **Verified**: Chromium 390 x 844 DPR 2 touch emulation against the production bundle: lock then wrong
+  password (nothing opens) then the teacher password (board appears); a three-line paragraph in one
+  object; a finger drag moves only `beta`; a band over `beta` selects one line and the arrow moves it
+  alone; a band over `beta` + `gamma` selects two and moves both; one undo restores the paragraph. Web
+  **878 tests / 74 files** green (9 server-dependent skipped), `tsc`, `vite build`, `check-free` clean.
+- **Not verified**: a real Android phone (the APK was not rebuilt in this run), the dev-server gate on a
+  device, and any anti-tamper claim: the password is a teacher lock, not encryption, and the digest ships
+  in the bundle.
