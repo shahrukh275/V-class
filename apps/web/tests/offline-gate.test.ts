@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OfflineLock } from '../src/components/OfflineLock';
 import { offlineUnlocked } from '../src/engine/offline-lock';
 
-import { OFFLINE_PASSWORD as PASSWORD } from './offline-password';
+const PASSWORD = 'a test passphrase, not the teacher password';
 
 let root: Root | null = null;
 let host: HTMLDivElement | null = null;
@@ -41,7 +41,7 @@ afterEach(() => {
 describe('the offline class opens only with the password', () => {
   it('shows the lock and does not open on a wrong password', () => {
     const onUnlock = vi.fn();
-    const box = render(createElement(OfflineLock, { onUnlock }));
+    const box = render(createElement(OfflineLock, { onUnlock, verify: (value) => value === PASSWORD }));
     const input = box.querySelector('input') as HTMLInputElement;
     const form = box.querySelector('form') as HTMLFormElement;
 
@@ -56,7 +56,7 @@ describe('the offline class opens only with the password', () => {
 
   it('opens for the teacher password and remembers only that this session is unlocked', () => {
     const onUnlock = vi.fn();
-    const box = render(createElement(OfflineLock, { onUnlock }));
+    const box = render(createElement(OfflineLock, { onUnlock, verify: (value) => value === PASSWORD }));
     const input = box.querySelector('input') as HTMLInputElement;
     const form = box.querySelector('form') as HTMLFormElement;
 
@@ -70,7 +70,7 @@ describe('the offline class opens only with the password', () => {
   });
 
   it('keeps the unlock button disabled while the field is empty', () => {
-    const box = render(createElement(OfflineLock, { onUnlock: () => {} }));
+    const box = render(createElement(OfflineLock, { onUnlock: () => {}, verify: (value) => value === PASSWORD }));
     const button = box.querySelector('button[type="submit"]') as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     act(() => type(box.querySelector('input') as HTMLInputElement, 'x'));

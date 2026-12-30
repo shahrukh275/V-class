@@ -1663,8 +1663,8 @@ than trust in earlier status reports. This is that audit, section by section, at
   (`vclass.local`), a static build with no classroom server, the Vite dev server, and `?offline=1` behind
   the teacher password; `engine/offline-lock.ts` holds only its SHA-256 digest, the unlock is
   `sessionStorage` for the tab, a wrong password opens nothing, and the offline chip re-locks. The
-  password is not in any doc/txt/md file or the shipped source; the only plaintext copy is
-  `apps/web/tests/offline-password.ts`, and a test scans the docs. The phone top bar is one sticky 51 px
+  password is not in any doc/txt/md file or the shipped source; the old plaintext test fixture was
+  removed, and tests now pass a disposable passphrase through `verifyOfflinePasswordAgainst`. The phone top bar is one sticky 51 px
   row with the board tools first, the board at y = 63, and no horizontal page overflow.
 - **Verified**: Chromium 390 x 844 DPR 2 touch emulation against the production bundle: lock then wrong
   password (nothing opens) then the teacher password (board appears); a three-line paragraph in one

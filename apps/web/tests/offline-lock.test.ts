@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   detectOfflineMode,
@@ -10,9 +10,11 @@ import {
   offlineUnlocked,
   sha256Hex,
   verifyOfflinePassword,
+  verifyOfflinePasswordAgainst,
 } from '../src/engine/offline-lock';
 
-import { OFFLINE_PASSWORD as PASSWORD } from './offline-password';
+const TEST_PASSWORD = 'a test passphrase, not the teacher password';
+const TEST_DIGEST = sha256Hex(TEST_PASSWORD);
 
 afterEach(() => {
   lockOffline();
@@ -23,15 +25,15 @@ describe('the offline password is checked against a digest', () => {
   it('hashes like every other SHA-256', () => {
     expect(sha256Hex('')).toBe('e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
     expect(sha256Hex('abc')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
-    expect(sha256Hex(PASSWORD)).toBe('1617c061040aac2c09789042b2370c129d25550947d14f2b9fca53e2cf85919b');
   });
 
-  it('opens for the teacher password and refuses everything else', () => {
-    expect(verifyOfflinePassword(PASSWORD)).toBe(true);
-    expect(verifyOfflinePassword('')).toBe(false);
-    expect(verifyOfflinePassword('shahrukh@275')).toBe(false);
-    expect(verifyOfflinePassword(PASSWORD + ' ')).toBe(false);
-    expect(verifyOfflinePassword('Shahrukh@27')).toBe(false);
+  it('opens for the matching digest and refuses everything else', () => {
+    expect(verifyOfflinePasswordAgainst(TEST_PASSWORD, TEST_DIGEST)).toBe(true);
+    expect(verifyOfflinePasswordAgainst('', TEST_DIGEST)).toBe(false);
+    expect(verifyOfflinePasswordAgainst(TEST_PASSWORD.toUpperCase(), TEST_DIGEST)).toBe(false);
+    expect(verifyOfflinePasswordAgainst(TEST_PASSWORD + ' ', TEST_DIGEST)).toBe(false);
+    expect(verifyOfflinePasswordAgainst('a test passphras', TEST_DIGEST)).toBe(false);
+    expect(verifyOfflinePassword(TEST_PASSWORD)).toBe(false);
   });
 
   it('unlocks this session only, and locks again on request', () => {
@@ -67,47 +69,10 @@ describe('which page counts as the offline classroom', () => {
   });
 });
 
-describe('the password is never written into a document', () => {
-  const roots = [resolve(__dirname, '../../..'), resolve(__dirname, '..')];
-  const skip = new Set(['node_modules', '.git', 'dist', 'target', '.agent_tmp', 'models', 'venv', '.venv', '__pycache__']);
-  const found: string[] = [];
-
-  const walk = (dir: string, depth: number) => {
-    if (depth > 6) return;
-    let entries: string[] = [];
-    try {
-      entries = readdirSync(dir);
-    } catch {
-      return;
-    }
-    for (const name of entries) {
-      if (skip.has(name)) continue;
-      const path = join(dir, name);
-      let info;
-      try {
-        info = statSync(path);
-      } catch {
-        continue;
-      }
-      if (info.isDirectory()) {
-        walk(path, depth + 1);
-        continue;
-      }
-      if (!/\.(md|txt)$/i.test(name)) continue;
-      let body = '';
-      try {
-        body = readFileSync(path, 'utf8');
-      } catch {
-        continue;
-      }
-      if (body.includes(PASSWORD)) found.push(path);
-    }
-  };
-
-  it('finds the password in no .md or .txt file, and not in the lock module source', () => {
-    for (const root of roots) walk(root, 0);
-    expect(found).toEqual([]);
+describe('the shipped source holds only a digest', () => {
+  it('has no plaintext teacher password in the lock module', () => {
     const source = readFileSync(resolve(__dirname, '../src/engine/offline-lock.ts'), 'utf8');
-    expect(source.includes(PASSWORD)).toBe(false);
+    expect(source).toMatch(/OFFLINE_PASSWORD_SHA256 = '[0-9a-f]{64}'/);
+    expect(source).not.toContain(TEST_PASSWORD);
   });
 });

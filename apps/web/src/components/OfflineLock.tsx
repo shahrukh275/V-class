@@ -5,14 +5,20 @@ import { markOfflineUnlocked, verifyOfflinePassword } from '../engine/offline-lo
  * The offline classroom is a full teacher board packed into the app, so it opens behind a password.
  * The password is checked against a stored digest; wrong guesses are reported and nothing opens.
  */
-export function OfflineLock({ onUnlock }: { onUnlock: () => void }) {
+export function OfflineLock({
+  onUnlock,
+  verify = verifyOfflinePassword,
+}: {
+  onUnlock: () => void;
+  verify?: (input: string) => boolean;
+}) {
   const [value, setValue] = useState('');
   const [error, setError] = useState('');
   const [tries, setTries] = useState(0);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (verifyOfflinePassword(value)) {
+    if (verify(value)) {
       markOfflineUnlocked();
       setError('');
       onUnlock();

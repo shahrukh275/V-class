@@ -1977,8 +1977,8 @@ toolbar wrapped into the board column, leaving a 210 px board at the bottom of t
   gates the packed copy (`vclass.local`), a static build with no classroom server, the Vite dev server (it
   has no classroom API), and `?offline=1`. The unlock is `sessionStorage` for this tab, never the password;
   the offline chip re-locks. The password is not in the shipped source, docs or any `.md`/`.txt` file; the
-  only plaintext copy is `apps/web/tests/offline-password.ts`, and `tests/offline-lock.test.ts` scans the
-  docs for it.
+  old plaintext test fixture was removed, and `tests/offline-lock.test.ts` now checks a disposable
+  passphrase through `verifyOfflinePasswordAgainst`.
 - Phone layout: under 760 px the topbar is one sticky row with the board tools first, the brand hidden,
   and the controls do not wrap; the board is sticky at the top and the panels scroll under it.
 

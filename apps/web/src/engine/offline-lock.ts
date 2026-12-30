@@ -83,9 +83,14 @@ const SHA256_K = new Uint32Array([
   0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ]);
 
+/** Compares one input with a digest; exact and case-sensitive. */
+export function verifyOfflinePasswordAgainst(input: string, digest: string): boolean {
+  return sha256Hex(input) === digest;
+}
+
 /** True only for the teacher's password; comparison is exact and case-sensitive. */
 export function verifyOfflinePassword(input: string): boolean {
-  return sha256Hex(input) === OFFLINE_PASSWORD_SHA256;
+  return verifyOfflinePasswordAgainst(input, OFFLINE_PASSWORD_SHA256);
 }
 
 /** The offline classroom itself, or an explicit `?offline=1` for testing a static copy. */

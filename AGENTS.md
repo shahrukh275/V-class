@@ -230,9 +230,9 @@ sees in sync.
   no classroom server, the Vite dev server (it has no classroom API), and `?offline=1` show `OfflineLock`;
   `engine/offline-lock.ts` stores only the **SHA-256 digest**, the unlock is `sessionStorage` for this tab,
   a wrong password opens nothing, and the offline chip re-locks. The password is deliberately not in any
-  `.md`/`.txt` file or the shipped source; the only plaintext copy is `apps/web/tests/offline-password.ts`,
-  and `offline-lock.test.ts` scans the docs for it. It is a teacher lock, not encryption (the digest ships
-  in the bundle).
+  `.md`/`.txt` file or the shipped source; the plaintext fixture was removed, and the tests compare a
+  disposable passphrase through `verifyOfflinePasswordAgainst` instead of holding the real one. It is a
+  teacher lock, not encryption (the digest ships in the bundle).
 - **Verified**: 883 web tests in 75 files (the `session-store` cases need a built Rust server; all 883
   ran green here on 2026-12-30), 57 Pytest cases (`services/ai`; the 8 `test_science.py` cases run without
   SymPy), 57 Go gateway tests
