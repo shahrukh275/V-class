@@ -73,11 +73,13 @@ manual step with a Play Console account, a store listing, a privacy policy and a
 
 - **No AndroidX, no Compose, no Google Play Services, no analytics, no network call of its own.** One
   `Activity` in Java, a `WebView`, and Android runtime permissions for camera and microphone
-  (`WebChromeClient.onPermissionRequest` → `requestPermissions`). The APK is about 17 KB.
+  (`WebChromeClient.onPermissionRequest` → `requestPermissions`). The debug APK is about 6.3 MB because it
+  packs the built web classroom (and its fonts) under `assets/web`.
 - The screen stays awake during a class, and audio may start without a tap
   (`setMediaPlaybackRequiresUserGesture(false)`), because a teacher's voice is the lesson.
-- The app **needs a reachable server**: it is a shell, not an offline copy of the classroom. The
-  offline classroom is the desktop/server build (`crates/vclass-server`).
+- The app is **one classroom in two roles**: the offline class is served from the APK's own
+  `assets/web` at `https://vclass.local`; the teacher and student roles need a reachable school server.
+  The separate desktop/server build (`crates/vclass-server`) is the same web bundle with a Rust store.
 - The APK is signed with the **debug** key. That is fine for handing a file to a school, and it cannot
   go on Google Play: that needs an upload keystore (`keytool`, kept out of this repository), a release
   build, and a store listing with a one-off developer account.
@@ -85,6 +87,8 @@ manual step with a Play Console account, a store listing, a privacy policy and a
   browser's speech API, see the root `KNOWN_LIMITATIONS.md`). Camera and microphone need a modern
   WebView (Chrome 100+).
 - Verified here: the Gradle build produces `app-debug.apk` (package `dev.vclass.app`, minSdk 24,
-  targetSdk 34), the manifest declares internet/camera/microphone, and the teacher-token contract is
-  covered by a web test. **Not verified:** a run on a physical phone or an emulator, echo cancellation
-  on a real device, and the camera path over a real TURN relay.
+  targetSdk 34), the manifest declares internet/camera/microphone, the teacher-token contract is
+  covered by a web test, and the APK installs and opens on an Android 34 x86_64 emulator (the role
+  screen renders; the emulator runs without KVM, so software TCG stalled before a full offline-class
+  interaction). **Not verified:** a physical phone, echo cancellation on a real device, the camera over
+  a real TURN relay, and the full offline class on a real handset.

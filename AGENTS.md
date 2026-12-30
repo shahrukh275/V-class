@@ -79,6 +79,10 @@ sees in sync.
   past-due assignment is not offered and a submit answers 409; a second answer from one name replaces the first.
   There is no score anywhere — `check` is "the teacher read this paper", and the CSV is the record. Do not add
   marks without an identity and a rubric.
+- **Raise-hand queue** (`services/gateway/hands.go` + `apps/web/src/hands.ts`): a student taps once, the
+  teacher sees the self-declared name and lowers one or all; the waiting list needs the teacher token, the
+  student write needs only the room link, and `hands.json` survives a gateway restart with `--data`. It is a
+  classroom cue, not identity, and it works only through the online gateway.
 - **Online gateway** (`services/gateway`, Go): public TLS listener in front of one or more loopback Rust
   shards, gateway teacher tokens mapped to a shard, HTTP+SSE proxy, `/api/gateway/health`, a quiz/exam
   API (`/api/gateway/assessment/*`) and a class feed that are in memory by default and snapshot to
@@ -229,9 +233,9 @@ sees in sync.
   `.md`/`.txt` file or the shipped source; the only plaintext copy is `apps/web/tests/offline-password.ts`,
   and `offline-lock.test.ts` scans the docs for it. It is a teacher lock, not encryption (the digest ships
   in the bundle).
-- **Verified**: 878 web tests in 74 files (the `session-store` cases need a built Rust server; all 878
+- **Verified**: 883 web tests in 75 files (the `session-store` cases need a built Rust server; all 883
   ran green here on 2026-12-30), 57 Pytest cases (`services/ai`; the 8 `test_science.py` cases run without
-  SymPy), 52 Go gateway tests
+  SymPy), 57 Go gateway tests
   (`go test ./...` in `services/gateway`) and 43 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);

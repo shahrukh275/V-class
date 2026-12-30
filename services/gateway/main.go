@@ -51,6 +51,7 @@ type gateway struct {
 	assessment    *Assessment
 	register      *Register
 	feed          *Feed
+	hands         *Hands
 	homework      *Homework
 	sfu           *SFU
 	turn          *TURN
@@ -137,7 +138,11 @@ func New(cfg Config) (*gateway, error) {
 	if err != nil {
 		return nil, err
 	}
-	g := &gateway{shards: map[string]*shard{}, teacherShards: map[string]string{}, assessment: assessment, register: register, feed: feed, homework: homework, sfu: NewSFUFromEnv(), turn: NewTURNFromEnv(), licences: newLicenceBook(cfg.RoutesFile)}
+	hands, err := NewHandsAt(cfg.DataDir)
+	if err != nil {
+		return nil, err
+	}
+	g := &gateway{shards: map[string]*shard{}, teacherShards: map[string]string{}, assessment: assessment, register: register, feed: feed, hands: hands, homework: homework, sfu: NewSFUFromEnv(), turn: NewTURNFromEnv(), licences: newLicenceBook(cfg.RoutesFile)}
 	for _, config := range shardConfigs {
 		if err := validShard(config); err != nil {
 			return nil, err
@@ -221,6 +226,13 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		g.sfu.ServeHTTP(w, r, func(req *http.Request) bool {
+			_, ok := g.authorizedShard(req)
+			return ok
+		})
+		return
+	}
+	if strings.HasPrefix(r.URL.Path, "/api/gateway/hand/") {
+		g.hands.ServeHTTP(w, r, func(req *http.Request) bool {
 			_, ok := g.authorizedShard(req)
 			return ok
 		})

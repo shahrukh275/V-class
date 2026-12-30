@@ -23,6 +23,7 @@ import { AssessmentPanel } from '../components/AssessmentPanel';
 import { AttendancePanel } from '../components/AttendancePanel';
 import { HomeworkPanel } from '../components/HomeworkPanel';
 import { ClassFeed } from '../components/ClassFeed';
+import { HandsPanel } from '../components/HandsPanel';
 import { RecordingPanel } from '../components/RecordingPanel';
 import { ReplayPanel } from '../components/ReplayPanel';
 import { SystemCard } from '../components/SystemCard';
@@ -885,6 +886,7 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
           <AttendancePanel />
           <HomeworkPanel />
           <AssessmentPanel />
+          <HandsPanel />
           <ClassFeed />
 
           <div className="panel">

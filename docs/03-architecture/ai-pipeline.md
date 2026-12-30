@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Date | 2026-12-26 |
-| Status | Design + targets. **No benchmark has been run.** Every number below is a target or an assumption, labelled as such. Implemented today: browser Speech API (default) and an optional whisper.cpp `POST /asr` route with a short WAV; no weights are bundled. |
+| Status | Design + targets. **No WER/CER benchmark on real classroom speech has been run.** Every accuracy/latency figure below is a target or an assumption unless marked measured. Implemented today: browser Speech API (default), an optional whisper.cpp `POST /asr` route, and an optional Bengali wav2vec2 int8 ONNX graph; the source checkout bundles no weights, the Windows workflow optionally does (ADR-070). |
 | Service | `services/ai` (Python/FastAPI + gRPC, workers with GPU or CPU profiles) |
 
 ---

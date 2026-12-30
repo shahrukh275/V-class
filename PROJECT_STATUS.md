@@ -1643,6 +1643,11 @@ than trust in earlier status reports. This is that audit, section by section, at
 - **Not verified**: the same flow on a real Android phone (no device in this container); a signed release
   APK (no keystore in this repository).
 
+> **Record gap.** The detailed entries resume at 76. Work between milestones 60 and 75 shipped as
+> ADR-058 … ADR-075 and is listed in `docs/03-architecture/decision-log.md`,
+> `docs/06-delivery/mvp-verification.md` and the feature table in `apps/web/README.md`; this file did not
+> keep a per-milestone entry for every one of them.
+
 ## Milestone 76 — The virtual phone, a movable line, and the offline password (2026-12-30)
 
 - **Found**: on a 390 x 844 phone the teacher header was **751 px** tall (the toolbar wrapped into the
@@ -1666,6 +1671,29 @@ than trust in earlier status reports. This is that audit, section by section, at
   object; a finger drag moves only `beta`; a band over `beta` selects one line and the arrow moves it
   alone; a band over `beta` + `gamma` selects two and moves both; one undo restores the paragraph. Web
   **878 tests / 74 files** green (9 server-dependent skipped), `tsc`, `vite build`, `check-free` clean.
-- **Not verified**: a real Android phone (the APK was not rebuilt in this run), the dev-server gate on a
-  device, and any anti-tamper claim: the password is a teacher lock, not encryption, and the digest ships
-  in the bundle.
+- **Not verified**: a real Android phone (the debug APK was rebuilt and installed on the Android 34
+  x86_64 emulator in the Milestone 77 run; the first role screen rendered, but TCG software emulation
+  stalled before a full offline-class tap-through), the dev-server gate on a device, and any anti-tamper
+  claim: the password is a teacher lock, not encryption, and the digest ships in the bundle.
+
+## Milestone 77 — A raised hand reaches the teacher (2026-12-30)
+
+**Goal.** Close the smallest missing classroom interaction without pretending the link-scoped room is an
+identity system: a student can ask to speak, and the teacher can see and clear the queue.
+
+**Delivered.**
+- `services/gateway/hands.go`: per-room raise-hand list; a student POSTs a self-declared name with only the
+  room link, while `GET`/`DELETE` need the teacher token. A repeat name updates one row, 100 hands per room
+  and 4096 rooms are capped, and `hands.json` is written atomically with `--data`.
+- `apps/web/src/hands.ts`, `StudentHand`, `HandsPanel`: one tap on the student page, a 3-second teacher
+  queue with lower-one and clear-all; both strings are in Bengali and English.
+- Go tests: repeated raise, teacher-only read, lower/clear, absent hand, room isolation, restart snapshot.
+  Web tests: trimmed POST, empty-name refusal, teacher header, encoded lower, clear, name persistence.
+- Docs: `apps/web/README.md`, `AGENTS.md`, `docs/06-delivery/offline-online-parity.md`, ADR-077.
+
+**Verified.** `go test ./...` in `services/gateway` (57 tests, 5 of them the new raise-hand cases) and the
+web suite (883 tests in 75 files, 5 new cases). The gateway route was exercised with the real HTTP
+handler, not a mock.
+
+**Not verified.** A real two-device class, a phone browser, push/sound notification, and a LAN-only
+raise-hand path. The queue is online-gateway only and names are self-declared.

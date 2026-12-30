@@ -16,7 +16,7 @@ for a vulnerability that affects a running classroom.
 | AI service | Loopback only; the teacher's browser reaches it through a same-origin proxy |
 | Hardware report | Loopback only (`403` for a student's phone) |
 | Files | The static server refuses any path outside the build root |
-| Renderer | `nodeIntegration: false`, `contextIsolation: true`, `sandbox: true`, navigation locked to the classroom origin |
+| Desktop runtime | One Rust server; no Electron/Node renderer (ADR-048), so browser-process hardening is the browser's own sandbox |
 
 ## Known gaps
 

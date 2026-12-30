@@ -6,7 +6,7 @@
 | One line | A live classroom where a real teacher speaks, and an AI-generated virtual teacher performs the teaching on a shared board. |
 | Version | 1.0 (Phase 1 baseline) |
 | Date | 2026-12-26 |
-| Status | Requirements only — nothing implemented |
+| Status | Requirements baseline. A subset is implemented; see `PROJECT_STATUS.md` for the current truth. |
 
 ---
 

@@ -5,7 +5,7 @@
 | Date | 2026-12-26 |
 | Engine | PostgreSQL 17 (+ pgvector, pgcrypto, citext, pg_trgm) |
 | Migration | `infrastructure/database/schema/0001_init.sql` — **the executable source of truth** |
-| Status | Schema authored; **not yet applied to any environment** (see §9 for the verification step) |
+| Status | Schema authored and applied to a local `pgvector/pgvector:pg17` container; idempotency and the single-writer lease were tested there. The shipped classroom uses SQLite; this schema is the server/cloud target, not the current runtime. |
 
 ---
 

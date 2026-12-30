@@ -1994,3 +1994,34 @@ text block" acceptance test). Per-line y offsets inside one object (a second geo
 export, fit and replay). A password in a `.md`/`.txt` file or the source (the owner explicitly forbade it).
 A server-side password check for the APK (no server exists offline). Keeping the 751 px header (the board
 was 210 px and below the fold).
+
+---
+
+## ADR-077 — A raised hand is a per-room cue, not a chat room
+
+**Context.** The online gateway already carries a notice board, a private inbox, a quiz, a register and
+homework, but a student had no way to say "I want to speak" without typing a private message. A live chat
+would need moderation, retention and an abuse path that the link-scoped classroom does not have. The
+teacher needs one small, visible queue instead.
+
+**Decision.** Add `services/gateway/hands.go`, a per-room raise-hand list:
+
+- `POST /api/gateway/hand/{room}` with `{name}` — the student credential is the room link; the name is
+  trimmed to 64 characters and de-duplicated so a double tap does not add a second row.
+- `GET /api/gateway/hand/{room}` and `DELETE /api/gateway/hand/{room}[?name=...]` — teacher token only;
+  the teacher can lower one hand or clear the room.
+- At most 100 hands per room and 4096 rooms; the list is in memory by default and snapshots to
+  `hands.json` atomically when the gateway runs with `--data`.
+- `apps/web/src/hands.ts`, `StudentHand` and `HandsPanel` are the client: a student taps once, the teacher
+  polls every 3 s.
+
+**Consequences.** The queue works in mode C only, like the quiz and the feed; a LAN-only class still has
+no raise-hand card. A name is self-declared, so this is a classroom cue, not attendance, identity or a
+speaking order. There is no push notification, sound or automatic turn-taking; the teacher lowers a hand
+explicitly. The list is bounded so one room cannot grow without limit.
+
+**Rejected.** A public student chat (needs moderation, reporting and retention the link-scoped room does
+not provide). A WebRTC data channel from student to teacher (the mesh answers the teacher's offers; there
+is no student→teacher signalling path today). Requiring an account before raising a hand (the classroom
+has no accounts). A server-side timer that expires hands (a teacher may be busy; an expired hand is worse
+than a visible one).

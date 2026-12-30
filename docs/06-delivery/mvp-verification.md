@@ -594,3 +594,20 @@ Honest limits: this is phone **emulation** in Chromium, not a real Android phone
 rebuilt for this run. The offline password is a UI gate, not encryption: the digest ships in the bundle
 and a teacher who can edit the page can bypass it. Bengali handwriting was not recognised in this run
 (the phone's browser recogniser is not part of this check); the prose lines came from the typed box.
+
+## Virtual Android device — install and first screen (2026-12-30)
+
+- **Device:** AVD `vclass34`, Android 34 `google_apis` x86_64, 1080 × 2340, 2 GB RAM, launched with
+  `-accel off -gpu swiftshader_indirect -no-snapshot -no-boot-anim`.
+- **Host limit:** the container exposes no `/dev/kvm` and the CPU has no VMX/SVM, so QEMU runs in software
+  TCG. Boot took about 18 minutes and the system server later raised an ANR while rendering the second
+  screen.
+- **APK:** `apps/android/app/build/outputs/apk/debug/app-debug.apk`, package `dev.vclass.app`, version
+  `1.5`, 6.3 MB, debug-signed. `adb install -r` answered `Success`; `am start -n
+  dev.vclass.app/.MainActivity` opened `MainActivity`; the role screen ("আপনি কে? · Who is this device
+  for?" with Offline class / Teacher / Student / What works here) rendered in Bengali and English.
+- **Packed offline class:** `unzip -l` shows `assets/web/index.html`, the hashed JS/CSS, the Bengali
+  fonts and `sw.js`; the built JS contains the `vclass.local` offline-gate marker.
+- **Not verified:** a full offline-class tap-through on the emulator (TCG stalled after the first screen),
+  a physical phone, and the camera/microphone path. The emulator result is an install/launch check, not a
+  classroom run.

@@ -1573,3 +1573,35 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194
   .sidebar button { min-height: 40px; }
   .sidebar input { font-size: 15px; }
 }
+
+.class-hands header,
+.student-hand header { display: flex; flex-direction: column; gap: 2px; }
+.class-hands header small,
+.student-hand header small { color: var(--muted); font-size: 12px; }
+.hands-list { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.hands-list li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  border-left: 3px solid #f5b942;
+  background: rgba(245, 185, 66, 0.08);
+}
+.hands-list li small { color: var(--muted); }
+.student-hand {
+  position: fixed;
+  right: 18px;
+  bottom: 92px;
+  width: min(280px, calc(100vw - 36px));
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.student-hand label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.student-hand input { background: #fff; border-color: #d9e1ea; color: #12263a; }
+.student-hand button.hand-on { background: #f5b942; color: #1b2430; }
+@media (max-width: 640px) {
+  .student-hand { right: 10px; left: 10px; bottom: 10px; width: auto; }
+}

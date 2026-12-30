@@ -126,6 +126,8 @@ export function manifestProblems(deps, allowed, kind = 'runtime') {
 function walk(dir, files = []) {
   for (const name of readdirSync(dir)) {
     if (name === 'node_modules' || name === '.git' || name === 'dist' || name === 'target' || name === 'tests') continue;
+    if (name === 'build') continue; // generated (Android/Gradle) output, not product source
+    if (name === 'web' && dir.replaceAll('\\', '/').endsWith('/src/main/assets')) continue; // APK-packed web build
     if (name.includes('.test.')) continue;
     const path = join(dir, name);
     const stat = statSync(path);

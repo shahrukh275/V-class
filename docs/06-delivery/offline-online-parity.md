@@ -36,6 +36,7 @@ Status words: **full** = works and is tested here; **partial** = works with a do
 | Student view over internet | — | — | **partial** | Go gateway | needs a host with a public address; the gateway itself is free software |
 | Quiz / exam | — | **missing** | **partial** | `services/gateway/assessment.go` | lives in the gateway; a LAN-only class still has no quiz card |
 | Class messages / links / PDFs, private student uploads | — | **missing** | **partial** | `services/gateway/feed.go` | gateway only; snapshot is one directory per gateway |
+| Raise-hand queue (student asks to speak, teacher lowers) | — | **missing** | **partial** | `services/gateway/hands.go`, `src/hands.ts` | gateway only; names self-declared; no push or turn order |
 | Student camera/mic back to teacher | — | **full** | **partial** | `engine/rtc.ts` | mesh + host candidates on LAN; C needs TURN/SFU |
 | Recording (teacher camera+mic) | **full** | **full** | **full** | `TeacherCamera` | local file only; no student recording |
 | TURN / SFU media tier | — | not needed | **missing** | `deploy/media`, `engine/sfu.ts` | coturn not run, LiveKit join not exercised, no load test |

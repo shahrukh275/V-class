@@ -1,0 +1,86 @@
+import { readRelayConfig } from './relay';
+import { feedRoom } from './roomfeed';
+import { teacherToken } from './session-store';
+
+/** A waiting student on the gateway's raise-hand list (services/gateway/hands.go). */
+export interface RaisedHand {
+  name: string;
+  at: number;
+}
+
+export const STUDENT_NAME_KEY = 'vclass.student-name';
+
+export function readStudentName(): string {
+  try {
+    return localStorage.getItem(STUDENT_NAME_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveStudentName(name: string): void {
+  try {
+    localStorage.setItem(STUDENT_NAME_KEY, name);
+  } catch {
+    /* private windows can refuse storage; the name still works for this request */
+  }
+}
+
+function base(): string | null {
+  const relay = readRelayConfig();
+  if (relay) return relay.base;
+  if (typeof window !== 'undefined') return window.location.origin;
+  return null;
+}
+
+function endpoint(): string | null {
+  const root = base();
+  if (!root) return null;
+  return `${root}/api/gateway/hand/${encodeURIComponent(feedRoom())}`;
+}
+
+function teacherHeaders(json = false): Record<string, string> {
+  const token = teacherToken();
+  return { ...(json ? { 'Content-Type': 'application/json' } : {}), ...(token ? { 'x-vclass-token': token } : {}) };
+}
+
+async function parse<T>(response: Response): Promise<T> {
+  const body = (await response.json().catch(() => ({}))) as T & { error?: string };
+  if (!response.ok) throw new Error(body.error ?? `raise hand failed (${response.status})`);
+  return body;
+}
+
+export async function raiseHand(name: string): Promise<number> {
+  const url = endpoint();
+  if (!url) throw new Error('no classroom relay');
+  const clean = name.trim();
+  if (!clean) throw new Error('আপনার নাম লিখুন · enter your name');
+  saveStudentName(clean);
+  const body = await parse<{ count: number }>(
+    await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: clean }) }),
+  );
+  return body.count ?? 0;
+}
+
+export async function fetchHands(): Promise<RaisedHand[]> {
+  const url = endpoint();
+  if (!url) return [];
+  const response = await fetch(url, { cache: 'no-store', headers: teacherHeaders() });
+  if (!response.ok) return [];
+  return (await parse<{ hands: RaisedHand[] }>(response)).hands ?? [];
+}
+
+export async function lowerHand(name: string): Promise<RaisedHand[]> {
+  const url = endpoint();
+  if (!url) throw new Error('no classroom relay');
+  const body = await parse<{ hands: RaisedHand[] }>(
+    await fetch(`${url}?name=${encodeURIComponent(name)}`, { method: 'DELETE', headers: teacherHeaders() }),
+  );
+  return body.hands ?? [];
+}
+
+export async function clearHands(): Promise<void> {
+  const url = endpoint();
+  if (!url) throw new Error('no classroom relay');
+  await parse<{ ok: boolean }>(await fetch(url, { method: 'DELETE', headers: teacherHeaders() }));
+}

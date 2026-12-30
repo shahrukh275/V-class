@@ -9,6 +9,7 @@ import { StudentQuiz } from '../components/StudentQuiz';
 import { StudentCheckIn } from '../components/StudentCheckIn';
 import { StudentHomework } from '../components/StudentHomework';
 import { StudentFeed } from '../components/StudentFeed';
+import { StudentHand } from '../components/StudentHand';
 import {
   ShareRequestError,
   checkShare,
@@ -348,6 +349,7 @@ export function StudentView() {
       <StudentCheckIn hasRelay={hasRelay} />
       <StudentHomework hasRelay={hasRelay} />
       <StudentQuiz hasRelay={hasRelay} />
+      <StudentHand hasRelay={hasRelay} />
       <StudentFeed hasRelay={hasRelay} />
       {(legacyShare || serverShareId) && (
         <div className="student-share-tag">

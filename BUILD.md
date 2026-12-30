@@ -45,5 +45,6 @@ The zip is built from `main` on every push, so no branch or pull request is need
 - `start.bat` — runs `vclass-server.exe --root web --app`.
 - `README.md` — the same run instructions.
 
-Not bundled: Python/SymPy (optional maths service), speech/TTS models, a code-signing certificate and
-WebView2. `KNOWN_LIMITATIONS.md` says what each omission costs.
+The Windows release bundles Python 3.12 + SymPy and optionally the 357 MB int8 Bengali ASR graph; a
+source checkout does not. Not bundled: a code-signing certificate, WebView2, and neural TTS weights.
+`KNOWN_LIMITATIONS.md` says what each omission costs.

@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Date | 2026-12-26 |
-| Enforcement | Server-side only. The UI hides controls; the server **decides**. Every row below is backed by a check in `api` and, where noted, by a transport-level grant (LiveKit token scopes). |
+| Enforcement | Design target. The current classroom has **no accounts or RBAC**; teacher authority is a teacher token and student authority is a share-room link. Treat this matrix as the target for the account tier, not as a description of shipped checks. |
 
 ---
 
