@@ -101,6 +101,8 @@ input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194, 2
 
 .chip { padding: 5px 10px; border-radius: 999px; font-size: 12px; border: 1px solid var(--line); background: #0e1a2b; }
 .chip.offline { border-color: #b45309; color: #fcd34d; }
+button.chip { cursor: pointer; font: inherit; }
+button.chip:hover { background: #221a0b; }
 .state-idle { color: var(--muted); }
 .state-writing { color: #9ef0c3; border-color: #1f6b45; background: #0e2a1d; }
 .state-paused { color: #ffd591; border-color: #6b4a15; background: #2a200e; }
@@ -592,17 +594,19 @@ html[data-profile='low'] .board-object { transition: none; }
   flex-wrap: wrap;
   padding: 6px 8px;
   border-radius: 10px;
-  background: rgba(19, 32, 46, 0.05);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   margin: 6px 0;
 }
 
 .object-tools-idle {
-  color: rgba(19, 32, 46, 0.6);
+  color: var(--muted);
 }
 
 .object-tools button {
   border: 1px solid rgba(19, 32, 46, 0.15);
   background: #fff;
+  color: #13202e;
   border-radius: 8px;
   padding: 4px 8px;
   font: inherit;
@@ -613,19 +617,19 @@ html[data-profile='low'] .board-object { transition: none; }
 .object-tools-sep {
   width: 1px;
   height: 18px;
-  background: rgba(19, 32, 46, 0.15);
+  background: rgba(255, 255, 255, 0.2);
 }
 
 .object-tools-value {
   font-size: 12px;
   min-width: 34px;
   text-align: center;
-  color: rgba(19, 32, 46, 0.7);
+  color: #cfe4f6;
 }
 
 .object-tools-label {
   font-size: 11px;
-  color: rgba(19, 32, 46, 0.6);
+  color: var(--muted);
   white-space: nowrap;
 }
 
@@ -642,6 +646,7 @@ html[data-profile='low'] .board-object { transition: none; }
   padding: 0 8px;
   font-size: 11px;
   background: #fff;
+  color: #13202e;
 }
 
 .object-tools .swatch-on {
@@ -649,6 +654,7 @@ html[data-profile='low'] .board-object { transition: none; }
   padding: 0 8px;
   font-size: 11px;
   background: #fde68a;
+  color: #13202e;
   border-color: #b45309;
 }
 
@@ -1482,3 +1488,88 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194
 .device-try { align-self: flex-start; border-radius: 8px; border: 1px solid #1d4ed8; background: #1d4ed8; color: #fff; padding: 8px 16px; font-size: 14px; cursor: pointer; }
 .device-foot { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #475569; }
 .device-foot a { color: #1d4ed8; }
+
+/* ---- offline password gate ---- */
+.offline-splash,
+.offline-lock {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.offline-splash { gap: 14px; color: var(--muted); font-family: var(--bn-font); }
+.offline-splash .logo { width: 52px; height: 52px; border-radius: 15px; font-size: 22px; }
+.offline-lock-card {
+  width: min(440px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(29, 45, 71, 0.96), rgba(17, 27, 45, 0.96));
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+}
+.offline-lock-badge { width: 36px; height: 36px; color: #9fd0ff; }
+.offline-lock-card h1 { margin: 0; font-size: 20px; font-family: var(--bn-font); }
+.offline-lock-sub { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; font-family: var(--bn-font); }
+.offline-lock-field { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 12px; }
+.offline-lock-card button { padding: 12px; font-size: 16px; }
+.offline-lock-card button:disabled { opacity: 0.5; cursor: not-allowed; }
+.offline-lock-error { margin: 0; min-height: 18px; color: #ffb4bd; font-size: 13px; }
+.offline-lock-note { margin: 0; color: var(--muted); font-size: 11.5px; line-height: 1.5; font-family: var(--bn-font); }
+
+/* ---- a phone in portrait: the board first, controls a swipe away ---- */
+@media (max-width: 760px) {
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 8px 10px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .topbar::-webkit-scrollbar { display: none; }
+  .brand { display: none; }
+  .topbar-right { flex: 0 0 auto; flex-wrap: nowrap; gap: 6px; }
+  .topbar-right > * { flex: 0 0 auto; order: 7; }
+  .topbar-right > .seg[aria-label='Board tool'] { order: 1; }
+  .topbar-right > .seg[aria-label='Write or discuss'] { order: 2; }
+  .topbar-right > .seg[aria-label='History'] { order: 3; }
+  .topbar-right > .seg:not([aria-label]) { order: 4; }
+  .topbar-right > .topbar-state { order: 5; }
+  .topbar-right > .topbar-offline { order: 6; }
+  .topbar-right .ghost { white-space: nowrap; padding: 6px 8px; font-size: 12px; }
+  .seg button { padding: 6px 9px; font-size: 12px; white-space: nowrap; }
+  .chip { white-space: nowrap; }
+
+  .layout { display: block; padding: 8px; }
+  .board-column {
+    position: sticky;
+    top: 52px;
+    z-index: 8;
+    margin: 0 -8px;
+    padding: 4px 8px 6px;
+    background: var(--bg);
+    box-shadow: 0 10px 18px rgba(0, 0, 0, 0.35);
+  }
+  .stage { border-radius: 10px; }
+  .object-tools {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .object-tools::-webkit-scrollbar { display: none; }
+  .object-tools button { padding: 8px 10px; font-size: 13px; }
+  .board-footer { display: none; }
+
+  .sidebar { max-height: none; padding-right: 0; }
+  .panel { padding: 10px; }
+  .sidebar button { min-height: 40px; }
+  .sidebar input { font-size: 15px; }
+}

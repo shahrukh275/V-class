@@ -12,7 +12,7 @@ device joins over the LAN; with the Go gateway, a class can run across the inter
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 848 unit tests, 68 files (engine, intent, maths, science, board, sync, replay, lipsync, visemes, rig3d, rtc, assessment, room feed)
+npm test         # 878 unit tests, 74 files (engine, intent, maths, science, board, selection, offline gate, sync, replay, lipsync, visemes, rig3d, rtc, assessment, room feed)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -50,6 +50,8 @@ npm run preview    # serve the build
 | A written page of 50–100 lines, fitted to one screen | works: up to four columns at the largest font ≥ 18 px, reading order kept, one undo step; the teacher's own spacing is replaced by the page grid | `src/engine/fit.ts`, `Classroom.fitBoard`, `Board.reflowText` |
 | "What works on this device?" probe page (`?view=device`) | works: every row is a live feature test in the page — WebRTC, camera, mic, screen share, spinner of speech API, storage, WebGL2, wake lock — with a bilingual "what you lose" line; the APK's first screen opens it | `src/engine/device.ts`, `views/DeviceView.tsx` |
 | Touch-screen writing: chalk, duster, notes anywhere on the board, a finger moves a line, the duster rubs it out | pointer events on `.board-svg` with `touch-action: none`; a touch drag fires `pointerleave` while the finger is down, so the gesture owns its pointer and ends only on `pointerup`/`pointercancel`; a touch-first device opens on the chalk; every object has an invisible grab box so a thin line can be moved. Verified by emulating a phone (`Input.dispatchTouchEvent`) in Chromium — a finger stroke, a stroke over an existing line, a 90×72 px drag and a duster pass all landed, and a student page went 8 → 9 objects; **not** verified on a real phone, pen or Windows touchscreen | `BoardLayer`, `engine/device.ts`, `tests/board-touch.test.ts` |
+| Move a block of lines, or one line out of a paragraph | a rubber band selects every object it touches (touching only part of a paragraph splits it into lines first, one undo step, and picks only the lines it covers); dragging any member moves the whole block (bounding-box clamped, a locked member refuses) in one undo step; the arrows or the ObjectTools arrows nudge it; dragging a painted line of an unselected prose block detaches that line and moves it alone (a selected block drags whole); **ভাঙো · Split lines** turns the paragraph into one object per line so any subset can be picked; verified with a finger in a 390×844 phone emulation (`Input.dispatchTouchEvent`) | `Board.moveMany`/`splitLine`/`splitText`, `Classroom.moveObject`/`selectLine`/`nudgeSelection`, `BoardLayer`, `tests/board-selection-move.test.ts`, `board-lines.test.ts`, `board-line-drag.test.ts` |
+| The offline copy opens only with the teacher's password | the packed copy (`vclass.local`), a static build with no classroom server, the Vite dev server, and `?offline=1` show a password screen; only the SHA-256 digest is in the shipped bundle, the unlock lasts this tab (`sessionStorage`), wrong passwords open nothing, and the offline chip locks it again; the password is not written in any `.md`/`.txt` file or the shipped source (only `tests/offline-password.ts` holds it) | `src/engine/offline-lock.ts`, `src/views/TeacherEntry.tsx`, `src/components/OfflineLock.tsx`, `tests/offline-lock.test.ts`, `offline-gate.test.ts` |
 | Two-way media: student camera/mic to teacher, teacher camera to student, teacher mute controls | LiveKit SFU first, browser mesh fallback; unit tests and token smoke test pass, no two-device camera run | `src/engine/sfu.ts`, `src/engine/rtc.ts`, `TeacherCamera`, `StudentVideo` |
 | Online quiz/exam: teacher publishes, student answers, teacher sees a live report | works on loopback; optional server-enforced timer with student countdown; link-scoped, in-memory by default, opt-in gateway snapshots with `--data` | `src/assessment.ts`, `AssessmentPanel`, `StudentQuiz`, `services/gateway/assessment.go` |
 | Class register: teacher opens the roll, students check in by name, teacher corrects it, CSV download | works on loopback; a name is self-declared and the room link is the only credential, so it is a roll call, not identity; the public `/status` read carries counts, never names | `src/attendance.ts`, `AttendancePanel`, `StudentCheckIn`, `services/gateway/attendance.go` |
@@ -95,6 +97,10 @@ Read this before trusting a demo.
 2b. **The fitted page is a layout.** `এক পাতায় · Fit all` (or **সব দেখাও**) re-lays the written lines into
    up to four columns; undo restores the teacher's own arrangement. Below 18 px it stops shrinking and the
    board scrolls. See ADR-075.
+2c. **The offline password is a teacher lock, not encryption.** `engine/offline-lock.ts` holds a SHA-256
+   digest, not the password, and the unlock is per tab; but the digest ships in the bundle, so anyone who
+   can edit the page can bypass the gate. It keeps a student out of the packed APK copy, not a determined
+   attacker.
 3. **Speech recognition is not self-hosted.** `🎙 Mic` calls the browser Speech API (Chrome's is
    cloud-backed, so it needs a network). Offline, the teacher types into the same box; the intent and
    board paths are identical. A local Whisper/IndicConformer bridge is the next infrastructure step
@@ -195,7 +201,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-738 tests in 54 files (729 green here; the 9 `session-store` cases are skipped without a built Rust server):
+878 tests in 74 files (878 green here; the 9 `session-store` cases are skipped without a built Rust server):
 
 | File | Tests | Covers |
 |---|---|---|
@@ -228,6 +234,12 @@ npm test
 | `assessment.test.ts` | 4 | quiz client: publish, student read without answers, submit answer, timer countdown |
 | `roomfeed.test.ts` | 4 | room feed URLs, teacher/student tokens, multipart upload, file allow-list |
 | `attendance.test.ts` | 11 | register client: check-in body and remembered name, blank-name refusal, teacher token on the roll but not on `/status`, 401 handled quietly, open/mark, CSV download filename, name normalisation, mark sheet and its CSV |
+
+| `board-selection-move.test.ts` | 8 | dragging a multi-selection moves every member and leaves the rest, bounding-box clamp, locked member refuses, one drag = one undo step, arrow nudge |
+| `board-lines.test.ts` | 12 | split a prose block at its painted y, detach one line, note/single-line/locked refusal, one undo, selection reports multiline |
+| `board-line-drag.test.ts` | 3 | a drag on a painted line detaches and moves only that line; a tap does not split it |
+| `offline-lock.test.ts` | 6 | SHA-256 vectors, exact password, session unlock, offline-entry detection, the password absent from every `.md`/`.txt` and the module source |
+| `offline-gate.test.ts` | 3 | a wrong password opens nothing, the teacher password opens and stores no password, the unlock button is disabled while empty |
 
 Unit tests do not cover audio, rendering, or the two-window link; those were verified by hand — see
 `docs/06-delivery/mvp-verification.md`. The Rust server (`cargo test -p vclass-server`) covers the relay,

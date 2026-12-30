@@ -15,7 +15,10 @@ export function ObjectTools({ classroom }: { classroom: Classroom }) {
   if (selected.length === 0) {
     return (
       <div className="object-tools object-tools-idle">
-        <small>কিছু বাছা হয়নি · click an object to select it, shift-click to add more</small>
+        <small>
+          কিছু বাছা হয়নি · drag a line to pull it out; tap a block and use the arrows to move
+          it; or drag empty board to pick several lines
+        </small>
       </div>
     );
   }
@@ -33,6 +36,28 @@ export function ObjectTools({ classroom }: { classroom: Classroom }) {
       <span className="object-tools-count">
         {selected.length > 1 ? `${selected.length} বাছা · selected` : '1 বাছা · selected'}
       </span>
+      <span className="object-tools-label">সরাও · move</span>
+      <button onClick={() => classroom.nudgeSelection(-40, 0)} title="move the selection left · বাঁয়ে">
+        ←
+      </button>
+      <button onClick={() => classroom.nudgeSelection(40, 0)} title="move the selection right · ডানে">
+        →
+      </button>
+      <button onClick={() => classroom.nudgeSelection(0, -40)} title="move the selection up · উপরে">
+        ↑
+      </button>
+      <button onClick={() => classroom.nudgeSelection(0, 40)} title="move the selection down · নিচে">
+        ↓
+      </button>
+      {classroom.selectionHasMultilineText && (
+        <button
+          onClick={() => classroom.splitSelectionIntoLines()}
+          title="প্রতিটি লাইন আলাদা করুন · split this paragraph into one line per object, then move any line on its own"
+        >
+          ভাঙো · Split lines
+        </button>
+      )}
+      <span className="object-tools-sep" />
       <button onClick={() => classroom.rotateSelection(-15)} title="turn 15° left">
         ↺ 15°
       </button>

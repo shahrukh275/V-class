@@ -37,3 +37,6 @@ apps/android/.gradle/
 apps/android/app/build/
 apps/android/build/
 apps/android/local.properties
+
+# local agent scratch space (phone screenshots, probe output); never shipped
+.agent_tmp/

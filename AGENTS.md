@@ -215,8 +215,22 @@ sees in sync.
   WebGL2, wake lock) with a bilingual "what you lose" line. The honest matrix is
   `docs/06-delivery/device-capabilities.md`: a phone learns and can teach, but cannot present a screen and
   usually has no browser recogniser.
-- **Verified**: 848 web tests in 68 files (the `session-store` cases need a built Rust server; all 832
-  ran green here on 2026-12-29), 57 Pytest cases (`services/ai`; the 8 `test_science.py` cases run without
+- **A block of lines moves as one, and one line comes out of a paragraph** (ADR-076): a rubber band
+  selects every object it touches; dragging any member moves the whole selection (bounding box clamped, a
+  locked member refuses), the arrow keys or the ObjectTools arrows nudge it, and one drag is one undo
+  step. A dictated prose paragraph is still one text object with `\n`; dragging a painted line of an
+  **unselected** paragraph detaches that line (`Board.splitLine`, the `lineOffset` rhythm shared with
+  `BoardLayer`) and moves it alone, while dragging a **selected** block moves the whole block. **ভাঙো · Split
+  lines** turns the paragraph into one object per line so any subset can be rubber-banded. The detach + drag is one history entry, so one undo returns the paragraph.
+- **The offline copy opens on a password** (ADR-076): the packed copy (`vclass.local`), a static build with
+  no classroom server, the Vite dev server (it has no classroom API), and `?offline=1` show `OfflineLock`;
+  `engine/offline-lock.ts` stores only the **SHA-256 digest**, the unlock is `sessionStorage` for this tab,
+  a wrong password opens nothing, and the offline chip re-locks. The password is deliberately not in any
+  `.md`/`.txt` file or the shipped source; the only plaintext copy is `apps/web/tests/offline-password.ts`,
+  and `offline-lock.test.ts` scans the docs for it. It is a teacher lock, not encryption (the digest ships
+  in the bundle).
+- **Verified**: 878 web tests in 74 files (the `session-store` cases need a built Rust server; all 878
+  ran green here on 2026-12-30), 57 Pytest cases (`services/ai`; the 8 `test_science.py` cases run without
   SymPy), 52 Go gateway tests
   (`go test ./...` in `services/gateway`) and 43 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
@@ -246,7 +260,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 702 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 878 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 
@@ -255,6 +269,22 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
   forever).
 - Any new board write goes through `Board.add/update/eraseIds` so undo, labels, and the sliding
   surface keep working. Never compute a `y` by hand.
+- A prose paragraph is one `text` object with `\n`. `Board.splitLine`/`Board.splitText` are the only
+  supported way to move a line out of it; they keep the painted y and push one history entry. The
+  painted line rhythm is `lineStep`/`lineOffset` in `board.ts`; `BoardLayer` calls the same helpers, so
+  change it in one place and keep the two in step. A multiline text's `geometry.h` is `textBoxHeight`
+  (all lines plus the last descender), recomputed when its text or font size changes and grown on
+  `Board.load` for an old one-line box; without that a band, a clamp or the selection box saw only the
+  first line.
+- A drag that detaches a line is one gesture: `Classroom.selectLine` checkpoints before the split and
+  sets `moving`, so the following `moveObject` does not open a second undo step. Undo must return the
+  paragraph, and `board-line-drag.test.ts` pins it.
+- A drag on a member of a multi-selection must not collapse the selection. `BoardLayer` selects the
+  object only when it is not already selected; moving the whole block is pinned by
+  `board-selection-move.test.ts`.
+- The offline gate asks `/api/health` and requires `{"ok":true}`; a static host (or the APK's
+  `/api/*` with no answer) is offline, so a 200 HTML page must not count as a classroom. Never store
+  the password, only its digest, and keep it out of `.md`/`.txt` files (`offline-lock.test.ts`).
 - The writing/pointing arm is aimed by `gestureArm()` (planar two-bone, near-side arm); a target beyond arm
   reach is aimed at, not reached, and there is no wrist IK. Do not "fix" it by rotating the whole body.
 - A number line is a real `shape: 'numberline'` object (ticks -5..5); do not map the command back to a plain line.
@@ -442,6 +472,12 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
   file, not just a new room name.
 - **Erased board objects stay in the snapshot as `deleted: true`.** `live()` filters them, so a restore shows
   the same board; do not "clean up" tombstones — ids, undo and redo depend on them.
+- **A prose block is many lines in one object.** Dragging it moves the paragraph; a drag on a painted
+  line detaches that line first. Do not "fix" a merged paragraph by rendering one object per line: the
+  merge, `fit`, replay and the one-text-block acceptance test all depend on it.
+- **The offline password is a digest, never a string.** `engine/offline-lock.ts` holds a SHA-256 digest;
+  the password itself must not appear in the source, a README, a doc or any `.md`/`.txt` file.
+  `tests/offline-lock.test.ts` scans for it. Changing the password means replacing the digest.
 - **A language swap is not a performance fix by itself.** Measure the hot path first. The browser UI cannot
   become C++/Rust; the Rust relay already answers in sub-millisecond loopback time; Go now has a real caller
   (the online gateway) and C++ has the browser-native WebRTC/Opus stack. A new language layer still needs a

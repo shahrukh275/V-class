@@ -12,6 +12,8 @@ interface Props {
   avatarSelected?: boolean;
   onSelectObject?: (id: string | null, additive?: boolean) => void;
   onSelectRect?: (rect: { x: number; y: number; w: number; h: number }) => void;
+  /** a drag began on one line of a prose block: detach that line and return its new id */
+  onSelectLine?: (id: string, lineIndex: number) => string | null;
   onRotateStart?: () => void;
   onRotate?: (degrees: number) => void;
   onRotateEnd?: () => void;
@@ -32,7 +34,7 @@ interface Props {
 const PRESENTATION_SCALE = 0.45;
 
 /** Shared presentation stage: board layer + avatar layer. Both views render from the same state. */
-export function Stage({ classroom, interactive, avatarSelected, onSelectObject, onSelectAvatar, onSelectRect, onRotateStart, onRotate, onRotateEnd, onBoardClick, teacherLive, children }: Props) {
+export function Stage({ classroom, interactive, avatarSelected, onSelectObject, onSelectAvatar, onSelectRect, onSelectLine, onRotateStart, onRotate, onRotateEnd, onBoardClick, teacherLive, children }: Props) {
   const objects = classroom.board.live();
   const avatar = classroom.avatarView();
   const wants3d = useSyncExternalStore(subscribeAvatar3D, avatar3DFlag);
@@ -62,10 +64,13 @@ export function Stage({ classroom, interactive, avatarSelected, onSelectObject, 
         onStroke={(points) => classroom.chalk(points)}
         onSelect={onSelectObject}
         onSelectRect={onSelectRect}
+        onSelectLine={onSelectLine}
         onRotateStart={onRotateStart}
         onRotate={onRotate}
         onRotateEnd={onRotateEnd}
-        onMoveObject={(id, dx, dy) => classroom.moveObject(id, dx, dy)}
+        onMoveObject={(id, dx, dy) => classroom.dragObject(id, dx, dy)}
+        onMoveStart={() => classroom.beginMove()}
+        onMoveEnd={() => classroom.endMove()}
         onResizeObject={(id, w, h) => classroom.resizeObject(id, w, h)}
       />
       {!showTeacher ? null : useLive && teacherLive ? (

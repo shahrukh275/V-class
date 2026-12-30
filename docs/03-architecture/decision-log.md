@@ -1942,3 +1942,55 @@ that is somehow longer than 100 single lines still scrolls; that is deliberate.
 board (students on phones would have to pan mid-sentence). Splitting into multiple "slides" (the class
 would have to move pages while the teacher speaks). Re-laying out on every new line (a line would jump
 columns mid-lesson — fitting is the teacher's explicit gesture).
+
+## ADR-076 — One line moves out of a paragraph, and the offline copy opens on a password
+
+**Context.** The owner asked (in Bengali) that one whole line can move from one place to another, and
+that from many lines the teacher can pick a portion and move it; and that the offline mode must not open
+without a password, with the password never written into a doc or txt file.
+
+The board merged consecutive dictated prose into one `text` object with `\n` lines (`Classroom.dictate`),
+so dragging any painted line moved the whole paragraph. A rubber band could only select whole objects, so
+"a part of many lines" was not reachable for prose. On the phone the header was 751 px tall because the
+toolbar wrapped into the board column, leaving a 210 px board at the bottom of the page.
+
+**Decision.**
+
+- Selection is object-based: a rubber band selects every object it touches; dragging any member moves the
+  whole selection, clamped by its bounding box; a locked member refuses; one drag is one undo step; the
+  arrow keys and the ObjectTools arrows nudge the selection.
+- `Board.splitLine(id, i)` pulls one painted line out of a prose block and keeps the lines above and below
+  as their own blocks at the same y; `Board.splitText(id)` makes one object per line. Both use the same
+  `lineStep`/`lineOffset` rhythm the renderer paints and keep the split in one history entry.
+- A multiline text object's box follows its lines: `textBoxHeight` adds every painted line plus the last
+  descender, `update` recomputes it when the text or font size changes, and `Board.load` grows an old
+  one-line box. Before this, a band, a bounding-box clamp and the selection box saw only the first line.
+- A rubber band that touches only part of a paragraph splits it into lines first (one undo step) and then
+  selects the lines it covers; a band that covers the whole block keeps it whole.
+- A drag on a painted line of an **unselected** paragraph detaches that line on first movement
+  (`BoardLayer` → `Classroom.selectLine`), which checkpoints before the split and marks the gesture as
+  moving, so undo returns the paragraph in one step. Dragging a **selected** block moves it whole; a tap
+  does not split.
+- `ভাঙো · Split lines` in ObjectTools exposes the same split for a whole paragraph; after it, a rubber band
+  can pick any subset.
+- Offline gate: `engine/offline-lock.ts` stores only the **SHA-256 digest** of the password; `TeacherEntry`
+  gates the packed copy (`vclass.local`), a static build with no classroom server, the Vite dev server (it
+  has no classroom API), and `?offline=1`. The unlock is `sessionStorage` for this tab, never the password;
+  the offline chip re-locks. The password is not in the shipped source, docs or any `.md`/`.txt` file; the
+  only plaintext copy is `apps/web/tests/offline-password.ts`, and `tests/offline-lock.test.ts` scans the
+  docs for it.
+- Phone layout: under 760 px the topbar is one sticky row with the board tools first, the brand hidden,
+  and the controls do not wrap; the board is sticky at the top and the panels scroll under it.
+
+**Consequences.** A teacher can move a single line or any group of lines without touching the rest of the
+paragraph, and a static/APK copy cannot be opened by a student who taps the icon. The offline gate is a
+**teacher lock, not encryption**: the digest is in the bundle, and anyone who can edit the page can bypass
+it; there is no server to ask because the copy is entirely local. Splitting changes object identity, so a
+selection or a replay after a split refers to the new line objects; the text is identical and undo
+restores the block.
+
+**Rejected.** Rendering one text object per dictated line (breaks merging, `fit`, replay and the "one
+text block" acceptance test). Per-line y offsets inside one object (a second geometry model in save,
+export, fit and replay). A password in a `.md`/`.txt` file or the source (the owner explicitly forbade it).
+A server-side password check for the APK (no server exists offline). Keeping the 751 px header (the board
+was 210 px and below the fold).

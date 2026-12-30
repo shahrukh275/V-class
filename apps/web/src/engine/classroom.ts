@@ -329,12 +329,48 @@ export class Classroom {
     return `বোর্ড পূর্ণ (${this.board.limit} objects) · board full: ${this.board.limit} objects on this machine`;
   }
 
-  /** Move one object by a pointer drag. Returns false when nothing moved. */
-  moveObject(id: string, dx: number, dy: number): boolean {
+  /**
+   * Move the thing the pointer grabbed. When the grabbed object belongs to a multi-selection, the
+   * whole selection travels with it, so a teacher can rubber-band several lines and drag them as one
+   * block. A single object still moves with its group.
+   */
+  moveObject(id: string, dx: number, dy: number, record = true): boolean {
     if (dx === 0 && dy === 0) return false;
-    const moved = this.board.moveBy(id, dx, dy);
-    if (moved) this.emit();
-    return Boolean(moved);
+    const obj = this.board.live().find((o) => o.id === id);
+    if (!obj) return false;
+    const ids =
+      this.selection.includes(id) && this.selection.length > 1
+        ? this.selection
+        : obj.group
+          ? this.board.live().filter((o) => o.group === obj.group).map((o) => o.id)
+          : [id];
+    const changed = this.board.moveMany(ids, dx, dy, record);
+    if (changed.length === 0) return false;
+    this.emit();
+    return true;
+  }
+
+  /** One frame of a pointer drag: the first frame records history, the rest ride on it. */
+  dragObject(id: string, dx: number, dy: number): boolean {
+    const moved = this.moveObject(id, dx, dy, !this.moving);
+    if (moved) this.moving = true;
+    return moved;
+  }
+
+  /** A pointer drag begins: the first frame records history and the rest ride on it. */
+  beginMove() {
+    this.moving = false;
+  }
+
+  endMove() {
+    this.moving = false;
+  }
+
+  /** Move the whole selection by a fixed nudge, in one undo step (arrow keys, toolbar buttons). */
+  nudgeSelection(dx: number, dy: number): number {
+    const changed = this.board.moveMany(this.selection, dx, dy);
+    if (changed.length) this.emit();
+    return changed.length;
   }
 
   /** Turn the selected object. Returns false when nothing was selected. */
@@ -510,6 +546,8 @@ export class Classroom {
 
   /** A rotate-handle drag: the first frame records history, the rest ride on it. */
   private rotating = false;
+  /** A pointer move drag: same idea, so one drag is one undo step. */
+  private moving = false;
 
   beginRotate() {
     this.rotating = false;
@@ -534,8 +572,64 @@ export class Classroom {
     this.rotating = false;
   }
 
-  /** Rubber band: select everything the rectangle touched. Returns how many are selected. */
+  /**
+   * A drag on one painted line of a prose block detaches that line and selects it, so a single line
+   * can be moved without carrying the whole paragraph.
+   */
+  selectLine(id: string, lineIndex: number): string | null {
+    if (!this.board.canSplitLine(id, lineIndex)) return null;
+    // detach and the drag that follows are one gesture, so one undo returns the paragraph
+    this.board.checkpoint('move line');
+    const line = this.board.splitLine(id, lineIndex, false);
+    if (!line) return null;
+    this.selection = [line.id];
+    this.moving = true;
+    this.emit();
+    return line.id;
+  }
+
+  /** Split every selected prose block into one object per line, in one undo step. */
+  splitSelectionIntoLines(): number {
+    let record = true;
+    const made: string[] = [];
+    for (const id of this.selection) {
+      const created = this.board.splitText(id, record);
+      if (created.length === 0) continue;
+      record = false;
+      made.push(...created.map((o) => o.id));
+    }
+    if (made.length === 0) return 0;
+    this.selection = made;
+    this.emit();
+    return made.length;
+  }
+
+  /** True when the selection holds a prose block with more than one line to split. */
+  get selectionHasMultilineText(): boolean {
+    const chosen = new Set(this.selection);
+    return this.board
+      .live()
+      .some((o) => chosen.has(o.id) && o.type === 'text' && !o.style.note && !o.locked && o.text.includes('\n'));
+  }
+
+  /**
+   * Rubber band: select everything the rectangle touched. A band that touches only part of a prose
+   * paragraph first splits it into lines (one undo step), so a teacher can pick a few lines out of a
+   * long block; a band that covers the whole block keeps it as one object.
+   */
   selectInRect(rect: { x: number; y: number; w: number; h: number }): number {
+    const all = this.board.objectsInRect(rect);
+    let record = true;
+    for (const obj of all) {
+      if (obj.type !== 'text' || obj.style.note || obj.locked || !obj.text.includes('\n')) continue;
+      const covers =
+        rect.x <= obj.geometry.x &&
+        rect.y <= obj.geometry.y &&
+        rect.x + rect.w >= obj.geometry.x + obj.geometry.w &&
+        rect.y + rect.h >= obj.geometry.y + obj.geometry.h;
+      if (covers) continue;
+      if (this.board.splitText(obj.id, record).length) record = false;
+    }
     this.selection = this.board.objectsInRect(rect).map((obj) => obj.id);
     this.emit();
     return this.selection.length;
@@ -1105,9 +1199,7 @@ export class Classroom {
 
     const cursor = this.writing.cursorObjectId ? this.board.live().find((o) => o.id === this.writing.cursorObjectId) : null;
     if (cursor && cursor.type === 'text') {
-      this.board.update(cursor.id, { text: `${cursor.text}\n${raw.trim()}` });
-      const updated = this.board.live().find((o) => o.id === cursor.id)!;
-      this.board.update(cursor.id, { geometry: { ...updated.geometry, h: Math.max(52, updated.text.split('\n').length * 40 + 12) } });
+      const updated = this.board.update(cursor.id, { text: `${cursor.text}\n${raw.trim()}` })!;
       this.setPose('write', 1200);
       return updated;
     }

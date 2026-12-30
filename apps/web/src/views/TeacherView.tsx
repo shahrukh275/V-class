@@ -4,6 +4,7 @@ import { avatar3DFlag, setAvatar3D, subscribeAvatar3D, supportsWebGL2 } from '..
 import { applyProfile, fetchSystemReport } from '../system';
 import { readPointerHints, touchFirst } from '../engine/device';
 import { buildStamp } from '../build-stamp';
+import { lockOffline } from '../engine/offline-lock';
 import { downloadLesson, LessonFileError, parseLessonFile, toLessonFile } from '../engine/lesson-file';
 import { runMath } from '../engine/math';
 import { BOARD_HEIGHT, BOARD_WIDTH, type ActionResult } from '../engine/types';
@@ -68,7 +69,7 @@ function describeSync(report: SyncReport): string {
   return parts.join(' · ');
 }
 
-export function TeacherView() {
+export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}) {
   const { classroom, ai } = useClassroom();
   const avatar3d = useSyncExternalStore(subscribeAvatar3D, avatar3DFlag);
   const book = useMemo(() => new CommandBook(), []);
@@ -138,7 +139,7 @@ export function TeacherView() {
   const [savingState, setSavingState] = useState<string>('');
   // The board is local; the share link, the saved class and the student relay are not. A teacher who
   // opens the copy packed inside the app deserves to know which half is missing and why.
-  const [offline, setOffline] = useState(false);
+  const [offline, setOffline] = useState(offlineProp ?? false);
   const sync = useRef<SyncChannel | null>(null);
   const publishTimer = useRef<number | null>(null);
   const relay = useRef<Publisher | null>(null);
@@ -224,12 +225,25 @@ export function TeacherView() {
       }
       if (event.key === '[' && selected) classroom.rotateObject(selected, -15);
       if (event.key === ']' && selected) classroom.rotateObject(selected, 15);
+      // arrows move the whole selection, so a rubber-banded block can be placed without a drag
+      const nudge = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as const;
+      const step = nudge[event.key as keyof typeof nudge];
+      if (step && classroom.selected.length > 0) {
+        event.preventDefault();
+        const size = event.shiftKey ? 10 : 40;
+        classroom.nudgeSelection(step[0] * size, step[1] * size);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [classroom]);
 
   useEffect(() => {
+    // TeacherEntry already probed the origin and gated the offline copy; a direct render still asks.
+    if (offlineProp !== undefined) {
+      setOffline(offlineProp);
+      return;
+    }
     let alive = true;
     fetch('/api/health')
       .then((response) => alive && setOffline(!response.ok))
@@ -237,7 +251,7 @@ export function TeacherView() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [offlineProp]);
 
   useEffect(() => onRelayConfigChange(() => setRelayRevision((n) => n + 1)), []);
 
@@ -561,11 +575,19 @@ export function TeacherView() {
           </div>
         </div>
         <div className="topbar-right">
-          <span className={`chip state-${writing.toLowerCase()}`}>{stateLabel(writing)}</span>
+          <span className={`chip topbar-state state-${writing.toLowerCase()}`}>{stateLabel(writing)}</span>
           {offline && (
-            <span className="chip offline" title="board, maths and drawing work; sharing and saving need the school server">
-              অফলাইন · offline
-            </span>
+            <button
+              type="button"
+              className="chip offline topbar-offline"
+              onClick={() => {
+                lockOffline();
+                window.location.reload();
+              }}
+              title="বোর্ড, অঙ্ক ও আঁকা কাজ করে; শেয়ার ও সেভের জন্য স্কুল সার্ভার লাগে — চাপলে লক হবে · online features need the school server; tap to lock the class again"
+            >
+              অফলাইন · offline · লক
+            </button>
           )}
           <div className="seg">
             {(['bn', 'en', 'mixed'] as const).map((l) => (
@@ -573,6 +595,44 @@ export function TeacherView() {
                 {l === 'bn' ? 'বাংলা' : l === 'en' ? 'English' : 'Mixed'}
               </button>
             ))}
+          </div>
+          <div className="seg" role="group" aria-label="Board tool">
+            {(
+              [
+                ['select', 'হাত · Select'],
+                ['duster', 'ডাস্টার · Duster'],
+                ['chalk', 'চক · Chalk'],
+                ['note', 'নোট · Note'],
+              ] as const
+            ).map(([tool, text]) => (
+              <button key={tool} className={classroom.tool === tool ? 'on' : ''} onClick={() => classroom.setTool(tool)} title={text}>
+                {text}
+              </button>
+            ))}
+          </div>
+          <div className="seg" role="group" aria-label="Write or discuss">
+            <button
+              className={classroom.dictationMode ? 'on' : ''}
+              onClick={() => report([classroom.apply({ kind: 'WRITE_MODE' })])}
+              title="Voice writing on: what you say is written on the board"
+            >
+              লেখা · Write
+            </button>
+            <button
+              className={classroom.dictationMode ? '' : 'on'}
+              onClick={() => report([classroom.apply({ kind: 'DISCUSSION' })])}
+              title="Discussion: writing stops, what you say is not written"
+            >
+              আলোচনা · Discussion
+            </button>
+          </div>
+          <div className="seg" role="group" aria-label="History">
+            <button onClick={() => report([classroom.apply({ kind: 'UNDO' })])} title="Undo the last board change">
+              ↶ Undo
+            </button>
+            <button onClick={() => report([classroom.apply({ kind: 'REDO' })])} title="Redo the last undone change">
+              ↷ Redo
+            </button>
           </div>
           <button
             className="ghost"
@@ -615,44 +675,6 @@ export function TeacherView() {
           >
             {`শিক্ষকের রূপ · ${classroom.teacherLook().en}`}
           </button>
-          <div className="seg" role="group" aria-label="Board tool">
-            {(
-              [
-                ['select', 'হাত · Select'],
-                ['duster', 'ডাস্টার · Duster'],
-                ['chalk', 'চক · Chalk'],
-                ['note', 'নোট · Note'],
-              ] as const
-            ).map(([tool, text]) => (
-              <button key={tool} className={classroom.tool === tool ? 'on' : ''} onClick={() => classroom.setTool(tool)} title={text}>
-                {text}
-              </button>
-            ))}
-          </div>
-          <div className="seg" role="group" aria-label="Write or discuss">
-            <button
-              className={classroom.dictationMode ? 'on' : ''}
-              onClick={() => report([classroom.apply({ kind: 'WRITE_MODE' })])}
-              title="Voice writing on: what you say is written on the board"
-            >
-              লেখা · Write
-            </button>
-            <button
-              className={classroom.dictationMode ? '' : 'on'}
-              onClick={() => report([classroom.apply({ kind: 'DISCUSSION' })])}
-              title="Discussion: writing stops, what you say is not written"
-            >
-              আলোচনা · Discussion
-            </button>
-          </div>
-          <div className="seg" role="group" aria-label="History">
-            <button onClick={() => report([classroom.apply({ kind: 'UNDO' })])} title="Undo the last board change">
-              ↶ Undo
-            </button>
-            <button onClick={() => report([classroom.apply({ kind: 'REDO' })])} title="Redo the last undone change">
-              ↷ Redo
-            </button>
-          </div>
           <button
             className="ghost"
             onClick={() => setAvatar3D(!avatar3d)}
@@ -701,6 +723,7 @@ export function TeacherView() {
               else classroom.select(id ? [id] : []);
             }}
             onSelectRect={(rect) => classroom.selectInRect(rect)}
+            onSelectLine={(id, lineIndex) => classroom.selectLine(id, lineIndex)}
             onRotateStart={() => classroom.beginRotate()}
             onRotate={(deg) => classroom.setRotation(deg)}
             onRotateEnd={() => classroom.endRotate()}

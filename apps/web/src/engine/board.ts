@@ -31,6 +31,29 @@ export const MAX_FONT = 96;
 /** A side note is one narrow card, so a long sentence wraps at word boundaries instead of overflowing. */
 const NOTE_WIDTH = 300;
 const NOTE_CHARS = 22;
+/**
+ * The renderer gives every other line a hair less height, so a long paragraph does not set like a
+ * book. A split has to land on the line the teacher touched, so both sides call these helpers.
+ */
+export function lineStep(index: number, fontSize: number): number {
+  return fontSize * (1.42 + (index % 2) * 0.03);
+}
+
+/** Cumulative top offset of painted line `index` (0-based) from the block's own top. */
+export function lineOffset(index: number, fontSize: number): number {
+  let offset = 0;
+  for (let n = 1; n <= index; n += 1) offset += lineStep(n, fontSize);
+  return offset;
+}
+
+/**
+ * The box a prose block paints into: every line plus the descender of the last one. A multiline
+ * block whose `h` stayed at one line could not be rubber-banded or clamped as a whole.
+ */
+export function textBoxHeight(text: string, fontSize: number): number {
+  const rows = Math.max(1, text.split('\n').length);
+  return Math.max(46, Math.round(fontSize + lineOffset(rows - 1, fontSize) + fontSize * 0.35));
+}
 
 function wrapNote(text: string, width: number): string {
   return text
@@ -182,7 +205,15 @@ export class Board {
         w: input.w ?? 360,
         // a display-mode fraction is taller than a line of prose; 84 still clears the tallest
         // fraction while letting seven lines of a solution sit on one board (ADR-068)
-        h: input.h ?? (input.type === 'equation' ? 84 : input.type === 'figure' ? 420 : 46),
+        h:
+          input.h ??
+          (input.type === 'equation'
+            ? 84
+            : input.type === 'figure'
+              ? 420
+              : input.type === 'text'
+                ? textBoxHeight(input.text ?? '', input.style?.fontSize ?? DEFAULT_STYLE.fontSize)
+                : 46),
         rotation: 0,
         scale: 1,
       },
@@ -212,33 +243,50 @@ export class Board {
     Object.assign(obj, patch, { version: obj.version + 1 });
     if (patch.geometry) obj.geometry = { ...obj.geometry, ...patch.geometry };
     if (patch.style) obj.style = { ...obj.style, ...patch.style };
+    if (obj.type === 'text' && !obj.style.note && (patch.text !== undefined || patch.style?.fontSize !== undefined)) {
+      if (patch.geometry?.h === undefined) {
+        obj.geometry = { ...obj.geometry, h: textBoxHeight(obj.text, obj.style.fontSize) };
+      }
+      this.reveal(obj);
+    }
     return obj;
   }
 
   /**
-   * Move one object, or its whole group, by a delta. A group is clamped by its bounding box, so a
-   * member touching an edge stops the group instead of tearing it apart; a locked object or group
-   * refuses the move. Returns the dragged object's new state, or null when nothing moved.
+   * Move a set of objects by a delta. The set is clamped by its bounding box, so a member touching an
+   * edge stops the whole block instead of tearing it apart; a locked member refuses the move.
+   * `record` is false for every frame after the first, so one drag is one undo step.
    */
-  moveBy(id: string, dx: number, dy: number): BoardObject | null {
+  moveMany(ids: string[], dx: number, dy: number, record = true): BoardObject[] {
+    const wanted = new Set(ids);
+    const targets = this.live().filter((o) => wanted.has(o.id));
+    if (targets.length === 0 || targets.some((o) => o.locked)) return [];
+    const left = Math.min(...targets.map((o) => o.geometry.x));
+    const right = Math.max(...targets.map((o) => o.geometry.x + o.geometry.w));
+    const top = Math.min(...targets.map((o) => o.geometry.y));
+    const bottom = Math.max(...targets.map((o) => o.geometry.y + o.geometry.h));
+    const ax = clamp(dx, -left, BOARD_WIDTH - right);
+    const ay = clamp(dy, -top, BOARD_HEIGHT - bottom);
+    if (ax === 0 && ay === 0) return [];
+    return this.updateMany(
+      targets.map((o) => o.id),
+      (o) => ({ geometry: { ...o.geometry, x: o.geometry.x + ax, y: o.geometry.y + ay } as Geometry }),
+      'move',
+      record,
+    );
+  }
+
+  /**
+   * Move one object, or its whole group, by a delta. Returns the dragged object's new state, or null
+   * when nothing moved.
+   */
+  moveBy(id: string, dx: number, dy: number, record = true): BoardObject | null {
     const obj = this.live().find((o) => o.id === id);
     if (!obj || obj.locked) return null;
     const members = obj.group
       ? this.live().filter((o) => o.group === obj.group)
       : [obj];
-    if (members.some((o) => o.locked)) return null;
-    const left = Math.min(...members.map((o) => o.geometry.x));
-    const right = Math.max(...members.map((o) => o.geometry.x + o.geometry.w));
-    const top = Math.min(...members.map((o) => o.geometry.y));
-    const bottom = Math.max(...members.map((o) => o.geometry.y + o.geometry.h));
-    const ax = clamp(dx, -left, BOARD_WIDTH - right);
-    const ay = clamp(dy, -top, BOARD_HEIGHT - bottom);
-    if (ax === 0 && ay === 0) return null;
-    const changed = this.updateMany(
-      members.map((o) => o.id),
-      (o) => ({ geometry: { ...o.geometry, x: o.geometry.x + ax, y: o.geometry.y + ay } as Geometry }),
-      'move',
-    );
+    const changed = this.moveMany(members.map((o) => o.id), dx, dy, record);
     return changed.find((o) => o.id === id) ?? null;
   }
 
@@ -265,6 +313,86 @@ export class Board {
       h: obj.geometry.h,
       style: { ...obj.style },
     });
+  }
+
+  /** Open one undo step for a gesture that will make several object changes, like detach + drag. */
+  checkpoint(label = 'change') {
+    this.pushHistory(label);
+  }
+
+  /** Whether `splitLine` can pull this painted line out of its paragraph. */
+  canSplitLine(id: string, lineIndex: number): boolean {
+    const obj = this.live().find((o) => o.id === id);
+    if (!obj || obj.locked || obj.type !== 'text' || obj.style.note) return false;
+    const lines = obj.text.split('\n');
+    return lines.length > 1 && lineIndex >= 0 && lineIndex < lines.length;
+  }
+
+  /**
+   * One prose block is many lines. Split it into one text object per line so a teacher can pick a
+   * single line or a part of the block and move it. Positions are kept exactly as they were painted;
+   * the whole split is one undo step.
+   */
+  splitText(id: string, record = true): BoardObject[] {
+    const obj = this.live().find((o) => o.id === id);
+    if (!obj || obj.locked || obj.type !== 'text' || obj.style.note) return [];
+    const lines = obj.text.split('\n');
+    if (lines.length < 2) return [];
+    if (record) this.pushHistory('split');
+    const scroll = this.scroll;
+    const created = lines.map((line, i) =>
+      this.add(
+        {
+          type: 'text',
+          text: line,
+          label: deriveLabel(line),
+          x: obj.geometry.x,
+          y: Math.round(obj.geometry.y + lineOffset(i, obj.style.fontSize)),
+          w: obj.geometry.w,
+          h: 46,
+          style: { ...obj.style },
+        },
+        false,
+      ),
+    );
+    obj.deleted = true;
+    obj.version += 1;
+    this.scroll = scroll;
+    return created;
+  }
+
+  /**
+   * Pull one line out of a prose block and return its new object. The lines above and below stay as
+   * their own blocks at the same y, so nothing visually moves until the teacher drags the line.
+   */
+  splitLine(id: string, lineIndex: number, record = true): BoardObject | null {
+    if (!this.canSplitLine(id, lineIndex)) return null;
+    const obj = this.live().find((o) => o.id === id)!;
+    const lines = obj.text.split('\n');
+    if (record) this.pushHistory('split line');
+    const scroll = this.scroll;
+    const block = (text: string, at: number) => {
+      return this.add(
+        {
+          type: 'text',
+          text,
+          label: deriveLabel(text),
+          x: obj.geometry.x,
+          y: Math.round(at),
+          w: obj.geometry.w,
+          h: textBoxHeight(text, obj.style.fontSize),
+          style: { ...obj.style },
+        },
+        false,
+      );
+    };
+    if (lineIndex > 0) block(lines.slice(0, lineIndex).join('\n'), obj.geometry.y);
+    const target = block(lines[lineIndex], obj.geometry.y + lineOffset(lineIndex, obj.style.fontSize));
+    if (lineIndex < lines.length - 1) block(lines.slice(lineIndex + 1).join('\n'), obj.geometry.y + lineOffset(lineIndex + 1, obj.style.fontSize));
+    obj.deleted = true;
+    obj.version += 1;
+    this.scroll = scroll;
+    return target;
   }
 
   /**
@@ -618,6 +746,13 @@ export class Board {
 
   load(state: { objects: BoardObject[]; zCounter: number; idCounter: number; scroll?: number }) {
     this.objects = state.objects.map(clone);
+    // a class saved before a paragraph's box followed its lines still has h = one line; grow it so
+    // the paragraph can be rubber-banded and clamped as a whole (never shrink a fitted column)
+    for (const obj of this.objects) {
+      if (obj.type !== 'text' || obj.style.note) continue;
+      const natural = textBoxHeight(obj.text, obj.style.fontSize);
+      if (obj.geometry.h < natural) obj.geometry = { ...obj.geometry, h: natural };
+    }
     this.zCounter = state.zCounter;
     this.idCounter = state.idCounter;
     this.scroll = state.scroll ?? 0;

@@ -2,7 +2,7 @@ import katex from 'katex';
 import { FigureBody } from './FigureBody';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import 'katex/dist/katex.min.css';
-import { angleTo, boardDelta, boardPoint, normaliseRect, visibleObjects } from '../engine/board';
+import { angleTo, boardDelta, boardPoint, lineOffset, lineStep, normaliseRect, visibleObjects } from '../engine/board';
 import { formatTick, ticks, type PlotSpec } from '../engine/math/plot';
 import type { BoardObject, BoardTheme, BoardTool, BoardWallpaper, Lang } from '../engine/types';
 import { BOARD_HEIGHT, BOARD_WIDTH } from '../engine/types';
@@ -30,6 +30,11 @@ interface Props {
   onSelect?: (id: string | null, additive?: boolean) => void;
   /** a pointer drag on an object: dx/dy are already in board units */
   onMoveObject?: (id: string, dx: number, dy: number) => void;
+  /** a move drag began/ended, so the whole gesture is one undo step */
+  onMoveStart?: () => void;
+  onMoveEnd?: () => void;
+  /** a drag began on one line of a prose block: detach that line and return the new object's id */
+  onSelectLine?: (id: string, lineIndex: number) => string | null;
   /** a corner drag on the selection: the new width and height, in board units */
   onResizeObject?: (id: string, w: number, h: number) => void;
   /** A rubber band was released: the caller decides what the rectangle means. */
@@ -65,7 +70,6 @@ function renderLatex(latex: string, fontSize: number): string {
  * per line so a long explanation does not set like a paragraph from a book — chalk drifts down.
  */
 const CHALK_FONT = '"VClass Bengali", "Noto Sans Bengali", "Hind Siliguri", Inter, system-ui, sans-serif';
-const chalkLineHeight = (line: number) => 1.42 + (line % 2) * 0.03;
 
 /** How long a gesture may stay silent before a new press may take the board back. */
 const STALE_GESTURE_MS = 3000;
@@ -84,9 +88,30 @@ function capture(element: Element, id: number) {
   }
 }
 
-export function BoardLayer({ objects, scroll = 0, selected, interactive, theme = 'white', wallpaper = 'grid', tool = 'select', lang = 'bn', onBoardClick, onSelect, onMoveObject, onResizeObject, onSelectRect, onErase, onStroke, onRotateStart, onRotate, onRotateEnd }: Props) {
+
+/** Which painted line of a multi-line prose block the pointer is on, or null for any other object. */
+function lineUnder(
+  obj: BoardObject,
+  clientX: number,
+  clientY: number,
+  svg: SVGSVGElement | null,
+  scroll: number,
+): { id: string; index: number } | null {
+  if (obj.type !== 'text' || obj.style.note || !obj.text.includes('\n') || !svg) return null;
+  const box = svg.getBoundingClientRect();
+  const at = boardPoint(box, clientX, clientY, box.left, box.top, scroll);
+  const lines = obj.text.split('\n').length;
+  const local = at.y - obj.geometry.y;
+  let index = 0;
+  while (index + 1 < lines && lineOffset(index + 1, obj.style.fontSize) <= local) index += 1;
+  return { id: obj.id, index };
+}
+
+export function BoardLayer({ objects, scroll = 0, selected, interactive, theme = 'white', wallpaper = 'grid', tool = 'select', lang = 'bn', onBoardClick, onSelect, onMoveObject, onMoveStart, onMoveEnd, onSelectLine, onResizeObject, onSelectRect, onErase, onStroke, onRotateStart, onRotate, onRotateEnd }: Props) {
   /** Where the pointer started, in screen pixels, and what is being dragged. */
   const drag = useRef<{ id: string; x: number; y: number; w: number; h: number; mode: 'move' | 'resize' } | null>(null);
+  /** A prose block painted several lines; a drag on one line detaches it on the first movement. */
+  const pendingLine = useRef<{ id: string; index: number } | null>(null);
 
   // A rubber band only exists while the pointer is down on empty board, never on an object. It is state,
   // not a ref, because the dashed rectangle has to follow the pointer on screen.
@@ -117,6 +142,12 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
     e.stopPropagation();
     const id = pointerIdOf(e);
     if (!claimPointer(id, e.currentTarget as Element)) return;
+    if (mode === 'move') onMoveStart?.();
+    // Dragging an unselected paragraph pulls one painted line out; a selected block moves whole.
+    pendingLine.current =
+      mode === 'move' && !selected.includes(obj.id)
+        ? lineUnder(obj, e.clientX, e.clientY, root.current, scroll)
+        : null;
     drag.current = { id: obj.id, x: e.clientX, y: e.clientY, w: obj.geometry.w, h: obj.geometry.h, mode };
   };
 
@@ -150,6 +181,12 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
     session.x = x;
     session.y = y;
     if (session.mode === 'move') {
+      const line = pendingLine.current;
+      if (line) {
+        pendingLine.current = null;
+        const detached = onSelectLine?.(line.id, line.index);
+        if (detached) session.id = detached;
+      }
       onMoveObject?.(session.id, dx, dy);
       return;
     }
@@ -188,7 +225,10 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
       turning.current = null;
       onRotateEnd?.();
     }
+    const session = drag.current;
     drag.current = null;
+    pendingLine.current = null;
+    if (session?.mode === 'move') onMoveEnd?.();
     const finished = band;
     setBand(null);
     if (!finished) return;
@@ -569,7 +609,9 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
               interactive && (tool === 'select' || tool === 'note')
                 ? (e) => {
                     e.stopPropagation();
-                    onSelect?.(obj.id, e.shiftKey);
+                    // dragging a member of a multi-selection must keep the block together
+                    if (e.shiftKey) onSelect?.(obj.id, true);
+                    else if (!selected.includes(obj.id)) onSelect?.(obj.id, false);
                     startDrag(e, obj, 'move');
                   }
                 : undefined
@@ -650,7 +692,7 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
                     aria-hidden
                   >
                     {obj.text.split('\n').map((line, i) => (
-                      <tspan key={i} x={x} dy={i === 0 ? 0 : obj.style.fontSize * chalkLineHeight(i)}>
+                      <tspan key={i} x={x} dy={i === 0 ? 0 : lineStep(i, obj.style.fontSize)}>
                         {line}
                       </tspan>
                     ))}
@@ -670,9 +712,9 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
                     <tspan
                       key={i}
                       x={x}
-                      dy={i === 0 ? 0 : obj.style.fontSize * chalkLineHeight(i)}
+                      dy={i === 0 ? 0 : lineStep(i, obj.style.fontSize)}
                       /* every line sits a hair differently, the way a hand writes it */
-                      transform={i === 0 ? undefined : `rotate(${((i % 3) - 1) * 0.18} ${x} ${y + obj.style.fontSize * 1.45 * i})`}
+                      transform={i === 0 ? undefined : `rotate(${((i % 3) - 1) * 0.18} ${x} ${y + lineOffset(i, obj.style.fontSize)})`}
                     >
                       {line}
                     </tspan>

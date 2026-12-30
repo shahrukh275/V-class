@@ -1,0 +1,68 @@
+import { useState, type FormEvent } from 'react';
+import { markOfflineUnlocked, verifyOfflinePassword } from '../engine/offline-lock';
+
+/**
+ * The offline classroom is a full teacher board packed into the app, so it opens behind a password.
+ * The password is checked against a stored digest; wrong guesses are reported and nothing opens.
+ */
+export function OfflineLock({ onUnlock }: { onUnlock: () => void }) {
+  const [value, setValue] = useState('');
+  const [error, setError] = useState('');
+  const [tries, setTries] = useState(0);
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (verifyOfflinePassword(value)) {
+      markOfflineUnlocked();
+      setError('');
+      onUnlock();
+      return;
+    }
+    setTries((n) => n + 1);
+    setValue('');
+    setError('ভুল পাসওয়ার্ড · wrong password');
+  };
+
+  return (
+    <main className="offline-lock">
+      <form className="offline-lock-card" onSubmit={submit}>
+        <svg className="offline-lock-badge" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <rect x="4" y="10" width="16" height="11" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+          <path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          <circle cx="12" cy="15.5" r="1.4" fill="currentColor" />
+        </svg>
+        <h1>অফলাইন ক্লাস · Offline class</h1>
+        <p className="offline-lock-sub">
+          পাসওয়ার্ড ছাড়া অফলাইন ক্লাস খুলবে না।
+          <br />
+          The offline classroom does not open without the password.
+        </p>
+        <label className="offline-lock-field">
+          <span>পাসওয়ার্ড · password</span>
+          <input
+            type="password"
+            value={value}
+            autoFocus
+            autoComplete="off"
+            spellCheck={false}
+            aria-label="Offline class password"
+            onChange={(event) => {
+              setValue(event.target.value);
+              if (error) setError('');
+            }}
+          />
+        </label>
+        <button type="submit" className="primary" disabled={value.length === 0}>
+          খুলুন · Unlock
+        </button>
+        <p className="offline-lock-error" role="alert" aria-live="assertive">
+          {error}
+        </p>
+        <p className="offline-lock-note">
+          শিক্ষক এই পাসওয়ার্ডটি স্কুল থেকে পেয়েছেন · the teacher got this password from the school
+          {tries > 0 ? ` · ${tries} / ${tries === 1 ? 'try' : 'tries'}` : ''}
+        </p>
+      </form>
+    </main>
+  );
+}

@@ -566,3 +566,31 @@ carries `data-board-surface` and `tests/board-tools.test.ts` dispatches the poin
 Honest limits: the note composer's text box was not typed into in a live window (the harness clicks
 elements, not board points); its path is covered by the surface-click test plus the spoken note. The wipe
 animation was watched by eye.
+
+## Milestone 76 — the virtual phone: a small board, a movable line, and the offline lock (verified 2026-12-30)
+
+Checked in Chromium at 390 × 844, DPR 2, `isMobile`, `hasTouch`, against the production bundle
+(`npm run build`, `vite preview` on port 4173), with a finger through `Input.dispatchTouchEvent`.
+
+| Step | What was checked | Result |
+|---|---|---|
+| Offline lock | open `/` with no classroom server | the password card was the first screen; `.offline-lock` present, no `.board-svg` |
+| Wrong password | type a wrong string and submit | nothing opened; the card stayed and showed `ভুল পাসওয়ার্ড · wrong password` |
+| Teacher password | type the teacher password | the board appeared, the lock disappeared, the unlock is in `sessionStorage` |
+| Phone layout | measured the first screen | top bar **51 px** (was 751 px), board stage **374 × 210** at y = 63, page `scrollWidth` = 390 (no horizontal page overflow); the tool strip is first and scrolls inside itself |
+| Three prose lines | typed `write alpha line`, `write beta line`, `write gamma line` | **one** text object, `alpha line\nbeta line\ngamma line`, box `[80, 60, 360, 127]` |
+| Drag one painted line | hand tool; finger from board (200, 120) to (480, 250) | the block split into three; `alpha` stayed at y = 60, `gamma` stayed at y = 146, only `beta` moved to `[356, 236]` |
+| Pick one line out of many | hand tool; a finger band from board (10, 112) to (470, 140) over `beta` | the band split the paragraph into three and selected **1 বাছা · selected**; only `beta` had the selection box; the toolbar right arrow moved it x 80 → 120 while `alpha` and `gamma` stayed |
+| Move two chosen lines together | a second band from (10, 110) to (520, 200) over `beta` and `gamma`, then the right arrow | **2 বাছা · selected**; both moved +40 (beta 120 → 160, gamma 80 → 120) and `alpha` stayed at 80 |
+| One undo | top bar `↶ Undo` | the three objects became the original paragraph again, box `[80, 60, 360, 127]` — the detach and the drag are one step |
+| Several chalk lines | three finger strokes, rubber band over the first two, drag the first | the two selected strokes moved by +120 / +80 board units; the third did not move |
+| Tests | `npm test` | **878 green** in 74 files, 9 `session-store` cases skipped (no built Rust server) |
+| Build | `npm run build` | exit 0 |
+
+Evidence images: `.agent_tmp/phone-2026-12-30/final-6-band.png` (one line chosen),
+`final-7-band-moved.png`, `final-8-band-two.png` (two chosen lines moved together).
+
+Honest limits: this is phone **emulation** in Chromium, not a real Android phone, and the APK was not
+rebuilt for this run. The offline password is a UI gate, not encryption: the digest ships in the bundle
+and a teacher who can edit the page can bypass it. Bengali handwriting was not recognised in this run
+(the phone's browser recogniser is not part of this check); the prose lines came from the typed box.
