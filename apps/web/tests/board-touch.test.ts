@@ -183,3 +183,67 @@ describe('which devices write with a finger', () => {
     expect(hints).toEqual({ coarse: false, fine: false, maxTouchPoints: 0, androidWebView: false });
   });
 });
+
+describe('a board that never receives the event still writes', () => {
+  it('rescues a stroke when the svg gets no pointerdown at all', async () => {
+    const onStroke = vi.fn();
+    const box = render(
+      createElement(BoardLayer, { objects: [], selected: [], interactive: true, tool: 'chalk', onStroke }),
+    );
+    const svg = box.querySelector('svg') as Element;
+    pinBox(svg);
+    // an element lying over the board swallows the events; the window still hears them
+    const cover = document.createElement('div');
+    box.appendChild(cover);
+    act(() => {
+      cover.dispatchEvent(pointer('pointerdown', 500, 300, 'touch', 21));
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 90));
+    });
+    act(() => {
+      for (let i = 1; i <= 6; i += 1) {
+        window.dispatchEvent(pointer('pointermove', 500 + i * 10, 300 + i * 5, 'touch', 21));
+      }
+      window.dispatchEvent(pointer('pointerup', 560, 330, 'touch', 21));
+    });
+    expect(onStroke).toHaveBeenCalledTimes(1);
+    expect(onStroke.mock.calls[0][0].length).toBeGreaterThan(1);
+  });
+
+  it('does not draw when the ordinary handlers already took the stroke', async () => {
+    const onStroke = vi.fn();
+    const box = render(
+      createElement(BoardLayer, { objects: [], selected: [], interactive: true, tool: 'chalk', onStroke }),
+    );
+    const svg = box.querySelector('svg') as Element;
+    pinBox(svg);
+    const surface = surfaceOf(svg);
+    act(() => {
+      surface.dispatchEvent(pointer('pointerdown', 400, 300));
+      surface.dispatchEvent(pointer('pointermove', 420, 310));
+      surface.dispatchEvent(pointer('pointerup', 440, 320));
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 90));
+    });
+    expect(onStroke).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a toolbar button alone', async () => {
+    const onStroke = vi.fn();
+    const box = render(
+      createElement(BoardLayer, { objects: [], selected: [], interactive: true, tool: 'chalk', onStroke }),
+    );
+    pinBox(box.querySelector('svg') as Element);
+    const button = document.createElement('button');
+    box.appendChild(button);
+    act(() => {
+      button.dispatchEvent(pointer('pointerdown', 500, 300, 'touch', 33));
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 90));
+    });
+    expect(onStroke).not.toHaveBeenCalled();
+  });
+});

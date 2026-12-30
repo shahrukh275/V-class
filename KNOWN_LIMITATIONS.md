@@ -102,14 +102,17 @@ Real limits of the code in this repository today, not roadmap wishes.
    calculation. **Not measured:** a real Let's Encrypt certificate for a real domain, a coturn relay on a
    public IP, LiveKit on a public address, and any load test. Do not tell a school that 100 students work
    until that run exists on that machine.
-3. **The Android app is a shell, and it is debug-signed.** `apps/android` builds `app-debug.apk` (17 KB, package
-   `dev.vclass.app`, minSdk 24, targetSdk 34) with one `Activity` in Java around the same web bundle; the
-   teacher's monthly token arrives in the URL fragment. It needs a reachable server — there is no offline APK —
-   and it inherits the device's WebView. It has **not** been run on a physical phone or an emulator here, so
-   echo cancellation, the camera over TURN, and behaviour on a low-end device are unmeasured. The APK is signed
-   with the debug key: a school can install it by hand, but Google Play needs an upload keystore, a release build
-   and a store listing (a one-off developer account), none of which exist. There is no QR scanner (the share
-   link is pasted), no push notification and no offline class list.
+3. **The Android app carries the classroom, and it is debug-signed.** `apps/android` builds
+   `app-debug.apk` (package `dev.vclass.app`, minSdk 24, targetSdk 34) with one `Activity` in Java. The
+   built web app is packed into `assets/web` and served from `https://vclass.local`, so the first button
+   opens a **full offline teacher board** with no server and no internet; the same APK can also open a
+   school's address with the monthly token, which arrives in the URL fragment. It inherits the device's
+   WebView. It has **not** been run on a physical phone or an emulator here, so echo cancellation, the
+   camera over TURN and behaviour on a low-end device are unmeasured. The APK is signed with the debug
+   key: a school can install it by hand, but Google Play needs an upload keystore, a release build and a
+   store listing (a one-off developer account), none of which exist. There is no QR scanner (the share
+   link is pasted), no push notification and no per-room offline class list (the offline copy keeps the
+   lesson that is on the board, and a lesson can be saved and reopened as a `.vclass.json` file).
 
 ## The Class 9 science pack
 

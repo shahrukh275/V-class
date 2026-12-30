@@ -109,6 +109,8 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
   const pointerSawTouch = useRef(0);
   /** The svg itself: a drag must be captured here, because the object under the finger is re-rendered. */
   const root = useRef<SVGSVGElement | null>(null);
+  /** The pointer or touch a rescue took over, so the window listeners can carry it to its end. */
+  const rescue = useRef<{ id: number; byTouch: boolean } | null>(null);
 
   const startDrag = (e: ReactPointerEvent, obj: BoardObject, mode: 'move' | 'resize') => {
     if (!interactive) return;
@@ -291,6 +293,97 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
       svg.removeEventListener('touchcancel', ended);
     };
     // startAt/moveTo/finish close over the current props on every render, and the listeners are cheap
+  });
+
+  /**
+   * The last line of defence: a stroke that starts even when the board never receives the event.
+   *
+   * A phone that reports touch but delivers nothing to the SVG, or an element lying over it, left the
+   * teacher drawing on a board that silently ignored the finger. These listeners sit on `window` in the
+   * capture phase and act only if the ordinary path did not claim the pointer within 60 ms, so a browser
+   * that works normally never draws twice. Buttons, inputs and floating panels are left alone.
+   *
+   * A rescued gesture is carried by touch events, because the browser cancels the pointer of a touch it
+   * decides is a scroll (the overlay case) and a pointer-only rescue would end at the first move.
+   */
+  useEffect(() => {
+    if (!interactive || (tool !== 'chalk' && tool !== 'duster')) return;
+    let pending: { x: number; y: number; id: number } | null = null;
+    const control = (target: Element | null) =>
+      Boolean(target?.closest?.('button, input, select, textarea, a, [role="dialog"], .toolbar, .seg, .popover, .menu, .panel'));
+    const begin = (x: number, y: number, id: number, target: Element | null, byTouch: boolean) => {
+      if (control(target)) return;
+      pending = { x, y, id };
+      const start = pending;
+      window.setTimeout(() => {
+        if (pending !== start) return;
+        pending = null;
+        const svg = root.current;
+        if (!svg || owner.current !== null) return;
+        const box = svg.getBoundingClientRect();
+        if (start.x < box.left || start.x > box.right || start.y < box.top || start.y > box.bottom) return;
+        startAt(start.x, start.y, start.id, svg, svg);
+        if (owner.current === start.id) rescue.current = { id: start.id, byTouch };
+      }, 60);
+    };
+    const down = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      begin(e.clientX, e.clientY, e.pointerId, e.target as Element | null, false);
+    };
+    const touchStart = (e: TouchEvent) => {
+      const t = e.changedTouches[0];
+      if (t) begin(t.clientX, t.clientY, t.identifier, e.target as Element | null, true);
+    };
+    const touchAt = (e: TouchEvent, id: number) => Array.from(e.changedTouches).find((t) => t.identifier === id);
+    const touchMove = (e: TouchEvent) => {
+      const taken = rescue.current;
+      const svg = root.current;
+      if (!taken?.byTouch || !svg) return;
+      const t = touchAt(e, taken.id);
+      if (!t) return;
+      e.preventDefault();
+      ownerAt.current = Date.now();
+      moveTo(t.clientX, t.clientY, svg.getBoundingClientRect());
+    };
+    const touchEnd = (e: TouchEvent) => {
+      const taken = rescue.current;
+      if (!taken?.byTouch || !touchAt(e, taken.id)) return;
+      rescue.current = null;
+      finish();
+    };
+    const pointerMove = (e: PointerEvent) => {
+      const taken = rescue.current;
+      const svg = root.current;
+      if (!taken || taken.byTouch || e.pointerId !== taken.id || !svg) return;
+      ownerAt.current = Date.now();
+      moveTo(e.clientX, e.clientY, svg.getBoundingClientRect());
+    };
+    const pointerEnd = (e: PointerEvent) => {
+      const taken = rescue.current;
+      if (!taken || taken.byTouch || e.pointerId !== taken.id) return;
+      rescue.current = null;
+      finish();
+    };
+    window.addEventListener('pointerdown', down, true);
+    window.addEventListener('pointermove', pointerMove, true);
+    window.addEventListener('pointerup', pointerEnd, true);
+    window.addEventListener('pointercancel', pointerEnd, true);
+    window.addEventListener('touchstart', touchStart, { capture: true, passive: true });
+    window.addEventListener('touchmove', touchMove, { capture: true, passive: false });
+    window.addEventListener('touchend', touchEnd, { capture: true, passive: true });
+    window.addEventListener('touchcancel', touchEnd, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', down, true);
+      window.removeEventListener('pointermove', pointerMove, true);
+      window.removeEventListener('pointerup', pointerEnd, true);
+      window.removeEventListener('pointercancel', pointerEnd, true);
+      window.removeEventListener('touchstart', touchStart, true);
+      window.removeEventListener('touchmove', touchMove, true);
+      window.removeEventListener('touchend', touchEnd, true);
+      window.removeEventListener('touchcancel', touchEnd, true);
+    };
+    // no dependency list on purpose: the listeners are cheap, and re-registering each render keeps
+    // them closing over the current tool, scroll and callbacks (the touch fallback does the same)
   });
 
   // A gesture that never got its pointerup (an app switch, a pulled notification) must not lock the board.

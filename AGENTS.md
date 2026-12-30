@@ -446,6 +446,20 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
   become C++/Rust; the Rust relay already answers in sub-millisecond loopback time; Go now has a real caller
   (the online gateway) and C++ has the browser-native WebRTC/Opus stack. A new language layer still needs a
   caller, a benchmark and a test before it enters.
+- **A stroke has four ways in; keep them all.** React pointer handlers, raw `touchstart` on the SVG for
+  WebViews without pointer events, a **window capture listener** that starts the stroke when nothing
+  claimed the pointer within 60 ms (carried by touch events, because a cancelled pointer ends at the first
+  move), and the watchdog that releases a gesture whose `pointerup` never arrived. The window capture path
+  is the only one that saves a board something is lying on top of; it skips buttons, inputs and panels.
+- **A lesson travels as one file, not only through the server.** `engine/lesson-file.ts` writes
+  `.vclass.json` (board + tape) and refuses anything that is not a complete current lesson. The copy
+  packed inside the APK has no store API, so `ফাইল · File` is its Save.
+- **The APK packs its own classroom.** `apps/android` builds `apps/web` with `--base=./` into
+  `app/src/main/assets/web` (git-ignored) and serves it at `https://vclass.local` through the hand-written
+  `OfflineAssets` client — no AndroidX, and https because `localStorage` is empty on a `file://` page.
+  `/api/*` has no local answer on purpose; the teacher header shows the **অফলাইন** pill instead.
+- **The student screen is read-only and says so.** A teacher who opens the student link on a class tablet
+  and tries to write must not be left guessing why nothing happens.
 - **The Rust server is the only desktop runtime.** Do not add a second HTTP server or a Node shim:
   the relay, share tickets, store and AI proxy share one `AppState` and one token. A new transport
   that serves board content must pass `ShareStore::authorize_viewer` too.

@@ -4,6 +4,7 @@ import { avatar3DFlag, setAvatar3D, subscribeAvatar3D, supportsWebGL2 } from '..
 import { applyProfile, fetchSystemReport } from '../system';
 import { readPointerHints, touchFirst } from '../engine/device';
 import { buildStamp } from '../build-stamp';
+import { downloadLesson, LessonFileError, parseLessonFile, toLessonFile } from '../engine/lesson-file';
 import { runMath } from '../engine/math';
 import { BOARD_HEIGHT, BOARD_WIDTH, type ActionResult } from '../engine/types';
 import { PHOTO_PROBLEMS, photoFromFile } from '../engine/avatar-photo';
@@ -437,6 +438,31 @@ export function TeacherView() {
     return Boolean(obj);
   };
 
+  // A lesson as a file on the teacher's own device: the copy inside the app has no server to save to,
+  // and a teacher who moves between a phone and a laptop needs the class to travel.
+  const saveFile = () => {
+    downloadLesson(toLessonFile(classroom.snapshot(), lessonName || classroom.title, tape.current.frames()));
+    setSavingState('পাঠ ফাইল সেভ হয়েছে · lesson file saved');
+  };
+
+  const openFile = async (input: HTMLInputElement) => {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    try {
+      const lesson = parseLessonFile(await file.text());
+      classroom.load(lesson.snapshot);
+      tape.current.reset(Array.isArray(lesson.tape) ? (lesson.tape as never[]) : []);
+      setSavingState(`খোলা হয়েছে · opened ${lesson.title}`);
+    } catch (e) {
+      setSavingState(
+        e instanceof LessonFileError
+          ? `ফাইল খোলা যায়নি · ${e.message}`
+          : `ফাইল খোলা যায়নি · ${(e as Error).message}`,
+      );
+    }
+  };
+
   const importImage = (input: HTMLInputElement) => {
     const file = input.files?.[0];
     input.value = '';
@@ -653,6 +679,13 @@ export function TeacherView() {
             <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" hidden onChange={(e) => importImage(e.currentTarget)} />
           </label>
           <button className="ghost" onClick={save}>Save</button>
+          <button className="ghost" onClick={saveFile} title="Download this lesson as one file; works with no server">
+            ফাইল · File
+          </button>
+          <label className="ghost file-button" title="Open a lesson file from this device">
+            খুলুন · Open
+            <input type="file" accept=".json,application/json" hidden onChange={(e) => void openFile(e.currentTarget)} />
+          </label>
         </div>
       </header>
 

@@ -1,6 +1,6 @@
 # V-Class — Project Status
 
-Updated: 2026-12-29 (milestone 65)
+Updated: 2026-12-29 (milestone 66)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 Current code notes after the milestone log: browser speech recognition feeds finalized transcripts to the
@@ -18,6 +18,29 @@ internet, teacher plus students on one Wi-Fi, and students over the internet —
 that decides each row, and gives the free (MIT/Apache/BSD) fix for every gap. Headline: the board, maths,
 save/restore, export and LAN sharing are full in all three modes; Bengali speech **in** is the one gap in
 every mode and the one that needs a measured benchmark before a model can ship.
+
+## Milestone 66 — a board that cannot miss a finger, and a lesson in one file (2026-12-29)
+
+Two holes were left after milestone 65: a stroke could still be lost when an element lay over the board
+(the browser cancels the pointer of a touch it decides is a scroll), and the offline copy had no way to
+keep a lesson — `Save` writes to the school server, which the packed copy does not have.
+
+- **Rescue stroke.** `BoardLayer` now listens on `window` in the capture phase. If the ordinary handlers
+  have not claimed the pointer 60 ms after a touch, pen or mouse goes down inside the board's box, the
+  board starts the stroke itself and carries it to the end with **touch events**, because a cancelled
+  pointer would end it at the first move. Buttons, inputs and floating panels are excluded. A browser
+  that works normally never draws twice — a test pins that.
+- **Lesson file** (`engine/lesson-file.ts`): `ফাইল · File` downloads the board and its tape as one
+  `.vclass.json`, `খুলুন · Open` reads it back. It needs no server, which is the point: a teacher can carry
+  a class from the phone to the laptop, and a school with no server can keep a lesson at all. A file that
+  is not a complete current lesson is refused with a message before it reaches `classroom.load`.
+
+Verified in a real Chromium with a phone viewport and CDP touch: a finger stroke made 1 object, and with
+an **opaque div covering the whole board** a second stroke still made an object (1 → 2) — that is the
+rescue, and it is the case that used to fail silently. The `ফাইল` button downloaded
+`V-Class-lesson.vclass.json` holding the board. 855 tests in 69 files (3 new rescue cases, 4 lesson-file
+cases), `tsc`, build and the free gate clean. **Not verified**: a real phone, a real pen, a Windows
+touchscreen.
 
 ## Milestone 65 — the classroom inside the APK: a teacher with no server (2026-12-29)
 
