@@ -90,6 +90,10 @@ sees in sync.
   LAN peers use host candidates; a non-private gateway adds a free STUN server. TURN now has a loopback relay
   test (`deploy/media/coturn-smoke.sh`: HMAC credential accepted, 20/20 packets, 0 lost) and CI job `turn`;
   a public coturn, a browser LiveKit join and a 100-student load are still unmeasured, so a strict NAT can fail.
+- **The whole lesson book has a backup** (ADR-089): `persist.ts` exports `{app:'v-class', version:1,
+  exportedAt, sessions[]}` and the Session panel offers **ব্যাকআপ · Backup all** / **পুনরুদ্ধার · Restore**.
+  `parseBackup` accepts only that shape, skips `__resume` and any record without an id, title or snapshot,
+  and caps the file at 25 MB; a restore overwrites by id (it is not a merge), and the file is never uploaded.
 - **Homework** (ADR-065, `services/gateway/assignments.go` + `apps/web/src/homework.ts`): a per-room book of
   assignments (title, instructions, optional deadline) and typed student answers, snapshotted to
   `assignments.json` with `--data`. `GET .../open` is the only student read (no names, no texts); a closed or
@@ -239,7 +243,7 @@ sees in sync.
 - **Android app** (`apps/android`, ADR-073/087): one APK, two roles. The teacher enters the school address and the
   monthly token once and opens `https://<school>/#token=<token>` (the fragment never reaches a server); the
   student pastes the share link. One Java `Activity` around a `WebView`, **no AndroidX/Compose/Play Services**,
-  camera and microphone through Android runtime permissions, a 3.5 MB debug APK (1.8, versionCode 9) built by
+  camera and microphone through Android runtime permissions, a 3.8 MB debug APK (1.8, versionCode 9) built by
   `.github/workflows/android.yml`. The classroom is **sticky immersive and landscape**: the status and
   navigation bars are hidden, the board owns the screen, and the role chooser returns to portrait. A
   `VClassHost` bridge saves board/lesson/CSV/recording blobs to `Downloads/V-Class` (MediaStore on API 29+),
@@ -313,7 +317,7 @@ sees in sync.
   `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
-- **Verified**: 957 web tests in 85 files (the `session-store` cases need a built Rust server; all 957
+- **Verified**: 960 web tests in 86 files (the `session-store` cases need a built Rust server; all 960
   ran green here on 2026-12-31), 78 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
   SymPy), 60 Go gateway tests
   (`go test ./...` in `services/gateway`) and 40 Rust workspace tests (`cargo test`, core + server); teacher→student
@@ -347,7 +351,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 957 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 960 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 

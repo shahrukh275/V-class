@@ -2458,3 +2458,26 @@ salt/digest pair, never committing the plaintext.
 **Rejected.** Keeping SHA-256 (too fast). A visible "show password" control (the owner asked that nobody
 can read it). Storing the password in a cookie (it would travel to a server). A server-side verifier
 (the offline APK has no server).
+
+## ADR-089 — Every saved lesson can leave in one backup file
+
+**Context.** A class was saved in SQLite or IndexedDB, and a single lesson could already travel as a
+`.vclass.json` file, but there was no way to move the whole book of saved lessons to another computer or
+to keep a copy before reinstalling. The owner listed backup/restore as a gap.
+
+**Decision.** `persist.ts` adds `exportSessions()` and `importSessions()` around a versioned
+`{app:'v-class', version:1, exportedAt, sessions[]}` JSON file. The Session panel gets **ব্যাকআপ · Backup
+all** and **পুনরুদ্ধার · Restore**. A restore is parsed by `parseBackup` before anything is written: it
+accepts only the V-Class app/version, skips the `__resume` crash slot, skips a record without an id, title
+or snapshot, and caps a file at 25 MB. A bad record is counted and skipped; it never stops the good ones.
+The file goes through the same `saveText` path as every other export, so the Android bridge writes it to
+`Downloads/V-Class`.
+
+**Consequences.** A teacher can move a whole term of lessons between a phone and a laptop, or keep a copy
+before uninstalling. A restore overwrites a record with the same id, because a backup is a restore, not a
+merge. The file holds board content, photographs and tapes, so it is as private as the classroom file;
+it is never uploaded. The 25 MB cap is a guard against an accidental huge file, not a security boundary.
+
+**Rejected.** A ZIP of the SQLite file (the browser store has no file to zip, and the server file is not
+portable across a browser-only install). A cloud sync (no account and no server in the offline product).
+Silently merging by title (two classes can share a title; the id is the identity).

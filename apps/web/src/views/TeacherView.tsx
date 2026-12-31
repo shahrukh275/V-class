@@ -5,7 +5,7 @@ import { buildStamp } from '../build-stamp';
 import { downloadLesson, LessonFileError, parseLessonFile, toLessonFile } from '../engine/lesson-file';
 import { runMath } from '../engine/math';
 import { BOARD_HEIGHT, BOARD_WIDTH, type ActionResult } from '../engine/types';
-import { deleteSession, listSessions, loadResume, loadSession, saveResume, saveSession, storeKind, type StoreKind } from '../persist';
+import { BACKUP_MAX_BYTES, deleteSession, exportSessions, importSessions, listSessions, loadResume, loadSession, saveResume, saveSession, storeKind, type StoreKind } from '../persist';
 import { filingLabel, filterLessons, lessonTitle, whenLabel } from '../lessons';
 import { createSyncChannel, type SyncChannel } from '../sync';
 import { createPublisher, onRelayConfigChange, onRelayStatus, readRelayConfig, relayStatus, type Publisher } from '../relay';
@@ -30,7 +30,7 @@ import { TeacherCamera } from '../components/TeacherCamera';
 import { BoardToolbar } from '../components/BoardToolbar';
 import { ClassTimer } from '../components/ClassTimer';
 import { lockOffline } from '../engine/offline-lock';
-import { printPageNative } from '../save-file';
+import { printPageNative, saveText } from '../save-file';
 import { BoardDock } from '../components/BoardDock';
 import { BoardNavigator } from '../components/BoardNavigator';
 import { createTape } from '../replay';
@@ -169,6 +169,7 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
   const relay = useRef<Publisher | null>(null);
   const tape = useRef(createTape(300));
   const recognition = useRef<{ stop: () => void } | null>(null);
+  const backupInput = useRef<HTMLInputElement | null>(null);
   // The virtual teacher's optional voice is browser/OS TTS (SpeechCard); no neural voice model ships.
   // the hardware profile sets the board's budget (ADR-028): fetch it once, and lift the limit when
   // no server answers (a plain browser tab on a strong machine must not be capped by a guess)
@@ -459,6 +460,42 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
     classroom.load(rec.snapshot);
     tape.current.reset(rec.tape ?? []);
     setSavingState(`Loaded ${rec.title}`);
+  };
+
+  const backupAll = async () => {
+    try {
+      const backup = await exportSessions();
+      if (backup.sessions.length === 0) {
+        setSavingState('ব্যাকআপ করার মতো সেভ করা ক্লাস নেই · no saved lessons to back up');
+        return;
+      }
+      await saveText(
+        JSON.stringify(backup),
+        `v-class-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      );
+      setSavingState(`ব্যাকআপ সেভ হয়েছে · ${backup.sessions.length} lesson(s) backed up`);
+    } catch (e) {
+      setSavingState(`ব্যাকআপ ব্যর্থ · backup failed: ${(e as Error).message}`);
+    }
+  };
+
+  const restoreAll = async (input: HTMLInputElement) => {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (file.size > BACKUP_MAX_BYTES) {
+      setSavingState('ব্যাকআপ ফাইল বড় · that backup file is too large');
+      return;
+    }
+    try {
+      const result = await importSessions(JSON.parse(await file.text()));
+      setSessions(await listSessions());
+      setSavingState(
+        `পুনরুদ্ধার হয়েছে · ${result.imported} lesson(s) restored${result.skipped ? `, ${result.skipped} skipped` : ''}`,
+      );
+    } catch (e) {
+      setSavingState(`পুনরুদ্ধার ব্যর্থ · restore failed: ${(e as Error).message}`);
+    }
   };
 
   const addPicture = (src: string, alt: string): boolean => {
@@ -941,6 +978,19 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
               <button className="primary" onClick={() => void save()}>
                 Save lesson
               </button>
+              <button onClick={() => void backupAll()} title="download every saved lesson as one JSON file">
+                ব্যাকআপ · Backup all
+              </button>
+              <button onClick={() => backupInput.current?.click()} title="restore lessons from a V-Class backup file">
+                পুনরুদ্ধার · Restore
+              </button>
+              <input
+                ref={backupInput}
+                type="file"
+                accept="application/json,.json"
+                hidden
+                onChange={(e) => void restoreAll(e.currentTarget)}
+              />
               <input
                 className="lesson-search"
                 value={lessonQuery}

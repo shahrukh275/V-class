@@ -12,7 +12,7 @@ device joins over the LAN; with the Go gateway, a class can run across the inter
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 957 unit tests, 85 files (engine, intent, maths, science, board, smart-board tools, selection, offline gate, sync, replay, relay revision, lipsync, visemes, rig3d, rtc, assessment, room feed)
+npm test         # 960 unit tests, 86 files (engine, intent, maths, science, board, smart-board tools, selection, offline gate, sync, replay, relay revision, lipsync, visemes, rig3d, rtc, assessment, room feed)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -77,7 +77,7 @@ npm run preview    # serve the build
 | Drawn virtual teacher | **removed from every view** (ADR-082); only a real `TeacherLive` camera can appear. `AvatarLayer`/`Avatar3D` remain unused code for old data | — |
 | Students hear the real teacher over the LAN relay | works when the teacher's mic is on and a relay is configured; PCM16 by default, C++ ADPCM when the student asks for `?codec=adpcm`, no WebRTC | `src/engine/audio.ts`, `VoicePanel`, `StudentAudio`, `crates/vclass-server/src/relay.rs` |
 | Student window keeps up with the teacher | works, verified in two real windows | `src/sync.ts` |
-| Save / restore a class, plus automatic crash recovery after a reload | works (SQLite through vclass-server; IndexedDB without it) | `src/persist.ts`, `src/session-store.ts`, `TeacherView` |
+| Save / restore a class, back up every saved lesson in one JSON file, plus automatic crash recovery after a reload | works (SQLite through vclass-server; IndexedDB without it) | `src/persist.ts`, `src/session-store.ts`, `TeacherView`, `tests/backup.test.ts` |
 | Offline shell (installable, works with no network after first load) | production build only | `sw/sw.ts` compiled to `public/sw.js`, `public/manifest.webmanifest` |
 | Bengali glyph rendering offline | works | `src/assets/fonts/*.woff2` + `--bn-font` |
 
@@ -204,7 +204,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-957 tests in 85 files (957 green here; the 9 `session-store` cases are skipped without a built Rust server):
+960 tests in 86 files (960 green here; the 9 `session-store` cases are skipped without a built Rust server):
 
 | File | Tests | Covers |
 |---|---|---|

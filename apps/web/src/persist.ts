@@ -178,3 +178,86 @@ export async function loadResume(): Promise<ClassroomSnapshot | null> {
   const record = await loadSession(RESUME_SLOT);
   return record?.snapshot ?? null;
 }
+
+/** One file that carries every saved lesson, so a classroom can move to another computer. */
+export interface SessionBackup {
+  app: 'v-class';
+  version: 1;
+  exportedAt: number;
+  sessions: SessionRecord[];
+}
+
+export const BACKUP_VERSION = 1;
+export const BACKUP_MAX_BYTES = 25_000_000;
+
+export async function exportSessions(): Promise<SessionBackup> {
+  const list = await listSessions();
+  const sessions: SessionRecord[] = [];
+  for (const item of list) {
+    const record = await loadSession(item.id);
+    if (record) sessions.push(record);
+  }
+  return { app: 'v-class', version: BACKUP_VERSION, exportedAt: Date.now(), sessions };
+}
+
+function isSnapshot(value: unknown): value is ClassroomSnapshot {
+  if (!value || typeof value !== 'object') return false;
+  const snapshot = value as Partial<ClassroomSnapshot>;
+  return (
+    Array.isArray(snapshot.objects) &&
+    typeof snapshot.lang === 'string' &&
+    !!snapshot.avatar &&
+    typeof snapshot.avatar === 'object' &&
+    !!snapshot.writing &&
+    typeof snapshot.writing === 'object'
+  );
+}
+
+function cleanRecord(value: unknown): SessionRecord | null {
+  if (!value || typeof value !== 'object') return null;
+  const record = value as Partial<SessionRecord>;
+  if (
+    typeof record.id !== 'string' ||
+    !record.id.trim() ||
+    record.id === RESUME_SLOT ||
+    record.id.length > 120 ||
+    typeof record.title !== 'string' ||
+    !isSnapshot(record.snapshot)
+  ) {
+    return null;
+  }
+  return {
+    id: record.id.trim(),
+    title: record.title.slice(0, 120),
+    updatedAt: Number.isFinite(record.updatedAt) ? Number(record.updatedAt) : Date.now(),
+    snapshot: record.snapshot,
+    tape: Array.isArray(record.tape) ? record.tape : undefined,
+    subject: typeof record.subject === 'string' ? record.subject.slice(0, 80) : '',
+    level: typeof record.level === 'string' ? record.level.slice(0, 80) : '',
+    chapter: typeof record.chapter === 'string' ? record.chapter.slice(0, 80) : '',
+  };
+}
+
+/** Read a backup without touching storage; the UI uses the same check before it imports. */
+export function parseBackup(raw: unknown): { sessions: SessionRecord[]; skipped: number } {
+  if (!raw || typeof raw !== 'object') throw new Error('not a V-Class backup');
+  const file = raw as Partial<SessionBackup>;
+  if (file.app !== 'v-class' || file.version !== BACKUP_VERSION || !Array.isArray(file.sessions)) {
+    throw new Error('not a V-Class backup');
+  }
+  const sessions: SessionRecord[] = [];
+  let skipped = 0;
+  for (const value of file.sessions) {
+    const record = cleanRecord(value);
+    if (record) sessions.push(record);
+    else skipped += 1;
+  }
+  return { sessions, skipped };
+}
+
+/** Save every valid record from a backup. A bad record is skipped, never allowed to stop the rest. */
+export async function importSessions(raw: unknown): Promise<{ imported: number; skipped: number }> {
+  const { sessions, skipped } = parseBackup(raw);
+  for (const record of sessions) await saveSession(record);
+  return { imported: sessions.length, skipped };
+}

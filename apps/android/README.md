@@ -106,7 +106,7 @@ manual step with a Play Console account, a store listing, a privacy policy and a
 
 - **No AndroidX, no Compose, no Google Play Services, no analytics, no network call of its own.** One
   `Activity` in Java, a `WebView`, and Android runtime permissions for camera and microphone
-  (`WebChromeClient.onPermissionRequest` → `requestPermissions`). The debug APK is about 6.3 MB because it
+  (`WebChromeClient.onPermissionRequest` → `requestPermissions`). The debug APK is about 3.8 MB because it
   packs the built web classroom (and its fonts) under `assets/web`.
 - The screen stays awake during a class, and audio may start without a tap
   (`setMediaPlaybackRequiresUserGesture(false)`), because a teacher's voice is the lesson.
