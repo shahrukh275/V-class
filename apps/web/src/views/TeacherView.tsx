@@ -1,6 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import type { Classroom } from '../engine/classroom';
-import { avatar3DFlag, setAvatar3D, subscribeAvatar3D, supportsWebGL2 } from '../avatar3d/flag';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { applyProfile, fetchSystemReport } from '../system';
 import { readPointerHints, touchFirst } from '../engine/device';
 import { buildStamp } from '../build-stamp';
@@ -8,7 +6,6 @@ import { lockOffline } from '../engine/offline-lock';
 import { downloadLesson, LessonFileError, parseLessonFile, toLessonFile } from '../engine/lesson-file';
 import { runMath } from '../engine/math';
 import { BOARD_HEIGHT, BOARD_WIDTH, type ActionResult } from '../engine/types';
-import { PHOTO_PROBLEMS, photoFromFile } from '../engine/avatar-photo';
 import { deleteSession, listSessions, loadResume, loadSession, saveResume, saveSession, storeKind, type StoreKind } from '../persist';
 import { filingLabel, filterLessons, lessonTitle, whenLabel } from '../lessons';
 import { createSyncChannel, type SyncChannel } from '../sync';
@@ -31,32 +28,13 @@ import { ModelsCard } from '../components/ModelsCard';
 import { VoicePanel } from '../components/VoicePanel';
 import { SpeechCard } from '../components/SpeechCard';
 import { TeacherCamera } from '../components/TeacherCamera';
-import { ObjectTools } from '../components/ObjectTools';
 import { BoardToolbar } from '../components/BoardToolbar';
+import { BoardDock } from '../components/BoardDock';
+import { BoardNavigator } from '../components/BoardNavigator';
 import { createTape } from '../replay';
 import { downloadBoardPng, downloadBoardSvg } from '../board-export';
 import { pdfPageImages } from '../pdf-import';
-
-const QUICK: { label: string; action: Parameters<Classroom['apply']>[0] }[] = [
-  { label: 'শুরু / Start', action: { kind: 'WRITING_START' } },
-  { label: 'চালাও / Continue', action: { kind: 'WRITING_CONTINUE' } },
-  { label: 'থামি / Pause', action: { kind: 'WRITING_PAUSE' } },
-  { label: 'আবার / Resume', action: { kind: 'WRITING_RESUME' } },
-  { label: 'শেষ / Finish', action: { kind: 'WRITING_STOP' } },
-];
-
-const MOVES: { label: string; dir: 'left' | 'right' | 'up' | 'down' | 'front' | 'back' | 'center' | 'board' | 'students' | 'reset' }[] = [
-  { label: '←', dir: 'left' },
-  { label: '→', dir: 'right' },
-  { label: '↑', dir: 'up' },
-  { label: '↓', dir: 'down' },
-  { label: 'সামনে', dir: 'front' },
-  { label: 'পেছনে', dir: 'back' },
-  { label: 'মাঝে', dir: 'center' },
-  { label: 'বোর্ড', dir: 'board' },
-  { label: 'শিক্ষার্থী', dir: 'students' },
-  { label: 'Reset', dir: 'reset' },
-];
+import { pptxPageImages } from '../pptx-import';
 
 /** One line the teacher can act on, in the language of the classroom. */
 function describeSync(report: SyncReport): string {
@@ -73,7 +51,6 @@ function describeSync(report: SyncReport): string {
 
 export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}) {
   const { classroom, ai } = useClassroom();
-  const avatar3d = useSyncExternalStore(subscribeAvatar3D, avatar3DFlag);
   const book = useMemo(() => new CommandBook(), []);
   // The teacher's own commands are matched before the built-in phrases, so they are in place from the
   // first utterance — not after the panel has been opened once.
@@ -137,10 +114,37 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
   const [lessonQuery, setLessonQuery] = useState('');
   const [store, setStore] = useState<StoreKind | null>(null);
   const [listening, setListening] = useState(false);
-  const [avatarSelected, setAvatarSelected] = useState(false);
   const [savingState, setSavingState] = useState<string>('');
+  const [bookBusy, setBookBusy] = useState('');
   /** normal, full-screen board, or a slim bar while the teacher uses the panels. */
   const [boardMode, setBoardMode] = useState<'normal' | 'focus' | 'min'>('normal');
+  const toggleFocus = useCallback(async () => {
+    if (boardMode === 'focus') {
+      if (document.fullscreenElement) await document.exitFullscreen().catch(() => undefined);
+      setBoardMode('normal');
+      return;
+    }
+    setBoardMode('focus');
+    // CSS fills the viewport even where the Fullscreen API is absent (Android WebView).
+    if (document.documentElement.requestFullscreen) {
+      await document.documentElement.requestFullscreen().catch(() => undefined);
+    }
+  }, [boardMode]);
+  const toggleMinimize = useCallback(async () => {
+    if (boardMode === 'min') {
+      setBoardMode('normal');
+      return;
+    }
+    if (document.fullscreenElement) await document.exitFullscreen().catch(() => undefined);
+    setBoardMode('min');
+  }, [boardMode]);
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      if (!document.fullscreenElement) setBoardMode((mode) => (mode === 'focus' ? 'normal' : mode));
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
+  }, []);
   // The board is local; the share link, the saved class and the student relay are not. A teacher who
   // opens the copy packed inside the app deserves to know which half is missing and why.
   const [offline, setOffline] = useState(offlineProp ?? false);
@@ -164,26 +168,16 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
     };
   }, [classroom]);
 
-  const [photoNote, setPhotoNote] = useState('');
-  const [photoBad, setPhotoBad] = useState(false);
-
-  // the teacher's own photograph: downscaled here, kept on this device, shown to the students as they are
-  const onPhoto = async (file: File | undefined) => {
-    if (!file) return;
-    const result = await photoFromFile(file);
-    if (!result.ok) {
-      setPhotoBad(true);
-      setPhotoNote(PHOTO_PROBLEMS[result.reason].bn + ' · ' + PHOTO_PROBLEMS[result.reason].en);
-      return;
-    }
-    classroom.setPhoto(result.dataUrl);
-    setPhotoBad(false);
-    setPhotoNote('ছবি যোগ হয়েছে · photo added');
-  };
-
   // a drag changes the board without a command, so the view follows the classroom's own revision
   const [revision, setRevision] = useState(() => classroom.getRevision());
   useEffect(() => classroom.subscribe(() => setRevision(classroom.getRevision())), [classroom]);
+
+  // an auto book turns its own pages; the snapshot carries the page to every student
+  useEffect(() => {
+    if (!classroom.book?.auto) return;
+    const timer = window.setInterval(() => classroom.bookNext(), 5000);
+    return () => window.clearInterval(timer);
+  }, [classroom, classroom.book?.auto, classroom.book?.pages.length]);
 
   // publish the authoritative snapshot to any open student window (debounced)
   useEffect(() => {
@@ -527,6 +521,32 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
     reader.readAsDataURL(file);
   };
 
+  const importBook = async (file: File) => {
+    const pdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+    const pptx = /\.pptx$/i.test(file.name) || /presentationml\.presentation/i.test(file.type);
+    if (!pdf && !pptx) {
+      setSavingState('PDF বা PPTX দিন · choose a PDF or PPTX file');
+      return;
+    }
+    if (file.size > (pdf ? 20 : 40) * 1024 * 1024) {
+      setSavingState(pdf ? 'PDF ২০ MB-এর বেশি · PDF is larger than 20 MB' : 'PPTX ৪০ MB-এর বেশি · PPTX is larger than 40 MB');
+      return;
+    }
+    setBookBusy(pdf ? 'PDF খুলছি…' : 'PPTX খুলছি…');
+    setSavingState('');
+    try {
+      const pages = pdf ? await pdfPageImages(file) : await pptxPageImages(file);
+      const title = file.name.replace(/\.(pdf|pptx)$/i, '');
+      const result = classroom.addBook(pdf ? 'pdf' : 'pptx', title, pages, 'left');
+      if (result instanceof Error) setSavingState(`বই খোলা যায়নি · could not open the book: ${result.message}`);
+      else setSavingState(`${pages.length}টি পাতা বই হিসেবে যোগ হয়েছে · ${pages.length} page(s) opened as a book`);
+    } catch (e) {
+      setSavingState(`বই পড়া যায়নি · could not read the book: ${(e as Error).message}`);
+    } finally {
+      setBookBusy('');
+    }
+  };
+
   const remove = async (id: string, title: string) => {
     try {
       await deleteSession(id);
@@ -570,13 +590,29 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
 
   return (
     <div className={`app teacher board-mode-${boardMode}`}>
-      <header className="topbar">
+      <header className="topbar teacher-topbar">
         <div className="brand">
           <span className="logo">V</span>
           <div>
             <strong>V-Class</strong>
             <span className="sub">Teacher Control View</span>
           </div>
+        </div>
+        <div className="teacher-class">
+          <input
+            value={classroom.title}
+            maxLength={60}
+            placeholder="নবম শ্রেণি — বিজ্ঞান · Class 9 Science"
+            aria-label="Class name"
+            onChange={(e) => classroom.setTitle(e.target.value)}
+          />
+          <input
+            value={classroom.subject}
+            maxLength={40}
+            placeholder="বিষয় · subject"
+            aria-label="Subject"
+            onChange={(e) => classroom.setSubject(e.target.value)}
+          />
         </div>
         <div className="topbar-right">
           <span className={`chip topbar-state state-${writing.toLowerCase()}`}>{stateLabel(writing)}</span>
@@ -593,125 +629,37 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
               অফলাইন · offline · লক
             </button>
           )}
-          <div className="seg">
+          <div className="seg" role="group" aria-label="Language">
             {(['bn', 'en', 'mixed'] as const).map((l) => (
               <button key={l} className={classroom.lang === l ? 'on' : ''} onClick={() => classroom.apply({ kind: 'SET_LANG', lang: l })}>
                 {l === 'bn' ? 'বাংলা' : l === 'en' ? 'English' : 'Mixed'}
               </button>
             ))}
           </div>
-          <div className="seg" role="group" aria-label="Board tool">
-            {(
-              [
-                ['select', 'হাত · Select'],
-                ['duster', 'ডাস্টার · Duster'],
-                ['chalk', 'চক · Chalk'],
-                ['note', 'নোট · Note'],
-              ] as const
-            ).map(([tool, text]) => (
-              <button key={tool} className={classroom.tool === tool ? 'on' : ''} onClick={() => classroom.setTool(tool)} title={text}>
-                {text}
-              </button>
-            ))}
-          </div>
-          <div className="seg" role="group" aria-label="Write or discuss">
-            <button
-              className={classroom.dictationMode ? 'on' : ''}
-              onClick={() => report([classroom.apply({ kind: 'WRITE_MODE' })])}
-              title="Voice writing on: what you say is written on the board"
-            >
-              লেখা · Write
-            </button>
-            <button
-              className={classroom.dictationMode ? '' : 'on'}
-              onClick={() => report([classroom.apply({ kind: 'DISCUSSION' })])}
-              title="Discussion: writing stops, what you say is not written"
-            >
-              আলোচনা · Discussion
-            </button>
-          </div>
-          <div className="seg" role="group" aria-label="History">
-            <button onClick={() => report([classroom.apply({ kind: 'UNDO' })])} title="Undo the last board change">
-              ↶ Undo
-            </button>
-            <button onClick={() => report([classroom.apply({ kind: 'REDO' })])} title="Redo the last undone change">
-              ↷ Redo
-            </button>
-          </div>
-          <button
-            className="ghost"
-            onClick={() => classroom.cycleBoardTheme()}
-            aria-label="Change smartboard theme"
-            title="কালো → সাদা → সবুজ → নীল · black → white → green → navy"
-          >
-            {classroom.boardTheme === 'white'
-              ? 'সাদা বোর্ড · Whiteboard'
-              : classroom.boardTheme === 'green'
-                ? 'সবুজ বোর্ড · Green board'
-                : classroom.boardTheme === 'navy'
-                  ? 'নীল বোর্ড · Navy board'
-                  : 'কালো বোর্ড · Blackboard'}
-          </button>
-          <button
-            className="ghost"
-            onClick={() => classroom.cycleWallpaper()}
-            title="গ্রিড → রুল টানা → ডট → সাদা · grid → ruled → dots → plain"
-          >
-            {classroom.wallpaper === 'ruled'
-              ? 'রুল টানা · Ruled'
-              : classroom.wallpaper === 'dots'
-                ? 'ডট · Dots'
-                : classroom.wallpaper === 'plain'
-                  ? 'সাদা পৃষ্ঠা · Plain'
-                  : 'গ্রিড · Grid'}
-          </button>
-          <button
-            className="ghost"
-            onClick={() => report([classroom.apply({ kind: 'FIT_BOARD' })])}
-            title="৫০–১০০ লাইন এক পাতায় · fit every written line onto one page (or say সব দেখাও / fit the board)"
-          >
-            {'এক পাতায় · Fit all'}
-          </button>
-          <button
-            className="ghost"
-            onClick={() => classroom.cycleLook()}
-            title={'শিক্ষকের রূপ বদলাও · change the teacher look (or say শিক্ষকের রূপ বদলাও)'}
-          >
-            {`শিক্ষকের রূপ · ${classroom.teacherLook().en}`}
-          </button>
-          <button
-            className="ghost"
-            onClick={() => setAvatar3D(!avatar3d)}
-            aria-pressed={avatar3d}
-            title="Procedural 3D avatar (beta, off by default). Free, runs in this browser; the illustrated 2D teacher is used otherwise."
-          >
-            {avatar3d ? (supportsWebGL2() ? '3D avatar · on' : '3D avatar · no WebGL2') : '3D avatar · off'}
-          </button>
-          {/* a link, not window.open: when the popup is blocked the teacher's own view must survive */}
-          <a className="ghost" href="?view=student" target="vclass-student" rel="noreferrer">
-            Open student view
+          <details className="header-menu">
+            <summary>লেসন · Lesson</summary>
+            <div className="header-menu-pop">
+              <button type="button" onClick={saveFile} title="Download this lesson as one file; works with no server">ফাইল · Lesson file</button>
+              <label className="file-button" title="Open a lesson file from this device">
+                খুলুন · Open
+                <input type="file" accept=".json,application/json" hidden onChange={(e) => void openFile(e.currentTarget)} />
+              </label>
+              <span className="header-menu-sep" />
+              <button type="button" onClick={exportBoard} title="Download the visible board as an SVG">Export SVG</button>
+              <button type="button" onClick={() => void exportBoardPng()} title="Download the visible board as a PNG">Export PNG</button>
+              <button type="button" onClick={printBoard} title="Print the board; choose Save as PDF">Print / PDF</button>
+              <label className="file-button" title="Import a PNG, JPEG or WebP onto the board">
+                ছবি · Image
+                <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => importImage(e.currentTarget)} />
+              </label>
+            </div>
+          </details>
+          <a className="ghost teacher-student-link" href="?view=student" target="vclass-student" rel="noreferrer">
+            শিক্ষার্থী · Student
           </a>
-          <button className="ghost" onClick={exportBoard} title="Download the visible board as an SVG">
-            Export SVG
-          </button>
-          <button className="ghost" onClick={() => void exportBoardPng()} title="Download the visible board as a PNG">
-            Export PNG
-          </button>
-          <button className="ghost" onClick={printBoard} title="Print the board; choose Save as PDF in the print dialog">
-            Print / PDF
-          </button>
-          <label className="ghost file-button" title="Import a PNG, JPEG, WebP or PDF pages onto the board">
-            ছবি · Image
-            <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" hidden onChange={(e) => importImage(e.currentTarget)} />
-          </label>
-          <button className="ghost" onClick={save}>Save</button>
-          <button className="ghost" onClick={saveFile} title="Download this lesson as one file; works with no server">
-            ফাইল · File
-          </button>
-          <label className="ghost file-button" title="Open a lesson file from this device">
-            খুলুন · Open
-            <input type="file" accept=".json,application/json" hidden onChange={(e) => void openFile(e.currentTarget)} />
-          </label>
+          <a className="ghost teacher-panel-link" href="#teacher-panels">
+            প্যানেল · Panels
+          </a>
         </div>
       </header>
 
@@ -719,16 +667,14 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
         <section className="board-column">
           <BoardToolbar
             classroom={classroom}
-            mode={boardMode}
-            onFocus={() => setBoardMode((mode) => (mode === 'focus' ? 'normal' : 'focus'))}
-            onMinimize={() => setBoardMode((mode) => (mode === 'min' ? 'normal' : 'min'))}
+            onBookFile={(file) => void importBook(file)}
+            bookBusy={bookBusy}
           />
+          <div className="board-stage-wrap">
           <Stage
             classroom={classroom}
             interactive
-            avatarSelected={avatarSelected}
             onSelectObject={(id, additive) => {
-              setAvatarSelected(false);
               if (additive && id) classroom.toggleSelection(id);
               else classroom.select(id ? [id] : []);
             }}
@@ -737,7 +683,6 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
             onRotateStart={() => classroom.beginRotate()}
             onRotate={(deg) => classroom.setRotation(deg)}
             onRotateEnd={() => classroom.endRotate()}
-            onSelectAvatar={() => setAvatarSelected(true)}
             placing={classroom.placingSelection || classroom.placingWriteAt}
             writeCursor={classroom.writeAt}
             onBoardClick={(point) => {
@@ -752,6 +697,7 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
               setNoteDraft({ x: point.x, y: point.y, text: '' });
             }}
           >
+            <BoardNavigator classroom={classroom} />
             {noteDraft && (
               <div
                 className="note-composer"
@@ -777,39 +723,23 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
               </div>
             )}
           </Stage>
-            <ObjectTools classroom={classroom} />
+          </div>
+          <BoardDock
+            classroom={classroom}
+            mode={boardMode}
+            onFocus={() => void toggleFocus()}
+            onMinimize={() => void toggleMinimize()}
+          />
           <div className="board-footer">
             <span>
-              {live.length} object{live.length === 1 ? '' : 's'} · avatar at ({Math.round(classroom.avatarView().x)},{' '}
-              {Math.round(classroom.avatarView().y)}) · {classroom.avatarView().facing}
+              {live.length} object{live.length === 1 ? '' : 's'} · {Math.round(classroom.boardScroll)} px scroll
             </span>
             {savingState && <span className="hint">{savingState}</span>}
-            {/* the teacher can read this out when something looks wrong: it names the page the phone loaded */}
             <span className="hint" title="build">{`v${buildStamp()}`}</span>
           </div>
         </section>
 
-        <aside className="sidebar">
-          <div className="panel">
-            <h3>ক্লাস · class</h3>
-            <div className="lesson-name">
-              <span>নাম ও বিষয় — শিক্ষার্থীরা দেখবে · name and subject, students see this</span>
-              <input
-                value={classroom.title}
-                maxLength={60}
-                placeholder="নবম শ্রেণি — বিজ্ঞান · Class 9 Science"
-                aria-label="Class name"
-                onChange={(e) => classroom.setTitle(e.target.value)}
-              />
-              <input
-                value={classroom.subject}
-                maxLength={40}
-                placeholder="বিষয় · subject"
-                aria-label="Subject"
-                onChange={(e) => classroom.setSubject(e.target.value)}
-              />
-            </div>
-          </div>
+        <aside className="sidebar" id="teacher-panels">
           <VoicePanel
             recognitionLang={classroom.lang}
             onUtterance={(text) => {
@@ -817,66 +747,6 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
             }}
           />
 
-          <div className="panel">
-            <h3>শিক্ষকের ছবি · your photo</h3>
-            <div className="lesson-name">
-              <span>
-                নিজের ছবি দিলে শিক্ষার্থীরা আপনাকেই দেখবে · your own photo, kept on this device
-              </span>
-              <div className="row">
-                <label className="photo-pick">
-                  {classroom.photo ? 'ছবি বদলান · change' : 'ছবি বাছুন · choose photo'}
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    aria-label="Teacher photo"
-                    onChange={(e) => {
-                      void onPhoto(e.target.files?.[0]);
-                      e.target.value = '';
-                    }}
-                  />
-                </label>
-                {classroom.photo && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      classroom.setPhoto('');
-                      setPhotoBad(false);
-                      setPhotoNote('আবার আঁকা শিক্ষক · back to the drawing');
-                    }}
-                  >
-                    ছবি সরান · remove
-                  </button>
-                )}
-              </div>
-              {photoNote && <small className={photoBad ? 'photo-note warn' : 'photo-note'}>{photoNote}</small>}
-              <div className="presence-switch" role="group" aria-label="শিক্ষক দেখানো · teacher on the student screen">
-                <button
-                  type="button"
-                  className={!classroom.teacherHidden ? 'on' : ''}
-                  aria-pressed={!classroom.teacherHidden}
-                  onClick={() => classroom.setTeacherHidden(false)}
-                >
-                  দেখাও · show
-                </button>
-                <button
-                  type="button"
-                  className={classroom.teacherHidden ? 'on' : ''}
-                  aria-pressed={classroom.teacherHidden}
-                  onClick={() => classroom.setTeacherHidden(true)}
-                >
-                  লুকাও · hide
-                </button>
-              </div>
-              <small className="presence-note">
-                {classroom.teacherHidden
-                  ? 'ছাত্ররা শিক্ষক দেখবে না, কিন্তু বোর্ডে লেখা ও আপনার কণ্ঠ শুনবে · students see the board and hear you, no figure'
-                  : classroom.photo
-                    ? 'ছাত্ররা আপনার ছবিকেই শিক্ষক হিসেবে দেখছে · students see your own photo'
-                    : 'ছাত্ররা আঁকা শিক্ষক দেখছে · students see the illustrated teacher'}
-              </small>
-            </div>
-          </div>
           <div className="panel">
             <h3>Teacher speech</h3>
             <div className="row">
@@ -909,21 +779,6 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
           <AssessmentPanel />
           <HandsPanel />
           <ClassFeed />
-
-          <div className="panel">
-            <h3>Writing</h3>
-            <div className="grid2">
-              {QUICK.map((q) => (
-                <button key={q.label} onClick={() => report([classroom.apply(q.action)])}>
-                  {q.label}
-                </button>
-              ))}
-            </div>
-            <div className="row">
-              <button onClick={() => report([classroom.apply({ kind: 'ERASE_LAST_LINE' })])}>Erase last line</button>
-              <button onClick={() => classroom.clearBoard()}>বোর্ড মুছো · Clear board</button>
-            </div>
-          </div>
 
           <div className="panel">
             <h3>Mathematics</h3>
@@ -959,20 +814,6 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
               {ai === 'ready' ? 'AI service: SymPy on this machine' : ai === 'checking' ? 'AI service: checking…' : 'offline engine only (exact rationals)'}
               {classroom.getMathEngine() === 'sympy' ? ' · last answer: SymPy' : ''}
             </small>
-          </div>
-
-          <div className="panel">
-            <h3>Avatar</h3>
-            <div className="grid5">
-              {MOVES.map((m) => (
-                <button key={m.dir} onClick={() => classroom.moveAvatar(m.dir)}>{m.label}</button>
-              ))}
-            </div>
-            <div className="row">
-              <button onClick={() => report([classroom.apply({ kind: 'ROTATE', direction: 'left' })])}>⟲</button>
-              <button onClick={() => report([classroom.apply({ kind: 'ROTATE', direction: 'right' })])}>⟳</button>
-              <small>or drag the avatar on the board</small>
-            </div>
           </div>
 
           <CommandsPanel
@@ -1086,7 +927,7 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
           </div>
         </aside>
       </main>
-      <footer className="disclosure">Instructor is an AI-generated virtual teacher. Controls shown here are teacher-only.</footer>
+      <footer className="disclosure">The teacher's own voice and writing are the lesson. Controls shown here are teacher-only.</footer>
     </div>
   );
 }

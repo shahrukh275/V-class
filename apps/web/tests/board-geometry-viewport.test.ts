@@ -189,3 +189,20 @@ describe('the teacher chooses where the next line is written', () => {
     expect(c.writeAt!.x).toBe(300);
   });
 });
+
+describe('a figure placed at the edge stays on the board', () => {
+  it('clamps a 520-wide figure instead of drawing half of it off the page', () => {
+    const c = new Classroom();
+    const figure = c.drawFigure('square', [4], 'cm', { x: 1270, y: 120 }) as { geometry: { x: number; w: number } };
+    expect(figure.geometry.w).toBe(520);
+    expect(figure.geometry.x).toBeLessThanOrEqual(1280 - 520 - 20);
+  });
+
+  it('clamps a table and a shape too', () => {
+    const c = new Classroom();
+    const table = c.addTable(3, 3, { x: 1270, y: 120 });
+    expect(table.geometry.x + table.geometry.w).toBeLessThanOrEqual(1260);
+    const shape = c.drawShape('line', 'line', { x: 1270, y: 120 });
+    expect(shape.geometry.x + shape.geometry.w).toBeLessThanOrEqual(1260);
+  });
+});

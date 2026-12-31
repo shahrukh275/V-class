@@ -8,7 +8,7 @@ import type { FigureSpec } from './types';
 /** Target box for a figure, in board units. Big enough to read from the back of a room. */
 export const FIGURE_WIDTH = 520;
 export const FIGURE_HEIGHT = 380;
-const PAD = 40;
+const PAD = 64;
 
 type Point = { x: number; y: number };
 

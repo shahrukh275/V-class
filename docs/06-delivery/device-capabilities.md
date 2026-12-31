@@ -16,7 +16,7 @@ first screen opens it.
 | Spoken maths, science, grammar, transforms | yes | yes | runs in the page; the phone is as capable as the laptop |
 | Bengali text, thousands of lines, page fitting (`এক পাতায়`) | yes | yes | four columns at ≥ 18 px (ADR-075) |
 | Teacher's chalk / duster / sticky note | yes, **and by finger on a touch screen** | yes, by finger | `touch-action: none` on the board SVG |
-| Undo / redo / eraser / zoom / scroll | yes | yes | |
+| Undo / redo / duster / page scroll / minimap / full screen | yes | yes | the classified menu above and dock below wrap on a phone; the 16:9 board letterboxes in portrait |
 | Share link, QR, password, expiry | yes | yes (share sheet when the browser has one) | |
 | Lesson replay, autosave, crash recovery | yes | yes | the class file lives on the device's storage |
 | Quizzes, roll call, mark sheet, class feed | yes | yes (the phone can answer a quiz) | link-scoped, not proctoring |

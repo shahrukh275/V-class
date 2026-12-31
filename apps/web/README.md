@@ -2,7 +2,7 @@
 
 One browser application, two views; the Rust server and Go gateway are optional:
 
-- **Teacher view** (`/`) — speech box, writing controls, board, maths, avatar controls, sessions.
+- **Teacher view** (`/`) — speech box, writing controls, board, maths, a PDF/PPTX book, sessions.
 - **Student view** (`/?view=student`) — the same stage, no controls, no cursor, mirrors the teacher live.
 
 Everything runs locally: bundled Bengali font, no CDN, no API key. A second window on the same machine
@@ -12,7 +12,7 @@ device joins over the LAN; with the Go gateway, a class can run across the inter
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 915 unit tests, 77 files (engine, intent, maths, science, board, selection, offline gate, sync, replay, relay revision, lipsync, visemes, rig3d, rtc, assessment, room feed)
+npm test         # 934 unit tests, 80 files (engine, intent, maths, science, board, selection, offline gate, sync, replay, relay revision, lipsync, visemes, rig3d, rtc, assessment, room feed)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -41,7 +41,7 @@ npm run preview    # serve the build
 | English/Bangla sentence transformation: voice, narration, বাচ্য, উক্তি | curated exact-match table (`change the voice: He writes a letter.`, `আমি ভাত খাই। এর বাচ্য পরিবর্তন`); an unseen sentence is refused, not transformed | `src/engine/transform.ts`, `science.ts` |
 | English/Bangla grammar tasks: synonym, antonym, degree, সন্ধি, সমাস | table-backed and offline; bn / en / mixed phrasing (`synonym of happy`, `happy এর সমার্থক শব্দ`, `happy এর synonym কী`); an unknown word is refused; general sentence transformation is **not** attempted (a curated voice/narration table is separate) | `src/engine/grammar.ts`, `science.ts` |
 | Simultaneous equations in two unknowns, answered and checked | works, exact, verified in a live window | `src/engine/math/system.ts` |
-| Drawing a shape by voice, then pointing at it | works (`"একটা বৃত্ত আঁকো"`, `"এইটা দেখাও"`) | `Classroom.draw`, `AvatarLayer` |
+| Drawing a shape by voice | works (`"একটা বৃত্ত আঁকো"`) | `Classroom.draw` |
 | Lesson replay: scrub back through the class, then return to live | works (300-frame tape) | `src/engine/replay.ts` |
 | Share link + QR, public / password / time-limited | server shares are revocable; a portable link cannot be recalled once copied | `src/share.ts` |
 | Students on the same Wi-Fi through a relay | works, verified against a second host | `src/relay.ts`, `crates/vclass-server/src/relay.rs` |
@@ -69,11 +69,12 @@ npm run preview    # serve the build
 | Sliding writing surface (a full board scrolls, never overwrites) | works | `Board.reveal` |
 | Object model: id, version, z-order, label, geometry | works | `src/engine/board.ts` |
 | Local picture import (PNG/JPEG/WebP data URL, 2 MB cap) | works; remote URLs and SVG are refused | `Classroom.addImage`, `BoardLayer` |
-| PDF import | works through lazy PDF.js; up to 12 pages each become a picture with a page label | `src/pdf-import.ts` |
+| PDF/PPTX book on the board | import **বই · PDF/PPTX**: PDF pages render through lazy PDF.js; PPTX pages render with a dependency-free ZIP/OPC reader (text + PNG/JPEG/WebP, up to 24 pages). The book is one movable block, turns pages, auto-advances every 5 s, and docks left/right/top/bottom or free. Writing always lands on the opposite side. Limits: 3.5 MB/page, 14 MB total; PPTX is an outline renderer (no SmartArt/charts/video/transitions) | `src/pdf-import.ts`, `src/pptx-import.ts`, `Board.writingSpot`, `BookBody`, `BookDock`, `tests/book.test.ts`, `tests/pptx-import.test.ts` |
 | Offline ASR (optional) | `VoicePanel` records 8 s of 16 kHz WAV and posts to the local AI service; needs an installed whisper.cpp model (`VCLASS_ASR_MODEL`), no model is bundled | `engine/offline-asr.ts`, `VoicePanel` |
+| One full-page teacher board | classified menu above (history, tools, geometry, writing, write-here, board, book), dock below (page range, scroll thumb, full screen, minimize, selection tools), minimap rail with object marks; header only class/lesson/language/student/panels. No duplicate tool, undo, theme or full-screen control elsewhere | `BoardToolbar.tsx`, `BoardDock.tsx`, `BoardNavigator.tsx`, `TeacherView.tsx`, `styles.css` |
 | Print / PDF | works; print CSS hides the teacher controls | `TeacherView`, `styles.css` |
 | Export the visible board as SVG or PNG | works; editor handles are stripped; PNG is 2× and clamped | `src/board-export.ts` |
-| Stylised virtual teacher: idle / walk / write / erase / point, facing board or students | works; it never speaks (ADR-041) | `src/components/AvatarLayer.tsx` |
+| Drawn virtual teacher | **removed from every view** (ADR-082); only a real `TeacherLive` camera can appear. `AvatarLayer`/`Avatar3D` remain unused code for old data | — |
 | Students hear the real teacher over the LAN relay | works when the teacher's mic is on and a relay is configured; PCM16 by default, C++ ADPCM when the student asks for `?codec=adpcm`, no WebRTC | `src/engine/audio.ts`, `VoicePanel`, `StudentAudio`, `crates/vclass-server/src/relay.rs` |
 | Student window keeps up with the teacher | works, verified in two real windows | `src/sync.ts` |
 | Save / restore a class, plus automatic crash recovery after a reload | works (SQLite through vclass-server; IndexedDB without it) | `src/persist.ts`, `src/session-store.ts`, `TeacherView` |
@@ -131,12 +132,9 @@ Read this before trusting a demo.
    it is written), and both-sides add/subtract/multiply/divide/square with an exact operand. No
    trigonometry, inequalities, or three-unknown systems. SymPy parity arrives with the
    Python bridge; today's UI says so in the maths panel.
-7. **Only the stylised avatar tier (B) exists.** Photo-derived likeness and MetaHuman tiers are
-   licensing-gated (`docs/03-architecture/avatar-engine.md`). A low-poly 3D figure is the default where
-   WebGL2 exists (ADR-043, `src/avatar3d/`, Three.js as a lazy chunk) but it is not photoreal, and it was
-   watched only in this container's Chromium — not on Windows/macOS or student devices. The look book
-   (`engine/look.ts`, ADR-061) gives five coded presets; the hair style is drawn in SVG only, and there is
-   no photo of the real teacher because the one-photo pipelines are licence-trapped.
+7. **There is no drawn teacher any more.** The owner removed the illustration and the 3D rig from every
+   view (ADR-082); old snapshots may still carry `avatar`/`photo`/`look`, but nothing paints them. A real
+   teacher camera can still appear through `TeacherLive`.
 8. **One teacher tab publishes to one room.** The share panel can create several rooms, but the board,
    quiz and feed in one tab belong to one room; separate rooms with different content need separate
    teacher windows/browser profiles. The resume slot is per classroom file, not per room.
@@ -175,7 +173,7 @@ StudentView ──┘        │                              └── persist.
                        ├─ replay     tape of board frames (300, thinned) for lesson replay
                        └─ share      link token + QR; relay client for the LAN classroom
                                     │
-                            Stage ──┴─► BoardLayer (KaTeX) + AvatarLayer (SVG poses)
+                            Stage ──┴─► BoardLayer (KaTeX) + optional TeacherLive camera
 ```
 
 `Classroom` is the single source of truth. Views never mutate the board directly; they call methods and
@@ -204,7 +202,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-915 tests in 77 files (915 green here; the 9 `session-store` cases are skipped without a built Rust server):
+934 tests in 80 files (934 green here; the 9 `session-store` cases are skipped without a built Rust server):
 
 | File | Tests | Covers |
 |---|---|---|

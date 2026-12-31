@@ -2137,3 +2137,92 @@ the 1280-unit board, and the left column can waste the right side when the teach
 parabola in the renderer (the saved lesson and the student would disagree). A separate table entity
 (undo, move and save would each need a second path). A white table sheet on every theme (chalk-white
 text on a white fill was unreadable; the table now tints with the board ink).
+
+---
+
+## ADR-082 — The drawn teacher leaves the stage; a PDF/PPTX book takes a side and leaves the other side for writing
+
+**Context.** The owner asked for two changes in one classroom flow. First, the illustrated/3D teacher
+should no longer appear anywhere; the board, the real camera and the teacher's voice are the lesson.
+Second, a PDF or PPTX should open on the board as an animated book, and dictation must land on whichever
+side of the board the book leaves empty. The existing PDF import turned every page into a separate image,
+which made a deck impossible to turn as one object and gave no rule for where to write.
+
+**Decision.** `Stage` no longer imports or renders `AvatarLayer` or `Avatar3D`; the `TeacherLive` camera
+tile remains, and the teacher look/photo/3D controls and the avatar move panel are removed from the
+teacher sidebar. The avatar data stays in the snapshot for old files, but no view paints it.
+
+A `book` is one `BoardObject` with `BookSpec` (`kind: pdf|pptx`, title, page data URLs, current page,
+`dock`, `auto`). PDF pages come from the existing lazy PDF.js renderer; PPTX pages come from
+`src/pptx-import.ts`, which opens the ZIP with the browser's `DecompressionStream`, follows
+`presentation.xml` relationships, takes the text runs in document order, embeds PNG/JPEG/WebP media, and
+paints each slide onto a canvas. The original document is never stored; the board keeps only page images.
+`Board.writingSpot(w)` reads the book's `dock` and returns the opposite column (`left` book → right
+writing, `right` → left, `top` → below, `bottom` → above), falling back below the book when the side is
+too narrow. `Board.add` uses that spot for every dictated line, figure, table, plot and glossary card;
+`Classroom.drawFigure`/`drawShape`/`addTable` do the same. Dragging a docked book changes its `dock` to
+`free`, so the next line follows the book's new side. The toolbar turns pages, toggles a 5-second
+auto-advance, parks the book on any of four sides or free, and removes it. The page turn is a 420 ms CSS
+animation, disabled under `prefers-reduced-motion`.
+
+**Consequences.** A lesson can show a PDF/PPTX on one side and write on the other without covering the
+page. A book is saved, replayed, exported and relayed like any other board object; page turns are not
+undo steps (they are presentation state, not edits). PPTX support is an outline renderer: it keeps text
+and pictures in document order, not SmartArt, charts, transitions, embedded video or exact PowerPoint
+geometry. A book is capped at 24 pages, 3.5 MB per page and 14 MB total.
+
+**Rejected.** Keeping the drawn teacher as a hidden default (the owner asked for removal, not a toggle).
+Rendering a PPTX with a server or LibreOffice (offline requirement). Storing the original PPTX in the
+snapshot (size and parser risk). Rescaling the SVG to fake a free side (the saved lesson and the board
+coordinates would disagree). Reflowing old writing when the book moves (it would move the teacher's
+already-placed work without asking).
+
+---
+
+## ADR-083 — One full-page teacher board: a classified menu above, a dock below, a minimap for the page
+
+**Context.** The teacher view had grown a second control strip in the header, another wrapped toolbar
+above the board and a third row of object tools below it. Duster, undo/redo, theme and full screen
+appeared in two places, the board sat beside a 360 px sidebar, and a long lesson had no visible answer
+to "what is above this window, and what is below it?". The owner asked for a full-page board with the
+top controls organised by category, the bottom controls under the board, no duplicate items, and a
+working full-screen/minimise pair. They also asked for figures to stay inside the board on desktop and
+Android, and for the writing point to stay where it was chosen.
+
+**Decision.** `TeacherView` is one column: header → `BoardToolbar` → stage (16:9 board plus
+`BoardNavigator`) → `BoardDock` → panel grid. The header keeps only class name/subject, writing state,
+offline lock, language, a **Lesson** menu (file/open/export/print/image) and the student/panels links.
+`BoardToolbar` keeps Undo, Redo, Duster and Chalk as quick keys and puts the rest behind named menus:
+**Tools** (select, note, erase last line, clear), **Geometry** (line/arrow/number line, seven measured
+figures, table, PDF/PPTX import), **Writing** (write/discussion and the five writing states), **Write
+here**, **Board** (theme, wallpaper, fit all) and **Book** (page, auto, dock, remove) only while a book
+exists. `BoardDock` owns the page range, scroll slider, top/bottom jumps, real/cinematic full screen and
+minimize, and it renders `ObjectTools`; nothing in the dock is repeated in the menu.
+
+`BoardNavigator` is an SVG-free rail over the board. The rail height is the whole written page, the
+thumb is the visible `BOARD_HEIGHT` window, and every live object contributes a mark at its `y`. The
+rail is a real slider: drag or `Home`/`End`/arrow keys move `Board.scroll`. It is absent when the page
+fits one window, so it never takes board space for nothing.
+
+Full screen calls `document.documentElement.requestFullscreen()` when it exists and always sets
+`board-mode-focus`; a `fullscreenchange` event puts the view back to normal when the user presses Esc.
+Android WebView, where the API may be missing, still gets the viewport-filling CSS mode. Minimize hides
+the stage and the object tools but keeps the menu and dock, with one **Restore board** button.
+
+Geometry padding is 64 board units (was 40) so side/vertex labels and right-angle marks sit inside the
+figure box, and `drawFigure`, `drawShape` and `addTable` clamp `x` to `20..BOARD_WIDTH - w - 20`, so a
+figure dropped at the right edge is not cut in half. The chosen `Classroom.writeAt` point already
+survives every new block; this change only stopped the old default placement from taking over when no
+book was open.
+
+**Consequences.** The board gets the page width and the panels move below it; on a 1600×1000 window the
+16:9 board fills the height and is centred at 1395 px. On a phone the header wraps into rows instead of
+becoming a hidden horizontal strip, the dock wraps, and the page never scrolls sideways. One control
+has one home: history/duster/chalk above, page/full-screen/minimize below, file actions in the Lesson
+menu. The minimap is presentation state only; it adds no board object and no undo step.
+
+**Rejected.** Keeping the blackboard toolbar and the header strip side by side (the duplicate that
+started this). A CSS-only full screen (it cannot hide the browser chrome on desktop). Cropping the SVG
+to fill a portrait phone (content would leave the board coordinates). A separate "minimap canvas"
+(drawing it again would duplicate renderer work). Wrapping the old 40-unit figure box in `overflow:
+visible` (labels would spill over a neighbouring block instead of staying in the figure's own box).

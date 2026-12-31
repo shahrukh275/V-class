@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Classroom } from '../engine/classroom';
 import type { FigureKind, ShapeKind } from '../engine/types';
 
@@ -19,137 +20,203 @@ const FIGURES: Array<{ kind: FigureKind; bn: string; en: string; sizes: number[]
   { kind: 'ellipse', bn: 'উপবৃত্ত', en: 'Ellipse', sizes: [3, 2] },
 ];
 
+function closeMenu(event: React.MouseEvent<HTMLElement>) {
+  const details = event.currentTarget.closest('details');
+  if (details) details.open = false;
+}
+
+function Menu({ label, children, className = '' }: { label: string; children: ReactNode; className?: string }) {
+  return (
+    <details className={`board-menu ${className}`}>
+      <summary>{label}</summary>
+      <div className="board-menu-pop">{children}</div>
+    </details>
+  );
+}
+
+function Item({ onClick, active, title, children }: { onClick: () => void; active?: boolean; title?: string; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      className={active ? 'on' : ''}
+      title={title}
+      onClick={(event) => {
+        onClick();
+        closeMenu(event);
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
 /**
- * The controls a teacher needs while standing at the board: history, the duster, every geometry
- * tool, and the vertical window. It sits above the board, so a phone never has to scroll the page
- * back to the top bar to rub something out.
+ * The menu above the board. It is deliberately one bar with named categories: the teacher can reach
+ * history, the duster, every geometry tool, the writing mode and the book without scanning a wall of
+ * buttons, and nothing here is repeated in the header or the dock below the board.
  */
 export function BoardToolbar({
   classroom,
-  mode,
-  onFocus,
-  onMinimize,
+  onBookFile,
+  bookBusy,
 }: {
   classroom: Classroom;
-  mode: BoardMode;
-  onFocus: () => void;
-  onMinimize: () => void;
+  mode?: BoardMode;
+  onFocus?: () => void;
+  onMinimize?: () => void;
+  onBookFile?: (file: File) => void;
+  bookBusy?: string;
 }) {
-  const scroll = classroom.boardScroll;
-  const max = classroom.maxBoardScroll;
   const at = classroom.writeAt;
+  const book = classroom.book;
+  const tool = classroom.tool;
 
   return (
-    <div className={`board-toolbar${mode === 'focus' ? ' board-toolbar-focus' : ''}`} role="toolbar" aria-label="বোর্ড টুলবার · Board toolbar">
-      <div className="board-toolbar-group">
-        <button type="button" onClick={() => classroom.apply({ kind: 'UNDO' })} title="আনডু · undo the last board change">
-          ↶ Undo
+    <div className="board-toolbar" role="toolbar" aria-label="বোর্ড মেনু · Board menu">
+      <div className="board-toolbar-history">
+        <button type="button" className="board-quick" onClick={() => classroom.apply({ kind: 'UNDO' })} title="আনডু · undo the last board change">
+          ↶ <span>Undo</span>
         </button>
-        <button type="button" onClick={() => classroom.apply({ kind: 'REDO' })} title="রিডু · redo the last undone change">
-          ↷ Redo
+        <button type="button" className="board-quick" onClick={() => classroom.apply({ kind: 'REDO' })} title="রিডু · redo the last undone change">
+          ↷ <span>Redo</span>
+        </button>
+        <button
+          type="button"
+          className={`board-quick${tool === 'duster' ? ' on' : ''}`}
+          onClick={() => classroom.setTool(tool === 'duster' ? 'select' : 'duster')}
+          title="ডাস্টার · rub out a stroke or block"
+        >
+          ⌫ <span>Duster</span>
+        </button>
+        <button
+          type="button"
+          className={`board-quick${tool === 'chalk' ? ' on' : ''}`}
+          onClick={() => classroom.setTool(tool === 'chalk' ? 'select' : 'chalk')}
+          title="চক · write free-hand"
+        >
+          ✎ <span>Chalk</span>
         </button>
       </div>
 
-      <div className="board-toolbar-group" role="group" aria-label="বোর্ড টুল · Board tool">
+      <Menu label="টুল · Tools">
         {(
           [
             ['select', 'হাত · Select'],
-            ['duster', 'ডাস্টার · Duster'],
-            ['chalk', 'চক · Chalk'],
             ['note', 'নোট · Note'],
           ] as const
-        ).map(([tool, text]) => (
-          <button
-            key={tool}
-            type="button"
-            className={classroom.tool === tool ? 'on' : ''}
-            onClick={() => classroom.setTool(tool)}
-            title={text}
-          >
+        ).map(([value, text]) => (
+          <Item key={value} active={tool === value} onClick={() => classroom.setTool(value)} title={text}>
             {text}
-          </button>
+          </Item>
         ))}
-      </div>
+        <span className="board-menu-sep" />
+        <Item onClick={() => classroom.apply({ kind: 'ERASE_LAST_LINE' })}>শেষ লাইন মুছো · Erase last line</Item>
+        <Item onClick={() => classroom.clearBoard()}>বোর্ড মুছো · Clear board</Item>
+      </Menu>
 
-      <div className="board-toolbar-group" role="group" aria-label="জ্যামিতি · Geometry">
-        <span className="board-toolbar-label">জ্যামিতি · Geometry</span>
-        {SHAPES.map((entry) => (
-          <button
-            key={entry.shape}
-            type="button"
-            onClick={() => classroom.drawShape(entry.shape, `${entry.bn} · ${entry.en}`)}
-            title={`${entry.bn} আঁকো · draw a ${entry.en.toLowerCase()}`}
-          >
-            {entry.bn}
-          </button>
-        ))}
-        {FIGURES.map((entry) => (
-          <button
-            key={entry.kind}
-            type="button"
-            onClick={() => classroom.drawFigure(entry.kind, entry.sizes, 'cm')}
-            title={`${entry.bn} আঁকো · draw a ${entry.en.toLowerCase()}`}
-          >
-            {entry.bn}
-          </button>
-        ))}
-        <button type="button" onClick={() => classroom.addTable(3, 3)} title="টেবিল আঁকো · draw a movable 3×3 table">
-          টেবিল · Table
-        </button>
-      </div>
+      <Menu label="জ্যামিতি · Geometry" className="board-menu-wide">
+        <span className="board-menu-label">রেখা ও চিহ্ন · lines</span>
+        <div className="board-menu-grid">
+          {SHAPES.map((entry) => (
+            <Item key={entry.shape} onClick={() => classroom.drawShape(entry.shape, `${entry.bn} · ${entry.en}`)} title={`${entry.bn} আঁকো · draw a ${entry.en.toLowerCase()}`}>
+              {entry.bn} <small>{entry.en}</small>
+            </Item>
+          ))}
+        </div>
+        <span className="board-menu-label">আকার · figures</span>
+        <div className="board-menu-grid">
+          {FIGURES.map((entry) => (
+            <Item key={entry.kind} onClick={() => classroom.drawFigure(entry.kind, entry.sizes, 'cm')} title={`${entry.bn} আঁকো · draw a ${entry.en.toLowerCase()}`}>
+              {entry.bn} <small>{entry.en}</small>
+            </Item>
+          ))}
+          <Item onClick={() => classroom.addTable(3, 3)} title="টেবিল আঁকো · draw a movable 3×3 table">
+            টেবিল <small>Table</small>
+          </Item>
+          {onBookFile && (
+            <label className="board-book-import" title="PDF বা PPTX বই বোর্ডে খুলুন · open a PDF or PPTX as a book on the board">
+              {bookBusy || 'বই · PDF/PPTX'}
+              <input
+                type="file"
+                accept="application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,.pptx"
+                hidden
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) onBookFile(file);
+                  e.target.value = '';
+                  const details = e.currentTarget.closest('details');
+                  if (details) details.open = false;
+                }}
+              />
+            </label>
+          )}
+        </div>
+      </Menu>
 
-      <div className="board-toolbar-group" role="group" aria-label="লেখার জায়গা · Writing place">
-        <button
-          type="button"
-          className={classroom.placingWriteAt ? 'on' : ''}
-          onClick={() => (classroom.placingWriteAt ? classroom.cancelWriteHere() : classroom.beginWriteHere())}
-          title="বোর্ডে যেখানে চাপবেন, পরের লেখা সেখানেই বসবে · the next dictated block starts where you tap"
-        >
-          {classroom.placingWriteAt ? 'বাতিল · Cancel' : 'এখানে লিখব · Write here'}
-        </button>
-        {at && (
-          <button type="button" onClick={() => classroom.clearWriteHere()} title="লেখার জায়গা মুছুন · clear the write point">
-            ✕ ({Math.round(at.x)}, {Math.round(at.y)})
-          </button>
-        )}
-      </div>
+      <Menu label={classroom.dictationMode ? 'লেখা · Writing on' : 'আলোচনা · Discussing'}>
+        <Item active={classroom.dictationMode} onClick={() => classroom.apply({ kind: 'WRITE_MODE' })} title="Voice writing on: what you say is written on the board">
+          লেখা চালু · Write mode
+        </Item>
+        <Item active={!classroom.dictationMode} onClick={() => classroom.apply({ kind: 'DISCUSSION' })} title="Discussion: writing stops, what you say is not written">
+          আলোচনা · Discussion
+        </Item>
+        <span className="board-menu-sep" />
+        <Item onClick={() => classroom.apply({ kind: 'WRITING_START' })}>শুরু · Start</Item>
+        <Item onClick={() => classroom.apply({ kind: 'WRITING_CONTINUE' })}>চালাও · Continue</Item>
+        <Item onClick={() => classroom.apply({ kind: 'WRITING_PAUSE' })}>থামি · Pause</Item>
+        <Item onClick={() => classroom.apply({ kind: 'WRITING_RESUME' })}>আবার · Resume</Item>
+        <Item onClick={() => classroom.apply({ kind: 'WRITING_STOP' })}>শেষ · Finish</Item>
+      </Menu>
 
-      <div className="board-toolbar-group board-toolbar-scroll" role="group" aria-label="বোর্ড স্ক্রল · Board scroll">
-        <button type="button" onClick={() => classroom.scrollBoardBy(-220)} title="উপরে দেখুন · scroll up">
-          ↑ উপরে
+      <button
+        type="button"
+        className={`board-write-here${classroom.placingWriteAt ? ' on' : ''}`}
+        onClick={() => (classroom.placingWriteAt ? classroom.cancelWriteHere() : classroom.beginWriteHere())}
+        title="বোর্ডে যেখানে চাপবেন, পরের লেখা সেখানেই বসবে · the next dictated block starts where you tap"
+      >
+        {classroom.placingWriteAt ? '✕ বাতিল · Cancel' : '✎ এখানে লিখব · Write here'}
+        {at && !classroom.placingWriteAt && <small> {Math.round(at.x)},{Math.round(at.y)}</small>}
+      </button>
+      {at && (
+        <button type="button" className="board-icon" onClick={() => classroom.clearWriteHere()} title="লেখার জায়গা মুছুন · clear the write point">
+          ✕
         </button>
-        <button type="button" onClick={() => classroom.scrollBoardBy(220)} title="নিচে দেখুন · scroll down">
-          ↓ নিচে
-        </button>
-        <button type="button" onClick={() => classroom.scrollBoardTo(0)} title="শুরুতে যান · top of the page">
-          ⤒ শুরু
-        </button>
-        <button type="button" onClick={() => classroom.scrollBoardTo(max)} title="শেষ লেখায় যান · latest writing">
-          ⤓ শেষ
-        </button>
-        <label className="board-scroll-range" title="বোর্ডের কোথায় আছেন · where you are on the board">
-          <span>{Math.round(scroll)}</span>
-          <input
-            type="range"
-            min={0}
-            max={Math.max(0, max)}
-            step={10}
-            value={Math.min(scroll, max)}
-            onChange={(e) => classroom.scrollBoardTo(Number(e.target.value))}
-            aria-label="বোর্ড স্ক্রলের অবস্থান · Board scroll position"
-          />
-          <span>{Math.round(max)}</span>
-        </label>
-      </div>
+      )}
 
-      <div className="board-toolbar-group">
-        <button type="button" onClick={onFocus} className={mode === 'focus' ? 'on' : ''} title="বোর্ড বড় করুন · board full screen">
-          {mode === 'focus' ? '↙ স্বাভাবিক · Normal' : '⛶ বড় · Full'}
-        </button>
-        <button type="button" onClick={onMinimize} title="বোর্ড ছোট করুন · minimize the board">
-          {mode === 'min' ? '▣ খুলুন · Restore' : '▁ ছোট · Minimize'}
-        </button>
-      </div>
+      <Menu label="বোর্ড · Board">
+        <Item onClick={() => classroom.cycleBoardTheme()}>বোর্ডের রং · Board colour</Item>
+        <Item onClick={() => classroom.cycleWallpaper()}>পেছনের নকশা · Wallpaper</Item>
+        <Item onClick={() => classroom.apply({ kind: 'FIT_BOARD' })}>এক পাতায় · Fit all</Item>
+      </Menu>
+
+      {book && (
+        <Menu label={`বই ${book.page + 1}/${book.pages.length} · Book`} className="board-menu-book">
+          <div className="board-book-row">
+            <Item onClick={() => classroom.bookPrev()}>◀ আগের পাতা · Previous</Item>
+            <Item onClick={() => classroom.bookNext()}>পরের পাতা · Next ▶</Item>
+            <Item active={book.auto} onClick={() => classroom.toggleBookAuto()}>
+              {book.auto ? '■ অটো বন্ধ · Stop auto' : '▶ অটো · Auto 5s'}
+            </Item>
+          </div>
+          <span className="board-menu-label">বইয়ের দিক · park the book</span>
+          <div className="board-menu-grid">
+            {(
+              [
+                ['left', '◀ বাঁ দিক · Left'],
+                ['right', 'ডান দিক · Right ▶'],
+                ['top', '▲ উপর · Top'],
+                ['bottom', '▼ নিচ · Bottom'],
+                ['free', 'মুক্ত · Free'],
+              ] as const
+            ).map(([dock, text]) => (
+              <Item key={dock} active={book.dock === dock} onClick={() => classroom.dockBook(dock)} title={`বইটি ${text} দিকে রাখো · park the book ${dock}`}>
+                {text}
+              </Item>
+            ))}
+            <Item onClick={() => classroom.removeBook()}>✕ বই সরাও · Remove</Item>
+          </div>
+        </Menu>
+      )}
     </div>
   );
 }

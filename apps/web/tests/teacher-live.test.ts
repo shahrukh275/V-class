@@ -39,11 +39,12 @@ describe('the teacher\'s own camera on the student stage (ADR-069)', () => {
     expect(el.querySelector('.avatar-canvas')).toBeNull();
   });
 
-  it('draws the figure again when no camera is connected', () => {
+  it('leaves the board alone when no camera is connected', () => {
     const c = new Classroom();
     const el = render(createElement(Stage, { classroom: c, interactive: false }));
     expect(el.querySelector('video.teacher-live')).toBeNull();
-    expect(el.querySelector('.avatar')).not.toBeNull();
+    expect(el.querySelector('.avatar')).toBeNull();
+    expect(el.querySelector('svg.board-svg')).not.toBeNull();
   });
 
   it('keeps the stage empty when the teacher is hidden, camera or not', () => {
@@ -52,7 +53,7 @@ describe('the teacher\'s own camera on the student stage (ADR-069)', () => {
     const el = render(createElement(Stage, { classroom: c, interactive: false, teacherLive: STREAM }));
     expect(el.querySelector('video.teacher-live')).toBeNull();
     expect(el.querySelector('.avatar')).toBeNull();
-    expect(el.querySelector('svg.board, .board-surface')).not.toBeNull();
+    expect(el.querySelector('svg.board-svg, .board-surface')).not.toBeNull();
   });
 });
 

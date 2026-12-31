@@ -9,15 +9,19 @@ import { parseEquationWithVar, parseExpressionWithVar } from './math/parser';
 import { polyToLatex } from './math/poly';
 import { spokenMathToLatex } from './math/dictate';
 import { plotFunction } from './math/plot';
-import type { Action, ActionResult, AvatarPose, AvatarState, BoardObject, BoardTheme, BoardTool, BoardWallpaper, ClassroomSnapshot, FigureKind, Lang, ShapeKind } from './types';
+import type { Action, ActionResult, AvatarPose, AvatarState, BoardObject, BoardTheme, BoardTool, BoardWallpaper, BookDock, BookKind, BookSpec, ClassroomSnapshot, FigureKind, Lang, ShapeKind } from './types';
 import { BOARD_MARGIN, LINE_FACTOR, columnX, pageLayout } from './fit';
 import { LOOKS, lookById, nextLook, type TeacherLook } from './look';
 import { BOARD_WIDTH, BOARD_HEIGHT } from './types';
+
 import { WritingMachine } from './writing';
 import { validateRemoteAction, type RemoteIntent, type RemoteMath } from './ai-client';
 import { balanceEquation, chemNumeric, lookupDefinition, molarMass, solvePhysics, type ScienceOp } from './science';
 import { higherMath } from './higher';
 import { solveCircle, solveEllipse, solveHyperbola, solveParabola, solveRectangle, solveSquare, solveTriangle } from './geometry';
+
+/** The rectangle a docked book occupies, in board units. */
+type BookObjectGeometry = { x: number; y: number; w: number; h: number };
 
 /** LaTeX → short readable text for teacher-facing messages (never shown to students). */
 export function plainFromLatex(latex: string): string {
@@ -344,14 +348,17 @@ export class Classroom {
       return err instanceof Error ? err : new Error('bad figure');
     }
     const label = spec.caption ?? `${kind} ${spec.sideLabels.join(' · ')}`;
+    const spot = this.board.activeBook()
+      ? this.board.writingSpot(520)
+      : { x: 40, y: Math.max(this.board.scroll + 40, this.board.nextBottom(24)) };
+    const x = Math.max(20, Math.min(BOARD_WIDTH - 520 - 20, at?.x ?? spot.x));
     const obj = this.board.add({
       type: 'figure',
       figure: spec,
       label,
       text: label,
-      // a left column keeps the figure clear of the teacher standing at the right edge
-      x: at?.x ?? 40,
-      y: at?.y ?? Math.max(this.board.scroll + 40, this.board.nextBottom(24)),
+      x,
+      y: at?.y ?? spot.y,
       w: 520,
       h: 420,
     });
@@ -362,13 +369,18 @@ export class Classroom {
   /** A plain shape from the toolbar, placed in the visible part of the board. */
   drawShape(shape: ShapeKind, label: string, at?: { x: number; y: number }): BoardObject {
     this.placingWrite = false;
+    const w = shape === 'numberline' ? 520 : shape === 'line' || shape === 'arrow' ? 320 : 260;
+    const spot = this.board.activeBook()
+      ? this.board.writingSpot(w)
+      : { x: 40, y: Math.max(this.board.scroll + 60, this.board.nextBottom(24)) };
+    const x = Math.max(20, Math.min(BOARD_WIDTH - w - 20, at?.x ?? spot.x));
     const obj = this.board.add({
       type: 'shape',
       shape,
       label,
-      x: at?.x ?? 40,
-      y: at?.y ?? Math.max(this.board.scroll + 60, this.board.nextBottom(24)),
-      w: shape === 'numberline' ? 520 : shape === 'line' || shape === 'arrow' ? 320 : 260,
+      x,
+      y: at?.y ?? spot.y,
+      w,
       h: shape === 'numberline' ? 90 : shape === 'line' || shape === 'arrow' ? 60 : 220,
     });
     this.avatar = { ...this.avatar, facing: 'board' };
@@ -385,17 +397,142 @@ export class Classroom {
     const cells = Array.from({ length: r * c }, (_, i) => (i < c ? String(i + 1) : ''));
     const w = Math.max(360, c * 150);
     const h = Math.max(180, r * 64);
+    const spot = this.board.activeBook()
+      ? this.board.writingSpot(w)
+      : { x: 40, y: Math.max(this.board.scroll + 60, this.board.nextBottom(24)) };
+    const x = Math.max(20, Math.min(BOARD_WIDTH - w - 20, at?.x ?? spot.x));
     const obj = this.board.add({
       type: 'table',
       table: { rows: r, cols: c, cells, header: true },
       label: `table ${r}×${c}`,
-      x: at?.x ?? 40,
-      y: at?.y ?? Math.max(this.board.scroll + 60, this.board.nextBottom(24)),
+      x,
+      y: at?.y ?? spot.y,
       w,
       h,
     });
     this.emit();
     return obj;
+  }
+
+  /** The book a teacher imported, if one is on the board. */
+  get book(): BookSpec | null {
+    return this.bookObject()?.book ?? null;
+  }
+
+  get bookDock(): BookDock {
+    return this.book?.dock ?? 'left';
+  }
+
+  private bookObject(): BoardObject | null {
+    return this.board.activeBook();
+  }
+
+  /** A book parks on one side of the page; the other side is left for writing. */
+  private bookGeometry(dock: BookDock, current?: BoardObject['geometry']): BookObjectGeometry {
+    if (dock === 'free' && current) return { x: current.x, y: current.y, w: current.w, h: current.h };
+    const pad = 24;
+    if (dock === 'top') return { x: 40, y: this.board.scroll + pad, w: BOARD_WIDTH - 80, h: 320 };
+    if (dock === 'bottom') return { x: 40, y: this.board.scroll + BOARD_HEIGHT - 320 - pad, w: BOARD_WIDTH - 80, h: 320 };
+    const w = 560;
+    const h = 620;
+    return { x: dock === 'right' ? BOARD_WIDTH - w - 40 : 40, y: this.board.scroll + pad, w, h };
+  }
+
+  /**
+   * Import a PDF or PPTX as one animated book block. Pages are already rendered to local images:
+   * the board never stores the uploaded document and the renderer never parses it.
+   */
+  addBook(kind: BookKind, title: string, pages: string[], dock: BookDock = 'left'): BoardObject | Error {
+    const clean = (title || (kind === 'pdf' ? 'PDF' : 'PPTX')).slice(0, 80);
+    if (!pages.length) return new Error('the book has no page');
+    if (pages.length > 24) return new Error('the book has too many pages (max 24)');
+    let total = 0;
+    for (const page of pages) {
+      if (!/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(page)) {
+        return new Error('a book page is not a local image');
+      }
+      if (page.length > 3_500_000) return new Error('a book page is too large');
+      total += page.length;
+    }
+    if (total > 14_000_000) return new Error('the book is too large for one classroom file');
+    const existing = this.bookObject();
+    const spec: BookSpec = { kind, title: clean, pages: [...pages], page: 0, dock, auto: false };
+    if (existing) {
+      const geometry = this.bookGeometry(dock, existing.geometry);
+      const updated = this.board.update(existing.id, { book: spec, label: clean, text: clean, geometry: { ...existing.geometry, ...geometry } });
+      this.selection = [existing.id];
+      this.emit();
+      return updated ?? new Error('the book could not be updated');
+    }
+    const geometry = this.bookGeometry(dock);
+    const obj = this.board.add({
+      type: 'book',
+      book: spec,
+      label: clean,
+      text: clean,
+      ...geometry,
+    });
+    this.selection = [obj.id];
+    this.emit();
+    return obj;
+  }
+
+  dockBook(dock: BookDock): boolean {
+    const obj = this.bookObject();
+    if (!obj?.book) return false;
+    const geometry = this.bookGeometry(dock, obj.geometry);
+    this.board.update(obj.id, {
+      book: { ...obj.book, dock },
+      geometry: { ...obj.geometry, ...geometry },
+    });
+    this.emit();
+    return true;
+  }
+
+  bookNext(): boolean {
+    return this.bookPage(1);
+  }
+
+  bookPrev(): boolean {
+    return this.bookPage(-1);
+  }
+
+  bookPage(delta: number): boolean {
+    const obj = this.bookObject();
+    if (!obj?.book?.pages.length) return false;
+    const n = obj.book.pages.length;
+    const page = ((obj.book.page + delta) % n + n) % n;
+    if (page === obj.book.page) return false;
+    this.board.update(obj.id, { book: { ...obj.book, page } }, false);
+    this.emit();
+    return true;
+  }
+
+  setBookPage(index: number): boolean {
+    const obj = this.bookObject();
+    if (!obj?.book?.pages.length) return false;
+    const page = Math.max(0, Math.min(obj.book.pages.length - 1, Math.round(index)));
+    if (page === obj.book.page) return false;
+    this.board.update(obj.id, { book: { ...obj.book, page } }, false);
+    this.emit();
+    return true;
+  }
+
+  toggleBookAuto(): boolean {
+    const obj = this.bookObject();
+    if (!obj?.book) return false;
+    this.board.update(obj.id, { book: { ...obj.book, auto: !obj.book.auto } }, false);
+    this.emit();
+    return true;
+  }
+
+  removeBook(): boolean {
+    const obj = this.bookObject();
+    if (!obj) return false;
+    this.board.eraseIds([obj.id]);
+    this.selection = [];
+    this.emit();
+    return true;
   }
 
   /** Move the visible window; the toolbar and a mouse wheel both come through here. */
@@ -483,6 +620,9 @@ export class Classroom {
           : [id];
     const changed = this.board.moveMany(ids, dx, dy, record);
     if (changed.length === 0) return false;
+    if (obj.type === 'book' && obj.book && obj.book.dock !== 'free') {
+      this.board.update(id, { book: { ...obj.book, dock: 'free' } }, false);
+    }
     this.emit();
     return true;
   }
@@ -593,12 +733,15 @@ export class Classroom {
       return null;
     }
     const images = this.board.live().filter((o) => o.type === 'image').length;
+    const spot = this.board.activeBook()
+      ? this.board.writingSpot(480)
+      : { x: 120 + (images % 3) * 50, y: 180 + images * 40 };
     const obj = this.board.add({
       type: 'image',
       image: { src, alt },
       label: alt || 'ছবি',
-      x: 120 + (images % 3) * 50,
-      y: 180 + images * 40,
+      x: spot.x,
+      y: spot.y,
       w: 480,
       h: 320,
     });
@@ -1187,14 +1330,17 @@ export class Classroom {
         const full = this.budgetRefusal();
         if (full) return { ok: false, action, message: full };
         const drawn = this.board.live().filter((o) => o.type === 'plot').length;
+        const spot = this.board.activeBook()
+          ? this.board.writingSpot(460)
+          : { x: 120 + (drawn % 2) * 40, y: 90 + drawn * 30 };
         const obj = this.board.add({
           type: 'plot',
           plot: result.plot,
           text: result.plot.expression,
           latex: result.plot.latex,
           label: `${this.lang === 'en' ? 'graph' : 'গ্রাফ'} ${result.plot.expression}`,
-          x: 120 + (drawn % 2) * 40,
-          y: 90 + drawn * 30,
+          x: spot.x,
+          y: spot.y,
           w: 460,
           h: 340,
         });
@@ -1535,7 +1681,8 @@ export class Classroom {
       const full = this.budgetRefusal();
       if (full) return { ok: false, action, message: full };
       const body = this.lang === 'en' ? entry.en : entry.bn;
-      const obj = this.board.add({ type: 'text', text: `${entry.key}: ${body}`, label: entry.key, x: 70, w: 1000, h: 96 });
+      const spot = this.board.writingSpot(1000);
+      const obj = this.board.add({ type: 'text', text: `${entry.key}: ${body}`, label: entry.key, x: spot.x, y: spot.y, w: 1000, h: 96 });
       this.selection = [obj.id];
       this.writing.setCursor(obj.id);
       this.setPose('write', 1200);

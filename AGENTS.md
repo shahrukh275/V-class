@@ -111,13 +111,12 @@ sees in sync.
   feed and private uploads survive a restart, otherwise they are cleared.
 - **Relay lease** (`crates/vclass-server/src/relay.rs`, `relay.ts`): one publisher per room via `x-vclass-publisher` + a 10-second
   TTL; a second window gets 409, stops publishing, and the teacher sees why in the activity list.
-- **Real-teacher voice, silent avatar** (ADR-041): with the mic on and a relay configured, the teacher's
+- **Real-teacher voice only** (ADR-041, amended by ADR-082): with the mic on and a relay configured, the teacher's
   voice is downsampled to 16 kHz PCM16 and fanned out as `event: audio` on the board's SSE stream (PCM by
   default, C++-encoded ADPCM for `?codec=adpcm`); the
-  student view has a one-tap "hear the teacher" control. Automatic browser TTS was removed, so the
-  virtual teacher never speaks — the only voice is the real teacher's. The mouth follows that voice by an
-  energy envelope (ADR-042): RMS → smoothed openness, pushed by the microphone and by each decoded relay
-  frame, so the silent figure mimes the teacher the student hears.
+  student view has a one-tap "hear the teacher" control. Automatic browser TTS was removed, so the only
+  voice is the real teacher's. The mouth/energy envelope (ADR-042) still exists in the unused avatar code,
+  but no figure is painted.
 - **Bounded audio fan-out** (ADR-042): `/audio` refuses a frame over 24 000 base64 chars with 413 and a
   publisher over 40 frames/second with 429, before parsing — one POST fans out to every student, so an
   unbounded sender would be an amplifier.
@@ -128,27 +127,33 @@ sees in sync.
   The PNG export rebuilds KaTeX equations as SVG text+rules (`engine/latex-svg.ts`) because a
   `foreignObject` taints the canvas, and embeds the Bengali woff2 when the board holds Bengali — without
   it the exported lesson was a page of tofu.
-- **Teacher look book** (`engine/look.ts`, ADR-061): five presets (Classic, Navy suit, Maroon, Teal,
-  Charcoal) hold every colour the figure paints plus a hair style. `Classroom.look` is in the snapshot, a
-  top-bar chip walks the book, and "শিক্ষকের রূপ বদলাও" / "teacher look change" do the same by voice. Both
-  renderers paint from that one table (`AvatarLayer`, `scene3d.setLook`), so switching to 3D never changes
-  the teacher's clothes. Ink follows the surface (`Classroom.inkColour`, `resultInk`): chalk on a dark board,
-  navy on paper, and an answer's green is a role `BoardLayer` resolves per theme.
-- **Avatar** (ADR-036/043/063): the **2D illustrated teacher is the default** (`avatar3d/flag.ts`,
-  `vclass.avatar3d` starts false). `AvatarLayer.tsx` draws it: face with hair that follows the hairline,
-  jacket, tie, tapered legs, sleeves with cuffs, and arm rotation pinned to the shoulder in user units
-  (`transform-box: view-box`), so a raised arm stays attached. `avatar3d/scene3d.ts` is the low-poly 3D rig
-  (ADR-043, Three.js primitives, MIT, no mesh download, lazy chunk) available behind the teacher's
-  `3D avatar` toggle and `?avatar3d=1`; a missing WebGL2 context or a context loss falls back to the SVG.
-- **Teacher photograph** (ADR-064): a teacher may upload their own portrait; `engine/avatar-photo.ts`
-  downscales it to a 480 px JPEG data URL, `Classroom.photo` carries it ('' = the drawing) and it rides in
-  the snapshot. `setPhoto`/`load` accept only `data:image/` under 200 000 chars, so nothing else can reach
-  `<image href>`. The photo is never uploaded anywhere and is never lip-synced (that is Wav2Lip, banned);
-  the whole portrait breathes. A photo is drawn at 62 % of the teacher height on the student screen, the
-  illustration at 45 %.
+- **Drawn teacher removed** (ADR-082): `Stage` paints only the board and an optional real `TeacherLive`
+  camera; `AvatarLayer`/`Avatar3D`, the look/photo/3D controls and the avatar move panel are no longer
+  rendered anywhere. `Classroom.look`, `Classroom.photo` and the avatar state still ride in old snapshots
+  so an old class loads, but nothing draws them. Do not reintroduce a drawn figure as a default; the owner
+  asked for its removal, not a toggle.
+- **PDF/PPTX book** (`BoardObject.type = 'book'`, `BookSpec`, ADR-082): one block holds page images,
+  current page, dock and auto. `pdf-import.ts` renders PDF pages; `pptx-import.ts` opens the PPTX ZIP with
+  the browser's own `DecompressionStream`, follows `presentation.xml`, reads slide text and PNG/JPEG/WebP
+  media, and paints each slide to a canvas. The original document is never stored. The toolbar
+  (**বই · PDF/PPTX**) imports, turns pages, auto-advances every 5 s, parks the book left/right/top/bottom
+  or `free`, and removes it. `Board.writingSpot(w)` returns the opposite side (left book → right writing,
+  right → left, top → below, bottom → above; below the book when the side is too narrow), and every
+  dictated line, figure, table, plot and glossary card uses it. Dragging a docked book makes it `free`.
+  Page turns are presentation state, not undo steps; limits are 24 pages, 3.5 MB/page and 14 MB total.
+- **Teacher board shell** (ADR-083): the teacher page is one full-width board with a classified menu
+  above it (history/duster/chalk quick keys, **Tools**, **Geometry**, **Writing**, **Write here**,
+  **Board**, **Book** when a book is open) and a dock below it (page range, scroll thumb, full screen,
+  minimize, selection tools). The header carries only class name/subject, state, offline lock, language,
+  the **Lesson** menu (file/open/export/print/image) and the student/panels links; the sidebar is a
+  panel grid below the board, not a second column beside it. `BoardNavigator` is a minimap rail with a
+  visible-window thumb and one mark per object; it appears only when the written page is taller than the
+  window. Full screen is the real Fullscreen API where present and a viewport-filling CSS mode where it
+  is not; minimize folds the stage away and leaves the menu/dock. Geometry text gets 64 units of padding
+  and `drawFigure`/`drawShape`/`addTable` clamp their x, so a shape tapped at the edge is never cut off.
 - **Student presentation** (ADR-063): the student view is a room — top bar with the class name, subject
   chip, live pill and clock; the board keeps 16:9 inside the window (a wide screen letterboxes into a dark
-  room); the teacher is drawn at 62 % (`STUDENT_TEACHER_SCALE`); the "waiting for the teacher" curtain
+  room); the "waiting for the teacher" curtain
   appears only while the board is empty. `Classroom.title` / `Classroom.subject` (60/40 chars) travel in
   the snapshot and are restored with a saved class.
 - **Windows build**: the portable zip and NSIS installer carry an embeddable Python 3.12.10 + SymPy and
@@ -268,7 +273,7 @@ sees in sync.
   `crypto.subtle` (`verifyOfflinePasswordSecure`); the pure-JS SHA-256 fallback is kept for a host without
   WebCrypto, because the Android x86_64 emulator's WebView mis-compiled the JS hash and returned
   `0x7fffffff` words for every input.
-- **Verified**: 915 web tests in 77 files (the `session-store` cases need a built Rust server; all 915
+- **Verified**: 934 web tests in 80 files (the `session-store` cases need a built Rust server; all 934
   ran green here on 2026-12-31), 66 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
   SymPy), 58 Go gateway tests
   (`go test ./...` in `services/gateway`) and 51 Rust workspace tests (`cargo test`, core + server); teacher→student
@@ -302,7 +307,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 893 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 934 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 
@@ -333,9 +338,9 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
 - Grouping, locking and stacking are fields on `BoardObject` (`group`, `locked`, `z`), not a separate group
   entity. `Board.moveBy` clamps a group by its bounding box; a group with any locked member refuses the move.
   Clicking a grouped object selects the whole group.
-- The avatar box is **80% of `BOARD_HEIGHT`**, anchored at `y = BOARD_HEIGHT` (feet on the floor). At
-  100% the head leaves the board whenever the avatar stands above the floor; the 3D canvas is wider than
-  the box (260%) so a raised writing arm is not clipped. ADR-036 has the amendment.
+- The drawn avatar is **not rendered** (ADR-082). Old `avatar`/`photo`/`look` fields may still load from a
+  saved class, but `Stage` paints only the board and an optional real camera. Do not use the old 80%/45%
+  sizing rules as a reason to draw a figure.
 - The Class 9 science pack (`src/engine/science.ts`) is matched in `intent.ts` **before** the generic
   maths verbs, because "calculate force m=5 a=2" would otherwise be read as a plain evaluate. It only
   fires on a find verb plus a formula keyword/assignment (physics), a balance verb/arrow plus `+` and an
@@ -513,11 +518,9 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
 - **A browser measurement from a hidden tab is a lie.** Chrome clamps timers in background tabs to ~1 s, so a
   poll-based latency figure read 658–995 ms for work that takes 5–21 ms. Activate the tab
   (`Target.activateTarget`) and poll with microtasks, or record the moment from a `MutationObserver`.
-- **The 3D avatar is a lazy chunk behind a toggle, not the default.** `scene3d` is imported on demand; keep
-  Three.js out of the main bundle. The illustrated 2D figure is what a student sees (ADR-063); the 3D rig
-  needs the teacher's toggle or `?avatar3d=1`. Only watched in this container's Chromium — verify on
-  Windows/macOS and low-end GPUs before changing the default, and a failed or lost WebGL context must call
-  `onFail` so `Stage` falls back to `AvatarLayer` instead of blanking the teacher.
+- **The 3D avatar is gone from the stage (ADR-082).** `Avatar3D`/`scene3d` still exist but no view imports
+  them; do not bring Three.js back into the main bundle or behind a new default. If a future request wants
+  a figure, it needs a new ADR and a real-device check.
 - **The resume slot is per classroom file, not per room.** `__resume` is one row in the SQLite file, so every
   window — and every new room — opens the same restored class. A "clean" measurement needs a fresh `--data`
   file, not just a new room name.

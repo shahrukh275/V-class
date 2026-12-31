@@ -1763,3 +1763,83 @@ handler, not a mock.
 
 **Not verified.** A real two-device class, a phone browser, push/sound notification, and the LAN hand
 card in two live windows. Names are self-declared.
+
+## Milestone 78 — No drawn teacher; a PDF/PPTX book with a free writing side (2026-12-31)
+
+**Goal.** Remove the virtual teacher from every screen and make a real document the board's other half:
+a PDF or PPTX opens as one animated book on any side, and dictation goes to the empty side.
+
+**Delivered.**
+- `components/Stage.tsx` no longer renders `AvatarLayer` or `Avatar3D`; only a real `TeacherLive` camera
+  can appear. The look/3D/photo/avatar-move controls left the teacher sidebar (the avatar data remains in
+  old snapshots but is not painted).
+- `BookSpec` on `BoardObject` (`type: 'book'`): one block with page images, current page, dock and auto.
+  `Board.writingSpot()` returns the opposite column; `Board.add`, figures, shapes, tables, plots and the
+  glossary use it. Dragging a docked book makes it `free`; the toolbar parks it left/right/top/bottom,
+  turns pages, toggles a 5-second auto-advance and removes it. Page changes animate for 420 ms and are
+  off under reduced motion.
+- `src/pptx-import.ts`: a dependency-free PPTX reader (ZIP central directory + native
+  `DecompressionStream`, `presentation.xml` order, slide text runs, PNG/JPEG/WebP media) renders each
+  slide onto a 960×540 canvas as a JPEG page. PDF keeps the lazy PDF.js path and now becomes one book
+  instead of 12 loose pictures.
+- The book is saved, restored, replayed, exported and relayed with the board; limits are 24 pages,
+  3.5 MB per page and 14 MB total.
+
+**Verified.** Chromium (real UI, not only unit tests): uploaded a generated 2-slide PPTX and a generated
+PDF, saw `PPTX · sample 1/2` and `PDF · sample 1/1` on the board and on the student page; with the book
+left, `লিখো আমরা জানি` landed at x≈744 while the book ended at x≈718; after **ডান ▶** a dictated
+`২x + ৩ = ৭` landed on the left of the book; Auto turned 1/2 → 2/2 → 1/2 after 5 s intervals. No avatar
+appeared on either page. Web **929 tests / 79 files** green (14 new: book placement/state/render and
+PPTX ZIP/OPC/outline), `tsc`, `vite build`, `check-free` clean.
+
+**Not verified.** A real PowerPoint file with charts/SmartArt/video (the renderer is text + pictures, not
+a pixel-perfect PowerPoint engine), a 100-slide deck, a real Android phone, and the Windows installer.
+Page turns are presentation state, not undo steps.
+
+## Milestone 79 — The teacher board becomes the page (2026-12-31)
+
+**Goal.** Finish the teacher surface the owner described: one full-page board, a classified menu above
+it, a dock below it, no duplicated controls, a visible map of the written page, working full screen and
+minimize, shapes that stay inside the board on desktop and phone, and a writing point that stays where
+the teacher chose it.
+
+**Delivered.**
+- `TeacherView` is one column: header → `BoardToolbar` → board + `BoardNavigator` → `BoardDock` →
+  panel grid. The header no longer repeats tools, undo/redo, theme, wallpaper or full screen.
+- `BoardToolbar` is a category menu: quick Undo/Redo/Duster/Chalk, then **Tools**, **Geometry**,
+  **Writing**, **Write here**, **Board**, and **Book** only when a book is open. The geometry menu holds
+  line/arrow/number line, square/rectangle/circle/triangle/parabola/hyperbola/ellipse, table and
+  PDF/PPTX import.
+- `BoardDock` holds the page range, scroll slider, top/bottom jumps, real full screen (Fullscreen API,
+  CSS fallback for Android WebView), minimize/restore, and `ObjectTools` for the selected block.
+- `BoardNavigator` draws the whole written page as a rail: the visible-window thumb and one mark per
+  text, equation, figure, table or book. It appears only when the page is taller than one window and is
+  a keyboard/drag slider.
+- The teacher sidebar is a panel grid below the board, not a second column. The class name and subject
+  live in the header; the duplicate Writing panel was removed because the Writing menu owns it.
+- Geometry padding is 64 units, so side/vertex labels and the right-angle mark stay in the figure box;
+  figures, shapes and tables clamp `x` at the right edge instead of running off the page.
+- Phone layout: the header wraps into rows, the dock wraps, panel tables use fixed layout, and the page
+  no longer scrolls sideways (390 px viewport: `scrollWidth == clientWidth`).
+
+**Verified.** Chromium on the real dev server at 1600×1000 and 390×844:
+- Classified menu present once; no board-tool segment, undo, theme or full-screen duplicate in the
+  header. Board at 1395×785 (fills the 1000 px window height after header/menu/dock). Phone body width
+  375, no horizontal overflow.
+- Drew square, circle, triangle, parabola, hyperbola, ellipse and a table; all seven objects rendered,
+  the table dragged as one block with all nine cells, and the minimap showed one mark per object.
+- Long page created a 2336 px scroll range; the dock's top and bottom jumps moved from 0 to 2336, the
+  page readout changed `0–720 / 3056` → `2336–3056 / 3056`, and the rail thumb followed.
+- Full screen through the real Fullscreen API: `document.fullscreenElement` set, stage 1600×861 (the
+  rest of the 1000 px window after the menu and dock), header hidden, menu and dock kept. On the 390×844
+  phone the stage filled 390×512 and the 16:9 board letterboxed on a dark surface, not a white page. **Normal** and **Minimize** returned to `board-mode-normal`; **Restore
+  board** brought the stage back.
+- PDF imported and docked **Right**: the book sat at x≈821, a dictated `বাম দিকে লেখা` landed at x≈346
+  on the left. **Write here** at a tapped point placed the next line at that point and the following
+  equation below it, not at the old default.
+- Web **934 tests / 80 files** green (3 new layout tests, 2 new edge-clamp tests), `tsc`, `vite build`
+  and `check-free` clean.
+
+**Not verified.** A real Android phone or tablet (the 390 px viewport is Chromium, not a device), the
+Windows installer, a physical touch pen, and a PDF/PPTX with charts, SmartArt or video. The board is
+still 16:9 and letterboxes in portrait full screen; it does not crop or zoom to fill a tall phone.

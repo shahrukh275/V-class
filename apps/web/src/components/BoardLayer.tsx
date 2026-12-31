@@ -713,6 +713,10 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
               <TableBody table={obj.table} x={x} y={y} w={w} h={h} ink={resolveInk(obj.style.ink)} />
             )}
 
+            {obj.type === 'book' && obj.book && (
+              <BookBody book={obj.book} x={x} y={y} w={w} h={h} />
+            )}
+
             {obj.type === 'shape' && obj.shape && (
               <ShapeBody shape={obj.shape} x={x} y={y} w={w} h={h} ink={resolveInk(obj.style.ink)} width={obj.style.width} lang={lang} />
             )}
@@ -882,6 +886,50 @@ function ShapeBody({ shape, x, y, w, h, ink, width, lang }: { shape: string; x: 
   }
 }
 
+/** A PDF or PPTX page. The frame and page turn are here; the document was rendered before it arrived. */
+function BookBody({
+  book,
+  x,
+  y,
+  w,
+  h,
+}: {
+  book: { kind: 'pdf' | 'pptx'; title: string; pages: string[]; page: number };
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}) {
+  const total = Math.max(1, book.pages.length);
+  const page = Math.max(0, Math.min(total - 1, Math.round(book.page)));
+  const header = 34;
+  const footer = 24;
+  return (
+    <g data-book={`${book.kind}-${page + 1}`} style={{ pointerEvents: 'none' }}>
+      <rect x={x} y={y} width={w} height={h} fill="#ffffff" stroke="rgba(18,38,58,0.35)" strokeWidth={2} rx={8} />
+      <rect x={x} y={y} width={w} height={header} fill="#12263a" rx={8} />
+      <rect x={x} y={y + header - 8} width={w} height={8} fill="#12263a" />
+      <text x={x + 14} y={y + 23} fill="#f8fafc" fontSize={16} fontWeight={700} fontFamily='"VClass Bengali", "Noto Sans Bengali", Inter, system-ui, sans-serif'>
+        {book.kind === 'pdf' ? 'PDF' : 'PPTX'} · {book.title.slice(0, 48)}
+      </text>
+      <g key={`${book.kind}-${page}`} className="book-page-turn">
+        <image
+          href={book.pages[page]}
+          x={x + 8}
+          y={y + header + 4}
+          width={w - 16}
+          height={Math.max(20, h - header - footer - 4)}
+          preserveAspectRatio="xMidYMid meet"
+          style={{ pointerEvents: 'none' }}
+        />
+      </g>
+      <text x={x + w - 14} y={y + h - 8} textAnchor="end" fill="#5b6b7d" fontSize={13} fontFamily='"VClass Bengali", "Noto Sans Bengali", Inter, system-ui, sans-serif'>
+        {page + 1} / {total}
+      </text>
+    </g>
+  );
+}
+
 /** A table is one block: the grid and every cell move together, and one undo takes it back. */
 function TableBody({
   table,
@@ -997,18 +1045,18 @@ function PlotBody({
       {xTicks
         .filter((t) => t !== 0)
         .map((t) => (
-          <text key={`tx${t}`} x={sx(t)} y={axisY + fontSize + 3} fontSize={fontSize} fill={ink} textAnchor="middle" fontFamily="Inter, system-ui, sans-serif">
+          <text key={`tx${t}`} x={sx(t)} y={axisY + fontSize + 3} fontSize={fontSize} fill={ink} textAnchor="middle" fontFamily='"VClass Bengali", "Noto Sans Bengali", Inter, system-ui, sans-serif'>
             {formatTick(t, lang)}
           </text>
         ))}
       {yTicks
         .filter((t) => t !== 0)
         .map((t) => (
-          <text key={`ty${t}`} x={axisX - 6} y={sy(t) + fontSize / 3} fontSize={fontSize} fill={ink} textAnchor="end" fontFamily="Inter, system-ui, sans-serif">
+          <text key={`ty${t}`} x={axisX - 6} y={sy(t) + fontSize / 3} fontSize={fontSize} fill={ink} textAnchor="end" fontFamily='"VClass Bengali", "Noto Sans Bengali", Inter, system-ui, sans-serif'>
             {formatTick(t, lang)}
           </text>
         ))}
-      <text x={axisX - 6} y={axisY + fontSize + 3} fontSize={fontSize} fill={ink} textAnchor="end" fontFamily="Inter, system-ui, sans-serif">
+      <text x={axisX - 6} y={axisY + fontSize + 3} fontSize={fontSize} fill={ink} textAnchor="end" fontFamily='"VClass Bengali", "Noto Sans Bengali", Inter, system-ui, sans-serif'>
         {formatTick(0, lang)}
       </text>
 

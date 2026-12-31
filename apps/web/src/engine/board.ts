@@ -1,6 +1,6 @@
 import type { PlotSpec } from './math/plot';
 import { nounOf } from './nouns';
-import { BOARD_HEIGHT, BOARD_WIDTH, type BoardObject, type BoardStyle, type BoardObjectType, type FigureSpec, type Geometry, type ShapeKind, type StrokeSpec, type TableSpec } from './types';
+import { BOARD_HEIGHT, BOARD_WIDTH, type BoardObject, type BoardStyle, type BoardObjectType, type BookSpec, type FigureSpec, type Geometry, type ShapeKind, type StrokeSpec, type TableSpec } from './types';
 
 /** Which edge or centre of the selection's bounding box the chosen objects line up on. */
 export type AlignMode = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom';
@@ -13,6 +13,7 @@ export interface NewObjectInput {
   stroke?: StrokeSpec | null;
   figure?: FigureSpec | null;
   table?: TableSpec | null;
+  book?: BookSpec | null;
   text?: string;
   latex?: string | null;
   shape?: ShapeKind | null;
@@ -189,6 +190,21 @@ export class Board {
 
   add(input: NewObjectInput, record = true): BoardObject {
     if (record) this.pushHistory('add');
+    const w = input.w ?? 360;
+    const h =
+      input.h ??
+      (input.type === 'equation'
+        ? 84
+        : input.type === 'figure'
+          ? 420
+          : input.type === 'table'
+            ? 260
+            : input.type === 'book'
+              ? 640
+              : input.type === 'text'
+                ? textBoxHeight(input.text ?? '', input.style?.fontSize ?? DEFAULT_STYLE.fontSize)
+                : 46);
+    const spot = this.writingSpot(w);
     const obj: BoardObject = {
       id: this.nextId(),
       type: input.type,
@@ -200,24 +216,15 @@ export class Board {
       stroke: input.stroke ?? null,
       figure: input.figure ?? null,
       table: input.table ?? null,
+      book: input.book ?? null,
       label: input.label ?? (input.text ? deriveLabel(input.text) : input.image?.alt ?? ''),
       geometry: {
-        x: input.x ?? 80,
-        y: input.y ?? this.nextY(),
-        w: input.w ?? 360,
+        x: input.x ?? spot.x,
+        y: input.y ?? spot.y,
+        w,
         // a display-mode fraction is taller than a line of prose; 84 still clears the tallest
         // fraction while letting seven lines of a solution sit on one board (ADR-068)
-        h:
-          input.h ??
-          (input.type === 'equation'
-            ? 84
-            : input.type === 'figure'
-              ? 420
-              : input.type === 'table'
-                ? 260
-                : input.type === 'text'
-                ? textBoxHeight(input.text ?? '', input.style?.fontSize ?? DEFAULT_STYLE.fontSize)
-                : 46),
+        h,
         rotation: 0,
         scale: 1,
       },
@@ -240,10 +247,10 @@ export class Board {
     if (bottom > BOARD_HEIGHT + this.scroll) this.scroll = bottom - BOARD_HEIGHT;
   }
 
-  update(id: string, patch: Partial<Omit<BoardObject, 'id' | 'createdAt' | 'style'>> & { style?: Partial<BoardStyle> }): BoardObject | null {
+  update(id: string, patch: Partial<Omit<BoardObject, 'id' | 'createdAt' | 'style'>> & { style?: Partial<BoardStyle> }, record = true): BoardObject | null {
     const obj = this.live().find((o) => o.id === id);
     if (!obj) return null;
-    this.pushHistory('update');
+    if (record) this.pushHistory('update');
     Object.assign(obj, patch, { version: obj.version + 1 });
     if (patch.geometry) obj.geometry = { ...obj.geometry, ...patch.geometry };
     if (patch.style) obj.style = { ...obj.style, ...patch.style };
@@ -312,6 +319,7 @@ export class Board {
       stroke: obj.stroke,
       figure: obj.figure,
       table: obj.table ? { ...obj.table, cells: [...obj.table.cells] } : null,
+      book: obj.book ? { ...obj.book, pages: [...obj.book.pages] } : null,
       label: obj.label,
       x: clamp(obj.geometry.x + dx, 0, BOARD_WIDTH - obj.geometry.w),
       y: clamp(obj.geometry.y + dy, 0, BOARD_HEIGHT - obj.geometry.h),
@@ -804,6 +812,49 @@ export class Board {
     return `WB-${String(this.idCounter).padStart(6, '0')}`;
   }
 
+  /** The book currently on the board, if any: it decides which side stays free for writing. */
+  activeBook(): BoardObject | null {
+    const books = this.live().filter((o) => o.type === 'book' && o.book);
+    return books.length ? books[books.length - 1] : null;
+  }
+
+  /**
+   * Where a new block should start. With a book on one side, a line stays on the empty side; without
+   * one it stacks under the last written line. Width is considered, so a wide definition does not run
+   * under the book.
+   */
+  writingSpot(w = 360): { x: number; y: number } {
+    const book = this.activeBook();
+    if (!book) return { x: 80, y: this.nextY() };
+    const b = book.geometry;
+    const dock = book.book?.dock ?? 'free';
+    const pad = 24;
+    const top = this.scroll + 40;
+    const opposite = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' } as const;
+    let side: 'left' | 'right' | 'top' | 'bottom' = dock === 'free' ? (b.x + b.w / 2 < BOARD_WIDTH / 2 ? 'right' : 'left') : opposite[dock];
+    if ((side === 'left' || side === 'right') && (side === 'right' ? BOARD_WIDTH - (b.x + b.w) - 40 : b.x - 40) < w) {
+      side = 'bottom';
+    }
+    if (side === 'right') {
+      const x = Math.min(BOARD_WIDTH - w - 40, b.x + b.w + pad);
+      return { x: Math.max(40, x), y: this.nextColumnY(Math.max(40, x), top) };
+    }
+    if (side === 'left') {
+      const x = 40;
+      return { x, y: this.nextColumnY(x, Math.max(top, b.y)) };
+    }
+    if (side === 'bottom') return { x: 40, y: Math.max(top, b.y + b.h + pad) };
+    return { x: 40, y: this.nextColumnY(40, top) };
+  }
+
+  /** The bottom of the writing already in one column, never above the visible top. */
+  private nextColumnY(x: number, top: number): number {
+    const bottom = this.live()
+      .filter((o) => (o.type === 'text' || o.type === 'equation') && Math.abs(o.geometry.x - x) < 160 && o.geometry.y >= top - 80)
+      .reduce((max, o) => Math.max(max, o.geometry.y + o.geometry.h), top - 12);
+    return Math.round(Math.max(top, bottom + 12));
+  }
+
   private nextY(): number {
     const lines = this.live().filter((o) => o.type === 'text' || o.type === 'equation');
     const last = lines.length ? lines[lines.length - 1].geometry : null;
@@ -818,6 +869,7 @@ function clone(o: BoardObject): BoardObject {
     geometry: { ...o.geometry },
     style: { ...o.style },
     table: o.table ? { ...o.table, cells: [...o.table.cells] } : null,
+    book: o.book ? { ...o.book, pages: [...o.book.pages] } : null,
     // snapshots share nothing with the live board: undo must not mutate a restored curve
     plot: o.plot ? { ...o.plot, points: o.plot.points.map(([x, y]) => [x, y] as [number, number]) } : null,
   };

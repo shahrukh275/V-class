@@ -48,19 +48,19 @@ describe('the silicon teacher can be hidden (ADR-066)', () => {
     expect(old.teacherHidden).toBe(false);
   });
 
-  it('leaves an empty stage but keeps the board', () => {
+  it('never draws a figure, and keeps the board in both states', () => {
     const c = new Classroom();
     c.say('লিখছি।');
     c.say('ABC');
     const shown = render(createElement(Stage, { classroom: c, interactive: false }));
-    expect(shown.querySelector('.teacher-photo, .leg, canvas')).not.toBeNull();
+    expect(shown.querySelector('.teacher-photo, .leg, canvas, .avatar')).toBeNull();
+    expect(shown.querySelector('svg text, svg path')).not.toBeNull();
     act(() => root?.unmount());
     root = null;
 
     c.setTeacherHidden(true);
     const hidden = render(createElement(Stage, { classroom: c, interactive: false }));
-    expect(hidden.querySelector('.leg')).toBeNull();
-    expect(hidden.querySelector('.teacher-photo')).toBeNull();
+    expect(hidden.querySelector('.teacher-photo, .leg, canvas, .avatar')).toBeNull();
     expect(hidden.querySelector('svg text, svg path')).not.toBeNull();
   });
 

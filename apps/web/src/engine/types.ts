@@ -7,7 +7,7 @@ export type BoardTheme = 'white' | 'black' | 'green' | 'navy';
 /** What is printed on the board surface: a grid, ruled lines, dots, or nothing. */
 export type BoardWallpaper = 'grid' | 'ruled' | 'dots' | 'plain';
 
-export type BoardObjectType = 'text' | 'equation' | 'shape' | 'plot' | 'image' | 'stroke' | 'figure' | 'table';
+export type BoardObjectType = 'text' | 'equation' | 'shape' | 'plot' | 'image' | 'stroke' | 'figure' | 'table' | 'book';
 
 export type ShapeKind = 'line' | 'arrow' | 'rect' | 'square' | 'circle' | 'triangle' | 'numberline';
 
@@ -68,6 +68,23 @@ export interface TableSpec {
   header: boolean;
 }
 
+export type BookKind = 'pdf' | 'pptx';
+/** Which side of the board the book is parked on; 'free' keeps the dragged position. */
+export type BookDock = 'left' | 'right' | 'top' | 'bottom' | 'free';
+
+/** A PDF or PPTX rendered page by page into one animated board block. */
+export interface BookSpec {
+  kind: BookKind;
+  title: string;
+  /** JPEG/PNG data URLs, one per page; the renderer never parses the original document */
+  pages: string[];
+  /** zero-based page shown to the class */
+  page: number;
+  dock: BookDock;
+  /** advance without a button; the teacher view runs the clock */
+  auto: boolean;
+}
+
 export interface BoardObject {
   id: string;
   type: BoardObjectType;
@@ -81,6 +98,8 @@ export interface BoardObject {
   figure?: FigureSpec | null;
   /** a movable table block */
   table?: TableSpec | null;
+  /** a PDF or PPTX book, one page at a time */
+  book?: BookSpec | null;
   /** plain text (text objects) or the original expression (equation objects) */
   text: string;
   /** KaTeX source for equation objects */
