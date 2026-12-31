@@ -127,6 +127,32 @@ jobs:
             $health = Invoke-RestMethod -Uri 'http://127.0.0.1:7791/api/health' -TimeoutSec 10
             if ($null -eq $health) { throw 'health returned nothing' }
             Write-Output "installed server health: $($health | ConvertTo-Json -Compress)"
+
+            # Render the installed web app with a real browser engine, not just /api/health. This is
+            # headless (no desktop session), but it catches a missing asset or a CSP break in the bundle.
+            $browser = @(
+              (Join-Path $env:ProgramFiles 'Microsoft\Edge\Application\msedge.exe'),
+              (Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'),
+              (Join-Path $env:ProgramFiles 'Google\Chrome\Application\chrome.exe'),
+              (Join-Path ${env:ProgramFiles(x86)} 'Google\Chrome\Application\chrome.exe')
+            ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+            if (-not $browser) { throw 'no Edge/Chrome found for the UI render check' }
+            $shot = Join-Path $PWD 'dist/windows-ui.png'
+            $profile = Join-Path $env:TEMP 'vclass-edge-profile'
+            $edge = Start-Process -FilePath $browser -Wait -PassThru -ArgumentList @(
+              '--headless=new', '--disable-gpu', '--no-first-run', '--hide-scrollbars',
+              "--user-data-dir=$profile", "--screenshot=$shot", '--window-size=1280,800',
+              'http://127.0.0.1:7791/'
+            )
+            if (!(Test-Path $shot)) { throw 'headless UI screenshot missing' }
+            $bytes = (Get-Item $shot).Length
+            if ($bytes -lt 10000) { throw "headless UI screenshot too small: $bytes bytes" }
+            Add-Type -AssemblyName System.Drawing
+            $img = [System.Drawing.Image]::FromFile($shot)
+            try {
+              if ($img.Width -lt 1000) { throw "headless UI width $($img.Width)" }
+              Write-Output "installed UI render: $($img.Width)x$($img.Height), $bytes bytes"
+            } finally { $img.Dispose() }
           } finally {
             Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
           }
@@ -137,6 +163,7 @@ jobs:
           path: |
             dist/V-Class-windows-x64.zip
             dist/V-Class-Setup-x64.exe
+            dist/windows-ui.png
           if-no-files-found: error
 
       - name: Attach the artifacts to the release
