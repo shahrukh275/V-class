@@ -601,11 +601,12 @@ and a teacher who can edit the page can bypass it. Bengali handwriting was not r
   -gpu swiftshader_indirect -no-snapshot -no-boot-anim -accel off`.
 - **Host limit:** the container exposes no `/dev/kvm`, so QEMU runs in software TCG. This run stayed
   responsive; a previous `vclass34` run raised a System UI ANR after the first screen.
-- **APK:** CI run `52896878797` built `app-debug.apk` from `main` (commit `ed8697a`), package
-  `dev.vclass.app`, version `1.5`, 7.1 MB, debug-signed. It was also rebuilt locally with Gradle 8.7
-  from the same tree. The old signature did not match the previously installed copy, so it was
-  uninstalled first; `adb install` then answered `Success`, and `am start -n
-  dev.vclass.app/.MainActivity` opened the role screen in Bengali and English.
+- **APK:** version `1.6` (versionCode 7, 6.3 MB, debug-signed) was built locally with Gradle 8.7 from
+  `main`; CI run `52896878797` had already built the 1.5 APK from `ed8697a`. The old signature did not
+  match the locally signed copy, so it was uninstalled first; `adb install` then answered `Success`, and
+  `am start -n dev.vclass.app/.MainActivity` opened the role screen in Bengali and English with
+  `version 1.6` printed at the bottom. The APK is attached to release
+  `android-1.6-preview` as `V-Class-android-1.6.apk`.
 - **Offline gate:** tapping **অফলাইন ক্লাস · Offline class** opened the password card. A wrong password
   showed **ভুল পাসওয়ার্ড · wrong password** and left the board closed; the counter read `1 / try`. The
   correct password was not typed into the emulator log; `tests/offline-lock.test.ts` covers the accepted
