@@ -273,6 +273,15 @@ sees in sync.
   WebGL2, wake lock) with a bilingual "what you lose" line. The honest matrix is
   `docs/06-delivery/device-capabilities.md`: a phone learns and can teach, but cannot present a screen and
   usually has no browser recogniser.
+- **The teacher screen is a full-window smart board** (ADR-086): the top strip carries undo, redo,
+  duster, pen, highlighter and laser plus the named menus; the middle is the writing surface and the
+  PDF/DOCX/PPTX page; the bottom is a Windows 11-style taskbar of compact flyouts (Page, Zoom, View,
+  Selection, Menu), never a horizontal scrolling row. `ClassTimer` is a floating 1/3/5/10-minute timer;
+  `protractor` and `ruler` are real board shapes with degree/cm marks. Highlighter strokes are ordinary
+  `stroke` objects (width 22, translucent yellow), so undo/erase/export work; the laser is a transient
+  SVG mark and is never written to the board or the lesson. On a phone the header is one row (class/state
+  chips hidden, the offline chip becomes `🔒 অফলাইন`) and the toolbar wraps to two rows; the header must
+  stay `overflow: visible`, because `overflow-x: auto` clips the Lesson flyout.
 - **A block of lines moves as one, and one line comes out of a paragraph** (ADR-076): a rubber band
   selects every object it touches; dragging any member moves the whole selection (bounding box clamped, a
   locked member refuses), the arrow keys or the ObjectTools arrows nudge it, and one drag is one undo
@@ -282,8 +291,9 @@ sees in sync.
   lines** turns the paragraph into one object per line so any subset can be rubber-banded. The detach + drag is one history entry, so one undo returns the paragraph. **এখানে সরাও · Move here** puts the selected block's centre at the next board tap (`Classroom.beginMoveSelection`/`placeSelectionAt`), so a phone teacher can move chosen lines without a drag; one undo restores every line.
 - **The offline copy opens on a password** (ADR-076): the packed copy (`vclass.local`), a static build with
   no classroom server, the Vite dev server (it has no classroom API), and `?offline=1` show `OfflineLock`;
-  `engine/offline-lock.ts` stores only the **SHA-256 digest**, the unlock is `sessionStorage` for this tab,
-  a wrong password opens nothing, and the offline chip re-locks. The password is deliberately not in any
+  `engine/offline-lock.ts` stores only the **SHA-256 digest**; one correct entry writes a **30-day deadline** in
+  `localStorage`, a wrong password opens nothing, the Lesson menu can lock immediately, and an uninstall
+  clears the deadline so a fresh install asks again. The password is deliberately not in any
   `.md`/`.txt` file or the shipped source; the plaintext fixture was removed, and the tests compare a
   disposable passphrase through `verifyOfflinePasswordAgainst` instead of holding the real one. It is a
   teacher lock, not encryption (the digest ships in the bundle). The UI checks through native
@@ -298,7 +308,7 @@ sees in sync.
   `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
-- **Verified**: 947 web tests in 83 files (the `session-store` cases need a built Rust server; all 947
+- **Verified**: 952 web tests in 84 files (the `session-store` cases need a built Rust server; all 952
   ran green here on 2026-12-31), 78 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
   SymPy), 60 Go gateway tests
   (`go test ./...` in `services/gateway`) and 40 Rust workspace tests (`cargo test`, core + server); teacher→student
@@ -332,7 +342,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 934 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 952 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 
@@ -557,8 +567,10 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
 - **The offline password is a digest, never a string.** `engine/offline-lock.ts` holds a SHA-256 digest;
   the password itself must not appear in the source, a README, a doc or any `.md`/`.txt` file.
   `tests/offline-lock.test.ts` scans for it. Changing the password means replacing the digest.
-  The unlock prefers `crypto.subtle`; a virtual Android WebView returned `0x7fffffff` for every pure-JS
-  hash word, so keep the native path first and the JS path only as a fallback.
+  A success stores `now + 30 days` under `vclass.offline.unlockedUntil` in `localStorage`; an uninstall
+  clears it. The entry field is `type=password` and has no reveal control. The unlock prefers
+  `crypto.subtle`; a virtual Android WebView returned `0x7fffffff` for every pure-JS hash word, so keep
+  the native path first and the JS path only as a fallback.
 - **A language swap is not a performance fix by itself.** Measure the hot path first. The browser UI cannot
   become C++/Rust; the Rust relay already answers in sub-millisecond loopback time; Go now has a real caller
   (the online gateway) and C++ has the browser-native WebRTC/Opus stack. A new language layer still needs a

@@ -7,7 +7,9 @@ import {
   isOfflineEntry,
   lockOffline,
   markOfflineUnlocked,
+  offlineUnlockUntil,
   offlineUnlocked,
+  OFFLINE_UNLOCK_MS,
   sha256Hex,
   verifyOfflinePassword,
   verifyOfflinePasswordAgainst,
@@ -41,11 +43,15 @@ describe('the offline password is checked against a digest', () => {
     await expect(verifyOfflinePasswordSecure(TEST_PASSWORD)).resolves.toBe(false);
   });
 
-  it('keeps the unlock for this app session until it is cleared', () => {
-    sessionStorage.clear();
+  it('keeps the unlock for 30 days, then asks again', () => {
+    localStorage.clear();
     expect(offlineUnlocked()).toBe(false);
-    markOfflineUnlocked();
+    const now = Date.now();
+    markOfflineUnlocked(now);
     expect(offlineUnlocked()).toBe(true);
+    expect(offlineUnlockUntil()).toBe(now + OFFLINE_UNLOCK_MS);
+    markOfflineUnlocked(Date.now() - OFFLINE_UNLOCK_MS - 1);
+    expect(offlineUnlocked()).toBe(false);
     lockOffline();
     expect(offlineUnlocked()).toBe(false);
   });

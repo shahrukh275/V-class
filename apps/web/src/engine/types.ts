@@ -9,7 +9,7 @@ export type BoardWallpaper = 'grid' | 'ruled' | 'dots' | 'plain';
 
 export type BoardObjectType = 'text' | 'equation' | 'shape' | 'plot' | 'image' | 'stroke' | 'figure' | 'table' | 'book';
 
-export type ShapeKind = 'line' | 'arrow' | 'rect' | 'square' | 'circle' | 'triangle' | 'numberline';
+export type ShapeKind = 'line' | 'arrow' | 'rect' | 'square' | 'circle' | 'triangle' | 'numberline' | 'protractor' | 'ruler';
 
 export interface Geometry {
   x: number;
@@ -119,8 +119,8 @@ export interface BoardObject {
   deleted: boolean;
 }
 
-/** What a pointer does on the board: pick and move, pan the zoomed canvas, rub out, write free-hand, or drop a note. */
-export type BoardTool = 'select' | 'pan' | 'duster' | 'chalk' | 'note';
+/** What a pointer does on the board: pick and move, pan, rub out, chalk, highlight, point, or drop a note. */
+export type BoardTool = 'select' | 'pan' | 'duster' | 'chalk' | 'highlighter' | 'laser' | 'note';
 
 export type WritingState = 'IDLE' | 'WRITING' | 'PAUSED' | 'RESUMING' | 'COMPLETED';
 

@@ -38,12 +38,12 @@ afterEach(() => {
 describe('the teacher board is one page with menus above and a dock below', () => {
   it('shows every category above the board, once', () => {
     const host = render(createElement(BoardToolbar, { classroom: new Classroom() }));
-    const labels = [...host.querySelectorAll('.board-menu summary')].map((el) => el.textContent);
+    const labels = [...host.querySelectorAll('.board-menu summary')].map((el) => (el.textContent ?? '').replace(/^[^\u0980-\u09FFA-Za-z]+/, ''));
     expect(labels).toContain('টুল · Tools');
     expect(labels).toContain('জ্যামিতি · Geometry');
     expect(labels).toContain('লেখা · Writing on');
     expect(labels).toContain('বোর্ড · Board');
-    expect(host.querySelectorAll('.board-toolbar-history button')).toHaveLength(4);
+    expect(host.querySelectorAll('.board-toolbar-history button')).toHaveLength(6);
   });
 
   it('offers a minimap only when the written page is taller than the window', () => {
@@ -68,6 +68,8 @@ describe('the teacher board is one page with menus above and a dock below', () =
     const onMinimize = vi.fn();
     const host = render(createElement(BoardDock, { classroom: c, mode: 'normal', onFocus, onMinimize }));
     expect(host.textContent).toContain('পাতা · page');
+    expect(host.querySelector('.board-taskbar')).toBeTruthy();
+    expect(host.querySelector('.board-dock-scroll')).toBeNull();
     expect(host.querySelectorAll('.object-tools').length).toBe(0);
     c.select([c.board.live()[0].id]);
     act(() => root?.render(createElement(BoardDock, { classroom: c, mode: 'normal', onFocus, onMinimize })));

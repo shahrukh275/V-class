@@ -2,7 +2,7 @@
 
 One browser application, two views; the Rust server and Go gateway are optional:
 
-- **Teacher view** (`/`) — speech box, writing controls, board, maths, a PDF/PPTX book, sessions.
+- **Teacher view** (`/`) — speech box, full-window board with top tools and a Windows 11-style bottom taskbar, maths, a PDF/DOCX/PPTX book, sessions.
 - **Student view** (`/?view=student`) — the same stage, no controls, no cursor, mirrors the teacher live.
 
 Everything runs locally: bundled Bengali font, no CDN, no API key. A second window on the same machine
@@ -12,7 +12,7 @@ device joins over the LAN; with the Go gateway, a class can run across the inter
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 934 unit tests, 80 files (engine, intent, maths, science, board, selection, offline gate, sync, replay, relay revision, lipsync, visemes, rig3d, rtc, assessment, room feed)
+npm test         # 952 unit tests, 84 files (engine, intent, maths, science, board, smart-board tools, selection, offline gate, sync, replay, relay revision, lipsync, visemes, rig3d, rtc, assessment, room feed)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -52,7 +52,7 @@ npm run preview    # serve the build
 | Touch-screen writing: chalk, duster, notes anywhere on the board, a finger moves a line, the duster rubs it out | pointer events on `.board-svg` with `touch-action: none`; a touch drag fires `pointerleave` while the finger is down, so the gesture owns its pointer and ends only on `pointerup`/`pointercancel`; a touch-first device opens on the chalk; every object has an invisible grab box so a thin line can be moved. Verified by emulating a phone (`Input.dispatchTouchEvent`) in Chromium — a finger stroke, a stroke over an existing line, a 90×72 px drag and a duster pass all landed, and a student page went 8 → 9 objects; **not** verified on a real phone, pen or Windows touchscreen | `BoardLayer`, `engine/device.ts`, `tests/board-touch.test.ts` |
 | Move a block of lines, or one line out of a paragraph | a rubber band selects every object it touches (touching only part of a paragraph splits it into lines first, one undo step, and picks only the lines it covers); dragging any member moves the whole block (bounding-box clamped, a locked member refuses) in one undo step; the arrows or the ObjectTools arrows nudge it; dragging a painted line of an unselected prose block detaches that line and moves it alone (a selected block drags whole); **ভাঙো · Split lines** turns the paragraph into one object per line so any subset can be picked; verified with a finger in a 390×844 phone emulation (`Input.dispatchTouchEvent`) | `Board.moveMany`/`splitLine`/`splitText`, `Classroom.moveObject`/`selectLine`/`nudgeSelection`, `BoardLayer`, `tests/board-selection-move.test.ts`, `board-lines.test.ts`, `board-line-drag.test.ts` |
 | A board toolbar for shapes, conics and tables; a page that scrolls; "write here" | buttons for line, arrow, number line, square, rectangle, circle, triangle, parabola, hyperbola, ellipse and table; the wheel and ↑/↓ scroll the written page; **এখানে লিখব · Write here** puts the next dictated block at a tapped point; new blocks are placed below existing content and left of the teacher; a table is one movable/rotatable block; exact solve happens in `engine/geometry.ts`, never in the renderer | `components/BoardToolbar.tsx`, `engine/board.ts` (`scrollTo`/`nextBottom`), `engine/geometry.ts`, `tests/board-geometry-viewport.test.ts` |
-| The offline copy opens only with the teacher's password | the packed copy (`vclass.local`), a static build with no classroom server, the Vite dev server, and `?offline=1` show a password screen; only the SHA-256 digest is in the shipped bundle, the unlock lasts this tab (`sessionStorage`), wrong passwords open nothing, and the offline chip locks it again; the password is not written in any `.md`/`.txt` file or the shipped source, and the tests use a disposable passphrase instead of the real one | `src/engine/offline-lock.ts`, `src/views/TeacherEntry.tsx`, `src/components/OfflineLock.tsx`, `tests/offline-lock.test.ts`, `offline-gate.test.ts` |
+| The offline copy opens only with the teacher's password | the packed copy (`vclass.local`), a static build with no classroom server, the Vite dev server, and `?offline=1` show a password screen; only the SHA-256 digest is in the shipped bundle, one correct entry opens this installation for 30 days (`localStorage` deadline), wrong passwords open nothing, the Lesson menu can lock immediately, and uninstalling asks again; the password is not written in any `.md`/`.txt` file or the shipped source, and the tests use a disposable passphrase instead of the real one | `src/engine/offline-lock.ts`, `src/views/TeacherEntry.tsx`, `src/components/OfflineLock.tsx`, `tests/offline-lock.test.ts`, `offline-gate.test.ts` |
 | Two-way media: student camera/mic to teacher, teacher camera to student, teacher mute controls | LiveKit SFU first, browser mesh fallback; unit tests and token smoke test pass, no two-device camera run | `src/engine/sfu.ts`, `src/engine/rtc.ts`, `TeacherCamera`, `StudentVideo` |
 | Online quiz/exam: teacher publishes, student answers, teacher sees a live report | works on loopback; optional server-enforced timer with student countdown; link-scoped, in-memory by default, opt-in gateway snapshots with `--data` | `src/assessment.ts`, `AssessmentPanel`, `StudentQuiz`, `services/gateway/assessment.go` |
 | Class register: teacher opens the roll, students check in by name, teacher corrects it, CSV download | works on loopback; a name is self-declared and the room link is the only credential, so it is a roll call, not identity; the public `/status` read carries counts, never names | `src/attendance.ts`, `AttendancePanel`, `StudentCheckIn`, `services/gateway/attendance.go` |
@@ -203,7 +203,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-934 tests in 80 files (934 green here; the 9 `session-store` cases are skipped without a built Rust server):
+952 tests in 84 files (952 green here; the 9 `session-store` cases are skipped without a built Rust server):
 
 | File | Tests | Covers |
 |---|---|---|

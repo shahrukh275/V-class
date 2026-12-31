@@ -78,7 +78,7 @@ export function Stage({ classroom, interactive, onSelectObject, onSelectRect, on
         lang={classroom.lang}
         onPan={(dx, dy) => classroom.panBoardBy(dx, dy)}
         onErase={(rect) => classroom.duster(rect)}
-        onStroke={(points) => classroom.chalk(points)}
+        onStroke={(points, kind) => (kind === 'highlighter' ? classroom.highlight(points) : classroom.chalk(points))}
         onSelect={onSelectObject}
         onSelectRect={onSelectRect}
         onSelectLine={onSelectLine}

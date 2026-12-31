@@ -97,6 +97,8 @@ const CANCEL = /^(?:না|নাহ|থাক|রাখো|no|nope|cancel|leave
 
 /** Shapes a teacher names in class, in the order that matters ("সরলরেখা" is a line, not a rect). */
 const DRAW_SHAPES: Array<{ shape: ShapeKind; label: string; re: RegExp }> = [
+  { shape: 'protractor', label: 'প্রোট্রাক্টর', re: /(প্রোট্রাক্টর|চাঁদা|protractor)/iu },
+  { shape: 'ruler', label: 'স্কেল', re: /(স্কেল|রুলার|ruler|scale)/iu },
   { shape: 'circle', label: 'বৃত্ত', re: /(বৃত্ত|গোল|circle|round)/u },
   { shape: 'triangle', label: 'ত্রিভুজ', re: /(ত্রিভুজ|triangle)/u },
   { shape: 'square', label: 'বর্গ', re: /(বর্গ|square)/iu },
@@ -311,6 +313,8 @@ export function parseUtterance(raw: string, ctx: ParseContext): ParseResult {
   if (has(text, BLACKBOARD)) return done([{ kind: 'SET_BOARD_THEME', theme: 'black' }], 0.9, 'blackboard', 'action');
   if (has(text, WHITEBOARD)) return done([{ kind: 'SET_BOARD_THEME', theme: 'white' }], 0.9, 'whiteboard', 'action');
   if (/(ডাস্টার|duster|রাবার|rubber)/iu.test(text)) return done([{ kind: 'SET_TOOL', tool: 'duster' }], 0.9, 'duster tool', 'action');
+  if (/(হাইলাইটার|highlighter|highlight)/iu.test(text)) return done([{ kind: 'SET_TOOL', tool: 'highlighter' }], 0.9, 'highlighter tool', 'action');
+  if (/(লেজার|laser|pointer)/iu.test(text)) return done([{ kind: 'SET_TOOL', tool: 'laser' }], 0.9, 'laser pointer', 'action');
   if (/(চক|chalk|হাতে লিখি|free ?hand)/iu.test(text)) return done([{ kind: 'SET_TOOL', tool: 'chalk' }], 0.9, 'chalk tool', 'action');
   if (/(থিম|theme)/iu.test(text) && /(বদল|পরের|change|next|switch|cycle)/iu.test(text)) {
     return done([{ kind: 'CYCLE_BOARD_THEME' }], 0.9, 'next board theme', 'action');

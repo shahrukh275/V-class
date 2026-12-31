@@ -65,7 +65,7 @@ describe('the offline class opens only with the password', () => {
 
     expect(onUnlock).toHaveBeenCalledTimes(1);
     expect(offlineUnlocked()).toBe(true);
-    const stored = Array.from({ length: sessionStorage.length }, (_, i) => sessionStorage.getItem(sessionStorage.key(i) ?? '')).join(' ');
+    const stored = Array.from({ length: localStorage.length }, (_, i) => localStorage.getItem(localStorage.key(i) ?? '')).join(' ');
     expect(stored).not.toContain(PASSWORD);
   });
 

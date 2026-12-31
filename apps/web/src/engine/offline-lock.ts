@@ -8,7 +8,9 @@
  */
 const OFFLINE_PASSWORD_SHA256 = '1617c061040aac2c09789042b2370c129d25550947d14f2b9fca53e2cf85919b';
 
-const UNLOCK_KEY = 'vclass.offline.unlocked';
+const UNLOCK_KEY = 'vclass.offline.unlockedUntil';
+const UNLOCK_DAYS = 30;
+export const OFFLINE_UNLOCK_MS = UNLOCK_DAYS * 24 * 60 * 60 * 1000;
 const OFFLINE_HOST = 'vclass.local';
 
 /** Plain SHA-256 as hex. WebCrypto needs a secure context; this runs anywhere and is deterministic. */
@@ -102,23 +104,34 @@ export function isOfflineEntry(hostname: string, search: string): boolean {
 
 function storage(): Storage | null {
   try {
-    return globalThis.sessionStorage ?? null;
+    return globalThis.localStorage ?? null;
   } catch {
     return null;
   }
 }
 
 /**
- * An unlock belongs to one app session: a reload keeps the class open, but closing the app or opening
- * a new tab asks for the password again. Only the one-bit flag is stored; the password is never written
- * anywhere.
+ * One password entry keeps the offline class open for 30 days on this installation. The flag is a
+ * timestamp, never the password; uninstalling the app clears localStorage, so a fresh install asks
+ * again. A clock moved backwards cannot extend the window.
  */
-export function offlineUnlocked(): boolean {
-  return storage()?.getItem(UNLOCK_KEY) === '1';
+export function offlineUnlockUntil(): number | null {
+  const raw = storage()?.getItem(UNLOCK_KEY);
+  if (!raw) return null;
+  const until = Number(raw);
+  if (!Number.isFinite(until) || until <= Date.now()) {
+    storage()?.removeItem(UNLOCK_KEY);
+    return null;
+  }
+  return until;
 }
 
-export function markOfflineUnlocked(): void {
-  storage()?.setItem(UNLOCK_KEY, '1');
+export function offlineUnlocked(): boolean {
+  return offlineUnlockUntil() !== null;
+}
+
+export function markOfflineUnlocked(now = Date.now()): void {
+  storage()?.setItem(UNLOCK_KEY, String(now + OFFLINE_UNLOCK_MS));
 }
 
 export function lockOffline(): void {

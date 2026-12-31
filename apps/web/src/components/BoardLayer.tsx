@@ -29,8 +29,8 @@ interface Props {
   onBoardClick?: (point: { x: number; y: number }) => void;
   /** the duster passed over this rectangle */
   onErase?: (rect: { x: number; y: number; w: number; h: number }) => void;
-  /** a free-hand chalk line finished */
-  onStroke?: (points: { x: number; y: number }[]) => void;
+  /** a free-hand chalk or highlighter line finished */
+  onStroke?: (points: { x: number; y: number }[], kind?: 'chalk' | 'highlighter') => void;
   /** axis labels follow the language the teacher writes in */
   lang?: Lang;
   onSelect?: (id: string | null, additive?: boolean) => void;
@@ -132,8 +132,11 @@ export function BoardLayer({ objects, scroll = 0, view: propView, selected, inte
   // Duster and chalk drags: a ref for the gesture, state only for what the screen must redraw.
   const erasing = useRef<{ x: number; y: number } | null>(null);
   const chalking = useRef<{ x: number; y: number }[] | null>(null);
+  const lasering = useRef(false);
+  const laserTimer = useRef<number | null>(null);
   const [chalkLine, setChalkLine] = useState<{ x: number; y: number }[] | null>(null);
   const [dusterAt, setDusterAt] = useState<{ x: number; y: number } | null>(null);
+  const [laserAt, setLaserAt] = useState<{ x: number; y: number } | null>(null);
   /**
    * The pointer that owns the current gesture. A phone puts a palm down with the stylus, and a second
    * pointer must not start a second stroke; the owner is also what lets `pointerleave` be ignored.
@@ -180,6 +183,10 @@ export function BoardLayer({ objects, scroll = 0, view: propView, selected, inte
   };
 
   const moveTo = (x: number, y: number, box: DOMRect) => {
+    if (lasering.current) {
+      setLaserAt(viewPoint(box, x, y, box.left, box.top, view));
+      return;
+    }
     if (erasing.current || chalking.current) {
       const at = viewPoint(box, x, y, box.left, box.top, view);
       if (erasing.current) {
@@ -252,11 +259,17 @@ export function BoardLayer({ objects, scroll = 0, view: propView, selected, inte
       setDusterAt(null);
       return;
     }
+    if (lasering.current) {
+      lasering.current = false;
+      if (laserTimer.current !== null) window.clearTimeout(laserTimer.current);
+      laserTimer.current = window.setTimeout(() => setLaserAt(null), 700);
+      return;
+    }
     if (chalking.current) {
       const points = chalking.current;
       chalking.current = null;
       setChalkLine(null);
-      if (points.length > 1) onStroke?.(points);
+      if (points.length > 1) onStroke?.(points, tool === 'highlighter' ? 'highlighter' : 'chalk');
       return;
     }
     if (turning.current) {
@@ -278,7 +291,7 @@ export function BoardLayer({ objects, scroll = 0, view: propView, selected, inte
 
   const startAt = (x: number, y: number, id: number, target: Element, svg: SVGSVGElement) => {
     if (!interactive) return;
-    const painting = tool === 'chalk' || tool === 'duster';
+    const painting = tool === 'chalk' || tool === 'highlighter' || tool === 'duster' || tool === 'laser';
     const onSurface = target === svg || target.getAttribute?.('data-board-surface') === '1';
     if (!painting && !onSurface) return;
     if (!claimPointer(id, svg)) return;
@@ -300,9 +313,15 @@ export function BoardLayer({ objects, scroll = 0, view: propView, selected, inte
       onErase?.({ x: at.x - 26, y: at.y - 26, w: 52, h: 52 });
       return;
     }
-    if (tool === 'chalk') {
+    if (tool === 'chalk' || tool === 'highlighter') {
       chalking.current = [at];
       setChalkLine([at]);
+      return;
+    }
+    if (tool === 'laser') {
+      lasering.current = true;
+      if (laserTimer.current !== null) window.clearTimeout(laserTimer.current);
+      setLaserAt(at);
       return;
     }
     if (tool === 'note') {
@@ -403,7 +422,7 @@ export function BoardLayer({ objects, scroll = 0, view: propView, selected, inte
    * decides is a scroll (the overlay case) and a pointer-only rescue would end at the first move.
    */
   useEffect(() => {
-    if (!interactive || (tool !== 'chalk' && tool !== 'duster')) return;
+    if (!interactive || (tool !== 'chalk' && tool !== 'highlighter' && tool !== 'duster')) return;
     let pending: { x: number; y: number; id: number } | null = null;
     const control = (target: Element | null) =>
       Boolean(target?.closest?.('button, input, select, textarea, a, [role="dialog"], .toolbar, .seg, .popover, .menu, .panel'));
@@ -521,6 +540,7 @@ export function BoardLayer({ objects, scroll = 0, view: propView, selected, inte
       // stroke into a page scroll on a phone
       style={{ touchAction: 'none', WebkitUserSelect: 'none', userSelect: 'none' }}
       viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
+      preserveAspectRatio="xMidYMin meet"
       role="img"
       aria-label={palette.label}
       onPointerDown={onPointerDown}
@@ -621,12 +641,20 @@ export function BoardLayer({ objects, scroll = 0, view: propView, selected, inte
         <polyline
           points={chalkLine.map((p) => `${p.x},${p.y}`).join(' ')}
           fill="none"
-          stroke={ink}
-          strokeWidth={6}
+          stroke={tool === 'highlighter' ? 'rgba(250, 204, 21, 0.42)' : ink}
+          strokeWidth={tool === 'highlighter' ? 22 : 6}
           strokeLinecap="round"
           strokeLinejoin="round"
           pointerEvents="none"
         />
+      )}
+
+      {laserAt && (
+        <g data-laser pointerEvents="none">
+          <circle cx={laserAt.x} cy={laserAt.y} r={22} fill="rgba(239, 68, 68, 0.18)" />
+          <circle cx={laserAt.x} cy={laserAt.y} r={7} fill="rgba(239, 68, 68, 0.55)" />
+          <circle cx={laserAt.x} cy={laserAt.y} r={3} fill="#ef4444" />
+        </g>
       )}
 
       {band && (() => {
@@ -881,6 +909,64 @@ function ShapeBody({ shape, x, y, w, h, ink, width, lang }: { shape: string; x: 
       return <ellipse cx={x + w / 2} cy={y + h / 2} rx={w / 2} ry={h / 2} {...stroke} />;
     case 'triangle':
       return <polygon points={`${x + w / 2},${y} ${x + w},${y + h} ${x},${y + h}`} {...stroke} />;
+    case 'ruler': {
+      const ticks: JSX.Element[] = [];
+      const steps = 20;
+      for (let i = 0; i <= steps; i += 1) {
+        const tx = x + (i / steps) * w;
+        const major = i % 5 === 0;
+        const tall = major ? 20 : 11;
+        ticks.push(<line key={`rt${i}`} x1={tx} y1={y + h} x2={tx} y2={y + h - tall} stroke={ink} strokeWidth={major ? width : Math.max(1, width - 2)} />);
+        if (major) {
+          ticks.push(
+            <text key={`rl${i}`} x={tx} y={y + h - 26} textAnchor="middle" fontSize={13} fill={ink} stroke="none">
+              {i / 2}
+            </text>,
+          );
+        }
+      }
+      return (
+        <g>
+          <rect x={x} y={y + h - 46} width={w} height={46} rx={4} {...stroke} />
+          {ticks}
+          <text x={x + 6} y={y + h - 52} fontSize={12} fill={ink} stroke="none">cm</text>
+        </g>
+      );
+    }
+    case 'protractor': {
+      const cx = x + w / 2;
+      const cy = y + h - 8;
+      const r = Math.min(w / 2, h * 0.9);
+      const ticks: JSX.Element[] = [];
+      for (let deg = 0; deg <= 180; deg += 10) {
+        const angle = Math.PI - (deg * Math.PI) / 180;
+        const major = deg % 30 === 0;
+        const inner = major ? 18 : 10;
+        const x1 = cx + r * Math.cos(angle);
+        const y1 = cy - r * Math.sin(angle);
+        const x2 = cx + (r - inner) * Math.cos(angle);
+        const y2 = cy - (r - inner) * Math.sin(angle);
+        ticks.push(<line key={`pt${deg}`} x1={x1} y1={y1} x2={x2} y2={y2} stroke={ink} strokeWidth={major ? width : Math.max(1, width - 2)} />);
+        if (major) {
+          const lx = cx + (r - 34) * Math.cos(angle);
+          const ly = cy - (r - 34) * Math.sin(angle) - 5;
+          ticks.push(
+            <text key={`pl${deg}`} x={lx} y={ly + 5} textAnchor="middle" fontSize={14} fill={ink} stroke="none">
+              {deg}
+            </text>,
+          );
+        }
+      }
+      return (
+        <g>
+          <path d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy} Z`} {...stroke} />
+          <line x1={cx - r} y1={cy} x2={cx + r} y2={cy} {...stroke} />
+          <path d={`M ${cx - r * 0.55} ${cy} A ${r * 0.55} ${r * 0.55} 0 0 1 ${cx + r * 0.55} ${cy}`} fill="none" stroke={ink} strokeWidth={Math.max(1, width - 2)} />
+          <circle cx={cx} cy={cy} r={3} fill={ink} />
+          {ticks}
+        </g>
+      );
+    }
     case 'numberline': {
       const mid = y + h / 2;
       const ticks: JSX.Element[] = [];

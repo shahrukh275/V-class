@@ -1587,6 +1587,7 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194
 .offline-lock-card h1 { margin: 0; font-size: 20px; font-family: var(--bn-font); }
 .offline-lock-sub { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; font-family: var(--bn-font); }
 .offline-lock-field { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 12px; }
+.offline-lock-field input { -webkit-text-security: disc; letter-spacing: 0.12em; }
 .offline-lock-card button { padding: 12px; font-size: 16px; }
 .offline-lock-card button:disabled { opacity: 0.5; cursor: not-allowed; }
 .offline-lock-error { margin: 0; min-height: 18px; color: #ffb4bd; font-size: 13px; }
@@ -1917,10 +1918,7 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194
 }
 .board-mode-focus .stage .board-svg { height: 100%; width: 100%; }
 .board-mode-focus .board-dock { flex: 0 0 auto; margin: 0; }
-.board-mode-focus .board-dock-scroll {
-  border-radius: 0; border-left: 0; border-right: 0; border-bottom: 0; padding: 5px 8px;
-  background: #0d1728;
-}
+
 .board-mode-focus .sidebar { display: none; }
 
 /* The panel drawer is the Windows 11 start menu: it covers the board instead of pushing it down. */
@@ -1961,5 +1959,116 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194
   .board-mode-focus .teacher-topbar .topbar-right > .seg,
   .board-mode-focus .teacher-topbar .topbar-right > .teacher-student-link { display: none; }
   .board-mode-focus .board-toolbar { flex-wrap: nowrap; overflow-x: auto; }
-  .board-mode-focus .board-dock-scroll { overflow-x: auto; }
+}
+
+/* ---------- Windows 11-style bottom taskbar: compact menus, never a scrolling strip ---------- */
+.board-taskbar {
+  display: flex; align-items: center; gap: 4px; padding: 4px 6px;
+  border: 1px solid var(--line); border-radius: 12px;
+  background: linear-gradient(180deg, rgba(22,35,58,0.95), rgba(11,18,32,0.92));
+  overflow: visible;
+}
+.board-task-start,
+.board-task-menu > summary {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px; min-height: 32px;
+  border: 1px solid var(--line); border-radius: 8px; background: #0d1728; color: var(--text);
+  font-size: 12px; line-height: 1; white-space: nowrap; cursor: pointer; list-style: none;
+}
+.board-task-start { font-weight: 700; background: #17324b; border-color: #3f7db3; }
+.board-task-start.on { background: #22405f; color: #d8efff; }
+.board-task-menu { position: relative; display: inline-block; }
+.board-task-menu > summary::-webkit-details-marker { display: none; }
+.board-task-menu[open] > summary { border-color: var(--accent); background: #17324b; color: #d8efff; }
+.board-task-start:hover,
+.board-task-menu > summary:hover { border-color: var(--accent); }
+.task-icon { font-size: 15px; line-height: 1; }
+.task-label { font-size: 11px; }
+.board-task-pop {
+  position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 70;
+  min-width: 220px; max-width: min(440px, 92vw); padding: 8px;
+  display: flex; flex-direction: column; gap: 4px;
+  background: #101d31; border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 -18px 44px rgba(0,0,0,0.55);
+}
+.board-task-head { display: flex; justify-content: space-between; gap: 12px; padding: 2px 4px 5px; color: var(--muted); font-size: 11px; }
+.board-task-head strong { color: #cfe4f7; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; }
+.board-task-row { display: flex; gap: 4px; flex-wrap: wrap; }
+.board-task-pop button {
+  padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px;
+  background: #0d1728; color: var(--text); font-size: 12px; cursor: pointer; white-space: nowrap;
+}
+.board-task-pop button:hover { border-color: var(--accent); }
+.board-task-pop button:disabled { opacity: 0.35; cursor: default; }
+.board-task-range { display: block; padding: 5px 2px 2px; }
+.board-task-range input { width: 100%; }
+.board-task-pop .object-tools { flex-wrap: wrap; overflow: visible; max-width: min(560px, 88vw); margin: 0; }
+.board-task-spacer { flex: 1 1 auto; min-width: 4px; }
+.board-task-readout { color: var(--muted); font-size: 10px; white-space: nowrap; padding: 0 4px; }
+
+.board-mode-focus .board-taskbar {
+  border-radius: 0; border-left: 0; border-right: 0; border-bottom: 0; padding: 4px 8px; background: #0d1728;
+}
+.board-mode-min .board-taskbar { border-color: #6b4a15; background: rgba(42, 32, 14, 0.65); }
+
+/* A floating classroom timer: presentation state, never a board object. */
+.class-timer {
+  position: absolute; left: 12px; top: 12px; z-index: 36; width: min(310px, calc(100% - 24px));
+  padding: 10px; border: 1px solid #3f7db3; border-radius: 14px;
+  background: rgba(10, 20, 34, 0.96); box-shadow: 0 18px 40px rgba(0,0,0,0.5);
+}
+.class-timer header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.class-timer header strong { font-size: 12px; color: #d8efff; }
+.class-timer header button { width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--line); background: #101d31; color: var(--text); font-size: 18px; line-height: 1; cursor: pointer; }
+.class-timer-clock { margin: 6px 0; font-size: 38px; font-weight: 800; letter-spacing: 0.04em; color: #e0f2fe; font-variant-numeric: tabular-nums; }
+.class-timer-done .class-timer-clock { font-size: 22px; color: #fca5a5; }
+.class-timer-presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.class-timer-presets button,
+.class-timer-actions button { padding: 6px 4px; border: 1px solid var(--line); border-radius: 8px; background: #0d1728; color: var(--text); font-size: 11px; cursor: pointer; }
+.class-timer-presets button.on { background: #22405f; border-color: #3f7db3; color: #d8efff; }
+.class-timer-actions { display: flex; gap: 6px; margin-top: 7px; }
+.class-timer-actions button { flex: 1 1 auto; }
+.class-timer-actions .primary { background: #1d7dfa; border-color: #1d7dfa; color: #fff; }
+
+@media (max-width: 760px) {
+  .board-mode-focus .board-toolbar { flex-wrap: wrap; overflow: visible; }
+  .board-taskbar { gap: 3px; padding: 4px; }
+  .board-task-label { display: none; }
+  .board-task-start, .board-task-menu > summary { padding: 7px 9px; }
+  .board-task-readout { display: none; }
+  .board-task-pop {
+    position: fixed; left: 6px; right: 6px; bottom: calc(env(safe-area-inset-bottom, 0px) + 54px);
+    width: auto; max-width: none; max-height: 62vh; overflow-y: auto;
+  }
+}
+
+/* ---------- phone: the same smart board, with compact labels ---------- */
+.header-class-fields { display: none; flex-direction: column; gap: 6px; }
+.header-class-fields input { width: 100%; }
+.board-menu-icon { display: inline-block; min-width: 16px; text-align: center; }
+
+@media (max-width: 760px) {
+  .board-mode-focus .teacher-topbar {
+    flex-wrap: nowrap; overflow: visible; gap: 6px; padding: 5px 8px;
+  }
+  .board-mode-focus .teacher-topbar .brand,
+  .board-mode-focus .teacher-topbar .teacher-class,
+  .board-mode-focus .teacher-topbar .topbar-state,
+  .board-mode-focus .teacher-topbar .teacher-panel-link { display: none; }
+  .board-mode-focus .teacher-topbar .topbar-right {
+    flex: 1 1 auto; width: auto; min-width: 0; flex-wrap: nowrap; gap: 5px; justify-content: flex-start;
+  }
+  .board-mode-focus .teacher-topbar .topbar-right > .seg { display: flex; }
+  .board-mode-focus .teacher-topbar .topbar-offline { font-size: 0; padding: 4px 8px; }
+  .board-mode-focus .teacher-topbar .topbar-offline::before { content: '🔒 অফলাইন'; font-size: 10.5px; }
+  .header-class-fields { display: flex; margin-bottom: 6px; }
+
+  .board-mode-focus .board-toolbar {
+    flex-wrap: wrap; overflow: visible; gap: 4px; padding: 4px 6px;
+  }
+  .board-menu-title { display: none; }
+  .board-menu summary { padding: 7px 9px; }
+  .board-menu-icon { font-size: 14px; min-width: 0; }
+  .board-quick { padding: 7px 9px !important; font-size: 14px !important; }
+  .board-write-here { padding: 7px 9px; font-size: 11px; }
+  .board-menu-wide .board-menu-pop { width: min(360px, 94vw); }
 }

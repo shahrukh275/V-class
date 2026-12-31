@@ -323,6 +323,13 @@ export class Classroom {
     return obj;
   }
 
+  /** A broad translucent stroke for marking a line without hiding the writing under it. */
+  highlight(points: { x: number; y: number }[]): BoardObject | null {
+    const obj = this.board.addStroke(points, 22, 'rgba(250, 204, 21, 0.42)');
+    if (obj) this.emit();
+    return obj;
+  }
+
   /**
    * A measured figure from the sizes the teacher spoke. The solver throws for an impossible shape,
    * so a "triangle" 1-1-9 is refused with a reason instead of drawn wrong.
@@ -370,7 +377,7 @@ export class Classroom {
   /** A plain shape from the toolbar, placed in the visible part of the board. */
   drawShape(shape: ShapeKind, label: string, at?: { x: number; y: number }): BoardObject {
     this.placingWrite = false;
-    const w = shape === 'numberline' ? 520 : shape === 'line' || shape === 'arrow' ? 320 : 260;
+    const w = shape === 'numberline' ? 520 : shape === 'protractor' ? 360 : shape === 'ruler' ? 440 : shape === 'line' || shape === 'arrow' ? 320 : 260;
     const spot = this.board.activeBook()
       ? this.board.writingSpot(w)
       : { x: 40, y: Math.max(this.board.scroll + 60, this.board.nextBottom(24)) };
@@ -382,7 +389,7 @@ export class Classroom {
       x,
       y: at?.y ?? spot.y,
       w,
-      h: shape === 'numberline' ? 90 : shape === 'line' || shape === 'arrow' ? 60 : 220,
+      h: shape === 'numberline' ? 90 : shape === 'protractor' ? 200 : shape === 'ruler' ? 110 : shape === 'line' || shape === 'arrow' ? 60 : 220,
     });
     this.avatar = { ...this.avatar, facing: 'board' };
     this.setPose('write', 900);
@@ -1513,9 +1520,13 @@ export class Classroom {
               ? 'duster: drag over the board to rub out'
               : action.tool === 'chalk'
                 ? 'chalk: drag on the board to write free-hand'
-                : action.tool === 'pan'
-                  ? 'pan: drag the board to move the zoomed view'
-                  : 'select: drag to move, tap to pick',
+                : action.tool === 'highlighter'
+                  ? 'highlighter: drag over the line to mark it'
+                  : action.tool === 'laser'
+                    ? 'laser: point at the board; nothing is saved'
+                    : action.tool === 'pan'
+                      ? 'pan: drag the board to move the zoomed view'
+                      : 'select: drag to move, tap to pick',
         };
       }
       case 'CHALK': {

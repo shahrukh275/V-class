@@ -1925,3 +1925,40 @@ scrolled. Line movement was already covered by `board-line-drag`, `board-lines` 
 
 **Not verified.** A real phone or pen, DOCX tables/charts/equations (the reader keeps text and pictures
 only), and a DOCX with more than 12 pages (the tail is not rendered).
+
+## Milestone 82 — A full-window smart board, a desktop taskbar, and 30 days offline (2026-12-31)
+
+**Goal.** The owner asked for the whole device to be the smart board: tools above, writing and
+PDF/DOCX/PPTX in the middle, a Windows 11-style menu bar below that never has to be scrolled during a
+lesson, useful features from other smart boards, offline gaps closed, and an offline password that is
+hidden while typed and holds for 30 days until the app is uninstalled.
+
+**Delivered.**
+- The teacher view opens in `board-mode-focus`. The top strip has Undo, Redo, Duster, Pen, Highlight and
+  Laser as one-tap buttons, plus Tools, Geometry, Document, Writing, Board and Templates menus.
+- `BoardDock` is now a compact taskbar: Menu, Page, Zoom, View and Selection flyouts open above it. The
+  page slider moved inside Page; the bar itself has no horizontal scroll. On a phone the labels become
+  icons and the flyout is a bottom sheet.
+- New board tools: **highlighter** (ordinary translucent stroke, width 22, undoable/erasable/exportable),
+  **laser pointer** (transient mark, never saved), **protractor** and **ruler** (real `shape` objects with
+  degree/cm marks), and a floating **class timer** (1/3/5/10 minutes).
+- Board menus are exclusive: a press outside closes the open flyout.
+- Offline unlock is a **30-day deadline** in `localStorage`; an expired value locks again, uninstalling
+  clears it, the Lesson menu can lock now, and the entry field remains a password field with no reveal.
+  Only the SHA-256 digest ships; no doc, text or markdown file contains the password.
+- ADR-086 records the research (Excalidraw/tldraw feature lists), what was adopted and what was refused
+  because the board is page-based (infinite canvas, web embeds, Mermaid, pressure ink).
+
+**Verified.** Web **952 tests / 84 files** green; `tsc --noEmit` and `vite build` clean. Chromium:
+the full-window board rendered with the top tools and the bottom taskbar; Page opened as a flyout with
+the slider; Tools opened the timer; Geometry drew a readable protractor; the timer started at 5:00 and
+the class menu stayed usable. The release server answered `/api/health` on the built bundle. The rebuilt
+APK ran on the `vclass30` emulator (1080×2340, Android 30): the header held one row with the offline
+chip, the toolbar wrapped to two rows, Tools and Lesson flyouts opened over the board (class/subject
+fields visible), a finger drew a chalk stroke, a second finger drag moved that stroke, Lock offline
+returned the password gate, and the correct password opened the board again. The digest was checked
+against the owner's password without printing it.
+
+**Not verified.** A real phone or pen, a 30-day wall-clock expiry (the unit test moves the deadline
+instead), and a DOCX/PDF with tables, charts or equations. The highlighter is one fixed width and
+colour, not a palette. The laser is teacher-only and is not relayed to students.

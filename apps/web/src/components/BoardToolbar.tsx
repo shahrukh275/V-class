@@ -9,6 +9,8 @@ const SHAPES: Array<{ shape: ShapeKind; bn: string; en: string }> = [
   { shape: 'line', bn: 'রেখা', en: 'Line' },
   { shape: 'arrow', bn: 'তীর', en: 'Arrow' },
   { shape: 'numberline', bn: 'সংখ্যারেখা', en: 'Number line' },
+  { shape: 'protractor', bn: 'প্রোট্রাক্টর', en: 'Protractor' },
+  { shape: 'ruler', bn: 'স্কেল', en: 'Ruler' },
 ];
 
 const FIGURES: Array<{ kind: FigureKind; bn: string; en: string; sizes: number[] }> = [
@@ -26,10 +28,13 @@ function closeMenu(event: React.MouseEvent<HTMLElement>) {
   if (details) details.open = false;
 }
 
-function Menu({ label, children, className = '' }: { label: string; children: ReactNode; className?: string }) {
+function Menu({ label, icon, children, className = '' }: { label: string; icon?: string; children: ReactNode; className?: string }) {
   return (
     <details className={`board-menu ${className}`}>
-      <summary>{label}</summary>
+      <summary aria-label={label} title={label}>
+        {icon && <span className="board-menu-icon" aria-hidden="true">{icon}</span>}
+        <span className="board-menu-title">{label}</span>
+      </summary>
       <div className="board-menu-pop">{children}</div>
     </details>
   );
@@ -60,6 +65,7 @@ export function BoardToolbar({
   classroom,
   onBookFile,
   bookBusy,
+  onTimer,
 }: {
   classroom: Classroom;
   mode?: BoardMode;
@@ -67,6 +73,7 @@ export function BoardToolbar({
   onMinimize?: () => void;
   onBookFile?: (file: File) => void;
   bookBusy?: string;
+  onTimer?: () => void;
 }) {
   const at = classroom.writeAt;
   const book = classroom.book;
@@ -95,16 +102,34 @@ export function BoardToolbar({
           onClick={() => classroom.setTool(tool === 'chalk' ? 'select' : 'chalk')}
           title="চক · write free-hand"
         >
-          ✎ <span>Chalk</span>
+          ✎ <span>Pen</span>
+        </button>
+        <button
+          type="button"
+          className={`board-quick${tool === 'highlighter' ? ' on' : ''}`}
+          onClick={() => classroom.setTool(tool === 'highlighter' ? 'select' : 'highlighter')}
+          title="হাইলাইটার · mark a line without hiding it"
+        >
+          ▮ <span>Highlight</span>
+        </button>
+        <button
+          type="button"
+          className={`board-quick${tool === 'laser' ? ' on' : ''}`}
+          onClick={() => classroom.setTool(tool === 'laser' ? 'select' : 'laser')}
+          title="লেজার পয়েন্টার · point at the board; nothing is saved"
+        >
+          ⊙ <span>Laser</span>
         </button>
       </div>
 
-      <Menu label="টুল · Tools">
+      <Menu label="টুল · Tools" icon="⚙">
         {(
           [
             ['select', 'নির্বাচন · Select'],
             ['pan', 'হাত · Pan'],
             ['note', 'নোট · Note'],
+            ['highlighter', 'হাইলাইটার · Highlighter'],
+            ['laser', 'লেজার · Laser pointer'],
           ] as const
         ).map(([value, text]) => (
           <Item key={value} active={tool === value} onClick={() => classroom.setTool(value)} title={text}>
@@ -114,9 +139,15 @@ export function BoardToolbar({
         <span className="board-menu-sep" />
         <Item onClick={() => classroom.apply({ kind: 'ERASE_LAST_LINE' })}>শেষ লাইন মুছো · Erase last line</Item>
         <Item onClick={() => classroom.clearBoard()}>বোর্ড মুছো · Clear board</Item>
+        {onTimer && (
+          <>
+            <span className="board-menu-sep" />
+            <Item onClick={onTimer}>⏱ ক্লাস টাইমার · Class timer</Item>
+          </>
+        )}
       </Menu>
 
-      <Menu label="জ্যামিতি · Geometry" className="board-menu-wide">
+      <Menu label="জ্যামিতি · Geometry" icon="📐" className="board-menu-wide">
         <span className="board-menu-label">রেখা ও চিহ্ন · lines</span>
         <div className="board-menu-grid">
           {SHAPES.map((entry) => (
@@ -138,7 +169,7 @@ export function BoardToolbar({
         </div>
       </Menu>
 
-      <Menu label={book ? `নথি ${book.page + 1}/${book.pages.length} · Document` : 'নথি · Document'}>
+      <Menu label={book ? `নথি ${book.page + 1}/${book.pages.length} · Document` : 'নথি · Document'} icon="📄">
         {onBookFile && (
           <label className="board-book-import" title="PDF, DOCX বা PPTX বোর্ডের মাঝখানে খুলুন · open a PDF, DOCX or PPTX in the middle of the board">
             {bookBusy || '📄 PDF · DOCX · PPTX খুলুন'}
@@ -165,7 +196,7 @@ export function BoardToolbar({
         )}
       </Menu>
 
-      <Menu label={classroom.dictationMode ? 'লেখা · Writing on' : 'আলোচনা · Discussing'}>
+      <Menu label={classroom.dictationMode ? 'লেখা · Writing on' : 'আলোচনা · Discussing'} icon="✎">
         <Item active={classroom.dictationMode} onClick={() => classroom.apply({ kind: 'WRITE_MODE' })} title="Voice writing on: what you say is written on the board">
           লেখা চালু · Write mode
         </Item>
@@ -195,13 +226,13 @@ export function BoardToolbar({
         </button>
       )}
 
-      <Menu label="বোর্ড · Board">
+      <Menu label="বোর্ড · Board" icon="▦">
         <Item onClick={() => classroom.cycleBoardTheme()}>বোর্ডের রং · Board colour</Item>
         <Item onClick={() => classroom.cycleWallpaper()}>পেছনের নকশা · Wallpaper</Item>
         <Item onClick={() => classroom.apply({ kind: 'FIT_BOARD' })}>এক পাতায় · Fit all</Item>
       </Menu>
 
-      <Menu label="টেমপ্লেট · Templates" className="board-menu-wide">
+      <Menu label="টেমপ্লেট · Templates" icon="⊞" className="board-menu-wide">
         <span className="board-menu-label">শুরু করার খাতা · ready-made sheets</span>
         <div className="board-menu-grid">
           {TEMPLATES.map((template) => (
@@ -217,7 +248,7 @@ export function BoardToolbar({
       </Menu>
 
       {book && (
-        <Menu label={`বই ${book.page + 1}/${book.pages.length} · Book`} className="board-menu-book">
+        <Menu label={`বই ${book.page + 1}/${book.pages.length} · Book`} icon="▭" className="board-menu-book">
           <div className="board-book-row">
             <Item onClick={() => classroom.bookPrev()}>◀ আগের পাতা · Previous</Item>
             <Item onClick={() => classroom.bookNext()}>পরের পাতা · Next ▶</Item>

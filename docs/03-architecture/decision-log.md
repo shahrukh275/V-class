@@ -2329,3 +2329,65 @@ Vite dev server and the inline KaTeX styles (the headers above are the safe subs
 the app). Hashing quiz answers (the room link is the credential; a digest would not add identity). A
 remote audit sink (no hosted service is in the free-only build). Claiming the ASR confidence as accuracy
 (it is a model-internal peak, not a measurement against a corpus).
+
+---
+
+## ADR-086 — A full-window smart board, desktop-style taskbar, and a 30-day offline unlock
+
+**Context.** The owner asked for the installed classroom to behave like a dedicated smart board: the whole
+window is the board, the tools sit above it (undo, redo, duster, pen and the rest), the middle holds both
+the writing and a PDF/DOCX/PPTX page, and the bottom is a Windows 11-style menu bar rather than a row that
+must be scrolled during a lesson. The owner also asked to study other smart boards and bring their useful
+features, to close offline gaps, and to change the offline password so one entry lasts **30 days** instead
+of one app session, while nobody can see what is typed. The password must still never be written into a
+doc, text or markdown file.
+
+**Research.** The public feature lists of two MIT-licensed whiteboards were read (Excalidraw and tldraw):
+infinite canvas, hand-drawn shapes and arrows, free draw, text, sticky notes, frames, laser pointer,
+eraser, images, zoom/pan/minimap, snapping, export and touch/tablet support. The shipped board already had
+zoom/pan/minimap, shapes, free draw, sticky notes, images, tables, multi-select, grouping, locking,
+alignment, templates, replay, export and offline documents. This ADR adopts the features that fit a
+page-based classroom and refuses the ones that need a different data model.
+
+**Decision.**
+
+- The teacher view starts in `board-mode-focus`: the header, the board and the taskbar are the window. The
+  top strip is `BoardToolbar`: Undo, Redo, Duster, Pen, Highlight and Laser are one-tap buttons; Tools,
+  Geometry, Document, Writing, Board and Templates are named menus. Geometry now includes **protractor**
+  and **ruler** as real `shape` objects with degree and centimetre marks.
+- The bottom is `BoardDock` as a taskbar: Menu (the Windows 11-style panel drawer), Page, Zoom, View and
+  Selection are compact `<details>` flyouts that open **above** the bar. The page slider lives inside the
+  Page flyout, not in the bar, so the bar never scrolls horizontally. On a phone the labels collapse to
+  icons and the flyout becomes a bottom sheet; the page itself still does not scroll. On a phone the
+  teacher header is one row: the class/state chips are hidden, the offline chip shortens to `🔒 অফলাইন`,
+  and the header must keep `overflow: visible` because an `overflow-x: auto` strip clips the Lesson
+  flyout. The top toolbar wraps to two rows, so no control needs a horizontal scroll.
+- **Highlighter** is a `BoardTool` that writes an ordinary `stroke` object of width 22 in translucent
+  yellow. It is therefore undoable, erasable, saveable and exportable. **Laser** is a transient red mark
+  in `BoardLayer`; it is never a board object, never enters the lesson and disappears after release.
+- `ClassTimer` is a floating 1/3/5/10-minute timer over the board. It is presentation state, not a board
+  object and not a student-facing item. Its deadline is a timestamp, so a throttled tab ends on time.
+- Menus are exclusive: a press outside any open `board-menu`/`board-task-menu` closes it, matching a
+  desktop menu bar.
+- Offline unlock: a correct password writes `Date.now() + 30 days` under
+  `vclass.offline.unlockedUntil` in `localStorage`. `offlineUnlocked()` treats an expired or malformed
+  value as locked and removes it. Uninstalling the APK clears `localStorage`, so a fresh install asks
+  again. The field stays `type=password` with no reveal control, and the Lesson menu can lock immediately.
+  Only the SHA-256 digest is in the bundle; the password is never written to a doc, `.txt` or `.md` file.
+
+**Consequences.** The classroom now looks and behaves like a dedicated board on a laptop, tablet or
+phone, and the controls a teacher needs mid-sentence are one tap away without a scrolling strip. The
+protractor and ruler are movable, resizable, groupable objects, so they use the existing move, rotate,
+erase, save and export paths. Highlighter strokes survive a reload; laser marks deliberately do not. A
+30-day unlock is convenient but is still a **teacher lock, not encryption**: the digest ships in the
+bundle, and a user who can edit browser storage can bypass it. A clock moved backwards can extend the
+real-time window; a clock moved forward expires it early. The timer is not a proctoring clock.
+
+**Rejected.** An infinite canvas and free-form frames (the board, saved lessons, `fit`, replay and the
+document dock all assume a 1280×720 page). Embedding YouTube/Figma frames (the offline rule forbids a
+network dependency). Mermaid/diagram parsing (a second renderer and a large dependency for a feature the
+classroom does not need). Pressure-sensitive ink (the browser exposes it inconsistently on Android
+WebViews; a width-22 highlighter is the useful part). A CSS `transform` on the whole stage (pointer maths
+and text sharpness break at zoom). Persisting the unlock in `sessionStorage` (closing the app asked again
+the same day) or in a cookie (it would travel to a server). A visible "show password" button (the owner
+asked that nobody can see the entry).

@@ -4,6 +4,7 @@ import { markOfflineUnlocked, verifyOfflinePasswordSecure } from '../engine/offl
 /**
  * The offline classroom is a full teacher board packed into the app, so it opens behind a password.
  * The password is checked against a stored digest; wrong guesses are reported and nothing opens.
+ * One success writes a 30-day deadline in localStorage, which an uninstall clears.
  */
 export function OfflineLock({
   onUnlock,
@@ -71,7 +72,9 @@ export function OfflineLock({
           {error}
         </p>
         <p className="offline-lock-note">
-          শিক্ষক এই পাসওয়ার্ডটি স্কুল থেকে পেয়েছেন · the teacher got this password from the school
+          একবার পাসওয়ার্ড দিলে ৩০ দিন খোলা থাকবে; অ্যাপ আনইনস্টল করলে আবার লাগবে।
+          <br />
+          One entry opens this installation for 30 days; uninstalling asks again.
           {tries > 0 ? ` · ${tries} / ${tries === 1 ? 'try' : 'tries'}` : ''}
         </p>
       </form>

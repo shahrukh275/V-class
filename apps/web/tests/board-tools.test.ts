@@ -113,3 +113,38 @@ describe('the board tools in the DOM', () => {
     expect(box.querySelector('g.board-surface')).toBeTruthy();
   });
 });
+
+describe('smart-board additions', () => {
+  it('the highlighter is a broad translucent stroke, not chalk', () => {
+    const classroom = new Classroom();
+    const stroke = classroom.highlight([
+      { x: 100, y: 100 },
+      { x: 240, y: 100 },
+    ]);
+    expect(stroke?.type).toBe('stroke');
+    expect(stroke?.stroke?.width).toBe(22);
+    expect(stroke?.style.ink).toContain('rgba(250, 204, 21');
+  });
+
+  it('the protractor is a real board shape with degree marks', () => {
+    const classroom = new Classroom();
+    const shape = classroom.drawShape('protractor', 'প্রোট্রাক্টর');
+    expect(shape.shape).toBe('protractor');
+    const box = render(createElement(BoardLayer, { objects: classroom.board.live(), selected: [], interactive: false }));
+    const labels = [...box.querySelectorAll('text')].map((t) => t.textContent);
+    expect(labels).toContain('0');
+    expect(labels).toContain('90');
+    expect(labels).toContain('180');
+  });
+
+  it('the laser pointer draws a temporary mark and writes nothing', () => {
+    const classroom = new Classroom();
+    const box = render(
+      createElement(BoardLayer, { objects: classroom.board.live(), selected: [], interactive: true, tool: 'laser' }),
+    );
+    const svg = box.querySelector('svg') as Element;
+    act(() => clickSurface(svg, 640, 360));
+    expect(box.querySelector('[data-laser]')).toBeTruthy();
+    expect(classroom.board.live()).toHaveLength(0);
+  });
+});

@@ -57,7 +57,7 @@ export interface CustomCommand {
   schema_version: number;
 }
 
-export const SHAPES: ShapeKind[] = ['line', 'arrow', 'rect', 'circle', 'triangle', 'numberline'];
+export const SHAPES: ShapeKind[] = ['line', 'arrow', 'rect', 'circle', 'triangle', 'numberline', 'protractor', 'ruler'];
 export const DIRECTIONS: MoveDirection[] = [
   'left',
   'right',

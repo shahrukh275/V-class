@@ -28,6 +28,8 @@ import { VoicePanel } from '../components/VoicePanel';
 import { SpeechCard } from '../components/SpeechCard';
 import { TeacherCamera } from '../components/TeacherCamera';
 import { BoardToolbar } from '../components/BoardToolbar';
+import { ClassTimer } from '../components/ClassTimer';
+import { lockOffline } from '../engine/offline-lock';
 import { BoardDock } from '../components/BoardDock';
 import { BoardNavigator } from '../components/BoardNavigator';
 import { createTape } from '../replay';
@@ -119,6 +121,18 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
   /** normal, full-screen board, or a slim bar while the teacher uses the panels. */
   const [boardMode, setBoardMode] = useState<'normal' | 'focus' | 'min'>('focus');
   const [panelOpen, setPanelOpen] = useState(false);
+  const [timerOpen, setTimerOpen] = useState(false);
+
+  // One menu at a time, the way a desktop menu bar behaves: a press anywhere else closes the flyout.
+  useEffect(() => {
+    const closeMenus = (event: PointerEvent) => {
+      document.querySelectorAll<HTMLDetailsElement>('details.board-menu[open], details.board-task-menu[open]').forEach((details) => {
+        if (!details.contains(event.target as Node)) details.removeAttribute('open');
+      });
+    };
+    document.addEventListener('pointerdown', closeMenus, true);
+    return () => document.removeEventListener('pointerdown', closeMenus, true);
+  }, []);
   const toggleFocus = useCallback(async () => {
     if (boardMode === 'focus') {
       if (document.fullscreenElement) await document.exitFullscreen().catch(() => undefined);
@@ -172,6 +186,7 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
   // a drag changes the board without a command, so the view follows the classroom's own revision
   const [revision, setRevision] = useState(() => classroom.getRevision());
   useEffect(() => classroom.subscribe(() => setRevision(classroom.getRevision())), [classroom]);
+
 
   // an auto book turns its own pages; the snapshot carries the page to every student
   useEffect(() => {
@@ -622,7 +637,7 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
           {offline && (
             <span
               className="chip offline topbar-offline"
-              title="এই অ্যাপ চালু থাকা পর্যন্ত খোলা; বন্ধ করলে আবার পাসওয়ার্ড লাগবে · open for this app session; closing asks for the password again"
+              title="৩০ দিনের জন্য খোলা; আনইনস্টল করলে আবার পাসওয়ার্ড লাগবে · open for 30 days; uninstalling asks again"
             >
               অফলাইন · offline · সংরক্ষিত
             </span>
@@ -637,11 +652,39 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
           <details className="header-menu">
             <summary>লেসন · Lesson</summary>
             <div className="header-menu-pop">
+              <div className="header-class-fields">
+                <input
+                  value={classroom.title}
+                  maxLength={60}
+                  placeholder="নবম শ্রেণি — বিজ্ঞান · Class 9 Science"
+                  aria-label="Class name (menu)"
+                  onChange={(e) => classroom.setTitle(e.target.value)}
+                />
+                <input
+                  value={classroom.subject}
+                  maxLength={40}
+                  placeholder="বিষয় · subject"
+                  aria-label="Subject (menu)"
+                  onChange={(e) => classroom.setSubject(e.target.value)}
+                />
+              </div>
               <button type="button" onClick={saveFile} title="Download this lesson as one file; works with no server">ফাইল · Lesson file</button>
               <label className="file-button" title="Open a lesson file from this device">
                 খুলুন · Open
                 <input type="file" accept=".json,application/json" hidden onChange={(e) => void openFile(e.currentTarget)} />
               </label>
+              {offline && (
+                <button
+                  type="button"
+                  title="এখনই লক করুন; আবার পাসওয়ার্ড লাগবে · lock now; the password is asked again"
+                  onClick={() => {
+                    lockOffline();
+                    window.location.reload();
+                  }}
+                >
+                  🔒 লক করুন · Lock offline
+                </button>
+              )}
               <span className="header-menu-sep" />
               <button type="button" onClick={exportBoard} title="Download the visible board as an SVG">Export SVG</button>
               <button type="button" onClick={() => void exportBoardPng()} title="Download the visible board as a PNG">Export PNG</button>
@@ -667,6 +710,7 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
             classroom={classroom}
             onBookFile={(file) => void importBook(file)}
             bookBusy={bookBusy}
+            onTimer={() => setTimerOpen((open) => !open)}
           />
           <div className="board-stage-wrap">
           <Stage
@@ -696,6 +740,7 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
             }}
           >
             <BoardNavigator classroom={classroom} />
+            {timerOpen && <ClassTimer onClose={() => setTimerOpen(false)} />}
             {noteDraft && (
               <div
                 className="note-composer"
