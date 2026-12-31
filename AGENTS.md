@@ -144,12 +144,14 @@ sees in sync.
 - **Teacher board shell** (ADR-083): the teacher page is one full-width board with a classified menu
   above it (history/duster/chalk quick keys, **Tools**, **Geometry**, **Writing**, **Write here**,
   **Board**, **Book** when a book is open) and a dock below it (page range, scroll thumb, full screen,
-  minimize, selection tools). The header carries only class name/subject, state, offline lock, language,
+  minimize, and selection tools only while a block is selected). The header carries only class name/subject, state, offline lock, language,
   the **Lesson** menu (file/open/export/print/image) and the student/panels links; the sidebar is a
   panel grid below the board, not a second column beside it. `BoardNavigator` is a minimap rail with a
   visible-window thumb and one mark per object; it appears only when the written page is taller than the
   window. Full screen is the real Fullscreen API where present and a viewport-filling CSS mode where it
-  is not; minimize folds the stage away and leaves the menu/dock. Geometry text gets 64 units of padding
+  is not; minimize folds the stage away and leaves the menu/dock. On tablets and short Windows windows the
+  header wraps, the brand steps aside, the board reserves room for the dock, and the object tools row
+  appears only after a selection, so the board and the dock stay in one viewport. Geometry text gets 64 units of padding
   and `drawFigure`/`drawShape`/`addTable` clamp their x, so a shape tapped at the edge is never cut off.
 - **Student presentation** (ADR-063): the student view is a room — top bar with the class name, subject
   chip, live pill and clock; the board keeps 16:9 inside the window (a wide screen letterboxes into a dark

@@ -2197,7 +2197,7 @@ offline lock, language, a **Lesson** menu (file/open/export/print/image) and the
 figures, table, PDF/PPTX import), **Writing** (write/discussion and the five writing states), **Write
 here**, **Board** (theme, wallpaper, fit all) and **Book** (page, auto, dock, remove) only while a book
 exists. `BoardDock` owns the page range, scroll slider, top/bottom jumps, real/cinematic full screen and
-minimize, and it renders `ObjectTools`; nothing in the dock is repeated in the menu.
+minimize, and it renders `ObjectTools` only after a selection; nothing in the dock is repeated in the menu.
 
 `BoardNavigator` is an SVG-free rail over the board. The rail height is the whole written page, the
 thumb is the visible `BOARD_HEIGHT` window, and every live object contributes a mark at its `y`. The
@@ -2219,7 +2219,9 @@ book was open.
 16:9 board fills the height and is centred at 1395 px. On a phone the header wraps into rows instead of
 becoming a hidden horizontal strip, the dock wraps, and the page never scrolls sideways. One control
 has one home: history/duster/chalk above, page/full-screen/minimize below, file actions in the Lesson
-menu. The minimap is presentation state only; it adds no board object and no undo step.
+menu. The minimap is presentation state only; it adds no board object and no undo step. On tablets and
+short Windows windows the header wraps and hides the brand, the board reserves space for the dock, and
+the object tools row is absent until a block is selected; the board, menu and dock stay in one viewport.
 
 **Rejected.** Keeping the blackboard toolbar and the header strip side by side (the duplicate that
 started this). A CSS-only full screen (it cannot hide the browser chrome on desktop). Cropping the SVG

@@ -68,9 +68,11 @@ export function BoardDock({
           {mode === 'min' ? '▣ বোর্ড খুলুন · Restore board' : '▁ ছোট · Minimize'}
         </button>
       </div>
-      <div className="board-dock-objects">
-        <ObjectTools classroom={classroom} />
-      </div>
+      {classroom.selected.length > 0 && (
+        <div className="board-dock-objects">
+          <ObjectTools classroom={classroom} />
+        </div>
+      )}
     </div>
   );
 }

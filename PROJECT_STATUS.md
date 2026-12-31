@@ -1824,12 +1824,15 @@ the teacher chose it.
 
 **Verified.** Chromium on the real dev server at 1600×1000 and 390×844:
 - Classified menu present once; no board-tool segment, undo, theme or full-screen duplicate in the
-  header. Board at 1395×785 (fills the 1000 px window height after header/menu/dock). Phone body width
-  375, no horizontal overflow.
+  header. Board at 1324×745 on 1600×1000 (fills the window height after header/menu/dock). Phone body
+  width 375, no horizontal overflow.
 - Drew square, circle, triangle, parabola, hyperbola, ellipse and a table; all seven objects rendered,
   the table dragged as one block with all nine cells, and the minimap showed one mark per object.
 - Long page created a 2336 px scroll range; the dock's top and bottom jumps moved from 0 to 2336, the
   page readout changed `0–720 / 3056` → `2336–3056 / 3056`, and the rail thumb followed.
+- Tablet and Windows layout: 1366×768 board 912×513, 1280×800 board 969×545, 1024×768 board 868×488,
+  768×1024 board 721×406, 1920×1080 board 1467×825; every dock ended inside the viewport and every
+  page had `scrollWidth == clientWidth`. The header wraps at 1120 px and the brand steps aside there.
 - Full screen through the real Fullscreen API: `document.fullscreenElement` set, stage 1600×861 (the
   rest of the 1000 px window after the menu and dock), header hidden, menu and dock kept. On the 390×844
   phone the stage filled 390×512 and the 16:9 board letterboxed on a dark surface, not a white page. **Normal** and **Minimize** returned to `board-mode-normal`; **Restore

@@ -1694,7 +1694,7 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194
 .layout { display: block; padding: 10px 16px 18px; }
 .board-column {
   width: 100%;
-  max-width: min(100%, calc((100dvh - 215px) * 16 / 9));
+  max-width: min(100%, calc((100dvh - 255px) * 16 / 9));
   margin: 0 auto;
   min-width: 0;
 }
@@ -1872,4 +1872,15 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194
   .board-dock-scroll { flex-wrap: wrap; overflow: visible; }
   .board-dock .board-scroll-range { flex: 1 1 100%; order: 8; }
   .board-dock-scroll button { flex: 0 0 auto; }
+}
+
+/* tablet and small Windows: the header wraps into rows instead of overflowing the page */
+@media (max-width: 1120px) {
+  .teacher-topbar { flex-wrap: wrap; overflow: visible; }
+  .teacher-topbar .brand { display: none; }
+  .board-column { max-width: min(100%, calc((100dvh - 280px) * 16 / 9)); }
+  .teacher-topbar .topbar-right { flex: 1 1 100%; width: 100%; min-width: 0; flex-wrap: wrap; justify-content: flex-start; }
+  .teacher-topbar .topbar-right > * { flex: 0 0 auto; }
+  .teacher-class { order: 3; flex: 1 1 100%; max-width: none; min-width: 0; }
+  .teacher-class input { font-size: 13px; }
 }

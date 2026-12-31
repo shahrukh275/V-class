@@ -68,6 +68,9 @@ describe('the teacher board is one page with menus above and a dock below', () =
     const onMinimize = vi.fn();
     const host = render(createElement(BoardDock, { classroom: c, mode: 'normal', onFocus, onMinimize }));
     expect(host.textContent).toContain('পাতা · page');
+    expect(host.querySelectorAll('.object-tools').length).toBe(0);
+    c.select([c.board.live()[0].id]);
+    act(() => root?.render(createElement(BoardDock, { classroom: c, mode: 'normal', onFocus, onMinimize })));
     expect(host.querySelectorAll('.object-tools').length).toBe(1);
     const buttons = [...host.querySelectorAll('button')];
     act(() => (buttons.find((b) => /Full screen/.test(b.textContent ?? '')) as HTMLButtonElement).click());
