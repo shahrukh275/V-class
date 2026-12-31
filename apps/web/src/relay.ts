@@ -253,6 +253,7 @@ export function createPublisher(config: RelayConfig, interval = 300): Publisher 
   const me = publisherId();
   let latest: string | null = null;
   let sent: string | null = null;
+  let revision = 0;
   let busy = false;
   let closed = false;
   let replaced = false;
@@ -268,10 +269,19 @@ export function createPublisher(config: RelayConfig, interval = 300): Publisher 
           'content-type': 'application/json',
           'x-vclass-token': config.token!,
           'x-vclass-publisher': me,
+          'x-vclass-writer': me,
+          'x-vclass-revision': String(++revision),
         },
         body,
       });
       if (res.status === 409) {
+        const detail = (await res.json().catch(() => ({}))) as { error?: string; seq?: number; viewers?: number };
+        if (detail.error === 'stale snapshot') {
+          // A newer request from this same window already won the race; dropping the older body is correct.
+          sent = body;
+          setStatus({ phase: 'publishing', seq: detail.seq ?? status.seq, viewers: detail.viewers ?? status.viewers, message: '' });
+          return;
+        }
         // Another window owns this classroom. Stop publishing rather than overwrite the live board.
         replaced = true;
         window.clearInterval(timer);

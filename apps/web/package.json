@@ -16,7 +16,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "katex": "^0.16.11",
+    "katex": "^0.19.6",
     "livekit-client": "^2.26.3",
     "pdfjs-dist": "^6.5.438",
     "qrcode": "^1.5.4",

@@ -1,6 +1,6 @@
 # V-Class — Project Status
 
-Updated: 2026-12-30 (milestone 66 + Windows/Android verification)
+Updated: 2026-12-31 (milestone 67 + Windows/Android/TURN/security verification)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 Current code notes after the milestone log: browser speech recognition feeds finalized transcripts to the
@@ -8,14 +8,49 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification (2026-12-30): **893 web tests in 75 files all green** (including the 9
-server-dependent cases, with the Rust server built), **57 Go gateway tests**, **50 Rust workspace tests**,
-`tsc`, `vite build` and the free-only gate clean. Python tests need SymPy and run in CI. **Windows:**
-`release-windows` run `52832052420` silently installed the NSIS setup on `windows-latest` and the installed
-server answered `/api/health` with `{"ok":true,...}`; no GUI browser window was opened and the installer is
-unsigned. **Android:** `android` run `52863293216` built the current debug APK; it installed on an Android 34
-x86_64 emulator and rendered the bilingual role screen, then the no-KVM TCG emulator raised a System UI ANR
-before the offline-class tap-through.
+Latest local verification (2026-12-31): **903 web tests in 76 files all green** (including the 9
+server-dependent cases, with the Rust server built), **58 Go gateway tests**, **51 Rust workspace tests**,
+**66 Python tests / 1 skipped**, `tsc`, `vite build`, the free-only gate and the language-boundary gate clean.
+**Windows:** `release-windows` run `52891114567` installed the NSIS setup on `windows-latest`, the installed
+server answered `/api/health`, and headless Edge rendered the installed classroom at 1280×800 (board, avatar,
+panels, offline pill); the installer is unsigned and no interactive desktop session was used. **Android:**
+the current debug APK installed and launched on an Android 34 x86_64 emulator; no real phone. **TURN:**
+coturn relayed a loopback test with a minted HMAC credential (20/20 packets, 0 lost); no public NAT or
+100-student load. **Security:** CodeQL, gitleaks, `npm audit`, `pip-audit`, `govulncheck` and a CycloneDX
+npm SBOM are CI jobs; `npm audit --omit=dev` is clean after the KaTeX 0.19 upgrade.
+
+## Milestone 67 — a stale snapshot cannot win, a shard can be seen, and the gates are real (2026-12-31)
+
+The owner asked for the virtual devices, a full documentation audit and everything missing to be built.
+The honest split is below; the detailed document-by-document matrix is
+`docs/07-audit/FULL_GAP_ANALYSIS_2026-12-31.md`.
+
+- **Virtual devices.** The Android debug APK built by CI installed and launched on an Android 34 x86_64
+  emulator (no KVM, so it is slow). The Windows NSIS build from `release-windows` run `52891114567`
+  installed on `windows-latest`, its server answered `/api/health`, and headless Edge rendered the installed
+  classroom at 1280×800 — board, avatar, panels and the offline pill. There is no Windows VM or interactive
+  desktop in this container, and no real phone.
+- **Late snapshots lose.** Every teacher snapshot now carries `x-vclass-revision`; the Rust relay keeps a
+  per-publisher high-water mark and answers **409 `stale snapshot`** to an older number. The browser treats
+  that as "this body is already old" and keeps publishing, instead of reporting a second teacher. ADR-079.
+- **Shard visibility.** `GET /api/gateway/shards` probes every shard's `/api/health` in parallel with a
+  900 ms timeout and returns `{id, ok, status}`; a dead shard no longer hides behind one gateway counter.
+- **Language ownership is a gate.** `scripts/check-languages.mjs` fails CI when C++, Rust, Go, Python or
+  Java appears outside its owner tree; a Node test pins the checker.
+- **Security gates.** `.github/workflows/security.yml` runs CodeQL for TypeScript and Go, gitleaks,
+  `npm audit --omit=dev --audit-level=high`, `pip-audit` for both Python requirement files and
+  `govulncheck`, and publishes a CycloneDX npm SBOM. Dependabot watches npm, Cargo, Go modules, pip and
+  Actions weekly. KaTeX moved to 0.19, so the one low advisory is gone and `npm audit --omit=dev` is clean.
+  `rustsec/audit-check` found `libsqlite3-sys 0.30.1` (RUSTSEC-2026-0459); `rusqlite` moved to 0.44 /
+  `libsqlite3-sys` 0.41 and `cargo audit` is now clean.
+- **TURN really relays.** `deploy/media/coturn-smoke.sh` starts coturn with `--use-auth-secret`, mints the
+  same `<expiry>:<name>` + HMAC-SHA1 credential the gateway gives the browser, and relays UDP between two
+  local clients. Measured: 20/20 packets, **0 lost**. The CI job `turn` repeats it. This is loopback only:
+  no public coturn, no browser LiveKit join, no 100-student load.
+
+Verified locally: **903 web tests in 76 files**, **51 Rust**, **58 Go**, **66 Python / 1 skipped**,
+`tsc`, `vite build`, free-only and language-boundary gates clean. **Not verified:** a real phone, an
+interactive Windows desktop, a public-NAT TURN path, LiveKit in a browser, any load figure, Bengali WER.
 
 ## Offline ↔ online parity audit (2026-12-29)
 

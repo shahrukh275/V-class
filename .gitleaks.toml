@@ -1,0 +1,8 @@
+# The offline teacher lock stores only a SHA-256 digest, never a password. Gitleaks' generic-api-key
+# rule sees a 64-character hex constant and flags it; allowlist that one file so a real credential
+# elsewhere still fails the scan.
+title = "V-Class secret scan"
+
+[allowlist]
+description = "offline lock digest, not a credential"
+paths = ['''apps/web/src/engine/offline-lock\.ts$''']

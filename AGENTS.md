@@ -41,7 +41,8 @@ sees in sync.
 - **Speech benchmark / voice / media foundation** (milestone 50): `services/ai/vclass_ai/benchmark.py`
   scores WER/CER (harness only; no model or corpus ships), `SpeechCard` uses browser/OS TTS, and
   `deploy/media` + `/api/gateway/sfu/token` are the TURN/LiveKit start. `engine/sfu.ts` joins LiveKit and
-  falls back to the mesh; no browser join, coturn or 100-student load test exists, so do not claim 100+.
+  falls back to the mesh; coturn now relays on loopback with short-lived credentials, but no browser LiveKit
+  join or 100-student load test exists, so do not claim 100+.
 - **Teacher commands** (`engine/commands.ts`, `command-store.ts`, `components/CommandsPanel.tsx`,
   ADR-021): aliases in bn/en/mixed bound to one allow-listed action, validated before storage, matched
   before the built-in phrases, ambiguous ties ask, destructive commands confirm, packs import/export with
@@ -59,6 +60,18 @@ sees in sync.
   `deploy/media/turn.md`): coturn runs `--use-auth-secret`, the gateway mints `<expiry>:<name>` + HMAC-SHA1
   and the browser (`loadTurnCredentials` in `rtc.ts`) asks for it after the share check. A static
   `VITE_TURN_CREDENTIAL` is only a fallback — it is visible to every student and never expires.
+- **A late snapshot must lose.** `POST /api/classroom/{room}/state` accepts `x-vclass-revision`; the Rust relay
+  keeps a per-publisher high-water mark and answers 409 `stale snapshot` for an older number. The browser
+  numbers every POST and treats that 409 as "already old", not as another teacher (ADR-079). This is a
+  stale-write guard, not a CRDT: two windows still share one publisher and the last accepted snapshot wins.
+- **The gateway can show a dead shard.** `GET /api/gateway/shards` probes every shard's `/api/health` in
+  parallel with a 900 ms timeout and returns `{id, ok, status}`; `/api/gateway/health` stays cheap.
+- **Language ownership and security scans are gates.** `scripts/check-languages.mjs` fails CI for a `.cpp`
+  outside `crates/vclass-server/cpp`, a `.rs` outside `crates`, a `.go` outside `services/gateway`, a `.py`
+  outside `services/ai`/`scripts`, or a `.java` outside `apps/android`. `security.yml` runs CodeQL (TS+Go),
+  gitleaks, `npm audit`, `pip-audit`, `govulncheck` and publishes a CycloneDX npm SBOM; Dependabot watches
+  npm/Cargo/Go/pip/Actions (ADR-080). RustSec advisories run through `rustsec/audit-check`; container image
+  scanning (Trivy) is not wired.
 - **Free-only gate** (`scripts/check-free.mjs`, CI job `free`): runtime/dev/Python/Rust dependencies must be on
   a reviewed free list, and shipped code must not mention a paid service host or provider credential. Adding a
   dependency without updating the list fails the build.
@@ -74,8 +87,9 @@ sees in sync.
 - **Two-way media** (`engine/rtc.ts`, `TeacherCamera.tsx`, `StudentVideo.tsx`, relay `rtc` endpoint): the
   teacher's camera goes out, each student's camera and microphone come back, and the teacher can mute either
   student track (`control` messages). The teacher's voice still uses PCM; the student's voice uses WebRTC.
-  LAN peers use host candidates; a non-private gateway adds a free STUN server. There is **no TURN/SFU**, so a
-  strict NAT can still fail (documented in `services/gateway/README.md`).
+  LAN peers use host candidates; a non-private gateway adds a free STUN server. TURN now has a loopback relay
+  test (`deploy/media/coturn-smoke.sh`: HMAC credential accepted, 20/20 packets, 0 lost) and CI job `turn`;
+  a public coturn, a browser LiveKit join and a 100-student load are still unmeasured, so a strict NAT can fail.
 - **Homework** (ADR-065, `services/gateway/assignments.go` + `apps/web/src/homework.ts`): a per-room book of
   assignments (title, instructions, optional deadline) and typed student answers, snapshotted to
   `assignments.json` with `--data`. `GET .../open` is the only student read (no names, no texts); a closed or
@@ -244,10 +258,10 @@ sees in sync.
   `crypto.subtle` (`verifyOfflinePasswordSecure`); the pure-JS SHA-256 fallback is kept for a host without
   WebCrypto, because the Android x86_64 emulator's WebView mis-compiled the JS hash and returned
   `0x7fffffff` words for every input.
-- **Verified**: 901 web tests in 75 files (the `session-store` cases need a built Rust server; all 901
-  ran green here on 2026-12-31), 57 Pytest cases (`services/ai`; the 8 `test_science.py` cases run without
-  SymPy), 57 Go gateway tests
-  (`go test ./...` in `services/gateway`) and 50 Rust workspace tests (`cargo test`, core + server); teacher→student
+- **Verified**: 903 web tests in 76 files (the `session-store` cases need a built Rust server; all 903
+  ran green here on 2026-12-31), 66 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
+  SymPy), 58 Go gateway tests
+  (`go test ./...` in `services/gateway`) and 51 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
   narration writing nothing while dictation writes; Bengali → English switch inside one lesson; the class

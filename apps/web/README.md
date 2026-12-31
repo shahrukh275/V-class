@@ -12,7 +12,7 @@ device joins over the LAN; with the Go gateway, a class can run across the inter
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 878 unit tests, 74 files (engine, intent, maths, science, board, selection, offline gate, sync, replay, lipsync, visemes, rig3d, rtc, assessment, room feed)
+npm test         # 903 unit tests, 76 files (engine, intent, maths, science, board, selection, offline gate, sync, replay, relay revision, lipsync, visemes, rig3d, rtc, assessment, room feed)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -45,7 +45,7 @@ npm run preview    # serve the build
 | Lesson replay: scrub back through the class, then return to live | works (300-frame tape) | `src/engine/replay.ts` |
 | Share link + QR, public / password / time-limited | server shares are revocable; a portable link cannot be recalled once copied | `src/share.ts` |
 | Students on the same Wi-Fi through a relay | works, verified against a second host | `src/relay.ts`, `crates/vclass-server/src/relay.rs` |
-| Students across the internet through the Go gateway | works on loopback; gateway shards rooms by prefix; TURN is configurable (`VITE_TURN_*`), LiveKit started and the token route was smoke-tested, but no coturn/browser join/load test ran | `services/gateway`, `src/relay.ts`, `src/engine/sfu.ts`, `deploy/media` |
+| Students across the internet through the Go gateway | works on loopback; gateway shards rooms by prefix; TURN is configurable (`VITE_TURN_*`), coturn relayed a loopback test with a minted HMAC credential (20/20 packets, 0 lost), LiveKit started and the token route was smoke-tested; no public coturn, browser LiveKit join or load test ran | `services/gateway`, `src/relay.ts`, `src/engine/sfu.ts`, `deploy/media` |
 | Present a screen (Zoom, Meet, a WhatsApp window, slides) to the class | works in a Chromium-family browser: `getDisplayMedia` publishes over the camera's peer link; the student stage shows it full width, even when the silicon teacher is hidden; the window's own audio is not captured and the Android WebView cannot capture | `TeacherCamera` (`present screen`), `Classroom.setPresenting`, `StudentVideo` |
 | A written page of 50–100 lines, fitted to one screen | works: up to four columns at the largest font ≥ 18 px, reading order kept, one undo step; the teacher's own spacing is replaced by the page grid | `src/engine/fit.ts`, `Classroom.fitBoard`, `Board.reflowText` |
 | "What works on this device?" probe page (`?view=device`) | works: every row is a live feature test in the page — WebRTC, camera, mic, screen share, spinner of speech API, storage, WebGL2, wake lock — with a bilingual "what you lose" line; the APK's first screen opens it | `src/engine/device.ts`, `views/DeviceView.tsx` |
@@ -120,8 +120,9 @@ Read this before trusting a demo.
    `event: audio` frames over the same SSE stream as the board. `engine/sfu.ts` fetches a gateway token,
    joins LiveKit, publishes camera/mic and merges remote tracks per participant; if the gateway has no
    LiveKit it keeps the mesh. The teacher can mute either student track and their own camera/voice.
-   LAN peers use host candidates; a non-private gateway adds STUN and optional `VITE_TURN_*`. coturn was
-   not run and no 100-student load test exists, so a strict NAT can still fail. The teacher can record
+   LAN peers use host candidates; a non-private gateway adds STUN and optional `VITE_TURN_*`. coturn now
+   relays on loopback with a short-lived HMAC credential, but no public coturn or 100-student load test exists,
+   so a strict NAT can still fail. The teacher can record
    their own camera/microphone locally with `MediaRecorder`; student video is not recorded. Camera/microphone capture needs a secure context (localhost or HTTPS).
 6. **The maths engine is our own exact-rational implementation, not SymPy.** It is deterministic and
    unit-tested, but it covers polynomials, linear and quadratic equations, and pairs of linear
@@ -202,7 +203,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-878 tests in 74 files (878 green here; the 9 `session-store` cases are skipped without a built Rust server):
+903 tests in 76 files (903 green here; the 9 `session-store` cases are skipped without a built Rust server):
 
 | File | Tests | Covers |
 |---|---|---|

@@ -59,6 +59,7 @@ HMAC and the 401.
 ## What is still not done
 
 - No measured 100-student load test; see `docs/03-architecture/language-and-stack-matrix.md`.
-- coturn was not run in this repository's container (no public IP, no UDP ingress).
+- coturn was run on loopback (`deploy/media/coturn-smoke.sh`, 20/20 packets, 0 lost), but not on a public
+  IP with UDP ingress; a strict NAT and a real phone are still unmeasured.
 - The LiveKit SFU path (`deploy/media/docker-compose.yml`, `/api/gateway/sfu/token`) is separate: TURN
   relays a mesh, LiveKit replaces it. Use TURN first; move to the SFU when the mesh stops scaling.

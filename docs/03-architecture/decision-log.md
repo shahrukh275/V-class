@@ -2053,3 +2053,56 @@ hash (not the password) is visible to anyone who can read the classroom file.
 **Rejected.** Rewriting all old hashes at load (impossible without the plaintext). Dropping scrypt
 support (would break every existing password link). Storing the password in the JSON (plaintext at rest).
 A server-side global pepper (a new key-management burden for a local classroom).
+
+---
+
+## ADR-079 — A late snapshot loses to a newer one, per publisher
+
+**Context.** The relay has one publisher per room (`x-vclass-publisher` + a 10-second TTL), but a teacher
+window can have two snapshot POSTs in flight at once: a debounce timer and a flush after a tool change.
+HTTP does not promise that the older request reaches the Rust handler first, so a late, smaller snapshot
+could overwrite the newer board. Two teacher windows on one token made the race easier to hit.
+
+**Decision.** Every snapshot POST carries `x-vclass-revision`, a number that only increases inside one
+browser window, and `x-vclass-writer`, the window's random id. `Room.revisions` keeps a high-water mark
+per writer (not per publisher, because the gateway deliberately gives every teacher token the same
+publisher id), and `accept_revision` rejects a number that is not strictly greater with
+**409 `{"error":"stale snapshot","revision":N}`**. The client treats that answer as "this body is already
+old", keeps publishing, and does not report a second teacher. A request without the headers (an older
+client) is still accepted, for compatibility. The writer entry expires with the 10-second publisher TTL.
+
+**Consequences.** A network reordering cannot move the board backwards. The guard is per writing window,
+so two windows behind one gateway publisher do not block each other, and a window that reloads and
+restarts at 1 is not blocked by its own old high-water mark. The map is pruned with the publisher TTL. This is **not** a CRDT and not a merge: two windows still share one publisher id
+through the gateway, and the last accepted snapshot wins. It removes the stale-write race, not the need
+for one active teacher window.
+
+**Rejected.** A server-side timestamp from the client (clocks disagree). Rejecting every POST without a
+revision (breaks older clients and the APK). A full operational-transform/CRDT layer (a much larger
+change than the one-writer classroom needs).
+
+---
+
+## ADR-080 — Language ownership, security scans and shard health are CI gates
+
+**Context.** The documents name C++ for the native audio hot path, Rust for the local server/store/security
+boundary, Go for the online gateway, Python for AI/SymPy and Java only for the Android shell. They also
+list CodeQL, Dependabot, an SBOM, a secret scan and dependency audits as missing. Prose does not stop a new
+file landing in the wrong tree, and a manual scan is not a gate.
+
+**Decision.** `scripts/check-languages.mjs` fails the `free` CI job when a `.cpp/.h` file is outside
+`crates/vclass-server/cpp`, a `.rs` outside `crates`, a `.go` outside `services/gateway`, a `.py` outside
+`services/ai` or `scripts`, or a `.java` outside `apps/android`. `.github/workflows/security.yml` runs
+CodeQL for TypeScript and Go, gitleaks, `npm audit --omit=dev --audit-level=high`, `pip-audit` for both
+Python requirement files, `govulncheck`, and publishes a CycloneDX npm SBOM. Dependabot watches npm,
+Cargo, Go modules, pip and Actions weekly. `GET /api/gateway/shards` probes each shard's `/api/health` in
+parallel with a 900 ms timeout, so an operator can see one dead shard without hiding the healthy ones.
+
+**Consequences.** A boundary violation, a high runtime advisory and a RustSec advisory now fail a pull
+request. The gates do not cover container images (no Trivy) or a browser E2E run; those stay named gaps. The shard probe is public and returns shard ids and status codes, not tokens, room
+names or student data.
+
+**Rejected.** Moving a working layer to satisfy a language label (the relay and UI already answer in
+sub-millisecond and millisecond time). A single monolithic "security" script that hides which scanner
+failed. Probing shards from the public `/api/gateway/health` on every poll (it would turn a cheap health
+check into fleet load).

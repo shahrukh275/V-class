@@ -14,10 +14,12 @@ This directory holds a **free-software deployment** for a public classroom:
 - The gateway token route has HMAC-SHA256 claim tests and a teacher/read-only/student-camera gate.
 - LiveKit 1.9.0 started from this config; the gateway returned a real token against it.
 - `apps/web/src/engine/sfu.ts` joins LiveKit, publishes local tracks and falls back to the mesh.
+- coturn ran on loopback: `coturn-smoke.sh` minted the gateway's HMAC credential, the allocation succeeded
+  and 20/20 UDP packets were relayed with 0 lost.
 
 ## What is not verified
 
-- coturn was not run; no browser joined LiveKit; no simulcast/quality measurement.
+- No public coturn, no browser LiveKit join, no simulcast/quality measurement.
 - The 100-student load/fault test is still missing. Do not claim 100+ camera support from this
   directory alone.
 

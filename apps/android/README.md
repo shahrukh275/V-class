@@ -46,6 +46,19 @@ it**, except two things — it cannot *present a screen* (`getDisplayMedia` does
 it usually has no *browser voice recogniser* (type, or use the local ASR service). The full matrix is
 `docs/06-delivery/device-capabilities.md`; the app's own probe page is the live version of it.
 
+## Verified on the virtual device (2026-12-31)
+
+The current debug APK was built locally with Gradle 8.7 and installed on an Android 34 x86_64 emulator
+(`emulator-5554`, no KVM, software GPU). The role screen rendered in Bengali and English, **অফলাইন ক্লাস ·
+Offline class** opened the password gate, and a wrong password showed **ভুল পাসওয়ার্ড · wrong password**
+without opening the board. The gate is a teacher lock, not encryption: the digest ships in the bundle and
+anyone who can edit the page can bypass it; there is no server to ask because the copy is local. The
+correct-password path is covered by `tests/offline-lock.test.ts` with a disposable passphrase, not by
+typing the real one into a log.
+
+Still not verified: a real phone, a pen, TalkBack, and a full lesson on the phone. The APK is
+debug-signed.
+
 ## Signing
 
 `assembleDebug` produces a debug-signed APK — installable by hand, not publishable. A **release** APK is

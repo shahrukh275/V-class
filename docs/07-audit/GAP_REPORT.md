@@ -3,6 +3,14 @@
 Date 2026-12-27, commit `6f99b9f`. Evidence column = a file, a grep or a test, not an opinion.
 Rule followed: a row says "done" only when code **and** a test exist; everything else is a gap.
 
+> **Addendum (2026-12-31):** this file is a commit-era record and its counts are not current. The
+> current document-by-document audit is `FULL_GAP_ANALYSIS_2026-12-31.md`. Since this report was written,
+> the tree gained a real coturn loopback relay test with short-lived HMAC credentials, a per-publisher
+> stale-snapshot guard in the Rust relay, `/api/gateway/shards` health probes, a language-boundary CI gate,
+> CodeQL/gitleaks/dependency/SBOM CI, Dependabot, and a KaTeX 0.19 upgrade that clears the only npm advisory.
+> Still open: accounts/MFA, Bengali WER, TTS, a public-NAT media tier, a shared fleet store, a measured
+> 100-student class, code signing, a real phone run and accessibility.
+
 > **Current addendum (2026-12-27, after milestone 58):** current `main` has 537 web tests in 42 files,
 > 49 Python, 43 Rust and 28 Go tests; multi-page PDF import (up to 12 pages), text visemes in `SpeechCard`,
 > both-sides algebra, optional whisper.cpp `POST /asr` with an 8-second teacher recording, direct PNG

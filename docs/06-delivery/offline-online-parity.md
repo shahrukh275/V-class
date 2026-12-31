@@ -39,7 +39,7 @@ Status words: **full** = works and is tested here; **partial** = works with a do
 | Raise-hand queue (student asks to speak, teacher lowers) | — | **done** | **partial** | `services/gateway/hands.go`, `crates/vclass-server/src/relay.rs`, `src/hands.ts` | LAN relay and gateway; names self-declared; no push or turn order |
 | Student camera/mic back to teacher | — | **full** | **partial** | `engine/rtc.ts` | mesh + host candidates on LAN; C needs TURN/SFU |
 | Recording (teacher camera+mic) | **full** | **full** | **full** | `TeacherCamera` | local file only; no student recording |
-| TURN / SFU media tier | — | not needed | **missing** | `deploy/media`, `engine/sfu.ts` | coturn not run, LiveKit join not exercised, no load test |
+| TURN / SFU media tier | — | not needed | **partial** | `deploy/media`, `engine/sfu.ts` | coturn loopback relay and HMAC credential verified (20/20 packets, 0 lost); public coturn, LiveKit join and load test still missing |
 | Accounts / MFA / RBAC / audit | **missing** | **missing** | **missing** | schema only | deliberately token-scoped in the MVP; ids live in unused SQL |
 | Fleet store for quiz/feed | — | — | **missing** | gateway `--data` | one dir per gateway process, not shared |
 

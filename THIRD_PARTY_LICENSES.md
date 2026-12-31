@@ -11,7 +11,7 @@ Everything shipped in `apps/web/dist` and in the installer, with the licence tha
 | Vite, TypeScript, Vitest | 5 / 5 / 2 | MIT | build only |
 | Electron | 33 | MIT | installer runtime |
 | electron-builder | 25 | MIT | build only |
-| rusqlite | 0.32 | MIT | classroom store |
+| rusqlite | 0.44 | MIT | classroom store |
 | SQLite (bundled by rusqlite) | 3.4x | public domain | classroom store |
 | serde, serde_json, sha2 | 1 / 1 / 0.10 | MIT or Apache-2.0 | classroom store |
 | SymPy | 1.14 | BSD-3-Clause | optional maths service, **not bundled** |

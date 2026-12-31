@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -261,5 +262,47 @@ func TestRoutesFileLoadsShards(t *testing.T) {
 	}
 	if b.path != "/api/classroom/s_b_0123456789abcdef/stream" {
 		t.Fatalf("routes file room: %+v", b)
+	}
+}
+
+func TestShardProbeReportsEveryShard(t *testing.T) {
+	healthy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/health" {
+			t.Errorf("probe path=%q", r.URL.Path)
+		}
+		_, _ = io.WriteString(w, `{"ok":true}`)
+	}))
+	defer healthy.Close()
+	broken := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "down", http.StatusServiceUnavailable)
+	}))
+	defer broken.Close()
+
+	g, err := New(Config{
+		Shards: []ShardConfig{
+			{ID: "b", Upstream: broken.URL, Token: "token-b"},
+			{ID: "a", Upstream: healthy.URL, Token: "token-a"},
+		},
+		Teachers: map[string]string{"teacher-a": "a"},
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	rec := do(t, g, http.MethodGet, "/api/gateway/shards", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	var body struct {
+		OK     bool         `json:"ok"`
+		Shards []ShardProbe `json:"shards"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("json: %v", err)
+	}
+	if body.OK || len(body.Shards) != 2 {
+		t.Fatalf("body=%+v", body)
+	}
+	if body.Shards[0].ID != "a" || !body.Shards[0].OK || body.Shards[1].ID != "b" || body.Shards[1].OK {
+		t.Fatalf("shards=%+v", body.Shards)
 	}
 }

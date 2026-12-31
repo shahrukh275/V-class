@@ -72,6 +72,11 @@ pub struct Room {
     pub updated: Option<Instant>,
     pub viewers: Vec<Viewer>,
     pub publishers: HashMap<String, Instant>,
+    /// Last accepted snapshot revision per writing window, with the time it was seen. A late POST
+    /// from an older snapshot must not overwrite a newer one, even when two requests race on the
+    /// network. The key is `x-vclass-writer`, not the publisher: the gateway gives every teacher
+    /// token one publisher id, but each browser window still numbers its own snapshots.
+    revisions: HashMap<String, (u64, Instant)>,
     pub audio_seq: u64,
     audio_since: Option<Instant>,
     audio_count: u32,
@@ -115,7 +120,8 @@ fn cors() -> Vec<(&'static str, String)> {
         ),
         (
             "Access-Control-Allow-Headers",
-            "content-type, x-vclass-token, x-vclass-publisher".into(),
+            "content-type, x-vclass-token, x-vclass-publisher, x-vclass-revision, x-vclass-writer"
+                .into(),
         ),
         ("Access-Control-Max-Age", "600".into()),
     ]
@@ -255,11 +261,33 @@ fn state_post(
         .chars()
         .take(64)
         .collect::<String>();
+    let revision = headers
+        .get("x-vclass-revision")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.trim().parse::<u64>().ok());
+    let writer = headers
+        .get("x-vclass-writer")
+        .and_then(|v| v.to_str().ok())
+        .map(|v| v.trim().chars().take(64).collect::<String>())
+        .filter(|v| !v.is_empty());
     let mut relay = ctx.0.relay.lock().unwrap();
     let room = relay.room(room_id);
     let now = Instant::now();
     room.publishers
         .retain(|_, at| now.duration_since(*at) <= PUBLISHER_TTL);
+    if let Some(next) = revision {
+        let key = writer.as_deref().unwrap_or(if publisher.is_empty() { "-" } else { &publisher });
+        if !accept_revision(&mut room.revisions, key, next, now) {
+            return json_response(
+                StatusCode::CONFLICT,
+                &json!({
+                    "error": "stale snapshot",
+                    "revision": room.revisions.get(key).map(|(value, _)| *value).unwrap_or(0),
+                }),
+                &cors(),
+            );
+        }
+    }
     if !publisher.is_empty() {
         if let Some((rival, _)) = room
             .publishers
@@ -736,6 +764,27 @@ fn stream(
 use axum::response::IntoResponse;
 
 /// Publishers post the snapshot itself; tests and older clients may wrap it in `{state}`.
+/// Accepts a revision only when it is newer than the last one from the same publisher. An absent
+/// revision (an older client) is accepted for compatibility and does not move the high-water mark.
+fn accept_revision(
+    revisions: &mut HashMap<String, (u64, Instant)>,
+    writer: &str,
+    next: u64,
+    now: Instant,
+) -> bool {
+    if next == 0 {
+        return false;
+    }
+    revisions.retain(|_, (_, seen)| now.duration_since(*seen) <= PUBLISHER_TTL);
+    match revisions.get(writer) {
+        Some((last, _)) if next <= *last => false,
+        _ => {
+            revisions.insert(writer.to_string(), (next, now));
+            true
+        }
+    }
+}
+
 fn snapshot_from_body(body: &Value) -> Value {
     body.get("state").cloned().unwrap_or_else(|| body.clone())
 }
@@ -754,8 +803,12 @@ fn rtc_allowed(teacher: bool, kind: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{can_add_hand, hand_name, rtc_allowed, snapshot_from_body, RaisedHand, MAX_HANDS};
+    use super::{
+        accept_revision, can_add_hand, hand_name, rtc_allowed, snapshot_from_body, RaisedHand,
+        MAX_HANDS,
+    };
     use serde_json::json;
+    use std::collections::HashMap;
 
     #[test]
     fn a_publisher_snapshot_may_be_raw_or_wrapped() {
@@ -766,6 +819,18 @@ mod tests {
     }
 
     #[test]
+    fn a_snapshot_revision_must_move_forward_per_writer() {
+        let now = std::time::Instant::now();
+        let mut revisions = HashMap::new();
+        assert!(accept_revision(&mut revisions, "window-a", 1, now));
+        assert!(accept_revision(&mut revisions, "window-a", 2, now));
+        assert!(!accept_revision(&mut revisions, "window-a", 2, now));
+        assert!(!accept_revision(&mut revisions, "window-a", 1, now));
+        assert!(accept_revision(&mut revisions, "window-b", 1, now));
+        assert!(!accept_revision(&mut revisions, "window-a", 0, now));
+        assert_eq!(revisions.get("window-a").map(|(value, _)| *value), Some(2));
+    }
+
     #[test]
     fn a_hand_name_is_trimmed_and_capped() {
         assert_eq!(hand_name("  Rima   Akter ").as_deref(), Some("Rima Akter"));
@@ -782,6 +847,7 @@ mod tests {
         assert!(can_add_hand(&hands, "S0"));
     }
 
+    #[test]
     fn only_the_teacher_may_send_control() {
         assert!(rtc_allowed(true, "control"));
         assert!(!rtc_allowed(false, "control"));

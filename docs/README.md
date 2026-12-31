@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Date | 2026-12-27 |
+| Date | 2026-12-31 |
 | Phase | 1 complete (design baseline) · 2 in progress (a running classroom in `apps/web`) |
 | Reading order | For decisions: 01 → 02 → 03. For building: 03 → 06 → back here for constraints. |
 | What actually runs today | [`../PROJECT_STATUS.md`](../PROJECT_STATUS.md), [`06-delivery/mvp-verification.md`](06-delivery/mvp-verification.md), [`../apps/web/README.md`](../apps/web/README.md) |
@@ -41,7 +41,7 @@ is evidence that a feature works — the two files above are.
 |---|---|
 | `03-architecture/system-architecture.md` | five deployable units, the command lifecycle, session write-lease, failure modes, scaling path, non-choices |
 | `03-architecture/language-and-stack-matrix.md` | which language owns what, and every alternative we rejected |
-| `03-architecture/decision-log.md` | ADR-001 … ADR-077 (context → decision → consequences → rejected) |
+| `03-architecture/decision-log.md` | ADR-001 … ADR-080 (context → decision → consequences → rejected) |
 | `03-architecture/database-design.md` | tables, tenancy/RLS, indexes, retention, backup posture, **verification results** |
 | `03-architecture/api-and-events.md` | REST map, WebSocket frames, resync protocol, internal gRPC, webhook security |
 | `03-architecture/ai-pipeline.md` | stages, latency budget, model choices, **the benchmark that gates everything**, sandbox rules |
@@ -70,6 +70,7 @@ is evidence that a feature works — the two files above are.
 |---|---|
 | `06-delivery/roadmap.md` | phases 0–9 with exit evidence, sequencing rationale, effort estimates |
 | `06-delivery/test-and-eval-plan.md` | test layers, corpora, AI metric gates, load shapes, security tests, reporting |
+| `07-audit/FULL_GAP_ANALYSIS_2026-12-31.md` | every Markdown file checked against code, what this pass closed, and the honest remaining gaps |
 
 ## Code and schema in this repository
 
@@ -94,4 +95,4 @@ is evidence that a feature works — the two files above are.
 **"Will it work in Bengali?"** → `03-architecture/ai-pipeline.md` §4 (the gates) — and note that no
 benchmark has been run.
 
-**"Is it secure?"** → `04-security/security-architecture.md` §12: no control is implemented yet.
+**"Is it secure?"** → `04-security/security-architecture.md` §12. Implemented: teacher token and share tickets, Argon2id password shares, bounded audio, loopback-only AI proxy, CSP/security headers, CodeQL/gitleaks/dependency/SBOM gates. Not implemented: accounts, MFA, per-student identity, an audit log and a public-NAT media tier.

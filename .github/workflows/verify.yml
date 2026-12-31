@@ -24,6 +24,8 @@ jobs:
         with:
           fetch-depth: 0
       - run: node scripts/check-free.mjs
+      - run: node scripts/check-languages.mjs
+      - run: node --test scripts/check-languages.test.mjs
 
   web:
     name: web (types, tests, build)
@@ -64,6 +66,16 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo test --release -p vclass-server
       - run: cargo build --release -p vclass-server
+
+  turn:
+    name: coturn (short-lived credentials, loopback relay)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq coturn
+      - run: TURN_PORT=3479 bash deploy/media/coturn-smoke.sh
 
   gateway:
     name: go gateway (online edge, quiz API)

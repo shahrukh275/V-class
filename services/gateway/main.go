@@ -5,6 +5,7 @@
 package main
 
 import (
+	"context"
 	"crypto/sha256"
 	"flag"
 	"log"
@@ -12,8 +13,10 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -259,6 +262,17 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
+	if r.URL.Path == "/api/gateway/shards" {
+		probes := g.probeShards(r.Context())
+		ok := true
+		for _, probe := range probes {
+			if !probe.OK {
+				ok = false
+			}
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": ok, "shards": probes})
+		return
+	}
 	if r.URL.Path == "/api/gateway/health" {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
@@ -307,6 +321,52 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		r.Header.Set("X-Forwarded-Proto", "http")
 	}
 	selected.proxy.ServeHTTP(w, r)
+}
+
+// ShardProbe is one shard's reachability, for the operator's status page and tests. It is a probe,
+// not a health verdict for a room: a shard can answer /api/health while one classroom is broken.
+type ShardProbe struct {
+	ID     string `json:"id"`
+	OK     bool   `json:"ok"`
+	Status int    `json:"status,omitempty"`
+	Error  string `json:"error,omitempty"`
+}
+
+// probeShards asks every shard's cheap /api/health in parallel with a short timeout, so one dead
+// shard does not hide the others. The gateway does not proxy this call, so the answer is the
+// gateway's own view of the fleet.
+func (g *gateway) probeShards(ctx context.Context) []ShardProbe {
+	probes := make([]ShardProbe, 0, len(g.shards))
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	client := &http.Client{Timeout: 900 * time.Millisecond}
+	for id, shard := range g.shards {
+		wg.Add(1)
+		go func(id string, target *url.URL) {
+			defer wg.Done()
+			probe := ShardProbe{ID: id}
+			url := strings.TrimRight(target.String(), "/") + "/api/health"
+			req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+			if err != nil {
+				probe.Error = "bad shard URL"
+			} else if res, err := client.Do(req); err != nil {
+				probe.Error = "unreachable"
+			} else {
+				probe.Status = res.StatusCode
+				probe.OK = res.StatusCode >= 200 && res.StatusCode < 300
+				_ = res.Body.Close()
+				if !probe.OK {
+					probe.Error = "unhealthy"
+				}
+			}
+			mu.Lock()
+			probes = append(probes, probe)
+			mu.Unlock()
+		}(id, shard.target)
+	}
+	wg.Wait()
+	sort.Slice(probes, func(i, j int) bool { return probes[i].ID < probes[j].ID })
+	return probes
 }
 
 // needsTeacher is the gateway's defense for routes the Rust server would otherwise trust because
