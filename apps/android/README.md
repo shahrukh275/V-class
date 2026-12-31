@@ -48,10 +48,10 @@ it usually has no *browser voice recogniser* (type, or use the local ASR service
 
 ## Verified on the virtual device (2026-12-31)
 
-Version 1.6 (versionCode 7, 6.3 MB) was built locally with Gradle 8.7 and installed on an Android 34
-x86_64 emulator (`emulator-5554`, no KVM, software GPU). The role screen rendered in Bengali and English,
-**অফলাইন ক্লাস · Offline class** opened the password gate after the local shell loaded, and a wrong
-password showed **ভুল পাসওয়ার্ড · wrong password** without opening the board. The gate is a teacher lock, not encryption: the digest ships in the bundle and
+Version 1.7 (versionCode 8, 7.1 MB) was built locally with Gradle 8.7 and installed on an Android 11
+(API 30) x86_64 emulator (`emulator-5554`, no KVM, software GPU). The role screen rendered in Bengali and
+English, **অফলাইন ক্লাস · Offline class** opened the password gate after the local shell loaded, and a
+wrong password showed **ভুল পাসওয়ার্ড · wrong password** without opening the board. The gate is a teacher lock, not encryption: the digest ships in the bundle and
 anyone who can edit the page can bypass it; there is no server to ask because the copy is local. The
 correct-password path is covered by `tests/offline-lock.test.ts` with a disposable passphrase, not by
 typing the real one into a log.
@@ -101,7 +101,7 @@ manual step with a Play Console account, a store listing, a privacy policy and a
   WebView (Chrome 100+).
 - Verified here: the Gradle build produces `app-debug.apk` (package `dev.vclass.app`, minSdk 24,
   targetSdk 34), the manifest declares internet/camera/microphone, the teacher-token contract is
-  covered by a web test, and the APK installs and opens on an Android 34 x86_64 emulator (the role
-  screen renders; the emulator runs without KVM, so software TCG stalled before a full offline-class
-  interaction). **Not verified:** a physical phone, echo cancellation on a real device, the camera over
-  a real TURN relay, and the full offline class on a real handset.
+  covered by a web test, and the APK installs and opens on an Android 11 x86_64 emulator (the role
+  screen and the offline password gate render; a wrong password is rejected). **Not verified:** a
+  physical phone, echo cancellation on a real device, the camera over a real TURN relay, and the full
+  offline class on a real handset.

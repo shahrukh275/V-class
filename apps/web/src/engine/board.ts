@@ -1,6 +1,6 @@
 import type { PlotSpec } from './math/plot';
 import { nounOf } from './nouns';
-import { BOARD_HEIGHT, BOARD_WIDTH, type BoardObject, type BoardStyle, type BoardObjectType, type FigureSpec, type Geometry, type ShapeKind, type StrokeSpec } from './types';
+import { BOARD_HEIGHT, BOARD_WIDTH, type BoardObject, type BoardStyle, type BoardObjectType, type FigureSpec, type Geometry, type ShapeKind, type StrokeSpec, type TableSpec } from './types';
 
 /** Which edge or centre of the selection's bounding box the chosen objects line up on. */
 export type AlignMode = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom';
@@ -12,6 +12,7 @@ export interface NewObjectInput {
   image?: { src: string; alt: string } | null;
   stroke?: StrokeSpec | null;
   figure?: FigureSpec | null;
+  table?: TableSpec | null;
   text?: string;
   latex?: string | null;
   shape?: ShapeKind | null;
@@ -198,6 +199,7 @@ export class Board {
       image: input.image ?? null,
       stroke: input.stroke ?? null,
       figure: input.figure ?? null,
+      table: input.table ?? null,
       label: input.label ?? (input.text ? deriveLabel(input.text) : input.image?.alt ?? ''),
       geometry: {
         x: input.x ?? 80,
@@ -211,7 +213,9 @@ export class Board {
             ? 84
             : input.type === 'figure'
               ? 420
-              : input.type === 'text'
+              : input.type === 'table'
+                ? 260
+                : input.type === 'text'
                 ? textBoxHeight(input.text ?? '', input.style?.fontSize ?? DEFAULT_STYLE.fontSize)
                 : 46),
         rotation: 0,
@@ -266,7 +270,8 @@ export class Board {
     const top = Math.min(...targets.map((o) => o.geometry.y));
     const bottom = Math.max(...targets.map((o) => o.geometry.y + o.geometry.h));
     const ax = clamp(dx, -left, BOARD_WIDTH - right);
-    const ay = clamp(dy, -top, BOARD_HEIGHT - bottom);
+    // the page may be taller than one screen; a block can move into the space below the window
+    const ay = clamp(dy, -top, this.pageBottom() - bottom);
     if (ax === 0 && ay === 0) return [];
     return this.updateMany(
       targets.map((o) => o.id),
@@ -306,6 +311,7 @@ export class Board {
       image: obj.image,
       stroke: obj.stroke,
       figure: obj.figure,
+      table: obj.table ? { ...obj.table, cells: [...obj.table.cells] } : null,
       label: obj.label,
       x: clamp(obj.geometry.x + dx, 0, BOARD_WIDTH - obj.geometry.w),
       y: clamp(obj.geometry.y + dy, 0, BOARD_HEIGHT - obj.geometry.h),
@@ -513,6 +519,33 @@ export class Board {
     return created;
   }
 
+  /** The bottom of everything written, so a new block can start below it instead of on top. */
+  nextBottom(gap = 12): number {
+    const bottom = this.live().reduce((max, obj) => Math.max(max, obj.geometry.y + obj.geometry.h), 0);
+    return Math.round(bottom + gap);
+  }
+
+  /** The lowest point a block may reach: the current page plus one screen of room. */
+  private pageBottom(): number {
+    return Math.max(BOARD_HEIGHT, this.scroll + BOARD_HEIGHT, this.maxScroll() + BOARD_HEIGHT + BOARD_HEIGHT);
+  }
+
+  /** How far the writing surface can slide before the lowest object is at the bottom edge. */
+  maxScroll(): number {
+    const bottom = this.live().reduce((max, obj) => Math.max(max, obj.geometry.y + obj.geometry.h), BOARD_HEIGHT);
+    return Math.max(0, Math.round(bottom - BOARD_HEIGHT));
+  }
+
+  /** Move the visible window, clamped to the written page. */
+  scrollTo(y: number): number {
+    this.scroll = clamp(Math.round(y), 0, this.maxScroll());
+    return this.scroll;
+  }
+
+  scrollBy(dy: number): number {
+    return this.scrollTo(this.scroll + dy);
+  }
+
   /** Wipe the whole board as one undo step, and slide the surface back to the top. */
   eraseAll(): number {
     const ids = this.live().map((o) => o.id);
@@ -556,7 +589,7 @@ export class Board {
     const obj = this.live().find((o) => o.id === id);
     if (!obj || obj.locked) return null;
     const nextW = clamp(Math.round(w), 40, BOARD_WIDTH - obj.geometry.x);
-    const nextH = clamp(Math.round(h), 24, BOARD_HEIGHT - obj.geometry.y);
+    const nextH = clamp(Math.round(h), 24, this.pageBottom() - obj.geometry.y);
     return this.update(id, { geometry: { ...obj.geometry, w: nextW, h: nextH } as Geometry });
   }
 
@@ -784,6 +817,7 @@ function clone(o: BoardObject): BoardObject {
     ...o,
     geometry: { ...o.geometry },
     style: { ...o.style },
+    table: o.table ? { ...o.table, cells: [...o.table.cells] } : null,
     // snapshots share nothing with the live board: undo must not mutate a restored curve
     plot: o.plot ? { ...o.plot, points: o.plot.points.map(([x, y]) => [x, y] as [number, number]) } : null,
   };

@@ -9,7 +9,7 @@ import { parseEquationWithVar, parseExpressionWithVar } from './math/parser';
 import { polyToLatex } from './math/poly';
 import { spokenMathToLatex } from './math/dictate';
 import { plotFunction } from './math/plot';
-import type { Action, ActionResult, AvatarPose, AvatarState, BoardObject, BoardTheme, BoardTool, BoardWallpaper, ClassroomSnapshot, Lang } from './types';
+import type { Action, ActionResult, AvatarPose, AvatarState, BoardObject, BoardTheme, BoardTool, BoardWallpaper, ClassroomSnapshot, FigureKind, Lang, ShapeKind } from './types';
 import { BOARD_MARGIN, LINE_FACTOR, columnX, pageLayout } from './fit';
 import { LOOKS, lookById, nextLook, type TeacherLook } from './look';
 import { BOARD_WIDTH, BOARD_HEIGHT } from './types';
@@ -17,7 +17,7 @@ import { WritingMachine } from './writing';
 import { validateRemoteAction, type RemoteIntent, type RemoteMath } from './ai-client';
 import { balanceEquation, chemNumeric, lookupDefinition, molarMass, solvePhysics, type ScienceOp } from './science';
 import { higherMath } from './higher';
-import { solveCircle, solveRectangle, solveTriangle } from './geometry';
+import { solveCircle, solveEllipse, solveHyperbola, solveParabola, solveRectangle, solveSquare, solveTriangle } from './geometry';
 
 /** LaTeX → short readable text for teacher-facing messages (never shown to students). */
 export function plainFromLatex(latex: string): string {
@@ -137,6 +137,10 @@ export class Classroom {
   private selection: string[] = [];
   /** The teacher chose a block and is about to tap its new place on the board. */
   private placing = false;
+  /** Where the next dictated line starts; null means the next free line. */
+  private writeCursor: { x: number; y: number } | null = null;
+  /** The teacher pressed "write here" and the next tap sets the cursor. */
+  private placingWrite = false;
   /** monotonic counter used by React's useSyncExternalStore */
   private revisionCounter = 0;
 
@@ -287,6 +291,7 @@ export class Classroom {
     if (this.tool === tool) return;
     this.tool = tool;
     this.placing = false;
+    this.placingWrite = false;
     this.emit();
   }
 
@@ -299,6 +304,8 @@ export class Classroom {
   clearBoard(): number {
     const n = this.board.eraseAll();
     this.writing.setCursor(null);
+    this.writeCursor = null;
+    this.placingWrite = false;
     this.emit();
     return n;
   }
@@ -315,15 +322,142 @@ export class Classroom {
    * A measured figure from the sizes the teacher spoke. The solver throws for an impossible shape,
    * so a "triangle" 1-1-9 is refused with a reason instead of drawn wrong.
    */
-  drawFigure(kind: 'triangle' | 'rectangle' | 'circle', sizes: number[], unit = ''): BoardObject | Error {
+  drawFigure(kind: FigureKind, sizes: number[], unit = '', at?: { x: number; y: number }): BoardObject | Error {
+    this.placingWrite = false;
     let spec;
     try {
-      spec = kind === 'triangle' ? solveTriangle(sizes, unit) : kind === 'rectangle' ? solveRectangle(sizes, unit) : solveCircle(sizes, unit);
+      spec =
+        kind === 'triangle'
+          ? solveTriangle(sizes, unit)
+          : kind === 'rectangle'
+            ? solveRectangle(sizes, unit)
+            : kind === 'square'
+              ? solveSquare(sizes[0], unit)
+              : kind === 'circle'
+                ? solveCircle(sizes, unit)
+                : kind === 'parabola'
+                  ? solveParabola(sizes, unit)
+                  : kind === 'hyperbola'
+                    ? solveHyperbola(sizes, unit)
+                    : solveEllipse(sizes, unit);
     } catch (err) {
       return err instanceof Error ? err : new Error('bad figure');
     }
-    const label = `${kind} ${spec.sideLabels.join(' · ')}`;
-    return this.board.add({ type: 'figure', figure: spec, label, text: label, w: 520, h: 420 });
+    const label = spec.caption ?? `${kind} ${spec.sideLabels.join(' · ')}`;
+    const obj = this.board.add({
+      type: 'figure',
+      figure: spec,
+      label,
+      text: label,
+      // a left column keeps the figure clear of the teacher standing at the right edge
+      x: at?.x ?? 40,
+      y: at?.y ?? Math.max(this.board.scroll + 40, this.board.nextBottom(24)),
+      w: 520,
+      h: 420,
+    });
+    this.emit();
+    return obj;
+  }
+
+  /** A plain shape from the toolbar, placed in the visible part of the board. */
+  drawShape(shape: ShapeKind, label: string, at?: { x: number; y: number }): BoardObject {
+    this.placingWrite = false;
+    const obj = this.board.add({
+      type: 'shape',
+      shape,
+      label,
+      x: at?.x ?? 40,
+      y: at?.y ?? Math.max(this.board.scroll + 60, this.board.nextBottom(24)),
+      w: shape === 'numberline' ? 520 : shape === 'line' || shape === 'arrow' ? 320 : 260,
+      h: shape === 'numberline' ? 90 : shape === 'line' || shape === 'arrow' ? 60 : 220,
+    });
+    this.avatar = { ...this.avatar, facing: 'board' };
+    this.setPose('write', 900);
+    this.emit();
+    return obj;
+  }
+
+  /** A table is one block: move it, turn it or erase it as a whole. */
+  addTable(rows = 3, cols = 3, at?: { x: number; y: number }): BoardObject {
+    this.placingWrite = false;
+    const r = Math.max(1, Math.min(12, Math.round(rows)));
+    const c = Math.max(1, Math.min(8, Math.round(cols)));
+    const cells = Array.from({ length: r * c }, (_, i) => (i < c ? String(i + 1) : ''));
+    const w = Math.max(360, c * 150);
+    const h = Math.max(180, r * 64);
+    const obj = this.board.add({
+      type: 'table',
+      table: { rows: r, cols: c, cells, header: true },
+      label: `table ${r}×${c}`,
+      x: at?.x ?? 40,
+      y: at?.y ?? Math.max(this.board.scroll + 60, this.board.nextBottom(24)),
+      w,
+      h,
+    });
+    this.emit();
+    return obj;
+  }
+
+  /** Move the visible window; the toolbar and a mouse wheel both come through here. */
+  scrollBoardBy(dy: number): number {
+    const before = this.board.scroll;
+    const next = this.board.scrollBy(dy);
+    if (next !== before) this.emit();
+    return next;
+  }
+
+  scrollBoardTo(y: number): number {
+    const before = this.board.scroll;
+    const next = this.board.scrollTo(y);
+    if (next !== before) this.emit();
+    return next;
+  }
+
+  get maxBoardScroll(): number {
+    return this.board.maxScroll();
+  }
+
+  get boardScroll(): number {
+    return this.board.scroll;
+  }
+
+  /** The next dictated line starts here instead of below the last line. */
+  get writeAt(): { x: number; y: number } | null {
+    return this.writeCursor;
+  }
+
+  get placingWriteAt(): boolean {
+    return this.placingWrite;
+  }
+
+  beginWriteHere(): void {
+    this.placingWrite = true;
+    this.placing = false;
+    this.tool = 'select';
+    this.emit();
+  }
+
+  cancelWriteHere(): void {
+    if (!this.placingWrite) return;
+    this.placingWrite = false;
+    this.emit();
+  }
+
+  placeWriteHere(x: number, y: number): boolean {
+    if (!this.placingWrite) return false;
+    this.placingWrite = false;
+    this.writeCursor = { x: Math.max(0, Math.min(BOARD_WIDTH - 80, Math.round(x))), y: Math.max(0, Math.round(y)) };
+    // a new cursor starts a new block, so the previous paragraph is not appended to
+    this.writing.setCursor(null);
+    this.scrollBoardTo(this.writeCursor.y - 80);
+    this.emit();
+    return true;
+  }
+
+  clearWriteHere(): void {
+    if (!this.writeCursor) return;
+    this.writeCursor = null;
+    this.emit();
   }
 
   /** Null when there is room; a refusal message when the budget is spent. */
@@ -1038,19 +1172,14 @@ export class Classroom {
       case 'DRAW': {
         const full = this.budgetRefusal();
         if (full) return { ok: false, action, message: full };
-        const drawn = this.board.live().filter((o) => o.type === 'shape').length;
-        const obj = this.board.add({
-          type: 'shape',
-          shape: action.shape,
-          label: action.label,
-          x: 140 + (drawn % 3) * 70,
-          y: 220 + drawn * 30,
-          w: action.shape === 'numberline' ? 520 : action.shape === 'line' || action.shape === 'arrow' ? 320 : 260,
-          h: action.shape === 'numberline' ? 90 : action.shape === 'line' || action.shape === 'arrow' ? 60 : 220,
-        });
-        this.avatar = { ...this.avatar, facing: 'board' };
-        this.setPose('write', 900);
-        return { ok: true, action, message: `drew a ${action.shape} (${obj.id})` };
+        const obj = this.drawShape(action.shape, action.label);
+        return { ok: true, action, message: `drew a ${action.shape} (${obj.id})`, createdObjectId: obj.id };
+      }
+      case 'DRAW_TABLE': {
+        const full = this.budgetRefusal();
+        if (full) return { ok: false, action, message: full };
+        const obj = this.addTable(action.rows, action.cols);
+        return { ok: true, action, message: `table ${action.rows}×${action.cols} (${obj.id})`, createdObjectId: obj.id };
       }
       case 'PLOT': {
         const result = plotFunction(action.input);
@@ -1226,6 +1355,12 @@ export class Classroom {
 
   /* ------------------------------------------------------------------ dictation */
 
+  /** Keep the chosen write point below the block that was just written. */
+  private advanceWriteCursor(obj: BoardObject): void {
+    if (!this.writeCursor) return;
+    this.writeCursor = { x: this.writeCursor.x, y: Math.round(obj.geometry.y + obj.geometry.h + 12) };
+  }
+
   private dictate(raw: string): BoardObject | null {
     if (!this.writing.isActive()) return null;
 
@@ -1237,8 +1372,15 @@ export class Classroom {
         this.log.push({ at: Date.now(), kind: 'confirm', message: full, transcript: raw });
         return null;
       }
-      const obj = this.board.add({ type: 'equation', text: raw.trim(), latex: equation, label: raw.trim().slice(0, 40) });
+      const obj = this.board.add({
+        type: 'equation',
+        text: raw.trim(),
+        latex: equation,
+        label: raw.trim().slice(0, 40),
+        ...(this.writeCursor ? { x: this.writeCursor.x, y: this.writeCursor.y } : {}),
+      });
       this.writing.setCursor(obj.id);
+      this.advanceWriteCursor(obj);
       this.setPose('write', 1200);
       return obj;
     }
@@ -1246,6 +1388,7 @@ export class Classroom {
     const cursor = this.writing.cursorObjectId ? this.board.live().find((o) => o.id === this.writing.cursorObjectId) : null;
     if (cursor && cursor.type === 'text') {
       const updated = this.board.update(cursor.id, { text: `${cursor.text}\n${raw.trim()}` })!;
+      this.advanceWriteCursor(updated);
       this.setPose('write', 1200);
       return updated;
     }
@@ -1254,8 +1397,13 @@ export class Classroom {
       this.log.push({ at: Date.now(), kind: 'confirm', message: full, transcript: raw });
       return null;
     }
-    const obj = this.board.add({ type: 'text', text: raw.trim() });
+    const obj = this.board.add({
+      type: 'text',
+      text: raw.trim(),
+      ...(this.writeCursor ? { x: this.writeCursor.x, y: this.writeCursor.y } : {}),
+    });
     this.writing.setCursor(obj.id);
+    this.advanceWriteCursor(obj);
     this.setPose('write', 1200);
     return obj;
   }

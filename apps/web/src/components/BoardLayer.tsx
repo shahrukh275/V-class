@@ -21,6 +21,8 @@ interface Props {
   tool?: BoardTool;
   /** the selection is waiting for its new place: the next tap moves it instead of drawing */
   placing?: boolean;
+  /** the teacher's chosen writing point, drawn as a caret until the next block starts */
+  writeCursor?: { x: number; y: number } | null;
   /** a click on empty board with the note tool: where the note goes, in board units */
   onBoardClick?: (point: { x: number; y: number }) => void;
   /** the duster passed over this rectangle */
@@ -109,7 +111,7 @@ function lineUnder(
   return { id: obj.id, index };
 }
 
-export function BoardLayer({ objects, scroll = 0, selected, interactive, theme = 'white', wallpaper = 'grid', tool = 'select', placing = false, lang = 'bn', onBoardClick, onSelect, onMoveObject, onMoveStart, onMoveEnd, onSelectLine, onResizeObject, onSelectRect, onErase, onStroke, onRotateStart, onRotate, onRotateEnd }: Props) {
+export function BoardLayer({ objects, scroll = 0, selected, interactive, theme = 'white', wallpaper = 'grid', tool = 'select', placing = false, writeCursor = null, lang = 'bn', onBoardClick, onSelect, onMoveObject, onMoveStart, onMoveEnd, onSelectLine, onResizeObject, onSelectRect, onErase, onStroke, onRotateStart, onRotate, onRotateEnd }: Props) {
   /** Where the pointer started, in screen pixels, and what is being dragged. */
   const drag = useRef<{ id: string; x: number; y: number; w: number; h: number; mode: 'move' | 'resize' } | null>(null);
   /** A prose block painted several lines; a drag on one line detaches it on the first movement. */
@@ -626,6 +628,15 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
 
       {/* only what the window can see: on a long board this is a few dozen objects, not hundreds */}
       <g transform={scroll ? `translate(0 ${-scroll})` : undefined} data-drawn={visibleObjects(objects, scroll).length}>
+      {writeCursor && (
+        <g data-write-cursor pointerEvents="none">
+          <line x1={writeCursor.x} y1={writeCursor.y - 10} x2={writeCursor.x} y2={writeCursor.y + 38} stroke="#1d7dfa" strokeWidth={3} strokeDasharray="5 4" />
+          <circle cx={writeCursor.x} cy={writeCursor.y + 40} r={4} fill="#1d7dfa" />
+          <text x={writeCursor.x + 10} y={writeCursor.y + 34} fill="#1d7dfa" fontSize={18}>
+            এখানে লিখব · write here
+          </text>
+        </g>
+      )}
       {visibleObjects(objects, scroll).map((obj) => {
         const { x, y, w, h, rotation, scale } = obj.geometry;
         const transform = `rotate(${rotation} ${x + w / 2} ${y + h / 2}) scale(${scale})`;
@@ -696,6 +707,10 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
 
             {obj.type === 'figure' && obj.figure && (
               <FigureBody figure={obj.figure} x={x} y={y} ink={resolveInk(obj.style.ink)} />
+            )}
+
+            {obj.type === 'table' && obj.table && (
+              <TableBody table={obj.table} x={x} y={y} w={w} h={h} ink={resolveInk(obj.style.ink)} />
             )}
 
             {obj.type === 'shape' && obj.shape && (
@@ -833,6 +848,10 @@ function ShapeBody({ shape, x, y, w, h, ink, width, lang }: { shape: string; x: 
       );
     case 'rect':
       return <rect x={x} y={y} width={w} height={h} rx={4} {...stroke} />;
+    case 'square': {
+      const side = Math.min(w, h);
+      return <rect x={x + (w - side) / 2} y={y + (h - side) / 2} width={side} height={side} rx={4} {...stroke} />;
+    }
     case 'circle':
       return <ellipse cx={x + w / 2} cy={y + h / 2} rx={w / 2} ry={h / 2} {...stroke} />;
     case 'triangle':
@@ -861,6 +880,61 @@ function ShapeBody({ shape, x, y, w, h, ink, width, lang }: { shape: string; x: 
     default:
       return null;
   }
+}
+
+/** A table is one block: the grid and every cell move together, and one undo takes it back. */
+function TableBody({
+  table,
+  x,
+  y,
+  w,
+  h,
+  ink,
+}: {
+  table: { rows: number; cols: number; cells: string[]; header: boolean };
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  ink: string;
+}) {
+  const rows = Math.max(1, table.rows);
+  const cols = Math.max(1, table.cols);
+  const cw = w / cols;
+  const rh = h / rows;
+  const fontSize = Math.max(12, Math.min(22, rh * 0.38, cw * 0.18));
+  return (
+    <g data-table={`${rows}x${cols}`} style={{ pointerEvents: 'none' }}>
+      <rect x={x} y={y} width={w} height={h} fill={ink} fillOpacity={0.06} stroke={ink} strokeWidth={2} rx={4} />
+      {table.header && <rect x={x} y={y} width={w} height={rh} fill={ink} fillOpacity={0.1} />}
+      {Array.from({ length: rows - 1 }, (_, i) => (
+        <line key={`r${i}`} x1={x} y1={y + rh * (i + 1)} x2={x + w} y2={y + rh * (i + 1)} stroke={ink} strokeWidth={1.2} opacity={0.55} />
+      ))}
+      {Array.from({ length: cols - 1 }, (_, i) => (
+        <line key={`c${i}`} x1={x + cw * (i + 1)} y1={y} x2={x + cw * (i + 1)} y2={y + h} stroke={ink} strokeWidth={1.2} opacity={0.55} />
+      ))}
+      {Array.from({ length: rows * cols }, (_, i) => {
+        const r = Math.floor(i / cols);
+        const c = i % cols;
+        const text = table.cells[i] ?? '';
+        return (
+          <text
+            key={`t${i}`}
+            x={x + cw * c + cw / 2}
+            y={y + rh * r + rh / 2}
+            textAnchor="middle"
+            dominantBaseline="middle"
+            fill={ink}
+            fontSize={fontSize}
+            fontWeight={table.header && r === 0 ? 700 : 400}
+            fontFamily='"VClass Bengali", "Noto Sans Bengali", Inter, system-ui, sans-serif'
+          >
+            {text}
+          </text>
+        );
+      })}
+    </g>
+  );
 }
 
 /**

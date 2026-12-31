@@ -8,6 +8,42 @@ import type { FigureSpec } from '../engine/types';
 export function FigureBody({ figure, x, y, ink }: { figure: FigureSpec; x: number; y: number; ink: string }) {
   const pts = figure.points.map((p) => ({ x: p.x + x, y: p.y + y }));
 
+  if (figure.curves?.length) {
+    return (
+      <g style={{ pointerEvents: 'none' }}>
+        {figure.guides?.map((g, i) => (
+          <line
+            key={`guide-${i}`}
+            x1={g.x1 + x}
+            y1={g.y1 + y}
+            x2={g.x2 + x}
+            y2={g.y2 + y}
+            stroke={ink}
+            strokeWidth={1.4}
+            strokeDasharray={g.dash ?? '6 6'}
+            opacity={0.5}
+          />
+        ))}
+        {figure.curves.map((curve, i) => (
+          <path
+            key={`curve-${i}`}
+            d={curve.map((p, n) => `${n === 0 ? 'M' : 'L'} ${p.x + x} ${p.y + y}`).join(' ')}
+            fill="none"
+            stroke={ink}
+            strokeWidth={3}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ))}
+        {figure.caption && (
+          <text x={x + 12} y={y + 28} fill={ink} fontSize={24} fontStyle="italic">
+            {figure.caption}
+          </text>
+        )}
+      </g>
+    );
+  }
+
   if (figure.kind === 'circle') {
     const centre = pts[0];
     const r = figure.radius ?? 120;

@@ -2,7 +2,7 @@ import { looksMathematical } from './math';
 import { nounOf } from './nouns';
 import { detectScience } from './science';
 import { spokenMath, spokenNumbers } from './spoken';
-import type { Action, Lang, ShapeKind, WritingState } from './types';
+import type { Action, FigureKind, Lang, ShapeKind, WritingState } from './types';
 
 /**
  * Teacher speech is classified before anything executes (spec Part 8):
@@ -99,7 +99,8 @@ const CANCEL = /^(?:না|নাহ|থাক|রাখো|no|nope|cancel|leave
 const DRAW_SHAPES: Array<{ shape: ShapeKind; label: string; re: RegExp }> = [
   { shape: 'circle', label: 'বৃত্ত', re: /(বৃত্ত|গোল|circle|round)/u },
   { shape: 'triangle', label: 'ত্রিভুজ', re: /(ত্রিভুজ|triangle)/u },
-  { shape: 'rect', label: 'আয়ত', re: /(আয়ত|চতুর্ভুজ|rectangle|square|rect)\b/u },
+  { shape: 'square', label: 'বর্গ', re: /(বর্গ|square)/iu },
+  { shape: 'rect', label: 'আয়ত', re: /(আয়ত|চতুর্ভুজ|rectangle|rect)\b/u },
   { shape: 'arrow', label: 'তীর', re: /(তীর|arrow)/u },
   { shape: 'line', label: 'রেখা', re: /(রেখা|line)/u },
 ];
@@ -417,21 +418,58 @@ export function parseUtterance(raw: string, ctx: ParseContext): ParseResult {
 
   // 7a2. a measured figure: "ত্রিভুজ আঁকো ৩, ৪, ৫" is solved exactly before it is drawn
   if (DRAW_VERB.test(text)) {
-    const figureKind: 'triangle' | 'rectangle' | 'circle' | null = /(ত্রিভুজ|triangle)/iu.test(text)
-      ? 'triangle'
-      : /(আয়তক্ষেত্র|rectangle)/iu.test(text)
-        ? 'rectangle'
-        : /(বৃত্ত|circle)/iu.test(text)
-          ? 'circle'
-          : null;
+    const figureKind: FigureKind | null = /(পরাবৃত্ত|parabola)/iu.test(text)
+      ? 'parabola'
+      : /(অধিবৃত্ত|hyperbola)/iu.test(text)
+        ? 'hyperbola'
+        : /(উপবৃত্ত|ellipse)/iu.test(text)
+          ? 'ellipse'
+          : /(বর্গক্ষেত্র|বর্গ|square)/iu.test(text)
+            ? 'square'
+            : /(ত্রিভুজ|triangle)/iu.test(text)
+              ? 'triangle'
+              : /(আয়তক্ষেত্র|rectangle)/iu.test(text)
+                ? 'rectangle'
+                : /(বৃত্ত|circle)/iu.test(text)
+                  ? 'circle'
+                  : null;
     if (figureKind) {
-      const sizes = figureSizes(raw);
-      const need = figureKind === 'triangle' ? 3 : figureKind === 'rectangle' ? 2 : 1;
-      if (sizes.length >= need) {
+      const spoken = figureSizes(raw);
+      const fallback: Record<FigureKind, number[]> = {
+        triangle: [3, 4, 5],
+        rectangle: [4, 3],
+        square: [4],
+        circle: [3],
+        parabola: [1],
+        hyperbola: [1, 1],
+        ellipse: [3, 2],
+      };
+      const need: Record<FigureKind, number> = {
+        triangle: 3,
+        rectangle: 2,
+        square: 1,
+        circle: 1,
+        parabola: 1,
+        hyperbola: 2,
+        ellipse: 2,
+      };
+      const measured = spoken.length >= need[figureKind];
+      const conic = figureKind === 'parabola' || figureKind === 'hyperbola' || figureKind === 'ellipse';
+      // A plain "draw a circle" keeps the plain shape; a conic has no plain-shape fallback.
+      if (measured || conic) {
+        const sizes = measured ? spoken.slice(0, need[figureKind]) : fallback[figureKind];
         const unit = /(সেমি|সেন্টিমিটার|\bcm\b)/iu.test(raw) ? 'cm' : /(মিটার|metre|meter|\bm\b)/iu.test(raw) ? 'm' : '';
-        return done([{ kind: 'DRAW_FIGURE', figureKind, sizes: sizes.slice(0, need), unit }], 0.9, `figure:${figureKind}`, 'action');
+        return done([{ kind: 'DRAW_FIGURE', figureKind, sizes, unit }], 0.9, `figure:${figureKind}`, 'action');
       }
     }
+  }
+
+  // 7a3. a table is one movable block, not a pile of lines
+  if (DRAW_VERB.test(text) && /(টেবিল|table)/iu.test(text)) {
+    const sizes = figureSizes(raw);
+    const rows = sizes[0] ?? 3;
+    const cols = sizes[1] ?? 3;
+    return done([{ kind: 'DRAW_TABLE', rows, cols }], 0.9, 'draw:table', 'action');
   }
 
   // 7b. drawing a figure: "একটা বৃত্ত আঁকো" builds a board object the class can point at later

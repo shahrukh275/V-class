@@ -163,6 +163,16 @@ describe('the smart board', () => {
     expect(rect.actions[0]).toMatchObject({ kind: 'DRAW_FIGURE', figureKind: 'rectangle', sizes: [6, 4] });
     const circle = parseUtterance('বৃত্ত আঁকো ব্যাসার্ধ ৫', ctx);
     expect(circle.actions[0]).toMatchObject({ kind: 'DRAW_FIGURE', figureKind: 'circle', sizes: [5] });
+    const square = parseUtterance('বর্গক্ষেত্র আঁকো ৪ সেমি', ctx);
+    expect(square.actions[0]).toMatchObject({ kind: 'DRAW_FIGURE', figureKind: 'square', sizes: [4], unit: 'cm' });
+    const parabola = parseUtterance('পরাবৃত্ত আঁকো', ctx);
+    expect(parabola.actions[0]).toMatchObject({ kind: 'DRAW_FIGURE', figureKind: 'parabola', sizes: [1] });
+    const hyperbola = parseUtterance('অধিবৃত্ত আঁকো', ctx);
+    expect(hyperbola.actions[0]).toMatchObject({ kind: 'DRAW_FIGURE', figureKind: 'hyperbola', sizes: [1, 1] });
+    const ellipse = parseUtterance('উপবৃত্ত আঁকো', ctx);
+    expect(ellipse.actions[0]).toMatchObject({ kind: 'DRAW_FIGURE', figureKind: 'ellipse', sizes: [3, 2] });
+    const table = parseUtterance('টেবিল আঁকো ৩ বাই ৪', ctx);
+    expect(table.actions[0]).toMatchObject({ kind: 'DRAW_TABLE', rows: 3, cols: 4 });
   });
 
   it('a plain "draw a circle" still draws the shape, not a figure', () => {

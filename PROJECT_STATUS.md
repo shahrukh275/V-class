@@ -1,6 +1,6 @@
 # V-Class — Project Status
 
-Updated: 2026-12-31 (milestone 67 + Windows/Android/TURN/security verification)
+Updated: 2026-12-31 (milestone 68: board toolbar, scrolling page, tables and conics)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 Current code notes after the milestone log: browser speech recognition feeds finalized transcripts to the
@@ -8,16 +8,36 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification (2026-12-31): **903 web tests in 76 files all green** (including the 9
+Latest local verification (2026-12-31): **915 web tests in 77 files all green** (including the 9
 server-dependent cases, with the Rust server built), **58 Go gateway tests**, **51 Rust workspace tests**,
 **66 Python tests / 1 skipped**, `tsc`, `vite build`, the free-only gate and the language-boundary gate clean.
 **Windows:** `release-windows` run `52891114567` installed the NSIS setup on `windows-latest`, the installed
 server answered `/api/health`, and headless Edge rendered the installed classroom at 1280×800 (board, avatar,
 panels, offline pill); the installer is unsigned and no interactive desktop session was used. **Android:**
-the current debug APK installed and launched on an Android 34 x86_64 emulator; no real phone. **TURN:**
+the current 1.7 debug APK installed and launched on an Android 11 (API 30) x86_64 emulator; the
+bilingual role screen and the offline password gate rendered, and a wrong password was rejected; no real phone. **TURN:**
 coturn relayed a loopback test with a minted HMAC credential (20/20 packets, 0 lost); no public NAT or
 100-student load. **Security:** CodeQL, gitleaks, `npm audit`, `pip-audit`, `govulncheck` and a CycloneDX
 npm SBOM are CI jobs; `npm audit --omit=dev` is clean after the KaTeX 0.19 upgrade.
+
+## Milestone 68 — the board scrolls, and a figure or a table is a block (2026-12-31)
+
+- **Toolbar.** `BoardToolbar` puts the history, duster, shapes (line, arrow, number line, square,
+  rectangle, circle, triangle), measured figures (square, rectangle, circle, triangle, parabola,
+  hyperbola, ellipse) and a table one tap away, plus scroll and full/minimize controls.
+- **A page taller than one screen.** `Board.scroll` + `visibleObjects` paint only the window, the wheel
+  and ↑/↓ slide it, and `Board.moveBy`/`resize` clamp against the page rather than `BOARD_HEIGHT`.
+- **Write where the teacher points.** **এখানে লিখব · Write here** sets `Classroom.writeAt`; the next
+  dictated block starts there and a caret marks the spot. New figures, shapes and tables go below
+  existing content in a left column, clear of the teacher.
+- **Tables and conics are blocks.** A table is a normal board object (drag, rotate, erase, undo, save,
+  replay, export). `solveSquare`, `solveParabola`, `solveHyperbola` and `solveEllipse` solve and sample in
+  the engine; the renderer only paints `curves`/`guides`, with mathematics y flipped for SVG.
+- **Verified:** 915 web tests in 77 files green, `tsc` and `vite build` clean; a square, parabola,
+  hyperbola and table drawn in the browser, the parabola opening upward, the page scrolled by 420 units,
+  full-screen and minimize modes; Android 1.7 (versionCode 8) built, installed on an Android 11 x86_64
+  emulator, role screen and offline gate rendered, wrong password rejected. Not verified: a real phone,
+  a pen, and a full lesson on the phone.
 
 ## Milestone 67 — a stale snapshot cannot win, a shard can be seen, and the gates are real (2026-12-31)
 

@@ -32,6 +32,7 @@ import { VoicePanel } from '../components/VoicePanel';
 import { SpeechCard } from '../components/SpeechCard';
 import { TeacherCamera } from '../components/TeacherCamera';
 import { ObjectTools } from '../components/ObjectTools';
+import { BoardToolbar } from '../components/BoardToolbar';
 import { createTape } from '../replay';
 import { downloadBoardPng, downloadBoardSvg } from '../board-export';
 import { pdfPageImages } from '../pdf-import';
@@ -138,6 +139,8 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
   const [listening, setListening] = useState(false);
   const [avatarSelected, setAvatarSelected] = useState(false);
   const [savingState, setSavingState] = useState<string>('');
+  /** normal, full-screen board, or a slim bar while the teacher uses the panels. */
+  const [boardMode, setBoardMode] = useState<'normal' | 'focus' | 'min'>('normal');
   // The board is local; the share link, the saved class and the student relay are not. A teacher who
   // opens the copy packed inside the app deserves to know which half is missing and why.
   const [offline, setOffline] = useState(offlineProp ?? false);
@@ -566,7 +569,7 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
   const live = classroom.board.live();
 
   return (
-    <div className="app teacher">
+    <div className={`app teacher board-mode-${boardMode}`}>
       <header className="topbar">
         <div className="brand">
           <span className="logo">V</span>
@@ -714,6 +717,12 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
 
       <main className="layout">
         <section className="board-column">
+          <BoardToolbar
+            classroom={classroom}
+            mode={boardMode}
+            onFocus={() => setBoardMode((mode) => (mode === 'focus' ? 'normal' : 'focus'))}
+            onMinimize={() => setBoardMode((mode) => (mode === 'min' ? 'normal' : 'min'))}
+          />
           <Stage
             classroom={classroom}
             interactive
@@ -729,8 +738,13 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
             onRotate={(deg) => classroom.setRotation(deg)}
             onRotateEnd={() => classroom.endRotate()}
             onSelectAvatar={() => setAvatarSelected(true)}
-            placing={classroom.placingSelection}
+            placing={classroom.placingSelection || classroom.placingWriteAt}
+            writeCursor={classroom.writeAt}
             onBoardClick={(point) => {
+              if (classroom.placingWriteAt) {
+                classroom.placeWriteHere(point.x, point.y);
+                return;
+              }
               if (classroom.placingSelection) {
                 classroom.placeSelectionAt(point.x, point.y);
                 return;

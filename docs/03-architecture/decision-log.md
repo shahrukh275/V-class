@@ -2106,3 +2106,34 @@ names or student data.
 sub-millisecond and millisecond time). A single monolithic "security" script that hides which scanner
 failed. Probing shards from the public `/api/gateway/health` on every poll (it would turn a cheap health
 check into fleet load).
+
+---
+
+## ADR-081 — The board scrolls, and a table or a curve is one block
+
+**Context.** A lesson can run past one 16:9 screen. The board already slid down when dictation reached the
+bottom, but the teacher could not scroll back, could not move a block into the space below the first
+screen, and had no toolbar for a table or for the conic sections a Class 9–10 mathematics lesson needs.
+The only placement rule was "put the next object at a fixed spot", so several toolbar presses stacked
+figures on top of one another and under the teacher standing at the right edge.
+
+**Decision.** `Board.scroll` is an engine offset, not a DOM scroll: `visibleObjects()` paints only the
+window, `BoardLayer` translates the content group, the toolbar and the mouse wheel call
+`Classroom.scrollBoardBy`, and `Board.moveBy`/`resize` clamp against `pageBottom()` rather than
+`BOARD_HEIGHT`. `Board.nextBottom()` places a new figure, shape or table below everything already
+written, in a left column that stays clear of the teacher. `Classroom.writeAt` is a teacher-chosen point
+(**এখানে লিখব · Write here**): the next dictated block starts there and the caret is drawn until it does.
+A `table` is a normal `BoardObject` (`BoardObjectType` + `TableSpec`), so drag, rotate, erase, undo, save,
+replay and export work without a second entity. `solveSquare`, `solveParabola`, `solveHyperbola` and
+`solveEllipse` sample or solve in the engine and store `curves`/`guides`; `FigureBody` only paints them.
+Mathematics curves are flipped vertically when fitted, because SVG y grows downward.
+
+**Consequences.** A page can be several screens tall and the snapshot keeps its scroll position. One
+undo still covers one block, table or figure. The toolbar is a second, discoverable route to commands
+that already had a spoken form. The page does not zoom or pan sideways; a very wide figure still fits
+the 1280-unit board, and the left column can waste the right side when the teacher is hidden.
+
+**Rejected.** CSS overflow on the SVG (it breaks board coordinates and the exported image). Evaluating a
+parabola in the renderer (the saved lesson and the student would disagree). A separate table entity
+(undo, move and save would each need a second path). A white table sheet on every theme (chalk-white
+text on a white fill was unreadable; the table now tints with the board ink).

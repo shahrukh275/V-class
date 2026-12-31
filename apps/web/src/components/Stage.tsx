@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { Classroom } from '../engine/classroom';
 import { avatar3DFlag, subscribeAvatar3D, supportsWebGL2 } from '../avatar3d/flag';
 import { Avatar3D } from './Avatar3D';
@@ -22,6 +22,8 @@ interface Props {
   onBoardClick?: (point: { x: number; y: number }) => void;
   /** the selection is waiting for its new place */
   placing?: boolean;
+  /** the teacher's chosen writing point */
+  writeCursor?: { x: number; y: number } | null;
   /** the teacher's own camera, when the student has joined the media link; it replaces the figure */
   teacherLive?: MediaStream | null;
   /** drawn inside the stage box, above the board: the note composer */
@@ -36,12 +38,26 @@ interface Props {
 const PRESENTATION_SCALE = 0.45;
 
 /** Shared presentation stage: board layer + avatar layer. Both views render from the same state. */
-export function Stage({ classroom, interactive, avatarSelected, onSelectObject, onSelectAvatar, onSelectRect, onSelectLine, onRotateStart, onRotate, onRotateEnd, onBoardClick, placing, teacherLive, children }: Props) {
+export function Stage({ classroom, interactive, avatarSelected, onSelectObject, onSelectAvatar, onSelectRect, onSelectLine, onRotateStart, onRotate, onRotateEnd, onBoardClick, placing, writeCursor, teacherLive, children }: Props) {
   const objects = classroom.board.live();
   const avatar = classroom.avatarView();
   const wants3d = useSyncExternalStore(subscribeAvatar3D, avatar3DFlag);
   const [failed3d, setFailed3d] = useState(false);
   useEffect(() => setFailed3d(false), [wants3d]);
+  const stage = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!interactive) return;
+    const el = stage.current;
+    if (!el) return;
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey || Math.abs(event.deltaY) < 1) return;
+      const before = classroom.board.scroll;
+      classroom.scrollBoardBy(event.deltaY);
+      if (classroom.board.scroll !== before) event.preventDefault();
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [interactive, classroom]);
   // a hidden silicon teacher leaves an empty stage on purpose: the board and the voice are the lesson
   const showTeacher = !classroom.teacherHidden;
   // the live camera is the teacher, exactly: nothing drawn can be closer than the person themselves
@@ -51,7 +67,7 @@ export function Stage({ classroom, interactive, avatarSelected, onSelectObject, 
   // a portrait needs more room than a line drawing to read as a person at the back of the room
   const presentationScale = classroom.photo ? 0.62 : PRESENTATION_SCALE;
   return (
-    <div className={`stage${interactive ? ' stage-interactive' : ' stage-presentation'}`}>
+    <div ref={stage} className={`stage${interactive ? ' stage-interactive' : ' stage-presentation'}`}>
       <BoardLayer
         objects={objects}
         scroll={classroom.board.scroll}
@@ -61,6 +77,7 @@ export function Stage({ classroom, interactive, avatarSelected, onSelectObject, 
         wallpaper={classroom.wallpaper}
         tool={classroom.tool}
         placing={placing ?? classroom.placingSelection}
+        writeCursor={writeCursor}
         onBoardClick={onBoardClick}
         lang={classroom.lang}
         onErase={(rect) => classroom.duster(rect)}

@@ -7,9 +7,9 @@ export type BoardTheme = 'white' | 'black' | 'green' | 'navy';
 /** What is printed on the board surface: a grid, ruled lines, dots, or nothing. */
 export type BoardWallpaper = 'grid' | 'ruled' | 'dots' | 'plain';
 
-export type BoardObjectType = 'text' | 'equation' | 'shape' | 'plot' | 'image' | 'stroke' | 'figure';
+export type BoardObjectType = 'text' | 'equation' | 'shape' | 'plot' | 'image' | 'stroke' | 'figure' | 'table';
 
-export type ShapeKind = 'line' | 'arrow' | 'rect' | 'circle' | 'triangle' | 'numberline';
+export type ShapeKind = 'line' | 'arrow' | 'rect' | 'square' | 'circle' | 'triangle' | 'numberline';
 
 export interface Geometry {
   x: number;
@@ -37,8 +37,10 @@ export interface StrokeSpec {
 }
 
 /** A measured figure: the engine solves the geometry, the renderer only draws the result. */
+export type FigureKind = 'triangle' | 'rectangle' | 'square' | 'circle' | 'parabola' | 'hyperbola' | 'ellipse';
+
 export interface FigureSpec {
-  kind: 'triangle' | 'rectangle' | 'circle';
+  kind: FigureKind;
   /** vertices in local units, origin at the top-left of the figure box */
   points: { x: number; y: number }[];
   /** the true length of each side, in the unit the teacher spoke (cm, m, unit) */
@@ -48,6 +50,22 @@ export interface FigureSpec {
   rightAngleAt?: number | null;
   /** the true measurements, so a saved lesson can be re-drawn without the original sentence */
   sizes: number[];
+  /** open curves (parabola, hyperbola, ellipse), one polyline per branch */
+  curves?: { x: number; y: number }[][];
+  /** dashed reference lines such as axes or asymptotes, in figure units */
+  guides?: { x1: number; y1: number; x2: number; y2: number; dash?: string }[];
+  /** the equation printed above a conic */
+  caption?: string;
+}
+
+/** A table is one block: every cell moves with it and one undo takes the whole table back. */
+export interface TableSpec {
+  rows: number;
+  cols: number;
+  /** row-major cells; a short list is padded with empty cells when drawn */
+  cells: string[];
+  /** the first row is painted as a heading */
+  header: boolean;
 }
 
 export interface BoardObject {
@@ -61,6 +79,8 @@ export interface BoardObject {
   stroke?: StrokeSpec | null;
   /** a solved, measured figure */
   figure?: FigureSpec | null;
+  /** a movable table block */
+  table?: TableSpec | null;
   /** plain text (text objects) or the original expression (equation objects) */
   text: string;
   /** KaTeX source for equation objects */
@@ -209,7 +229,8 @@ export type Action =
   | { kind: 'SET_TOOL'; tool: BoardTool }
   | { kind: 'CHALK'; points: { x: number; y: number }[] }
   | { kind: 'DUSTER'; rect: { x: number; y: number; w: number; h: number } }
-  | { kind: 'DRAW_FIGURE'; figureKind: 'triangle' | 'rectangle' | 'circle'; sizes: number[]; unit: string }
+  | { kind: 'DRAW_FIGURE'; figureKind: FigureKind; sizes: number[]; unit: string }
+  | { kind: 'DRAW_TABLE'; rows: number; cols: number }
   | { kind: 'UNKNOWN'; text: string };
 
 export type ActionResult =

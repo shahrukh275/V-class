@@ -227,10 +227,20 @@ sees in sync.
 - **Android app** (`apps/android`, ADR-073): one APK, two roles. The teacher enters the school address and the
   monthly token once and opens `https://<school>/#token=<token>` (the fragment never reaches a server); the
   student pastes the share link. One Java `Activity` around a `WebView`, **no AndroidX/Compose/Play Services**,
-  camera and microphone through Android runtime permissions, a 6.6 MB debug APK built by
+  camera and microphone through Android runtime permissions, a 7.1 MB debug APK (1.7, versionCode 8) built by
   `.github/workflows/android.yml`. The token contract is pinned by `apps/web/tests/teacher-token.test.ts`.
-  CI run `52863293216` built current main; the APK installed on an Android 34 x86_64 emulator and rendered
-  the bilingual role screen. It is not run on a real phone, and debug-signed, so there is no Play listing.
+  The current APK installed on an Android 11 (API 30) x86_64 emulator; the bilingual role screen and the
+  offline password gate rendered, and a wrong password was rejected. It is not run on a real phone, and
+  debug-signed, so there is no Play listing.
+- **A board toolbar, a scrolling page and blocks that move** (ADR-081): `BoardToolbar` draws a line,
+  arrow, number line, square, rectangle, circle, triangle, parabola, hyperbola, ellipse or table without
+  speech; the wheel and ↑/↓ slide `Board.scroll`, and `Board.moveBy`/`resize` clamp against the written
+  page, not one screen. **এখানে লিখব · Write here** sets `Classroom.writeAt`, so the next dictated block
+  starts at a tapped point (a caret marks it). New figures, shapes and tables start below `nextBottom()`
+  in a left column, clear of the teacher. A table is a normal `BoardObject` (`TableSpec`), so drag,
+  rotate, erase, undo, save, replay and export already work. `solveSquare`/`solveParabola`/
+  `solveHyperbola`/`solveEllipse` solve or sample in `engine/geometry.ts`; `FigureBody` paints stored
+  `curves`/`guides` and never evaluates a function.
 - **Fitted page and presented screen** (ADR-074/075): `engine/fit.ts` + `Classroom.fitBoard()` lay the written
   page into up to **four columns** at the largest font ≥ 18 px (50 lines → 35 px, 100 lines → 18 px), one undo
   step, spoken as **সব দেখাও**/**fit the board** (`FIT_BOARD`) or the toolbar's **এক পাতায় · Fit all**;
@@ -258,7 +268,7 @@ sees in sync.
   `crypto.subtle` (`verifyOfflinePasswordSecure`); the pure-JS SHA-256 fallback is kept for a host without
   WebCrypto, because the Android x86_64 emulator's WebView mis-compiled the JS hash and returned
   `0x7fffffff` words for every input.
-- **Verified**: 903 web tests in 76 files (the `session-store` cases need a built Rust server; all 903
+- **Verified**: 915 web tests in 77 files (the `session-store` cases need a built Rust server; all 915
   ran green here on 2026-12-31), 66 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
   SymPy), 58 Go gateway tests
   (`go test ./...` in `services/gateway`) and 51 Rust workspace tests (`cargo test`, core + server); teacher→student
@@ -268,8 +278,8 @@ sees in sync.
   register end to end in two windows through the gateway (open roll → student check-in → teacher marks
   absent → close → the student card goes away, and the sheet survives a gateway restart); the NSIS
   installer silently installed on `windows-latest` and its server answered `/api/health` (run
-  `52832052420`); the current APK installed on an Android 34 emulator and rendered the role screen (run
-  `52863293216`). Evidence,
+  `52832052420`); the current 1.7 APK installed on an Android 11 emulator, rendered the role screen and
+  the offline password gate, and rejected a wrong password. Evidence,
   and the defects each run found: `docs/06-delivery/mvp-verification.md`.
 - **Verified (schema)**: `infrastructure/database/schema/0001_init.sql` applies to
   `pgvector/pgvector:pg17`; event idempotency and the single-writer session lease were tested (see
@@ -481,6 +491,15 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
 - **The board SVG must keep `touch-action: none`.** Without it a finger drag is a page-scroll gesture and a
   touch-screen teacher cannot write at all; the chalk, duster and note tools are all pointer events on
   `.board-svg`, so the CSS is the feature, not decoration.
+- **A new figure or table starts below the written page, not at a fixed spot.** `Board.nextBottom()`
+  keeps toolbar presses from stacking on one another; the left column stays clear of the teacher at the
+  right edge. Do not "fix" a crowded board by putting the next object at `x=80, y=80`.
+- **Mathematics curves are flipped when fitted.** SVG y grows downward, so `fitMany(..., true)` maps the
+  largest mathematical y to the top of the figure. Without that a parabola `y = x²` opens downward; a
+  browser check caught it and `geometry.ts` keeps the flag for parabola/hyperbola/ellipse.
+- **A table is a board object, not a note or a second entity.** `BoardObjectType` carries `table`; move,
+  rotate, duster, undo, save, replay and export work because it is one object. Its fill tints with the
+  board ink, because a white sheet with chalk-white text was unreadable on the blackboard.
 - **Fitting the page creates new objects.** `Board.reflowText` tombstones the old written text and adds one
   object per column inside **one** history entry; never call `add()` in a loop for this (one undo per column)
   and never re-fit on every spoken line (a line would jump columns mid-lesson).
