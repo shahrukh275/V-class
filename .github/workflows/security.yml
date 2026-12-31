@@ -40,7 +40,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.24.x'
+          go-version: '1.26.x'
       - uses: github/codeql-action/init@v3
         with:
           languages: go
@@ -84,7 +84,7 @@ jobs:
           pip-audit -r services/ai/requirements.txt -r services/ai/requirements-asr.txt
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.24.x'
+          go-version: '1.26.x'
       - name: Go vulnerabilities
         working-directory: services/gateway
         run: |

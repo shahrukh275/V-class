@@ -552,8 +552,9 @@ cargo build --release -p vclass-server
 ./target/release/vclass-server --root apps/web/dist --app --data /tmp/vclass-check/class.sqlite
 ```
 
-Toolchains available in this workspace as of 2026-12-27: Node 24, Python 3.13, Docker 29, Rust 1.101
-and Go 1.24 (installed this session). The PostgreSQL client is **not** installed — install it before
+Toolchains available in this workspace as of 2026-12-31: Node 24, Python 3.13, Docker 29, Rust 1.101
+and Go 1.26 (CI scans the standard library with 1.26; `go.mod` still targets the 1.24 language).
+The PostgreSQL client is **not** installed — install it before
 running the schema check. Go code lives in `services/gateway`; there is no `services/api` or
 `services/rt` in the shipped tree.
 
