@@ -11,7 +11,7 @@ const MAX_PPTX_PAGES = 12;
 const SLIDE_W = 960;
 const SLIDE_H = 540;
 
-interface ZipEntry {
+export interface ZipEntry {
   name: string;
   method: number;
   compressedSize: number;
@@ -50,7 +50,7 @@ export function zipEntries(bytes: Uint8Array): ZipEntry[] {
   return entries;
 }
 
-async function readEntry(bytes: Uint8Array, entry: ZipEntry): Promise<Uint8Array> {
+export async function readEntry(bytes: Uint8Array, entry: ZipEntry): Promise<Uint8Array> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (view.getUint32(entry.localOffset, true) !== 0x04034b50) throw new Error('broken PPTX entry');
   const nameLen = view.getUint16(entry.localOffset + 26, true);

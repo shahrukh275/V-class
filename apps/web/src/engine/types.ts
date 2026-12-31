@@ -68,11 +68,11 @@ export interface TableSpec {
   header: boolean;
 }
 
-export type BookKind = 'pdf' | 'pptx';
+export type BookKind = 'pdf' | 'pptx' | 'docx';
 /** Which side of the board the book is parked on; 'free' keeps the dragged position. */
-export type BookDock = 'left' | 'right' | 'top' | 'bottom' | 'free';
+export type BookDock = 'left' | 'right' | 'top' | 'bottom' | 'center' | 'free';
 
-/** A PDF or PPTX rendered page by page into one animated board block. */
+/** A PDF, PPTX or DOCX rendered page by page into one animated board block. */
 export interface BookSpec {
   kind: BookKind;
   title: string;

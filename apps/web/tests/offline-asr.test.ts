@@ -19,9 +19,25 @@ describe('offline ASR WAV and client', () => {
       return new Response(JSON.stringify({ ok: true, text: ' আমি লিখছি ', language: 'bn', latencyMs: 11 }), { status: 200 });
     }) as typeof fetch;
     const result = await transcribeOffline('/api/ai', new Blob([new Uint8Array([1, 2])]), 'bn', fake);
-    expect(result).toEqual({ ok: true, text: 'আমি লিখছি', language: 'bn', latencyMs: 11 });
+    expect(result).toEqual({
+      ok: true,
+      text: 'আমি লিখছি',
+      language: 'bn',
+      latencyMs: 11,
+      confidence: null,
+      lowConfidence: false,
+    });
     expect(calls[0].url).toBe('/api/ai/asr');
     expect(calls[0].body).toContain('audioBase64');
+  });
+
+  it('carries the recogniser confidence marker', async () => {
+    const fake = (async () =>
+      new Response(JSON.stringify({ ok: true, text: 'দিকস জোভ', language: 'bn', latencyMs: 9, confidence: 0.31, lowConfidence: true }), {
+        status: 200,
+      })) as typeof fetch;
+    const result = await transcribeOffline('/api/ai', new Blob(['x']), 'bn', fake);
+    expect(result).toMatchObject({ ok: true, confidence: 0.31, lowConfidence: true });
   });
 
   it('surfaces the sidecar error instead of inventing a transcript', async () => {

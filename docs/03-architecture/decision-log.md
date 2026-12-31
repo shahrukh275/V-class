@@ -2171,6 +2171,12 @@ undo steps (they are presentation state, not edits). PPTX support is an outline 
 and pictures in document order, not SmartArt, charts, transitions, embedded video or exact PowerPoint
 geometry. A book is capped at 24 pages, 3.5 MB per page and 14 MB total.
 
+**Amendment (2026-12-31).** A third reader, `docx-import.ts`, reuses the same ZIP entry reader and paints
+`word/document.xml` text plus image relationships onto up to 12 A4-shaped pages. It is a reading view, not
+a Word renderer. `BookDock` also accepts `center`, and a new import opens there (760×640) because the
+owner asked to see the document in the middle; a centred book puts dictated writing below itself. The
+toolbar label and file input accept `.docx` beside PDF and PPTX.
+
 **Rejected.** Keeping the drawn teacher as a hidden default (the owner asked for removal, not a toggle).
 Rendering a PPTX with a server or LibreOffice (offline requirement). Storing the original PPTX in the
 snapshot (size and parser risk). Rescaling the SVG to fake a free side (the saved lesson and the board
@@ -2273,3 +2279,53 @@ A CSS `transform: scale()` on the stage (pointer maths and text sharpness become
 `localStorage` only (a student or a second teacher window would not follow the lesson). A server-side
 template catalogue (the classroom must work offline, and a template is only a few ordinary objects).
 Adding a `template` board object (it would need its own move, erase, replay and export paths for no gain).
+
+---
+
+## ADR-085 — Close the measured gaps in the hot path, the gateway, the maths sidecar and speech
+
+**Context.** A review of the shipped layers found four small but real gaps: the C++ audio codec
+returned PCM but not the level the mouth animation needs, so the relay measured RMS in Rust after the
+codec call; teacher tokens were compared with `==` and responses had no security headers; the gateway's
+quiz/register service had no tamper-evident record of a publish, answer or close; the Python maths
+service stopped at scalar calculus while the teacher panel already offered matrix and vector commands;
+and the offline recogniser returned text without saying whether it was unsure.
+
+**Decision.**
+
+- `crates/vclass-server/cpp/audio_codec.cpp` computes the RMS level while it already walks the PCM16
+  samples and returns it through `vclass_encode_adpcm`, so the relay no longer scans the frame a second
+  time. The ABI is versioned; `relay.rs` reads the returned level and only falls back to a Rust scan for
+  the PCM path, where no codec call happens.
+- `crates/vclass-server/src/main.rs` compares tokens in constant time (`token_matches`) on every
+  teacher-gated path, and a `security_headers` layer sets `Cache-Control: no-store`, `nosniff`,
+  `no-referrer`, `X-Frame-Options: DENY`, `Cross-Origin-Resource-Policy: same-origin` and a
+  camera/microphone/display-capture `Permissions-Policy` on both API and static responses.
+- `services/gateway/audit.go` is an append-only, hash-chained JSONL log. `assessment.go` records
+  publish, answer and close with the room, event, actor and detail; the chain head is saved with the
+  snapshot, and `GET /api/gateway/assessment/{room}/audit` is teacher-only. A changed or removed line is
+  visible when the chain is re-walked; the log is not a remote immutable store.
+- `services/ai/vclass_ai/math_engine.py` owns exact `det`, `inverse`, `rank`, `dot`, `cross`,
+  `magnitude`, `unit`, `angle`, `limit`, `series` and `trig` operations, with Bengali digit and symbol
+  normalisation and a verification step where one exists. `intent.py` maps bn/en/mixed phrases to them;
+  `apps/web/src/engine/math/index.ts` mirrors the operation names for the panel and `ai-client.ts`
+  sends them to the sidecar.
+- `asr.py` adds the CTC peak probability to `AsrResult` and marks a transcript below 0.55 as
+  low-confidence; the voice panel shows that marker beside the latency. It is a hesitation cue, not a
+  calibrated probability and not a WER.
+
+**Consequences.** The relay's per-frame work is smaller and the mouth level is produced where the
+samples already are. A stolen token is still a stolen token, but comparison no longer leaks its prefix
+through timing, and a browser cannot cache or frame an API response. A teacher can ask for a matrix,
+vector, limit, series or trigonometric simplification in Bengali or English and get exact SymPy work
+through the optional sidecar; the offline engine still refuses what it does not own. The audit trail
+makes a quiz edit visible, but the gateway is still a single process and the log is a local file.
+Low-confidence speech is marked for the teacher to check; the Bengali WER on real audio remains
+unmeasured.
+
+**Rejected.** A second RMS pass in C++ (the samples are already in the loop). A generic `constant_time_eq`
+crate (the standard library comparison is small enough to keep in-tree and test). A CSP that blocks the
+Vite dev server and the inline KaTeX styles (the headers above are the safe subset that does not break
+the app). Hashing quiz answers (the room link is the credential; a digest would not add identity). A
+remote audit sink (no hosted service is in the free-only build). Claiming the ASR confidence as accuracy
+(it is a model-internal peak, not a measurement against a corpus).

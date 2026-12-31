@@ -127,7 +127,27 @@ export function makeAiClient(base: string, fetchImpl: typeof fetch = fetch): AiC
 }
 
 const MATH_INPUT = /^[\d০-৯a-zA-Z^²³+\-*/().,;= ]{1,200}$/u;
-const REMOTE_OPS = new Set(['solve', 'simplify', 'expand', 'factor', 'evaluate', 'differentiate', 'integrate', 'system']);
+const REMOTE_OPS = new Set([
+  'solve',
+  'simplify',
+  'expand',
+  'factor',
+  'evaluate',
+  'differentiate',
+  'integrate',
+  'system',
+  'det',
+  'inverse',
+  'rank',
+  'dot',
+  'cross',
+  'magnitude',
+  'unit',
+  'angle',
+  'limit',
+  'series',
+  'trig',
+]);
 
 /**
  * A service proposal is data from outside the classroom, so only the shape this app knows is

@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react-dom/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OfflineLock } from '../src/components/OfflineLock';
-import { offlineUnlocked } from '../src/engine/offline-lock';
+import { lockOffline, offlineUnlocked } from '../src/engine/offline-lock';
 
 const PASSWORD = 'a test passphrase, not the teacher password';
 
@@ -35,7 +35,7 @@ afterEach(() => {
   host?.remove();
   root = null;
   host = null;
-  sessionStorage.clear();
+  lockOffline();
 });
 
 describe('the offline class opens only with the password', () => {
@@ -54,7 +54,7 @@ describe('the offline class opens only with the password', () => {
     expect(input.value).toBe('');
   });
 
-  it('opens for the teacher password and remembers only that this session is unlocked', () => {
+  it('opens for the teacher password and stores only the unlock flag', () => {
     const onUnlock = vi.fn();
     const box = render(createElement(OfflineLock, { onUnlock, verify: (value) => value === PASSWORD }));
     const input = box.querySelector('input') as HTMLInputElement;

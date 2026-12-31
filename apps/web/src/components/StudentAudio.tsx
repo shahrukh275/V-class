@@ -20,12 +20,13 @@ export function StudentAudio({ hasRelay }: { hasRelay: boolean }) {
   onRef.current = on;
 
   useEffect(() => {
-    const stop = onRelayAudio((frame, _seq, codec) => {
+    const stop = onRelayAudio((frame, _seq, codec, level) => {
       const context = contextRef.current;
       if (!onRef.current || !context) return;
       const samples = codec === 'adpcm' ? decodeAdpcmFrame(frame) : decodeFrame(frame);
       if (!samples || samples.length === 0) return;
-      pushMouthLevel(rmsToMouth(rms(samples)));
+      // The relay's C++ level scan is the normal path; an older relay without it falls back here.
+      pushMouthLevel(rmsToMouth(level ?? rms(samples)));
       if (silenceRef.current !== null) window.clearTimeout(silenceRef.current);
       silenceRef.current = window.setTimeout(() => {
         silenceRef.current = null;

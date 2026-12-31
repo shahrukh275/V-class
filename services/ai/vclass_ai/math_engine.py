@@ -18,12 +18,33 @@ from sympy.parsing.sympy_parser import (
 )
 
 BENGALI_DIGITS = "০১২৩৪৫৬৭৮৯"
-OPS = ("solve", "simplify", "expand", "factor", "evaluate", "differentiate", "integrate", "system")
+OPS = (
+    "solve",
+    "simplify",
+    "expand",
+    "factor",
+    "evaluate",
+    "differentiate",
+    "integrate",
+    "system",
+    "det",
+    "inverse",
+    "rank",
+    "dot",
+    "cross",
+    "magnitude",
+    "unit",
+    "angle",
+    "limit",
+    "series",
+    "trig",
+)
 
 MAX_INPUT = 200
 MAX_EXPONENT = 12
+MAX_MATRIX = 5
 
-_ALLOWED = re.compile(r"^[0-9a-zA-Z+\-*/^().,= ]+$")
+_ALLOWED = re.compile(r"^[0-9a-zA-Z+\-*/^().,;= ]+$")
 
 
 class MathInputError(ValueError):
@@ -54,8 +75,8 @@ def _check_shape(text: str) -> None:
 
 def _symbols(text: str) -> dict[str, sp.Symbol]:
     letters = sorted({ch for ch in text if ch.isalpha() and ch not in "eEI"})
-    # function names the teacher may say must not become free variables
-    for name in ("sqrt", "sin", "cos", "tan", "log", "ln", "exp"):
+    # function and constant names the teacher may say must not become free variables
+    for name in ("sqrt", "sin", "cos", "tan", "log", "ln", "exp", "pi", "oo", "inf"):
         for ch in name:
             if ch in letters and name in text:
                 letters = [c for c in letters if c not in name]
@@ -77,6 +98,8 @@ def parse(src: str) -> sp.Expr:
         "exp": sp.exp,
         "pi": sp.pi,
         "e": sp.E,
+        "oo": sp.oo,
+        "inf": sp.oo,
     }
     expr = parse_expr(
         text.replace("^", "**"),
@@ -232,6 +255,181 @@ def integrate(src: str) -> dict[str, Any]:
     return _outcome("integrate", "যোগজ / integral, checked by differentiating", steps, _latex(result))
 
 
+def _matrix(src: str) -> sp.Matrix:
+    text = normalise(src)
+    rows: list[list[sp.Expr]] = []
+    for raw_row in text.split(";"):
+        cells = [cell.strip() for cell in raw_row.split(",")]
+        if not raw_row.strip() or any(not cell for cell in cells):
+            raise MathInputError("write a matrix as rows of comma-separated numbers, rows separated by ';'")
+        if len(cells) > MAX_MATRIX:
+            raise MathInputError(f"a matrix may have at most {MAX_MATRIX} columns")
+        rows.append([parse(cell) for cell in cells])
+    if not rows or len(rows) > MAX_MATRIX:
+        raise MathInputError(f"a matrix needs 1..{MAX_MATRIX} rows")
+    if any(len(row) != len(rows[0]) for row in rows):
+        raise MathInputError("every matrix row needs the same number of columns")
+    return sp.Matrix(rows)
+
+
+def _vectors(src: str, count: int) -> list[sp.Matrix]:
+    text = normalise(src)
+    parts = [part.strip() for part in text.split(";")]
+    if len(parts) != count:
+        raise MathInputError(f"this operation needs {count} vector(s), separated by ';'")
+    vectors: list[sp.Matrix] = []
+    for part in parts:
+        cells = [cell.strip() for cell in part.split(",")]
+        if not part or any(not cell for cell in cells):
+            raise MathInputError("write a vector as comma-separated numbers, for example 3,4")
+        if len(cells) > 6:
+            raise MathInputError("a vector may have at most 6 components")
+        vectors.append(sp.Matrix([parse(cell) for cell in cells]))
+    if count == 2 and vectors[0].rows != vectors[1].rows:
+        raise MathInputError("both vectors need the same number of components")
+    return vectors
+
+
+def _matrix_step(matrix: sp.Matrix, note: str) -> dict[str, str]:
+    return _step(_latex(matrix), note)
+
+
+def det(src: str) -> dict[str, Any]:
+    matrix = _matrix(src)
+    if matrix.rows != matrix.cols:
+        raise MathInputError("a determinant needs a square matrix")
+    result = sp.factor(matrix.det())
+    steps = [_matrix_step(matrix, "given"), _step(_latex(result), "determinant")]
+    return _outcome("det", "নির্ণায়ক / determinant", steps, _latex(result))
+
+
+def inverse(src: str) -> dict[str, Any]:
+    matrix = _matrix(src)
+    if matrix.rows != matrix.cols:
+        raise MathInputError("an inverse needs a square matrix")
+    if sp.simplify(matrix.det()) == 0:
+        raise MathInputError("this matrix is singular, so it has no inverse")
+    result = matrix.inv()
+    identity = sp.eye(matrix.rows)
+    if sp.simplify(matrix * result - identity) != sp.zeros(matrix.rows):
+        raise MathInputError("the inverse failed the A·A⁻¹ = I check")
+    steps = [_matrix_step(matrix, "given"), _step(_latex(result), "inverse"), _step(_latex(identity), "check: A·A⁻¹ = I")]
+    return _outcome("inverse", "বিপরীত ম্যাট্রিক্স / inverse, checked", steps, _latex(result))
+
+
+def rank(src: str) -> dict[str, Any]:
+    matrix = _matrix(src)
+    result = int(matrix.rank())
+    steps = [_matrix_step(matrix, "given"), _step(str(result), "rank")]
+    return _outcome("rank", "ম্যাট্রিক্সের র‍্যাঙ্ক / rank", steps, str(result))
+
+
+def dot(src: str) -> dict[str, Any]:
+    left, right = _vectors(src, 2)
+    if left.rows != right.rows:
+        raise MathInputError("both vectors need the same number of components")
+    result = sp.factor(left.dot(right))
+    steps = [_step(_latex(left), "first vector"), _step(_latex(right), "second vector"), _step(_latex(result), "dot product")]
+    return _outcome("dot", "ডট গুণফল / dot product", steps, _latex(result))
+
+
+def cross(src: str) -> dict[str, Any]:
+    left, right = _vectors(src, 2)
+    if left.rows != 3 or right.rows != 3:
+        raise MathInputError("a cross product needs two 3-dimensional vectors")
+    result = left.cross(right)
+    steps = [_step(_latex(left), "first vector"), _step(_latex(right), "second vector"), _step(_latex(result), "cross product")]
+    return _outcome("cross", "ক্রস গুণফল / cross product", steps, _latex(result))
+
+
+def magnitude(src: str) -> dict[str, Any]:
+    (vector,) = _vectors(src, 1)
+    result = sp.sqrt(sp.factor(vector.dot(vector)))
+    steps = [_step(_latex(vector), "given"), _step(_latex(result), "magnitude")]
+    return _outcome("magnitude", "ভেক্টরের মান / magnitude", steps, _latex(result))
+
+
+def unit(src: str) -> dict[str, Any]:
+    (vector,) = _vectors(src, 1)
+    size = sp.sqrt(vector.dot(vector))
+    if sp.simplify(size) == 0:
+        raise MathInputError("the zero vector has no direction, so it has no unit vector")
+    result = sp.simplify(vector / size)
+    if sp.simplify(result.dot(result) - 1) != 0:
+        raise MathInputError("the unit vector failed the |u| = 1 check")
+    steps = [_step(_latex(vector), "given"), _step(_latex(size), "magnitude"), _step(_latex(result), "unit vector")]
+    return _outcome("unit", "একক ভেক্টর / unit vector, checked", steps, _latex(result))
+
+
+def angle(src: str) -> dict[str, Any]:
+    left, right = _vectors(src, 2)
+    left_size = sp.sqrt(left.dot(left))
+    right_size = sp.sqrt(right.dot(right))
+    if sp.simplify(left_size * right_size) == 0:
+        raise MathInputError("an angle needs two non-zero vectors")
+    cosine = sp.simplify(left.dot(right) / (left_size * right_size))
+    if sp.simplify(cosine - 1) != 0 and sp.simplify(cosine + 1) != 0 and not (-1 <= float(cosine) <= 1):
+        raise MathInputError("the vectors do not give a real angle")
+    result = sp.acos(cosine)
+    degrees = sp.N(result * 180 / sp.pi, 6)
+    steps = [_step(_latex(left), "first vector"), _step(_latex(right), "second vector"), _step(_latex(result), "angle in radians"), _step(_latex(degrees), "angle in degrees")]
+    return _outcome("angle", "ভেক্টরের কোণ / angle, checked", steps, _latex(degrees))
+
+
+def _point_for(src: str, expr: sp.Expr) -> tuple[sp.Symbol, sp.Expr]:
+    name, _, raw = src.partition("=")
+    name = name.strip()
+    if len(name) != 1 or not name.isalpha() or not raw.strip():
+        raise MathInputError('write the variable and point as "x=0"')
+    variable = sp.Symbol(name)
+    if variable not in expr.free_symbols:
+        raise MathInputError(f"the expression does not contain {name}")
+    return variable, parse(raw)
+
+
+def limit(src: str) -> dict[str, Any]:
+    parts = [part.strip() for part in normalise(src).split(";")]
+    if len(parts) != 2:
+        raise MathInputError('write a limit as "expression; x=0"')
+    expr = parse(parts[0])
+    variable, point = _point_for(parts[1], expr)
+    if point.free_symbols:
+        raise MathInputError("the limit point must be a number")
+    result = sp.limit(expr, variable, point)
+    if result.has(sp.Limit) or result in (sp.nan, sp.zoo):
+        raise MathInputError("this limit could not be proved")
+    steps = [_step(_latex(expr), "given"), _step(f"\\lim_{{{_latex(variable)} \\to {_latex(point)}}} {_latex(expr)} = {_latex(result)}", "limit")]
+    return _outcome("limit", "সীমা / limit", steps, _latex(result))
+
+
+def series(src: str) -> dict[str, Any]:
+    parts = [part.strip() for part in normalise(src).split(";")]
+    if len(parts) != 3:
+        raise MathInputError('write a series as "expression; x=0; 5"')
+    expr = parse(parts[0])
+    variable, point = _point_for(parts[1], expr)
+    try:
+        order = int(parts[2])
+    except ValueError as error:
+        raise MathInputError("the number of terms must be a whole number") from error
+    if not 1 <= order <= MAX_EXPONENT:
+        raise MathInputError(f"the number of terms must be between 1 and {MAX_EXPONENT}")
+    result = sp.series(expr, variable, point, order).removeO()
+    if result.has(sp.Order):
+        raise MathInputError("the series could not be expanded")
+    steps = [_step(_latex(expr), "given"), _step(_latex(result), f"series to order {order}")]
+    return _outcome("series", "ধারা বিস্তার / series", steps, _latex(result))
+
+
+def trig(src: str) -> dict[str, Any]:
+    expr = parse(src)
+    result = sp.trigsimp(sp.expand_trig(expr))
+    if sp.simplify(result - expr) != 0:
+        raise MathInputError("the trigonometric simplification failed the check")
+    steps = [_step(_latex(expr), "given"), _step(_latex(result), "trigonometric simplification")]
+    return _outcome("trig", "ত্রিকোণমিতিক সরলীকরণ / trigonometric simplification, checked", steps, _latex(result))
+
+
 _HANDLERS = {
     "solve": solve,
     "system": system,
@@ -241,6 +439,18 @@ _HANDLERS = {
     "evaluate": evaluate,
     "differentiate": differentiate,
     "integrate": integrate,
+    "det": det,
+    "determinant": det,
+    "inverse": inverse,
+    "rank": rank,
+    "dot": dot,
+    "cross": cross,
+    "magnitude": magnitude,
+    "unit": unit,
+    "angle": angle,
+    "limit": limit,
+    "series": series,
+    "trig": trig,
 }
 
 

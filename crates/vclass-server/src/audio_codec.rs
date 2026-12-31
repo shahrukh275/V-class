@@ -20,6 +20,15 @@ extern "C" {
         out: *mut i16,
         capacity: usize,
     ) -> usize;
+    fn vclass_pcm16_rms(pcm: *const i16, samples: usize) -> f64;
+}
+
+/// Normalised RMS of one PCM16 frame (0..1), computed in the C++ hot path.
+pub fn rms(pcm: &[i16]) -> f64 {
+    if pcm.is_empty() {
+        return 0.0;
+    }
+    unsafe { vclass_pcm16_rms(pcm.as_ptr(), pcm.len()).clamp(0.0, 1.0) }
 }
 
 /// Encodes one PCM16 frame. Returns `None` for an empty/oversized frame or an undersized buffer.
@@ -96,6 +105,16 @@ mod tests {
             bb += f64::from(*b) * f64::from(*b);
         }
         assert!(dot / (aa * bb).sqrt() > 0.99);
+    }
+
+    #[test]
+    fn level_matches_the_signal_and_silence_is_zero() {
+        let pcm = sine(960, 16_000.0);
+        let level = rms(&pcm);
+        assert!((level - 16_000.0 / 32_768.0 / 2f64.sqrt()).abs() < 0.01, "{level}");
+        assert_eq!(rms(&[]), 0.0);
+        assert_eq!(rms(&vec![0i16; 320]), 0.0);
+        assert!((rms(&vec![32_767i16; 320]) - 1.0).abs() < 0.001);
     }
 
     #[test]

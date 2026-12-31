@@ -156,8 +156,9 @@ Read this before trusting a demo.
     `সন্ধি`, `সমাস`); voice/narration/বাচ্য/উক্তি work only for the curated table, and a general
     transformer and essays are not attempted.
     Higher/General Maths calculators cover standard angles, exact integer logarithms, AP/GP, nPr/nCr and
-    simple probability; general symbolic calculus and arbitrary trigonometry still need the optional
-    SymPy service.
+    simple probability; general symbolic calculus, arbitrary trigonometry, matrices, vectors, limits and
+    series still need the optional SymPy service (exact `det`, `inverse`, `rank`, `dot`, `cross`,
+    `magnitude`, `unit`, `angle`, `limit`, `series`, `trig`).
 
 ## Architecture in one screen
 

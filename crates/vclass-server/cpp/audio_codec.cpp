@@ -14,6 +14,7 @@
 //
 // Licence: MIT, same as this repository.
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 
@@ -140,6 +141,20 @@ std::size_t vclass_adpcm_decode(const std::uint8_t* data, std::size_t bytes,
         }
     }
     return produced;
+}
+
+// Normalised root-mean-square level of one PCM16 frame (0..1). The relay sends this beside the
+// encoded frame so every student can move the teacher's mouth without scanning the samples again.
+double vclass_pcm16_rms(const std::int16_t* pcm, std::size_t samples) {
+    if (pcm == nullptr || samples == 0) return 0.0;
+    std::uint64_t sum = 0;
+    for (std::size_t i = 0; i < samples; i += 1) {
+        const std::int64_t sample = pcm[i];
+        sum += static_cast<std::uint64_t>(sample * sample);
+    }
+    const double mean = static_cast<double>(sum) / static_cast<double>(samples);
+    const double level = std::sqrt(mean) / 32768.0;
+    return level > 1.0 ? 1.0 : level;
 }
 
 }  // extern "C"

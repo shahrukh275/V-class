@@ -78,3 +78,53 @@ def test_a_wrong_root_would_never_be_written():
 def test_unknown_operation_is_refused():
     with pytest.raises(math_engine.MathInputError):
         math_engine.run("plot", "x^2")
+
+
+def test_matrix_determinant_inverse_and_rank():
+    assert result("det", "1,2;3,4") == "-2"
+    inverse = math_engine.run("inverse", "2,0;0,4")
+    assert "\\frac{1}{2}" in inverse["resultLatex"]
+    assert any("A·A⁻¹ = I" in step["note"] for step in inverse["steps"])
+    assert result("rank", "1,2;2,4") == "1"
+
+
+def test_singular_matrix_has_no_inverse():
+    with pytest.raises(math_engine.MathInputError):
+        math_engine.run("inverse", "1,2;2,4")
+
+
+def test_vector_dot_cross_magnitude_and_unit():
+    assert result("dot", "1,2,3;4,5,6") == "32"
+    assert "1" in result("cross", "1,0,0;0,1,0")
+    assert result("magnitude", "3,4") == "5"
+    unit = math_engine.run("unit", "3,4")
+    assert "\\frac{3}{5}" in unit["resultLatex"]
+    assert any(step["note"] == "unit vector" for step in unit["steps"])
+
+
+def test_vector_angle_and_zero_vector_guard():
+    assert result("angle", "1,0;0,1") == "90.0"
+    with pytest.raises(math_engine.MathInputError):
+        math_engine.run("unit", "0,0")
+
+
+def test_limit_series_and_trig_identity():
+    assert result("limit", "sin(x)/x; x=0") == "1"
+    assert "x^{5}" in result("series", "sin(x); x=0; 6")
+    assert result("trig", "sin(x)^2+cos(x)^2") == "1"
+    assert result("simplify", "sin(pi/6)") == r"\frac{1}{2}"
+
+
+@pytest.mark.parametrize(
+    "op,src",
+    [
+        ("det", "1,2,3;4,5,6"),       # not square
+        ("dot", "1,2;3,4,5"),         # different lengths
+        ("cross", "1,2;3,4"),         # cross needs 3D
+        ("limit", "x^2; y=0"),        # variable is not in the expression
+        ("series", "sin(x); x=0; 0"), # order guard
+    ],
+)
+def test_matrix_and_vector_inputs_are_checked(op, src):
+    with pytest.raises(math_engine.MathInputError):
+        math_engine.run(op, src)

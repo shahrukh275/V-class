@@ -915,7 +915,7 @@ function BookBody({
   w,
   h,
 }: {
-  book: { kind: 'pdf' | 'pptx'; title: string; pages: string[]; page: number };
+  book: { kind: 'pdf' | 'pptx' | 'docx'; title: string; pages: string[]; page: number };
   x: number;
   y: number;
   w: number;
@@ -931,7 +931,7 @@ function BookBody({
       <rect x={x} y={y} width={w} height={header} fill="#12263a" rx={8} />
       <rect x={x} y={y + header - 8} width={w} height={8} fill="#12263a" />
       <text x={x + 14} y={y + 23} fill="#f8fafc" fontSize={16} fontWeight={700} fontFamily='"VClass Bengali", "Noto Sans Bengali", Inter, system-ui, sans-serif'>
-        {book.kind === 'pdf' ? 'PDF' : 'PPTX'} · {book.title.slice(0, 48)}
+        {book.kind.toUpperCase()} · {book.title.slice(0, 48)}
       </text>
       <g key={`${book.kind}-${page}`} className="book-page-turn">
         <image

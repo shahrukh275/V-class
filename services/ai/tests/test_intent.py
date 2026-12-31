@@ -43,3 +43,18 @@ def test_a_maths_word_without_a_problem_is_ignored():
 def test_supported_ops_match_the_engine():
     for _op, _label, _pattern in intent.OPERATIONS:
         assert intent.supported(_op)
+
+
+def test_matrix_and_vector_phrases_keep_their_rows():
+    det = intent.classify("determinant of 1,2;3,4")
+    assert det["op"] == "det"
+    assert det["input"] == "1,2;3,4"
+    dot = intent.classify("dot product 1,2,3;4,5,6")
+    assert dot["op"] == "dot"
+    assert dot["input"] == "1,2,3;4,5,6"
+
+
+def test_a_limit_phrase_becomes_expression_and_point():
+    proposal = intent.classify("limit of sin(x)/x as x tends to 0")
+    assert proposal["op"] == "limit"
+    assert proposal["input"] == "sin(x)/x; x = 0"

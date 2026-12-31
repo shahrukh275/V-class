@@ -1865,3 +1865,63 @@ the teacher chose it.
 **Not verified.** A real Android phone or tablet (the 390 px viewport is Chromium, not a device), the
 Windows installer, a physical touch pen, and a PDF/PPTX with charts, SmartArt or video. The board is
 still 16:9 and letterboxes in portrait full screen; it does not crop or zoom to fill a tall phone.
+
+## Milestone 80 — Every layer closes a measured gap (2026-12-31)
+
+**Goal.** Work through the weak points found in the C++ hot path, the Rust security boundary, the Go
+gateway, the Python maths sidecar and offline speech, without changing the working teaching path.
+
+**Delivered.**
+- `cpp/audio_codec.cpp` returns the RMS level from the same PCM16 loop that encodes ADPCM;
+  `relay.rs` uses it instead of a second Rust scan, and still scans the PCM path where the codec is not
+  called.
+- `main.rs` compares teacher tokens in constant time and adds a security-header layer: `no-store`,
+  `nosniff`, `no-referrer`, `X-Frame-Options: DENY`, `Cross-Origin-Resource-Policy: same-origin` and a
+  camera/microphone/display-capture `Permissions-Policy`.
+- `services/gateway/audit.go` is an append-only, hash-chained JSONL log; publish, answer and close are
+  recorded with the actor and detail, and `GET /api/gateway/assessment/{room}/audit` is teacher-only.
+- `services/ai/vclass_ai/math_engine.py` adds exact `det`, `inverse`, `rank`, `dot`, `cross`,
+  `magnitude`, `unit`, `angle`, `limit`, `series` and `trig`; `intent.py` maps bn/en/mixed phrases, and
+  the web panel sends them through the existing AI client.
+- Offline ASR returns the CTC peak confidence and a low-confidence flag; the voice panel shows the flag
+  beside the latency. It is a hesitation marker, not a WER.
+
+**Verified.** `cargo test --workspace` 40 green; `go test ./...` 60 green; Pytest 78 passed / 1 skipped;
+web 944 tests in 82 files, `tsc` and `vite build` clean. A release server answered `/api/health` with
+the new headers, rejected a wrong teacher token with 401 and accepted the real token with 200. The
+offline gate and line-movement suites remain green (ADR-076).
+
+**Not verified.** The audit log is a local file, not a remote immutable sink; ASR confidence is not a
+calibrated probability and Bengali WER on real audio is still unmeasured; the Android APK is debug-signed.
+
+## Milestone 81 — A DOCX joins the book, and the middle is a real dock (2026-12-31)
+
+**Goal.** The owner asked for PDF, DOCX and PPTX on the same smart board, the document visible in the
+middle, one whole line movable on its own, several selected lines movable together, a full-screen board
+with a bottom menu and no page scroll, and an offline copy that never opens without the password.
+
+**Delivered.**
+- `apps/web/src/docx-import.ts` renders a DOCX without Word, LibreOffice or a server: it opens the ZIP,
+  reads `word/document.xml` in paragraph order, follows image relationships, wraps text to A4-shaped
+  pages and returns page images for the existing `book` object. Up to 12 pages; styles, headers,
+  footnotes, equations and tracked changes are not reproduced.
+- `BoardToolbar` accepts `.docx` beside PDF/PPTX; `TeacherView.importBook` detects all three.
+- `BookDock` gains `center`; a new import opens in the middle (760×640) and `Board.writingSpot` sends
+  writing below a centred book. Left/right/top/bottom/free still work.
+- The focus-mode panel drawer is a real grid: `grid-auto-rows: max-content` stops rows collapsing under a
+  tall card, and sidebar cards share the panel surface. On the phone the drawer is one column and scrolls
+  inside itself; the board itself never page-scrolls.
+- The offline lock already hashed the owner's password; the digest is the only value in the tree and no
+  doc, text or markdown file contains the password. The unlock flag now lives in `sessionStorage`, so a
+  reload keeps the class open but closing the app asks for the password again.
+
+**Verified.** Web **947 tests / 83 files** green, `tsc`, `vite build` and `check-free` clean. Chromium:
+uploaded a generated DOCX through the real file input and saw its Bengali and English paragraphs on a
+centred book page; the panel drawer showed every card once with no overlapping rows and scrolled inside
+the drawer. Android 11 x86_64 emulator: rebuilt the APK, the role screen opened, the offline gate
+appeared, the owner's password unlocked the board, the bottom **Menu** opened the drawer and the drawer
+scrolled. Line movement was already covered by `board-line-drag`, `board-lines` and
+`board-selection-move` (single line detach, rubber-band selection, multi-object move).
+
+**Not verified.** A real phone or pen, DOCX tables/charts/equations (the reader keeps text and pictures
+only), and a DOCX with more than 12 pages (the tail is not rendered).

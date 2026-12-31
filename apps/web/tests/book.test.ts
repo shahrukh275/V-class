@@ -105,6 +105,20 @@ describe('Classroom owns one animated book', () => {
     expect(c.bookDock).toBe('left');
   });
 
+
+  it('opens a new document in the middle and keeps writing below it', () => {
+    const c = new Classroom();
+    const made = c.addBook('docx', 'নোট', [PAGE, PAGE]);
+    expect(made).not.toBeInstanceOf(Error);
+    expect(c.bookDock).toBe('center');
+    const book = c.board.activeBook();
+    if (!book) throw new Error('the document did not open');
+    expect(book.geometry.x).toBeGreaterThan(40);
+    expect(book.geometry.x + book.geometry.w).toBeLessThan(1280);
+    const spot = c.board.writingSpot(360);
+    expect(spot.y).toBeGreaterThan(book.geometry.y + book.geometry.h);
+  });
+
   it('replaces the document instead of stacking a second book', () => {
     const c = new Classroom();
     const first = c.addBook('pdf', 'one', [PAGE]);

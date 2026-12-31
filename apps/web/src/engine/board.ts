@@ -946,7 +946,7 @@ export class Board {
     const dock = book.book?.dock ?? 'free';
     const pad = 24;
     const top = this.scroll + 40;
-    const opposite = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' } as const;
+    const opposite = { left: 'right', right: 'left', top: 'bottom', bottom: 'top', center: 'bottom' } as const;
     let side: 'left' | 'right' | 'top' | 'bottom' = dock === 'free' ? (b.x + b.w / 2 < BOARD_WIDTH / 2 ? 'right' : 'left') : opposite[dock];
     if ((side === 'left' || side === 'right') && (side === 'right' ? BOARD_WIDTH - (b.x + b.w) - 40 : b.x - 40) < w) {
       side = 'bottom';

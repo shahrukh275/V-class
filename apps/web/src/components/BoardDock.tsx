@@ -10,11 +10,15 @@ type BoardMode = 'normal' | 'focus' | 'min';
 export function BoardDock({
   classroom,
   mode,
+  panelsOpen = false,
+  onPanels = () => undefined,
   onFocus,
   onMinimize,
 }: {
   classroom: Classroom;
   mode: BoardMode;
+  panelsOpen?: boolean;
+  onPanels?: () => void;
   onFocus: () => void;
   onMinimize: () => void;
 }) {
@@ -29,6 +33,16 @@ export function BoardDock({
   return (
     <div className={`board-dock${mode === 'focus' ? ' board-dock-focus' : ''}`}>
       <div className="board-dock-scroll">
+        <button
+          type="button"
+          className={`board-dock-start${panelsOpen ? ' on' : ''}`}
+          onClick={onPanels}
+          aria-expanded={panelsOpen}
+          title="সব টুল ও প্যানেল মেনু · all tools and panels (Windows 11 style)"
+        >
+          ⊞ <span>মেনু · Menu</span>
+        </button>
+        <span className="board-dock-sep" />
         <div className="board-dock-where">
           <strong>পাতা · page</strong>
           <span>{top}–{bottom} / {Math.round(page)}</span>

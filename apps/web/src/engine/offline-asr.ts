@@ -10,7 +10,9 @@ import { AUDIO_RATE, downsample, floatToPcm16 } from './audio';
 
 export const MAX_OFFLINE_AUDIO_BYTES = 3 * 1024 * 1024;
 
-export type OfflineAsrResult = { ok: true; text: string; language: string; latencyMs: number } | { ok: false; error: string };
+export type OfflineAsrResult =
+  | { ok: true; text: string; language: string; latencyMs: number; confidence: number | null; lowConfidence: boolean }
+  | { ok: false; error: string };
 
 function writeAscii(view: DataView, offset: number, value: string): void {
   for (let i = 0; i < value.length; i += 1) view.setUint8(offset + i, value.charCodeAt(i));
@@ -67,7 +69,15 @@ export async function transcribeOffline(
       signal: controller.signal,
     });
     const data = (await response.json().catch(() => null)) as
-      | { ok?: boolean; text?: string; language?: string; latencyMs?: number; error?: string }
+      | {
+          ok?: boolean;
+          text?: string;
+          language?: string;
+          latencyMs?: number;
+          confidence?: number | null;
+          lowConfidence?: boolean;
+          error?: string;
+        }
       | null;
     if (!response.ok || !data || data.ok !== true) {
       return { ok: false, error: data?.error || `offline ASR failed (${response.status})` };
@@ -79,6 +89,8 @@ export async function transcribeOffline(
       text,
       language: typeof data.language === 'string' ? data.language : language,
       latencyMs: typeof data.latencyMs === 'number' ? data.latencyMs : 0,
+      confidence: typeof data.confidence === 'number' ? data.confidence : null,
+      lowConfidence: data.lowConfidence === true,
     };
   } catch (error) {
     return { ok: false, error: error instanceof Error && error.name === 'AbortError' ? 'offline ASR timed out' : 'offline ASR is not reachable' };

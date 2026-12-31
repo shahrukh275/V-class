@@ -109,8 +109,9 @@ function storage(): Storage | null {
 }
 
 /**
- * An unlock covers this tab/session only: closing the app or opening a new tab asks again, and a
- * reload in the same tab keeps the class open. No password is ever stored.
+ * An unlock belongs to one app session: a reload keeps the class open, but closing the app or opening
+ * a new tab asks for the password again. Only the one-bit flag is stored; the password is never written
+ * anywhere.
  */
 export function offlineUnlocked(): boolean {
   return storage()?.getItem(UNLOCK_KEY) === '1';

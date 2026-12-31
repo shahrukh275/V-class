@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -61,10 +62,12 @@ type Assessment struct {
 	rooms map[string]*roomAssessment
 	dir   string
 	now   func() time.Time
+	audit *auditLog
 }
 
 func NewAssessment() *Assessment {
-	return &Assessment{rooms: map[string]*roomAssessment{}, now: time.Now}
+	audit, _ := newAuditLog("")
+	return &Assessment{rooms: map[string]*roomAssessment{}, now: time.Now, audit: audit}
 }
 
 // NewAssessmentAt loads the quiz/exam state saved beside the gateway. An empty directory keeps
@@ -78,6 +81,11 @@ func NewAssessmentAt(dir string) (*Assessment, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
+	audit, err := newAuditLog(auditPath(dir))
+	if err != nil {
+		return nil, err
+	}
+	a.audit = audit
 	data, err := os.ReadFile(filepath.Join(dir, "assessment.json"))
 	if os.IsNotExist(err) {
 		return a, nil
@@ -218,6 +226,16 @@ func (a *Assessment) ServeHTTP(w http.ResponseWriter, r *http.Request, authorize
 			return
 		}
 		a.results(w, room)
+	case "audit":
+		if r.Method != http.MethodGet {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		if !authorized(r) {
+			http.Error(w, "teacher token required", http.StatusUnauthorized)
+			return
+		}
+		a.auditTrail(w, room)
 	default:
 		http.NotFound(w, r)
 	}
@@ -344,6 +362,10 @@ func (a *Assessment) publish(w http.ResponseWriter, r *http.Request, room string
 		return
 	}
 	a.mu.Unlock()
+	if err := a.record(room, "publish", "teacher", "quiz="+quiz.ID); err != nil {
+		http.Error(w, "could not write the assessment audit", http.StatusInternalServerError)
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "quiz": publicQuiz(quiz)})
 }
 
@@ -421,6 +443,10 @@ func (a *Assessment) answer(w http.ResponseWriter, r *http.Request, room string)
 		return
 	}
 	a.mu.Unlock()
+	if err := a.record(room, "answer", incoming.Student, fmt.Sprintf("question=%s choice=%d", incoming.Question, incoming.Choice)); err != nil {
+		http.Error(w, "could not write the assessment audit", http.StatusInternalServerError)
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
@@ -474,6 +500,14 @@ func (a *Assessment) close(w http.ResponseWriter, room string) {
 		return
 	}
 	a.mu.Unlock()
+	detail := "quiz=unknown"
+	if existed && previous != nil && previous.quiz != nil {
+		detail = "quiz=" + previous.quiz.ID
+	}
+	if err := a.record(room, "close", "teacher", detail); err != nil {
+		http.Error(w, "could not write the assessment audit", http.StatusInternalServerError)
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
@@ -502,6 +536,14 @@ func (a *Assessment) clock() time.Time {
 		return a.now()
 	}
 	return time.Now()
+}
+
+func (a *Assessment) record(room, event, actor, detail string) error {
+	return a.audit.append(room, event, actor, detail, a.clock().UnixMilli())
+}
+
+func (a *Assessment) auditTrail(w http.ResponseWriter, room string) {
+	writeJSON(w, http.StatusOK, map[string]any{"room": room, "entries": a.audit.forRoom(room)})
 }
 
 func (quiz *Quiz) expired(at time.Time) bool {

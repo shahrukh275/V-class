@@ -93,7 +93,14 @@ def test_asr_transcribes_an_uploaded_wav(base_url, tmp_path, monkeypatch):
         f"{base_url}/asr",
         {"audioBase64": base64.b64encode(b"RIFFdata").decode(), "mime": "audio/wav", "language": "bn"},
     )
-    assert data == {"ok": True, "text": "আমি লিখছি", "language": "bn", "latencyMs": 12}
+    assert data == {
+        "ok": True,
+        "text": "আমি লিখছি",
+        "language": "bn",
+        "latencyMs": 12,
+        "confidence": None,
+        "lowConfidence": False,
+    }
     assert seen["audio"] == b"RIFFdata"
 
 

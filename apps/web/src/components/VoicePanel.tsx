@@ -290,7 +290,9 @@ export function VoicePanel({
       const blob = await recorder.stop();
       const result = await transcribeOffline(base, blob, recognitionLang === 'en' ? 'en' : 'bn');
       if (result.ok) {
-        setAsrNote(`offline ASR: ${result.text} · ${result.latencyMs} ms`);
+        setAsrNote(
+          `offline ASR: ${result.text} · ${result.latencyMs} ms${result.lowConfidence ? ' · low confidence, check the words' : ''}`,
+        );
         onUtteranceRef.current?.(result.text);
       } else {
         setAsrNote(`offline ASR: ${result.error}`);
@@ -338,7 +340,9 @@ export function VoicePanel({
       const blob = new Blob([wav as BlobPart], { type: 'audio/wav' });
       const result = await transcribeOffline(base, blob, recognitionLang === 'en' ? 'en' : 'bn');
       if (result.ok) {
-        setAsrNote(`লোকাল ASR · ${result.latencyMs} ms · ${result.text}`);
+        setAsrNote(
+          `লোকাল ASR · ${result.latencyMs} ms · ${result.text}${result.lowConfidence ? ' · দুর্বল আত্মবিশ্বাস, শব্দ যাচাই করুন' : ''}`,
+        );
         setHeard(result.text);
         onUtteranceRef.current?.(result.text);
       } else {

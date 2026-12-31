@@ -33,6 +33,17 @@ export type MathOp =
   | 'gcd'
   | 'lcm'
   | 'percent'
+  | 'det'
+  | 'inverse'
+  | 'rank'
+  | 'dot'
+  | 'cross'
+  | 'magnitude'
+  | 'unit'
+  | 'angle'
+  | 'limit'
+  | 'series'
+  | 'trig'
   | BothSidesOp;
 
 export type MathResult = { ok: true; outcome: MathOutcome } | { ok: false; error: string };

@@ -38,9 +38,12 @@ class AsrResult:
     language: str
     model: str
     latency_ms: int
+    confidence: float | None = None
+    low_confidence: bool = False
 
 
 ONNX_FILE = "model_int8.onnx"
+LOW_CONFIDENCE = 0.55
 
 
 def engine_for(model: Path | None, explicit: str | None = None) -> str:
@@ -305,9 +308,25 @@ def transcribe_onnx(audio: Path, model: Path, *, language: str = "bn") -> AsrRes
     values = (values - values.mean()) / numpy.sqrt(values.var() + 1e-7)
     started = time.perf_counter()
     logits = session.run(None, {"input_values": values[None, :]})[0]
-    text = _ctc_text(logits.argmax(-1)[0], tokens)
+    ids = logits.argmax(-1)[0]
+    text = _ctc_text(ids, tokens)
+    # The CTC peak probability is a useful "did the recogniser hesitate?" marker, not a WER.
+    shifted = logits[0] - logits[0].max(axis=-1, keepdims=True)
+    probabilities = numpy.exp(shifted)
+    probabilities /= probabilities.sum(axis=-1, keepdims=True)
+    peaks = probabilities.max(axis=-1)
+    blank_ids = {index for index, token in tokens.items() if token in _SPECIAL}
+    spoken = [peak for index, peak in zip(ids, peaks) if int(index) not in blank_ids]
+    confidence = float(sum(spoken) / len(spoken)) if spoken else 0.0
     elapsed = int((time.perf_counter() - started) * 1000)
-    return AsrResult(text=text, language=language, model=f"{model.name}/{ONNX_FILE}", latency_ms=elapsed)
+    return AsrResult(
+        text=text,
+        language=language,
+        model=f"{model.name}/{ONNX_FILE}",
+        latency_ms=elapsed,
+        confidence=round(confidence, 3),
+        low_confidence=confidence < LOW_CONFIDENCE,
+    )
 
 
 def transcribe_any(audio: Path, model: Path, *, language: str = "bn", executable: str | None = None) -> AsrResult:

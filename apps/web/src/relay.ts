@@ -187,7 +187,7 @@ export function onRelayRtc(handler: RtcHandler): () => void {
   return () => rtcListeners.delete(handler);
 }
 
-type AudioHandler = (frame: string, seq: number, codec: AudioCodec) => void;
+type AudioHandler = (frame: string, seq: number, codec: AudioCodec, level?: number) => void;
 const audioListeners = new Set<AudioHandler>();
 
 /** Students subscribe here to hear the real teacher; the board stream carries the frames. */
@@ -379,10 +379,12 @@ export function subscribeRelay(
           seq?: number;
           frame?: string;
           codec?: string;
+          level?: number;
         };
         if (payload.frame) {
           const codec: AudioCodec = payload.codec === 'adpcm' ? 'adpcm' : 'pcm';
-          for (const handler of audioListeners) handler(payload.frame, payload.seq ?? 0, codec);
+          const level = typeof payload.level === 'number' && Number.isFinite(payload.level) ? payload.level : undefined;
+          for (const handler of audioListeners) handler(payload.frame, payload.seq ?? 0, codec, level);
         }
       } catch {
         /* a torn voice frame is skipped; the next one is independent */

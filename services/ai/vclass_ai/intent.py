@@ -19,6 +19,17 @@ OPERATIONS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
     ("integrate", "integrate", re.compile(r"(সমাকলন|ইন্টিগ্রেশন|অন্তরজ\s*নাও|integrate|integral|anti-?derivative)", re.I)),
     ("differentiate", "differentiate", re.compile(r"(অন্তরকরণ|ডেরিভেটিভ|অন্তরজ|differentiate|derivative|diff\b)", re.I)),
     ("system", "system", re.compile(r"(সহসমীকরণ|দুই\s*অজ্ঞাত|সমীকরণ\s*জোড়|simultaneous|system of)", re.I)),
+    ("det", "det", re.compile(r"(নির্ণায়ক|determinant|\bdet\b)", re.I)),
+    ("inverse", "inverse", re.compile(r"(বিপরীত\s*ম্যাট্রিক্স|matrix\s+inverse|inverse\s+matrix|\binverse\b)", re.I)),
+    ("rank", "rank", re.compile(r"(ম্যাট্রিক্সের\s*র‍্যাঙ্ক|matrix\s+rank|\brank\b)", re.I)),
+    ("dot", "dot", re.compile(r"(ডট\s*গুণফল|dot\s+product|\bdot\b)", re.I)),
+    ("cross", "cross", re.compile(r"(ক্রস\s*গুণফল|cross\s+product|\bcross\b)", re.I)),
+    ("magnitude", "magnitude", re.compile(r"(ভেক্টরের\s*মান|magnitude|\blength of\b)", re.I)),
+    ("unit", "unit", re.compile(r"(একক\s*ভেক্টর|unit\s+vector)", re.I)),
+    ("angle", "angle", re.compile(r"(ভেক্টরের\s*কোণ|angle\s+between|\bangle\b)", re.I)),
+    ("limit", "limit", re.compile(r"(সীমা|limit)", re.I)),
+    ("series", "series", re.compile(r"(ধারা\s*বিস্তার|series\s+expansion|\bseries\b)", re.I)),
+    ("trig", "trig", re.compile(r"(ত্রিকোণমিতিক\s*সরলীকরণ|trigonometric\s+simplif|\btrigsimp\b)", re.I)),
     ("solve", "solve", re.compile(r"(সমাধান|মূল\s*বের|solve|find (?:the )?roots?)", re.I)),
     ("factor", "factor", re.compile(r"(উৎপাদক|factoris|factoriz|factor\b)", re.I)),
     ("simplify", "simplify", re.compile(r"(সরলীকর|simplif)", re.I)),
@@ -34,6 +45,7 @@ VARIABLE_LOCATOR = re.compile(
 
 MATH_RUN = re.compile(r"[0-9\u09e6-\u09efa-zA-Z^\u00b2\u00b3+\-*/().,;= \t]+")
 MATH_TOKEN = re.compile(r"^[0-9\u09e6-\u09efa-zA-Z^\u00b2\u00b3+\-*/().,;=]+$")
+LIMIT_LOCATOR = re.compile(r"(?:limit|সীমা)\s*(?:of|এর)?\s*(.+?)\s*(?:as|when|হলে)\s+(.+)$", re.I)
 
 
 def _is_math_token(token: str) -> bool:
@@ -56,6 +68,17 @@ def _math_text(text: str) -> str | None:
     return None
 
 
+def _limit_input(sentence: str) -> str | None:
+    match = LIMIT_LOCATOR.search(sentence)
+    if not match:
+        return None
+    expression = match.group(1).strip(" ,;")
+    point = re.sub(r"(?:\btends?\s+to\b|\bapproaches\b|→|->)", "=", match.group(2).strip(), flags=re.I)
+    if not expression or not re.match(r"^[a-zA-Z]\s*=\s*.+$", point):
+        return None
+    return f"{expression}; {point}"
+
+
 def classify(text: str) -> dict[str, Any] | None:
     """Returns {"kind": "MATH", "op": ..., "input": ...} or None. Never raises."""
     sentence = (text or "").strip()
@@ -65,7 +88,7 @@ def classify(text: str) -> dict[str, Any] | None:
     for op, _label, pattern in OPERATIONS:
         if not pattern.search(sentence):
             continue
-        maths = _math_text(sentence)
+        maths = _limit_input(sentence) if op == "limit" else _math_text(sentence)
         if maths is None:
             continue
         if op == "system" and ";" not in maths and "," in maths:

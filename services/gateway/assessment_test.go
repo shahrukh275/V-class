@@ -101,6 +101,94 @@ func TestAssessmentPublishAnswerAndResults(t *testing.T) {
 	}
 }
 
+func TestAssessmentAuditTrailIsHashChainedAndTeacherOnly(t *testing.T) {
+	dir := t.TempDir()
+	store, err := NewAssessmentAt(dir)
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	authorized := func(r *http.Request) bool { return r.Header.Get(teacherHeader) == "teacher-a" }
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { store.ServeHTTP(w, r, authorized) })
+	quiz := map[string]any{
+		"title": "audit",
+		"mode":  "quiz",
+		"questions": []map[string]any{{
+			"prompt":  "2 + 2?",
+			"options": []string{"4", "5"},
+			"answer":  0,
+		}},
+	}
+	if rec := assessmentRequest(t, h, http.MethodPost, "/api/gateway/assessment/room-audit", quiz, true); rec.Code != http.StatusOK {
+		t.Fatalf("publish: %d %s", rec.Code, rec.Body.String())
+	}
+	active := assessmentRequest(t, h, http.MethodGet, "/api/gateway/assessment/room-audit", nil, false)
+	var public struct {
+		Quiz struct {
+			Questions []struct {
+				ID string `json:"id"`
+			} `json:"questions"`
+		} `json:"quiz"`
+	}
+	if err := json.Unmarshal(active.Body.Bytes(), &public); err != nil || len(public.Quiz.Questions) != 1 {
+		t.Fatalf("active: %v %s", err, active.Body.String())
+	}
+	answer := map[string]any{"student": "Rahim", "question": public.Quiz.Questions[0].ID, "choice": 0}
+	if rec := assessmentRequest(t, h, http.MethodPost, "/api/gateway/assessment/room-audit/answer", answer, false); rec.Code != http.StatusOK {
+		t.Fatalf("answer: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := assessmentRequest(t, h, http.MethodGet, "/api/gateway/assessment/room-audit/audit", nil, false); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("audit without token: %d", rec.Code)
+	}
+	rec := assessmentRequest(t, h, http.MethodGet, "/api/gateway/assessment/room-audit/audit", nil, true)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("audit: %d %s", rec.Code, rec.Body.String())
+	}
+	var trail struct {
+		Entries []AuditEntry `json:"entries"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &trail); err != nil {
+		t.Fatalf("audit json: %v", err)
+	}
+	if len(trail.Entries) != 2 || trail.Entries[0].Event != "publish" || trail.Entries[1].Event != "answer" || trail.Entries[1].Actor != "Rahim" {
+		t.Fatalf("audit entries: %+v", trail.Entries)
+	}
+	previous := ""
+	for _, entry := range trail.Entries {
+		if entry.Prev != previous || entry.Hash != auditHash(entry) {
+			t.Fatalf("broken chain: %+v", entry)
+		}
+		previous = entry.Hash
+	}
+}
+
+func TestAssessmentAuditTamperingIsRefusedOnReload(t *testing.T) {
+	dir := t.TempDir()
+	store, err := NewAssessmentAt(dir)
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	if err := store.record("room-tamper", "publish", "teacher", "quiz=q1"); err != nil {
+		t.Fatal(err)
+	}
+	path := auditPath(dir)
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var entry AuditEntry
+	if err := json.Unmarshal(bytes.SplitN(raw, []byte("\n"), 2)[0], &entry); err != nil {
+		t.Fatal(err)
+	}
+	entry.Detail = "quiz=changed"
+	changed, _ := json.Marshal(entry)
+	if err := os.WriteFile(path, append(changed, '\n'), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewAssessmentAt(dir); err == nil {
+		t.Fatal("tampered audit was accepted")
+	}
+}
+
 func TestAssessmentRejectsBadPapers(t *testing.T) {
 	h := newGateway(t, "http://127.0.0.1:1")
 	bad := map[string]any{

@@ -242,7 +242,7 @@ fn state_post(
     if method != Method::POST {
         return error(StatusCode::METHOD_NOT_ALLOWED, "publishing a classroom state needs POST");
     }
-    if headers.get("x-vclass-token").and_then(|v| v.to_str().ok()) != Some(ctx.0.token.as_str()) {
+    if !crate::token_matches(headers, &ctx.0.token) {
         return error(StatusCode::UNAUTHORIZED, "the teacher token is wrong or missing");
     }
     if body.len() > MAX_BODY {
@@ -331,7 +331,7 @@ fn audio_post(
     if method != Method::POST {
         return error(StatusCode::METHOD_NOT_ALLOWED, "sending classroom audio needs POST");
     }
-    if headers.get("x-vclass-token").and_then(|v| v.to_str().ok()) != Some(ctx.0.token.as_str()) {
+    if !crate::token_matches(headers, &ctx.0.token) {
         return error(StatusCode::UNAUTHORIZED, "the teacher token is wrong or missing");
     }
     let parsed: AudioBody = match serde_json::from_slice(body) {
@@ -375,6 +375,9 @@ fn audio_post(
     if room.audio_count > MAX_AUDIO_PER_SECOND {
         return error(StatusCode::TOO_MANY_REQUESTS, "too many audio frames; slow down");
     }
+    // One C++ scan gives every student the mouth level; the client no longer re-scans decoded
+    // samples, including for ADPCM frames. It is also part of the teacher's send acknowledgement.
+    let level = audio_codec::rms(&pcm);
     // Only pay the C++ encode when at least one student asked for the compact frame. Old clients
     // (no `?codec=adpcm`) keep receiving the original PCM event.
     let wants_adpcm = room.viewers.iter().any(|viewer| viewer.audio == AudioCodec::Adpcm);
@@ -386,6 +389,7 @@ fn audio_post(
                     json!({
                         "seq": room.audio_seq + 1,
                         "codec": "adpcm",
+                        "level": level,
                         "frame": base64::engine::general_purpose::STANDARD.encode(encoded),
                     })
                     .to_string(),
@@ -396,14 +400,14 @@ fn audio_post(
     };
     room.audio_seq += 1;
     let seq = room.audio_seq;
-    let pcm_event = Event::default()
-        .event("audio")
-        .data(json!({"seq": seq, "codec": "pcm", "frame": frame}).to_string());
+    let pcm_event = Event::default().event("audio").data(
+        json!({"seq": seq, "codec": "pcm", "level": level, "frame": frame}).to_string(),
+    );
     Relay::broadcast_audio(room, pcm_event, adpcm);
     let viewers = room.viewers.len();
     json_response(
         StatusCode::OK,
-        &json!({"ok": true, "seq": seq, "viewers": viewers}),
+        &json!({"ok": true, "seq": seq, "viewers": viewers, "level": level}),
         &cors(),
     )
 }
@@ -417,7 +421,7 @@ fn rtc(
     query: &HashMap<String, String>,
 ) -> Response {
     if method == Method::GET {
-        if headers.get("x-vclass-token").and_then(|v| v.to_str().ok()) != Some(ctx.0.token.as_str()) {
+        if !crate::token_matches(headers, &ctx.0.token) {
             return error(StatusCode::UNAUTHORIZED, "the teacher token is wrong or missing");
         }
         let since: u64 = query
@@ -446,11 +450,11 @@ fn rtc(
     if method != Method::POST {
         return error(StatusCode::METHOD_NOT_ALLOWED, "rtc signalling needs GET or POST");
     }
-    let presented = headers.get("x-vclass-token").and_then(|v| v.to_str().ok());
-    if presented.is_some() && presented != Some(ctx.0.token.as_str()) {
+    let presented = headers.contains_key("x-vclass-token");
+    if presented && !crate::token_matches(headers, &ctx.0.token) {
         return error(StatusCode::UNAUTHORIZED, "the teacher token is wrong");
     }
-    let teacher = presented == Some(ctx.0.token.as_str());
+    let teacher = crate::token_matches(headers, &ctx.0.token);
     if !teacher {
         let verdict = ctx
             .0
@@ -608,10 +612,7 @@ fn hand(
     body: &[u8],
     query: &HashMap<String, String>,
 ) -> Response {
-    let teacher = headers
-        .get("x-vclass-token")
-        .and_then(|v| v.to_str().ok())
-        == Some(ctx.0.token.as_str());
+    let teacher = crate::token_matches(headers, &ctx.0.token);
     if !teacher {
         let verdict = ctx
             .0

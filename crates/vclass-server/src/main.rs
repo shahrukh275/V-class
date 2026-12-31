@@ -17,10 +17,12 @@ use std::sync::{Arc, Mutex};
 
 use axum::extract::{DefaultBodyLimit, State};
 use axum::http::HeaderMap;
+use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get};
 use axum::Router;
 use serde_json::json;
+use subtle::ConstantTimeEq;
 use tokio::net::TcpListener;
 use vclass_core::Store;
 
@@ -176,6 +178,7 @@ async fn run() {
         .route("/api/commands/{id}", any(store_api::command_delete))
         .fallback(static_files::static_handler)
         .layer(DefaultBodyLimit::max(8 * 1024 * 1024))
+        .layer(middleware::from_fn(security_headers))
         .with_state(Ctx(state.clone()));
 
     let bind = format!("{host}:{port}");
@@ -264,6 +267,38 @@ pub fn json_response(
     response
 }
 
+/// API answers are JSON/SSE, never a document: no caching, no sniffing, no framing and no
+/// accidental camera/microphone grant inheritance.
+async fn security_headers(request: axum::extract::Request, next: Next) -> Response {
+    let api = request.uri().path().starts_with("/api/");
+    let mut response = next.run(request).await;
+    if api {
+        let headers = response.headers_mut();
+        headers.insert("Cache-Control", "no-store".parse().unwrap());
+        headers.insert("Pragma", "no-cache".parse().unwrap());
+        headers.insert("X-Content-Type-Options", "nosniff".parse().unwrap());
+        headers.insert("Referrer-Policy", "no-referrer".parse().unwrap());
+        headers.insert("X-Frame-Options", "DENY".parse().unwrap());
+        headers.insert("Cross-Origin-Resource-Policy", "same-origin".parse().unwrap());
+        headers.insert(
+            "Permissions-Policy",
+            "camera=(self), microphone=(self), display-capture=(self)".parse().unwrap(),
+        );
+    }
+    response
+}
+
+/// A teacher token must be compared in constant time. A variable-time `==` leaks how many leading
+/// characters matched; the token is the only teacher credential on the local server.
+pub fn token_matches(headers: &HeaderMap, expected: &str) -> bool {
+    let Some(presented) = headers.get("x-vclass-token").and_then(|v| v.to_str().ok()) else {
+        return false;
+    };
+    !expected.is_empty()
+        && presented.len() == expected.len()
+        && presented.as_bytes().ct_eq(expected.as_bytes()).into()
+}
+
 pub fn is_loopback(addr: SocketAddr) -> bool {
     addr.ip().is_loopback()
 }
@@ -283,12 +318,7 @@ pub fn same_origin(headers: &HeaderMap) -> bool {
 }
 
 pub fn may_write(headers: &HeaderMap, addr: SocketAddr, token: &str) -> bool {
-    if headers
-        .get("x-vclass-token")
-        .and_then(|v| v.to_str().ok())
-        .map(|v| v == token)
-        .unwrap_or(false)
-    {
+    if token_matches(headers, token) {
         return true;
     }
     is_loopback(addr) && same_origin(headers)
@@ -451,7 +481,25 @@ fn browser_candidates(url: &str, app: bool) -> Vec<(&'static str, Vec<String>)> 
 
 #[cfg(test)]
 mod tests {
-    use super::browser_candidates;
+    use super::{browser_candidates, may_write, token_matches};
+    use axum::http::HeaderMap;
+    use std::net::SocketAddr;
+
+    #[test]
+    fn teacher_tokens_are_compared_exactly_and_a_missing_token_fails() {
+        let mut headers = HeaderMap::new();
+        assert!(!token_matches(&headers, "secret"));
+        headers.insert("x-vclass-token", "secreu".parse().unwrap());
+        assert!(!token_matches(&headers, "secret"));
+        headers.insert("x-vclass-token", "secret ".parse().unwrap());
+        assert!(!token_matches(&headers, "secret"));
+        headers.insert("x-vclass-token", "secret".parse().unwrap());
+        assert!(token_matches(&headers, "secret"));
+        assert!(!token_matches(&headers, ""));
+        let remote: SocketAddr = "203.0.113.5:4000".parse().unwrap();
+        assert!(may_write(&headers, remote, "secret"));
+        assert!(!may_write(&HeaderMap::new(), remote, "secret"));
+    }
 
     #[test]
     fn app_launch_asks_for_a_chromium_app_window() {

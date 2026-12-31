@@ -323,8 +323,8 @@ html[data-profile='low'] .board-object { transition: none; }
 
 /* ---------- sidebar ---------- */
 .sidebar { display: flex; flex-direction: column; gap: 12px; max-height: calc(100vh - 120px); overflow: auto; padding-right: 4px; }
-.panel { background: linear-gradient(180deg, rgba(29,45,71,0.85), rgba(22,35,58,0.85)); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
-.panel h3 { margin: 0 0 10px; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.panel, .sidebar .card { background: linear-gradient(180deg, rgba(29,45,71,0.85), rgba(22,35,58,0.85)); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+.panel h3, .sidebar .card h3 { margin: 0 0 10px; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
 .row { display: flex; gap: 8px; align-items: center; }
 .row + .row { margin-top: 8px; }
 .row small, .panel small { color: var(--muted); font-size: 11.5px; line-height: 1.4; }
@@ -1883,4 +1883,83 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194
   .teacher-topbar .topbar-right > * { flex: 0 0 auto; }
   .teacher-class { order: 3; flex: 1 1 100%; max-width: none; min-width: 0; }
   .teacher-class input { font-size: 13px; }
+}
+
+/* ---------- the smart-board shell: one screen, tools above, menus below ---------- */
+.teacher.board-mode-focus {
+  display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-height: 0;
+  overflow: hidden; background: #0b1220;
+}
+.board-mode-focus .teacher-topbar {
+  display: flex !important; flex: 0 0 auto; align-items: center; gap: 10px;
+  padding: 6px 10px; border-bottom: 1px solid var(--line); background: #0b1220;
+}
+.board-mode-focus .teacher-topbar .brand .sub { display: none; }
+.board-mode-focus .teacher-topbar .brand .logo { width: 30px; height: 30px; font-size: 16px; }
+.board-mode-focus .teacher-topbar .brand strong { font-size: 14px; }
+.board-mode-focus .teacher-class { flex: 1 1 360px; max-width: 640px; }
+.board-mode-focus .teacher-class input { padding: 5px 8px; font-size: 12px; }
+.board-mode-focus .layout {
+  display: flex; flex: 1 1 auto; min-height: 0; height: auto; padding: 0; overflow: hidden;
+}
+.board-mode-focus .board-column {
+  display: flex; flex: 1 1 auto; flex-direction: column; height: 100%; min-height: 0;
+  max-width: none; margin: 0; overflow: hidden; background: #0b1220;
+}
+.board-mode-focus .board-toolbar {
+  flex: 0 0 auto; margin: 0; padding: 5px 8px; border-radius: 0; border-left: 0; border-right: 0;
+  border-top: 0; background: #0d1728;
+}
+.board-mode-focus .board-stage-wrap { flex: 1 1 auto; min-height: 0; }
+.board-mode-focus .stage {
+  height: 100%; aspect-ratio: auto; border: 0; border-radius: 0; box-shadow: none;
+  background: #0b1220;
+}
+.board-mode-focus .stage .board-svg { height: 100%; width: 100%; }
+.board-mode-focus .board-dock { flex: 0 0 auto; margin: 0; }
+.board-mode-focus .board-dock-scroll {
+  border-radius: 0; border-left: 0; border-right: 0; border-bottom: 0; padding: 5px 8px;
+  background: #0d1728;
+}
+.board-mode-focus .sidebar { display: none; }
+
+/* The panel drawer is the Windows 11 start menu: it covers the board instead of pushing it down. */
+.panel-drawer-head { display: none; }
+.board-mode-focus .sidebar.panel-drawer-open {
+  display: flex !important; position: fixed; z-index: 90; top: 0; right: 0; bottom: 0;
+  width: min(1200px, 96vw); max-height: none; margin: 0; padding: 12px 14px 24px;
+  overflow-y: auto; overflow-x: hidden; background: #0b1220; border-left: 1px solid var(--line);
+  box-shadow: -24px 0 60px rgba(0, 0, 0, 0.55);
+  display: grid !important; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 12px; align-content: start; align-items: start; grid-auto-rows: max-content;
+}
+.board-mode-focus .sidebar.panel-drawer-open > * { width: 100%; min-width: 0; max-width: 100%; overflow: visible; }
+.board-mode-focus .sidebar.panel-drawer-open .panel-drawer-head { grid-column: 1 / -1; }
+.board-mode-focus .sidebar.panel-drawer-open .panel { overflow-x: hidden; }
+.board-mode-focus .sidebar.panel-drawer-open .panel .row input { width: auto; flex: 1 1 120px; min-width: 0; }
+.board-mode-focus .sidebar.panel-drawer-open .panel .row button { flex: 0 0 auto; }
+.board-mode-focus .sidebar.panel-drawer-open .panel .grid3 { grid-template-columns: repeat(auto-fit, minmax(86px, 1fr)); }
+
+.panel-drawer-open .panel-drawer-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  position: sticky; top: 0; z-index: 2; padding: 6px 4px 10px; background: #0b1220;
+  border-bottom: 1px solid var(--line);
+}
+.panel-drawer-head strong { font-size: 14px; }
+.panel-drawer-close {
+  width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--line);
+  background: #101d31; color: var(--text); font-size: 22px; line-height: 1; cursor: pointer;
+}
+.panel-drawer-close:hover { border-color: var(--accent); }
+.board-dock-start { font-weight: 700; background: #17324b !important; border-color: #3f7db3 !important; }
+.board-dock-start.on { background: #22405f !important; color: #d8efff; }
+.board-dock-start span { font-size: 11px; }
+
+@media (max-width: 760px) {
+  .board-mode-focus .teacher-topbar { flex-wrap: nowrap; overflow-x: auto; }
+  .board-mode-focus .teacher-class { flex: 1 1 auto; min-width: 150px; }
+  .board-mode-focus .teacher-topbar .topbar-right > .seg,
+  .board-mode-focus .teacher-topbar .topbar-right > .teacher-student-link { display: none; }
+  .board-mode-focus .board-toolbar { flex-wrap: nowrap; overflow-x: auto; }
+  .board-mode-focus .board-dock-scroll { overflow-x: auto; }
 }

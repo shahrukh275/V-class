@@ -447,6 +447,7 @@ export class Classroom {
     const pad = 24;
     if (dock === 'top') return { x: 40, y: this.board.scroll + pad, w: BOARD_WIDTH - 80, h: 320 };
     if (dock === 'bottom') return { x: 40, y: this.board.scroll + BOARD_HEIGHT - 320 - pad, w: BOARD_WIDTH - 80, h: 320 };
+    if (dock === 'center') return { x: Math.round((BOARD_WIDTH - 760) / 2), y: this.board.scroll + pad, w: 760, h: 640 };
     const w = 560;
     const h = 620;
     return { x: dock === 'right' ? BOARD_WIDTH - w - 40 : 40, y: this.board.scroll + pad, w, h };
@@ -456,8 +457,8 @@ export class Classroom {
    * Import a PDF or PPTX as one animated book block. Pages are already rendered to local images:
    * the board never stores the uploaded document and the renderer never parses it.
    */
-  addBook(kind: BookKind, title: string, pages: string[], dock: BookDock = 'left'): BoardObject | Error {
-    const clean = (title || (kind === 'pdf' ? 'PDF' : 'PPTX')).slice(0, 80);
+  addBook(kind: BookKind, title: string, pages: string[], dock: BookDock = 'center'): BoardObject | Error {
+    const clean = (title || kind.toUpperCase()).slice(0, 80);
     if (!pages.length) return new Error('the book has no page');
     if (pages.length > 24) return new Error('the book has too many pages (max 24)');
     let total = 0;
@@ -1675,7 +1676,7 @@ export class Classroom {
   async runMathActionWithAi(op: string, input: string | null): Promise<ActionResult> {
     const action = { kind: 'MATH', op, input } as Action;
     const local = LOCAL_MATH_OPS.has(op)
-      ? this.runMathAction(op as MathOp, input)
+      ? this.runMathAction(op as Extract<Action, { kind: 'MATH' }>['op'], input)
       : ({ ok: false, action, message: `maths engine: ${op} is not in the offline engine` } as ActionResult);
     this.mathEngineUsed = 'local';
     if (local.ok || !this.remoteMath) return local;

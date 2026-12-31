@@ -132,15 +132,20 @@ sees in sync.
   rendered anywhere. `Classroom.look`, `Classroom.photo` and the avatar state still ride in old snapshots
   so an old class loads, but nothing draws them. Do not reintroduce a drawn figure as a default; the owner
   asked for its removal, not a toggle.
-- **PDF/PPTX book** (`BoardObject.type = 'book'`, `BookSpec`, ADR-082): one block holds page images,
+- **PDF/DOCX/PPTX book** (`BoardObject.type = 'book'`, `BookSpec`, ADR-082): one block holds page images,
   current page, dock and auto. `pdf-import.ts` renders PDF pages; `pptx-import.ts` opens the PPTX ZIP with
   the browser's own `DecompressionStream`, follows `presentation.xml`, reads slide text and PNG/JPEG/WebP
-  media, and paints each slide to a canvas. The original document is never stored. The toolbar
-  (**বই · PDF/PPTX**) imports, turns pages, auto-advances every 5 s, parks the book left/right/top/bottom
-  or `free`, and removes it. `Board.writingSpot(w)` returns the opposite side (left book → right writing,
-  right → left, top → below, bottom → above; below the book when the side is too narrow), and every
+  media, and paints each slide to a canvas. `docx-import.ts` reuses that ZIP reader, reads
+  `word/document.xml` paragraph order and image relationships, and lays text and pictures onto up to 12
+  A4-shaped pages. DOCX is a reading view: styles, headers, footnotes, equations and tracked changes are
+  not reproduced. The original document is never stored. The toolbar (**বই · PDF/DOCX/PPTX**) imports,
+  turns pages, auto-advances every 5 s, parks the book left/right/top/bottom/**center** or `free`, and
+  removes it. A new import opens in the middle (`center`: 760×640) and every other dock keeps the writing
+  side free; `Board.writingSpot(w)` returns the opposite side (left book → right writing, right → left,
+  top → below, bottom → above, center → below; below the book when the side is too narrow), and every
   dictated line, figure, table, plot and glossary card uses it. Dragging a docked book makes it `free`.
-  Page turns are presentation state, not undo steps; limits are 24 pages, 3.5 MB/page and 14 MB total.
+  Page turns are presentation state, not undo steps; limits are 24 pages, 3.5 MB/page and 14 MB total
+  (DOCX caps at 12 rendered pages).
 - **Teacher board shell** (ADR-083): the teacher page is one full-width board with a classified menu
   above it (history/duster/chalk quick keys, **Tools**, **Geometry**, **Writing**, **Write here**,
   **Board**, **Book** when a book is open) and a dock below it (page range, scroll thumb, full screen,
@@ -285,10 +290,18 @@ sees in sync.
   `crypto.subtle` (`verifyOfflinePasswordSecure`); the pure-JS SHA-256 fallback is kept for a host without
   WebCrypto, because the Android x86_64 emulator's WebView mis-compiled the JS hash and returned
   `0x7fffffff` words for every input.
-- **Verified**: 943 web tests in 82 files (the `session-store` cases need a built Rust server; all 943
-  ran green here on 2026-12-31), 66 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
-  SymPy), 58 Go gateway tests
-  (`go test ./...` in `services/gateway`) and 51 Rust workspace tests (`cargo test`, core + server); teacher→student
+- **Gap closure in every layer** (ADR-085): the C++ ADPCM codec returns the RMS level from the same sample
+  loop (no second Rust scan); teacher tokens use constant-time comparison and every response carries
+  `no-store`, `nosniff`, `no-referrer`, `DENY` framing, same-origin resources and a camera/mic/display
+  permissions policy; the Go gateway writes a hash-chained audit line for publish/answer/close with a
+  teacher-only `/audit` read; the Python sidecar owns exact matrix/vector (`det`, `inverse`, `rank`, `dot`,
+  `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
+  intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
+  The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
+- **Verified**: 947 web tests in 83 files (the `session-store` cases need a built Rust server; all 947
+  ran green here on 2026-12-31), 78 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
+  SymPy), 60 Go gateway tests
+  (`go test ./...` in `services/gateway`) and 40 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
   narration writing nothing while dictation writes; Bengali → English switch inside one lesson; the class
@@ -309,7 +322,7 @@ sees in sync.
   the gateway shards rooms across Rust processes but its quiz/register/feed snapshot is one directory per
   gateway, not a shared fleet store; the register and the quiz answers are link-scoped with self-declared
   names, so neither is identity, proctoring or a subject gradebook; the offline maths engine stops at polynomials, linear/quadratic equations and pairs of linear
-  equations (calculus and cubics need `services/ai` running), there are no graphs, and Tauri is not built
+  equations (calculus, cubics, matrices, vectors, limits, series and trig need `services/ai` running), there are no graphs, and Tauri is not built
   (ADR-019). The exam camera gate and local teacher recording are UI/device features, not proctoring or a
   cloud recording store. Keep this list in `apps/web/README.md` current whenever a gap closes.
 

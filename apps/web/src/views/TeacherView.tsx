@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { applyProfile, fetchSystemReport } from '../system';
 import { readPointerHints, touchFirst } from '../engine/device';
 import { buildStamp } from '../build-stamp';
-import { lockOffline } from '../engine/offline-lock';
 import { downloadLesson, LessonFileError, parseLessonFile, toLessonFile } from '../engine/lesson-file';
 import { runMath } from '../engine/math';
 import { BOARD_HEIGHT, BOARD_WIDTH, type ActionResult } from '../engine/types';
@@ -35,6 +34,7 @@ import { createTape } from '../replay';
 import { downloadBoardPng, downloadBoardSvg } from '../board-export';
 import { pdfPageImages } from '../pdf-import';
 import { pptxPageImages } from '../pptx-import';
+import { docxPageImages } from '../docx-import';
 
 /** One line the teacher can act on, in the language of the classroom. */
 function describeSync(report: SyncReport): string {
@@ -117,7 +117,8 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
   const [savingState, setSavingState] = useState<string>('');
   const [bookBusy, setBookBusy] = useState('');
   /** normal, full-screen board, or a slim bar while the teacher uses the panels. */
-  const [boardMode, setBoardMode] = useState<'normal' | 'focus' | 'min'>('normal');
+  const [boardMode, setBoardMode] = useState<'normal' | 'focus' | 'min'>('focus');
+  const [panelOpen, setPanelOpen] = useState(false);
   const toggleFocus = useCallback(async () => {
     if (boardMode === 'focus') {
       if (document.fullscreenElement) await document.exitFullscreen().catch(() => undefined);
@@ -524,20 +525,22 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
   const importBook = async (file: File) => {
     const pdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
     const pptx = /\.pptx$/i.test(file.name) || /presentationml\.presentation/i.test(file.type);
-    if (!pdf && !pptx) {
-      setSavingState('PDF বা PPTX দিন · choose a PDF or PPTX file');
+    const docx = /\.docx$/i.test(file.name) || /wordprocessingml\.document/i.test(file.type);
+    if (!pdf && !pptx && !docx) {
+      setSavingState('PDF, DOCX বা PPTX দিন · choose a PDF, DOCX or PPTX file');
       return;
     }
-    if (file.size > (pdf ? 20 : 40) * 1024 * 1024) {
-      setSavingState(pdf ? 'PDF ২০ MB-এর বেশি · PDF is larger than 20 MB' : 'PPTX ৪০ MB-এর বেশি · PPTX is larger than 40 MB');
+    const limit = pdf ? 20 : 40;
+    if (file.size > limit * 1024 * 1024) {
+      setSavingState(`${pdf ? 'PDF' : docx ? 'DOCX' : 'PPTX'} ${limit} MB-এর বেশি · file is larger than ${limit} MB`);
       return;
     }
-    setBookBusy(pdf ? 'PDF খুলছি…' : 'PPTX খুলছি…');
+    setBookBusy(pdf ? 'PDF খুলছি…' : docx ? 'DOCX খুলছি…' : 'PPTX খুলছি…');
     setSavingState('');
     try {
-      const pages = pdf ? await pdfPageImages(file) : await pptxPageImages(file);
-      const title = file.name.replace(/\.(pdf|pptx)$/i, '');
-      const result = classroom.addBook(pdf ? 'pdf' : 'pptx', title, pages, 'left');
+      const pages = pdf ? await pdfPageImages(file) : docx ? await docxPageImages(file) : await pptxPageImages(file);
+      const title = file.name.replace(/\.(pdf|pptx|docx)$/i, '');
+      const result = classroom.addBook(pdf ? 'pdf' : docx ? 'docx' : 'pptx', title, pages, 'center');
       if (result instanceof Error) setSavingState(`বই খোলা যায়নি · could not open the book: ${result.message}`);
       else setSavingState(`${pages.length}টি পাতা বই হিসেবে যোগ হয়েছে · ${pages.length} page(s) opened as a book`);
     } catch (e) {
@@ -617,17 +620,12 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
         <div className="topbar-right">
           <span className={`chip topbar-state state-${writing.toLowerCase()}`}>{stateLabel(writing)}</span>
           {offline && (
-            <button
-              type="button"
+            <span
               className="chip offline topbar-offline"
-              onClick={() => {
-                lockOffline();
-                window.location.reload();
-              }}
-              title="বোর্ড, অঙ্ক ও আঁকা কাজ করে; শেয়ার ও সেভের জন্য স্কুল সার্ভার লাগে — চাপলে লক হবে · online features need the school server; tap to lock the class again"
+              title="এই অ্যাপ চালু থাকা পর্যন্ত খোলা; বন্ধ করলে আবার পাসওয়ার্ড লাগবে · open for this app session; closing asks for the password again"
             >
-              অফলাইন · offline · লক
-            </button>
+              অফলাইন · offline · সংরক্ষিত
+            </span>
           )}
           <div className="seg" role="group" aria-label="Language">
             {(['bn', 'en', 'mixed'] as const).map((l) => (
@@ -727,6 +725,8 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
           <BoardDock
             classroom={classroom}
             mode={boardMode}
+            panelsOpen={panelOpen}
+            onPanels={() => setPanelOpen((open) => !open)}
             onFocus={() => void toggleFocus()}
             onMinimize={() => void toggleMinimize()}
           />
@@ -739,7 +739,13 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
           </div>
         </section>
 
-        <aside className="sidebar" id="teacher-panels">
+        <aside className={`sidebar${panelOpen ? ' panel-drawer-open' : ''}`} id="teacher-panels" aria-hidden={!panelOpen && boardMode === 'focus'}>
+          <div className="panel-drawer-head">
+            <strong>টুল ও প্যানেল · Tools &amp; panels</strong>
+            <button type="button" className="panel-drawer-close" onClick={() => setPanelOpen(false)} aria-label="প্যানেল বন্ধ · close panels">
+              ×
+            </button>
+          </div>
           <VoicePanel
             recognitionLang={classroom.lang}
             onUtterance={(text) => {
@@ -796,7 +802,7 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
                   {op}
                 </button>
               ))}
-              {(['differentiate', 'integrate'] as const).map((op) => (
+              {(['differentiate', 'integrate', 'det', 'inverse', 'rank', 'dot', 'cross', 'magnitude', 'unit', 'angle', 'limit', 'series', 'trig'] as const).map((op) => (
                 <button
                   key={op}
                   disabled={ai !== 'ready'}
@@ -809,6 +815,11 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
                 </button>
               ))}
             </div>
+            <small>
+              det / inverse: <code>1,2;3,4</code> · dot / cross: <code>1,2,3;4,5,6</code> · limit:{' '}
+              <code>sin(x)/x; x=0</code> · series: <code>sin(x); x=0; 6</code>
+              <br />
+            </small>
             <small>
               engine check: {mathInput.trim() ? (runMath('simplify', mathInput).ok ? 'parses' : 'cannot parse') : 'idle'} ·{' '}
               {ai === 'ready' ? 'AI service: SymPy on this machine' : ai === 'checking' ? 'AI service: checking…' : 'offline engine only (exact rationals)'}

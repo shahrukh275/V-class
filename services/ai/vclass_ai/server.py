@@ -205,6 +205,8 @@ class Handler(BaseHTTPRequestHandler):
                     "text": result.text,
                     "language": result.language,
                     "latencyMs": result.latency_ms,
+                    "confidence": result.confidence,
+                    "lowConfidence": result.low_confidence,
                 }
             )
             return

@@ -135,24 +135,34 @@ export function BoardToolbar({
           <Item onClick={() => classroom.addTable(3, 3)} title="টেবিল আঁকো · draw a movable 3×3 table">
             টেবিল <small>Table</small>
           </Item>
-          {onBookFile && (
-            <label className="board-book-import" title="PDF বা PPTX বই বোর্ডে খুলুন · open a PDF or PPTX as a book on the board">
-              {bookBusy || 'বই · PDF/PPTX'}
-              <input
-                type="file"
-                accept="application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,.pptx"
-                hidden
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) onBookFile(file);
-                  e.target.value = '';
-                  const details = e.currentTarget.closest('details');
-                  if (details) details.open = false;
-                }}
-              />
-            </label>
-          )}
         </div>
+      </Menu>
+
+      <Menu label={book ? `নথি ${book.page + 1}/${book.pages.length} · Document` : 'নথি · Document'}>
+        {onBookFile && (
+          <label className="board-book-import" title="PDF, DOCX বা PPTX বোর্ডের মাঝখানে খুলুন · open a PDF, DOCX or PPTX in the middle of the board">
+            {bookBusy || '📄 PDF · DOCX · PPTX খুলুন'}
+            <input
+              type="file"
+              accept="application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.pdf,.pptx,.docx"
+              hidden
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) onBookFile(file);
+                e.target.value = '';
+                const details = e.currentTarget.closest('details');
+                if (details) details.open = false;
+              }}
+            />
+          </label>
+        )}
+        <span className="board-menu-label">বন্ধ ইন্টারনেটে পড়া হয় · reads offline</span>
+        {book && (
+          <>
+            <Item onClick={() => classroom.bookPrev()}>◀ আগের পাতা · Previous</Item>
+            <Item onClick={() => classroom.bookNext()}>পরের পাতা · Next ▶</Item>
+          </>
+        )}
       </Menu>
 
       <Menu label={classroom.dictationMode ? 'লেখা · Writing on' : 'আলোচনা · Discussing'}>
@@ -223,6 +233,7 @@ export function BoardToolbar({
                 ['right', 'ডান দিক · Right ▶'],
                 ['top', '▲ উপর · Top'],
                 ['bottom', '▼ নিচ · Bottom'],
+                ['center', '▣ মাঝখানে · Center'],
                 ['free', 'মুক্ত · Free'],
               ] as const
             ).map(([dock, text]) => (

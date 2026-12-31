@@ -41,7 +41,7 @@ describe('the offline password is checked against a digest', () => {
     await expect(verifyOfflinePasswordSecure(TEST_PASSWORD)).resolves.toBe(false);
   });
 
-  it('unlocks this session only, and locks again on request', () => {
+  it('keeps the unlock for this app session until it is cleared', () => {
     sessionStorage.clear();
     expect(offlineUnlocked()).toBe(false);
     markOfflineUnlocked();
