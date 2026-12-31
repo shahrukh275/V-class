@@ -48,10 +48,10 @@ it usually has no *browser voice recogniser* (type, or use the local ASR service
 
 ## Verified on the virtual device (2026-12-31)
 
-The current debug APK was built locally with Gradle 8.7 and installed on an Android 34 x86_64 emulator
-(`emulator-5554`, no KVM, software GPU). The role screen rendered in Bengali and English, **অফলাইন ক্লাস ·
-Offline class** opened the password gate, and a wrong password showed **ভুল পাসওয়ার্ড · wrong password**
-without opening the board. The gate is a teacher lock, not encryption: the digest ships in the bundle and
+Version 1.6 (versionCode 7, 6.3 MB) was built locally with Gradle 8.7 and installed on an Android 34
+x86_64 emulator (`emulator-5554`, no KVM, software GPU). The role screen rendered in Bengali and English,
+**অফলাইন ক্লাস · Offline class** opened the password gate after the local shell loaded, and a wrong
+password showed **ভুল পাসওয়ার্ড · wrong password** without opening the board. The gate is a teacher lock, not encryption: the digest ships in the bundle and
 anyone who can edit the page can bypass it; there is no server to ask because the copy is local. The
 correct-password path is covered by `tests/offline-lock.test.ts` with a disposable passphrase, not by
 typing the real one into a log.
