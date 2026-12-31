@@ -244,7 +244,7 @@ sees in sync.
   `crypto.subtle` (`verifyOfflinePasswordSecure`); the pure-JS SHA-256 fallback is kept for a host without
   WebCrypto, because the Android x86_64 emulator's WebView mis-compiled the JS hash and returned
   `0x7fffffff` words for every input.
-- **Verified**: 900 web tests in 75 files (the `session-store` cases need a built Rust server; all 900
+- **Verified**: 901 web tests in 75 files (the `session-store` cases need a built Rust server; all 901
   ran green here on 2026-12-31), 57 Pytest cases (`services/ai`; the 8 `test_science.py` cases run without
   SymPy), 57 Go gateway tests
   (`go test ./...` in `services/gateway`) and 50 Rust workspace tests (`cargo test`, core + server); teacher→student

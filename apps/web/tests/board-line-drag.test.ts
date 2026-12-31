@@ -67,6 +67,37 @@ describe('a tap while moving a selection places it', () => {
     expect(onBoardClick).toHaveBeenCalledWith({ x: 640, y: 360 });
     expect(onSelect).not.toHaveBeenCalled();
   });
+
+  it('places at a tap over another object without changing the selection', () => {
+    const c = new Classroom();
+    const line = c.board.add({ type: 'text', text: 'one', x: 100, y: 100, w: 200, h: 46 });
+    c.board.add({ type: 'text', text: 'other', x: 500, y: 300, w: 200, h: 46 });
+    c.select([line.id]);
+    const onBoardClick = vi.fn();
+    const onSelect = vi.fn();
+    const box = render(
+      createElement(BoardLayer, {
+        objects: c.board.live(),
+        selected: c.selected,
+        interactive: true,
+        tool: 'select',
+        placing: true,
+        onBoardClick,
+        onSelect,
+      }),
+    );
+    const svg = box.querySelector('svg') as Element;
+    pinBox(svg);
+    const other = [...box.querySelectorAll('g.board-object')].find((g) => g.textContent?.includes('other')) as Element;
+
+    act(() => {
+      other.dispatchEvent(pointer('pointerdown', 520, 320));
+      other.dispatchEvent(pointer('pointerup', 520, 320));
+    });
+
+    expect(onBoardClick).toHaveBeenCalledWith({ x: 520, y: 320 });
+    expect(onSelect).not.toHaveBeenCalled();
+  });
 });
 
 describe('dragging one line of a paragraph moves only that line', () => {

@@ -149,6 +149,7 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
   ) => {
     if (!interactive) return false;
     if (placing && root.current) {
+      finish();
       const box = root.current.getBoundingClientRect();
       onBoardClick?.(boardPoint(box, clientX, clientY, box.left, box.top, scroll));
       return true;
@@ -333,7 +334,7 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
       const id = group?.getAttribute('data-object-id');
       const obj = id ? objects.find((o) => o.id === id) : undefined;
       if (group && obj) {
-        if (!selected.includes(obj.id)) onSelect?.(obj.id, false);
+        if (!placing && !selected.includes(obj.id)) onSelect?.(obj.id, false);
         beginObjectDrag(obj, touch.clientX, touch.clientY, touch.identifier, 'move', group);
         return;
       }
@@ -643,8 +644,10 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
                 ? (e) => {
                     e.stopPropagation();
                     // dragging a member of a multi-selection must keep the block together
-                    if (e.shiftKey) onSelect?.(obj.id, true);
-                    else if (!selected.includes(obj.id)) onSelect?.(obj.id, false);
+                    if (!placing) {
+                      if (e.shiftKey) onSelect?.(obj.id, true);
+                      else if (!selected.includes(obj.id)) onSelect?.(obj.id, false);
+                    }
                     startDrag(e, obj, 'move');
                   }
                 : undefined
