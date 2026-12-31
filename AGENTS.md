@@ -264,7 +264,9 @@ sees in sync.
   navigation bars are hidden, the board owns the screen, and the role chooser returns to portrait. A
   `VClassHost` bridge saves board/lesson/CSV/recording blobs to `Downloads/V-Class` (MediaStore on API 29+),
   hands printing to Android `PrintManager`, and opens the document picker for PDF/DOCX/PPTX import; a normal
-  browser keeps the blob-anchor path. The token contract is pinned by
+  browser keeps the blob-anchor path. PDF pages use the platform `PdfRenderer` through `PdfBridge`; PDF.js
+  2.16 is the browser fallback because Android 11's WebView decoded ASCII85 pages to an empty operator list.
+  The token contract is pinned by
   `apps/web/tests/teacher-token.test.ts`. The 1.8 APK installed on an Android 11 (API 30) x86_64 emulator:
   full-screen landscape board, top tools, bottom taskbar, offline unlock, a bridge-written file in
   `Downloads/V-Class`, and a Bengali DOCX imported through the picker were checked. It is not run on a real phone, and debug-signed,
