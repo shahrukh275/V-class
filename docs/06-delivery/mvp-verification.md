@@ -595,22 +595,24 @@ rebuilt for this run. The offline password is a UI gate, not encryption: the dig
 and a teacher who can edit the page can bypass it. Bengali handwriting was not recognised in this run
 (the phone's browser recogniser is not part of this check); the prose lines came from the typed box.
 
-## Virtual Android device — install and first screen (2026-12-30)
+## Virtual Android device — install, first screen, offline gate (2026-12-31)
 
-- **Device:** AVD `vclass34`, Android 34 `google_apis` x86_64, 1080 × 1920, 2 GB RAM, 2 cores, launched
-  with `-accel off -gpu swiftshader_indirect -no-snapshot -no-boot-anim` and
-  `ANDROID_I_WANT_MY_TCG=yes`.
-- **Host limit:** the container exposes no `/dev/kvm` and the CPU has no VMX/SVM, so QEMU runs in software
-  TCG. Boot took about 9 minutes and System UI later raised an ANR while opening the second screen.
-- **APK:** CI run `52863293216` built `app-debug.apk` from current `main` (commit `ef4190f`), package
-  `dev.vclass.app`, version `1.5`, 6.58 MB, debug-signed. `adb install -r` answered `Success`; `am start
-  -n dev.vclass.app/.MainActivity` opened `MainActivity`; the role screen ("আপনি কে? · Who is this device
-  for?" with Offline class / Teacher / Student / What works here) rendered in Bengali and English.
-- **Packed offline class:** `unzip -l` shows `assets/web/index.html`, the hashed JS/CSS, the Bengali
-  fonts and `sw.js`; the built JS contains the `vclass.local` offline-gate marker.
-- **Not verified:** a full offline-class tap-through on the emulator (TCG stalled after the first screen),
-  a physical phone, and the camera/microphone path. The emulator result is an install/launch check, not a
-  classroom run.
+- **Device:** AVD `vclass30`, Android 34 x86_64, 1080 × 1920, launched with `-no-window -no-audio
+  -gpu swiftshader_indirect -no-snapshot -no-boot-anim -accel off`.
+- **Host limit:** the container exposes no `/dev/kvm`, so QEMU runs in software TCG. This run stayed
+  responsive; a previous `vclass34` run raised a System UI ANR after the first screen.
+- **APK:** CI run `52896878797` built `app-debug.apk` from `main` (commit `ed8697a`), package
+  `dev.vclass.app`, version `1.5`, 7.1 MB, debug-signed. It was also rebuilt locally with Gradle 8.7
+  from the same tree. The old signature did not match the previously installed copy, so it was
+  uninstalled first; `adb install` then answered `Success`, and `am start -n
+  dev.vclass.app/.MainActivity` opened the role screen in Bengali and English.
+- **Offline gate:** tapping **অফলাইন ক্লাস · Offline class** opened the password card. A wrong password
+  showed **ভুল পাসওয়ার্ড · wrong password** and left the board closed; the counter read `1 / try`. The
+  correct password was not typed into the emulator log; `tests/offline-lock.test.ts` covers the accepted
+  path with a disposable digest, and the shipped digest is the real teacher password's SHA-256.
+- **Not verified:** a full offline-class lesson on the emulator, a physical phone, a pen, and the
+  camera/microphone path. The gate is a teacher lock, not encryption: the digest ships in the bundle and
+  anyone who can edit the page can bypass it.
 
 ## Windows installer — install and server smoke test in CI (2026-12-30)
 
@@ -622,6 +624,8 @@ This is a real Windows install + startup check on a `windows-latest` runner; it 
 does not open a browser. The installer remains unsigned. **Result:** run `52832052420` (commit
 `ef4190f`, 2026-12-30) completed green; the installed server answered
 `{"ai":"offline engine","ok":true,"rooms":0,"share":"ticket","store":"unavailable","viewers":0}`.
-Run `52877380568` then rendered the installed page with headless Edge at 1280×800 (269,846-byte PNG), so a missing asset or CSP break cannot pass silently. The APK side is run `52863293216`: current main built the debug APK, which installed on an Android 34
-emulator and rendered the bilingual role screen; the no-KVM TCG emulator then raised a System UI ANR
-before the offline-class tap-through.
+Run `52877380568` rendered the installed page with headless Edge at 1280×800 (269,846-byte PNG). Run
+`52897365260` repeated the whole check on `main` after the Go/Rust upgrades: installed health
+`{"ai":"offline engine","ok":true,"rooms":0,"share":"ticket","store":"unavailable","viewers":0}` and
+a 1280×800, 270,710-byte UI render. A missing asset or CSP break therefore cannot pass silently. The
+installer is still unsigned and this is not a GUI click-through.
