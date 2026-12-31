@@ -14,6 +14,8 @@ use axum::http::{HeaderMap, Method, StatusCode};
 use axum::response::Response;
 use hmac::{Hmac, Mac};
 use rand::RngCore;
+use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
+use argon2::Argon2;
 use scrypt::{scrypt, Params};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -104,12 +106,33 @@ fn room_prefix() -> String {
     }
 }
 
-fn hash_password(password: &str, salt_hex: &str) -> String {
+fn scrypt_hash(password: &str, salt_hex: &str) -> String {
     let salt = hex::decode(salt_hex).unwrap_or_default();
     let params = Params::new(14, 8, 1, SCRYPT_KEYLEN).expect("scrypt params");
     let mut out = [0u8; SCRYPT_KEYLEN];
     scrypt(password.as_bytes(), &salt, &params, &mut out).expect("scrypt");
     hex::encode(out)
+}
+
+fn hash_password(password: &str, salt_hex: &str) -> String {
+    let salt = SaltString::encode_b64(&hex::decode(salt_hex).unwrap_or_default()).expect("salt");
+    Argon2::default()
+        .hash_password(password.as_bytes(), &salt)
+        .expect("argon2id")
+        .to_string()
+}
+
+fn verify_password(password: &str, salt_hex: &str, stored: &str) -> bool {
+    if stored.starts_with("$argon2") {
+        return PasswordHash::new(stored)
+            .map(|parsed| {
+                Argon2::default()
+                    .verify_password(password.as_bytes(), &parsed)
+                    .is_ok()
+            })
+            .unwrap_or(false);
+    }
+    same_hash(&scrypt_hash(password, salt_hex), stored)
 }
 
 fn same_hash(a: &str, b: &str) -> bool {
@@ -508,7 +531,7 @@ pub async fn share_verb(
                 share
                     .password_hash
                     .as_ref()
-                    .map(|hash| same_hash(&hash_password(offered, salt), hash))
+                    .map(|hash| verify_password(offered, salt, hash))
                     .unwrap_or(false)
             })
             .unwrap_or(false);
@@ -594,12 +617,21 @@ mod tests {
     }
 
     #[test]
-    fn a_password_share_checks_the_password_with_scrypt() {
+    fn a_password_share_checks_the_password_with_argon2id() {
         let salt = hex::encode(random_bytes::<16>());
         let hash = hash_password("1234", &salt);
-        assert!(same_hash(&hash, &hash_password("1234", &salt)));
-        assert!(!same_hash(&hash, &hash_password("wrong", &salt)));
-        assert_eq!(hash.len(), 64);
+        assert!(hash.starts_with("$argon2id$"));
+        assert!(verify_password("1234", &salt, &hash));
+        assert!(!verify_password("wrong", &salt, &hash));
+    }
+
+    #[test]
+    fn old_scrypt_hashes_still_verify() {
+        let salt = hex::encode(random_bytes::<16>());
+        let legacy = scrypt_hash("1234", &salt);
+        assert_eq!(legacy.len(), 64);
+        assert!(verify_password("1234", &salt, &legacy));
+        assert!(!verify_password("wrong", &salt, &legacy));
     }
 
     #[test]

@@ -2029,3 +2029,27 @@ not provide). A WebRTC data channel from student to teacher (the mesh answers th
 is no student→teacher signalling path today). Requiring an account before raising a hand (the classroom
 has no accounts). A server-side timer that expires hands (a teacher may be busy; an expired hand is worse
 than a visible one).
+---
+
+## ADR-078 — Password shares use Argon2id, with a scrypt verifier for old links
+
+**Context.** Share passwords were stored as `scrypt(password, salt)` hex with N=2^14, r=8, p=1. Scrypt is
+still acceptable, but Argon2id is the current password-hashing recommendation (OWASP/RFC 9106): it
+resists GPU and side-channel attacks better at the same memory cost. Share definitions persist beside the
+classroom DB, so a scheme change must not break a link a teacher created yesterday.
+
+**Decision.** New password shares store a PHC string (`$argon2id$v=19$m=19456,t=2,p=1$…`) in
+`password_hash`. `verify_password` checks the prefix: a `$argon2` value is parsed and verified with
+`argon2::Argon2::default()`; a 64-hex value falls back to the old scrypt derivation. The salt stays a
+separate 16-byte hex field, so the persisted JSON shape does not change. `argon2 = "0.5"` is on the free
+list (MIT OR Apache-2.0).
+
+**Consequences.** New links are stronger without a migration or a forced password reset. Old links keep
+working until they expire or are revoked; they are not silently re-hashed because the plaintext is not
+available. Verification is constant-time inside Argon2; the legacy path keeps `subtle::ConstantTimeEq`.
+The 8-attempt window and the 5-minute throttle are unchanged. Share JSON remains human-readable, so the
+hash (not the password) is visible to anyone who can read the classroom file.
+
+**Rejected.** Rewriting all old hashes at load (impossible without the plaintext). Dropping scrypt
+support (would break every existing password link). Storing the password in the JSON (plaintext at rest).
+A server-side global pepper (a new key-management burden for a local classroom).

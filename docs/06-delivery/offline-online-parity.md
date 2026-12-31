@@ -55,7 +55,7 @@ The licence column matches `docs/01-discovery/licensing-matrix.md`.
 | Strict NAT / 100+ cameras | self-hosted **LiveKit** SFU + **coturn** | Apache-2.0 / BSD-3 | software free; needs *a* machine with a public IP |
 | LAN quiz without a gateway | move paper + answers into the Rust store (`vclass-core`) and serve them on the relay | MIT | free | M: duplicates gateway logic, so it must be one code path |
 | Sharded/replicated store | **Valkey** + **PostgreSQL** + **SeaweedFS** | BSD-3 / PostgreSQL / Apache-2.0 | self-hosted | L |
-| Password hashing to Argon2id (§21) | `argon2` crate (MIT/Apache-2.0); keep scrypt verification for old shares | MIT/Apache-2.0 | free | S |
+| Password hashing to Argon2id (§21) | **done** — `argon2` 0.5 for new password shares; old scrypt hashes still verify | MIT/Apache-2.0 | free | done |
 | Accounts / RBAC | build on the existing `0001_init.sql`; no vendor | — | free | L |
 | Public reachability without paying | school/college server, or IPv6, or a free tunnel run by the operator | — | only if the operator owns a reachable machine | S per site |
 
@@ -78,7 +78,7 @@ The licence column matches `docs/01-discovery/licensing-matrix.md`.
 
 **P1 — remove the surprises**
 3. LAN quiz: the same paper/answer API on the Rust relay, so mode B is not missing a shipped feature.
-4. Argon2id for share passwords (scrypt kept for verification).
+4. ~~Argon2id for share passwords~~ — done; scrypt kept for verification of old links.
 5. Offline guarantee test: load the app with `--offline`, reload, assert the board still renders
    (service worker), so mode A cannot regress silently.
 

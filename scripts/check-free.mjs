@@ -50,6 +50,7 @@ export const FREE_RUST = {
   hex: 'MIT OR Apache-2.0',
   base64: 'MIT OR Apache-2.0',
   scrypt: 'MIT OR Apache-2.0',
+  argon2: 'MIT OR Apache-2.0',
   subtle: 'BSD-3-Clause',
   reqwest: 'MIT OR Apache-2.0',
   'if-addrs': 'MIT OR Apache-2.0',

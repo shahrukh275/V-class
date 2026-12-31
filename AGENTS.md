@@ -52,6 +52,9 @@ sees in sync.
   test sentence: int8 gives `এইক্সজোভ ৫সমান ৭` → repaired `এক্স যোগ ৫ সমান ৭` in 0.47 s, fp32 torch gave
   `দিকস জোভ ৫াসমান ৭` in 2.3 s. `engine_for` prefers `model_int8.onnx`; the file is a build artefact and is
   never committed. Bengali WER on real audio is still unmeasured.
+- **Password shares use Argon2id** (`crates/vclass-server/src/share.rs`, ADR-078): a new password share
+  stores a `$argon2id$…` PHC string; a saved 64-hex scrypt hash still verifies, so old links keep working.
+  The salt stays a separate 16-byte field and the persisted share JSON shape is unchanged.
 - **TURN uses short-lived credentials** (`services/gateway/turn.go`, `GET /api/gateway/turn`,
   `deploy/media/turn.md`): coturn runs `--use-auth-secret`, the gateway mints `<expiry>:<name>` + HMAC-SHA1
   and the browser (`loadTurnCredentials` in `rtc.ts`) asks for it after the share check. A static
@@ -241,7 +244,7 @@ sees in sync.
 - **Verified**: 893 web tests in 75 files (the `session-store` cases need a built Rust server; all 893
   ran green here on 2026-12-30), 57 Pytest cases (`services/ai`; the 8 `test_science.py` cases run without
   SymPy), 57 Go gateway tests
-  (`go test ./...` in `services/gateway`) and 49 Rust workspace tests (`cargo test`, core + server); teacher→student
+  (`go test ./...` in `services/gateway`) and 50 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
   narration writing nothing while dictation writes; Bengali → English switch inside one lesson; the class
@@ -272,7 +275,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 878 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 893 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 

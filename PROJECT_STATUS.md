@@ -9,7 +9,7 @@ Neither is an offline model. Share definitions persist beside the classroom data
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
 Latest local verification (2026-12-30): **893 web tests in 75 files all green** (including the 9
-server-dependent cases, with the Rust server built), **57 Go gateway tests**, **49 Rust workspace tests**,
+server-dependent cases, with the Rust server built), **57 Go gateway tests**, **50 Rust workspace tests**,
 `tsc`, `vite build` and the free-only gate clean. Python tests need SymPy and run in CI. **Windows:**
 `release-windows` run `52832052420` silently installed the NSIS setup on `windows-latest` and the installed
 server answered `/api/health` with `{"ok":true,...}`; no GUI browser window was opened and the installer is

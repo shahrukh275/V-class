@@ -11,7 +11,7 @@ for a vulnerability that affects a running classroom.
 |---|---|
 | Teacher controls | `x-vclass-token`, or a loopback peer with a same-origin request (`http-guards.mjs`) — three gates, not one |
 | Student stream | Deny by default; a share ticket cookie minted by `/open`, re-checked on every heartbeat; revocation ends open streams |
-| Share links | Independent random room name, scrypt-hashed password, optional expiry, revocation, 8 attempts per share+peer per 5 minutes |
+| Share links | Independent random room name, Argon2id password hash for new shares (old scrypt hashes still verify), optional expiry, revocation, 8 attempts per share+peer per 5 minutes |
 | Classroom isolation | One publisher per room (lease), ordered events, replay from a snapshot |
 | AI service | Loopback only; the teacher's browser reaches it through a same-origin proxy |
 | Hardware report | Loopback only (`403` for a student's phone) |

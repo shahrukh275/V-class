@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.28 — 2026-12-31
+### Security
+- **Password shares now use Argon2id.** New password shares store a PHC `$argon2id$…` hash (Argon2
+  defaults: 19 MiB, 2 passes, 1 lane). A saved 64-hex scrypt hash still verifies, so old links keep
+  working. `verify_password` picks the scheme by the stored prefix; the wrong-password path and the
+  8-attempt window are unchanged. Rust tests cover the new hash and the legacy verifier; the free gate
+  lists `argon2` (MIT OR Apache-2.0).
+
 ## 0.1.27 — 2026-12-30
 ### Verified
 - **Windows install smoke passes.** `release-windows` run `52832052420` (commit `ef4190f`) silently
@@ -11,8 +19,8 @@
   it installed on an Android 34 x86_64 emulator and rendered the bilingual role screen. The host has no
   KVM, so software TCG raised a System UI ANR before the offline-class tap-through.
 - **Installed Windows page renders.** `release-windows` run `52877380568` used headless Edge against
-the installed server and produced a 1280×800, 269,846-byte PNG; the artifact is uploaded as
-`windows-ui.png`. This is a render check, not an interactive desktop session.
+  the installed server and produced a 1280×800, 269,846-byte PNG; the artifact is uploaded as
+  `windows-ui.png`. This is a render check, not an interactive desktop session.
 - **Documentation links.** The three missing diagram files referenced by
   `VClass_Complete_Bangla_Requirements.md` now exist as SVG (`images/`), so the Markdown link check is clean.
 

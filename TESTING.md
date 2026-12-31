@@ -6,7 +6,7 @@
 # classroom (893 tests in 75 files, all green; tsc, build)
 cd apps/web && npm ci && npx tsc --noEmit && npx vitest run && npm run build
 
-# Rust server: relay, share tickets, store API, AI proxy, hardware report, app launch (49 workspace tests)
+# Rust server: relay, share tickets, store API, AI proxy, hardware report, app launch (50 workspace tests)
 cargo test -p vclass-server
 
 # Go online gateway: teacher auth, proxy, SSE, quizzes, register, feed, shard routing (37 tests)
