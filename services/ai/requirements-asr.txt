@@ -5,4 +5,4 @@
 # arijitx/wav2vec2-xls-r-300m-bengali is Apache-2.0; onnxruntime is MIT; numpy is BSD-3.
 onnxruntime>=1.17
 numpy>=1.26
-soundfile>=0.12
+soundfile>=0.14.0
