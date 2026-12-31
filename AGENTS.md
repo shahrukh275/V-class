@@ -294,7 +294,7 @@ sees in sync.
   **unselected** paragraph detaches that line (`Board.splitLine`, the `lineOffset` rhythm shared with
   `BoardLayer`) and moves it alone, while dragging a **selected** block moves the whole block. **ভাঙো · Split
   lines** turns the paragraph into one object per line so any subset can be rubber-banded. The detach + drag is one history entry, so one undo returns the paragraph. **এখানে সরাও · Move here** puts the selected block's centre at the next board tap (`Classroom.beginMoveSelection`/`placeSelectionAt`), so a phone teacher can move chosen lines without a drag; one undo restores every line.
-- **The offline copy opens on a password** (ADR-076): the packed copy (`vclass.local`), a static build with
+- **The offline copy opens on a password** (ADR-076, hardened by ADR-088): the packed copy (`vclass.local`), a static build with
   no classroom server, the Vite dev server (it has no classroom API), and `?offline=1` show `OfflineLock`;
   `engine/offline-lock.ts` stores only a **PBKDF2-SHA-256 digest** (16-byte salt, 210,000 rounds); one correct entry writes a **30-day deadline** in
   `localStorage`, a wrong password opens nothing, the Lesson menu can lock immediately, and an uninstall
