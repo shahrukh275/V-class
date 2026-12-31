@@ -5,6 +5,7 @@
 
 mod ai;
 mod audio_codec;
+mod local_assessment;
 mod relay;
 mod share;
 mod static_files;
@@ -27,6 +28,7 @@ use tokio::net::TcpListener;
 use vclass_core::Store;
 
 use ai::AiService;
+use local_assessment::LocalAssessment;
 use relay::Relay;
 use share::ShareStore;
 
@@ -37,6 +39,7 @@ pub struct AppState {
     pub relay: Mutex<Relay>,
     pub shares: Arc<Mutex<ShareStore>>,
     pub ai: Option<AiService>,
+    pub assessment: Mutex<LocalAssessment>,
     pub http: reqwest::Client,
 }
 
@@ -143,6 +146,10 @@ async fn run() {
             std::process::exit(1);
         }
     };
+    let assessment = LocalAssessment::load(Some(PathBuf::from(format!(
+        "{}.assessment.json",
+        data.display()
+    ))));
     let ai = if flag(&args, "--no-ai") {
         None
     } else {
@@ -156,6 +163,7 @@ async fn run() {
         relay: Mutex::new(Relay::default()),
         shares: Arc::new(Mutex::new(shares)),
         ai,
+        assessment: Mutex::new(assessment),
         http: reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(5))
             .build()
@@ -164,6 +172,9 @@ async fn run() {
 
     let app = Router::new()
         .route("/api/health", get(health))
+        .route("/api/gateway/health", get(local_assessment::health))
+        .route("/api/gateway/assessment/{room}", any(local_assessment::root))
+        .route("/api/gateway/assessment/{room}/{action}", any(local_assessment::action))
         .route("/api/system", get(system::system_handler))
         .route("/api/ai/{*path}", any(ai::ai_handler))
         .route("/api/classroom/{room}/{action}", any(relay::relay_handler))

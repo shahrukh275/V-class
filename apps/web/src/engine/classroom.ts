@@ -5,6 +5,7 @@ import { isCancel, isConfirm, parseUtterance, type ParseResult } from './intent'
 import { spokenMath } from './spoken';
 import { looksMathematical, runMath, type MathOp, type MathOutcome } from './math';
 import { parseTwoVar, solvePair, twoVarLatex } from './math/system';
+import { solveThree, splitThree } from './math/three';
 import { parseEquationWithVar, parseExpressionWithVar } from './math/parser';
 import { polyToLatex } from './math/poly';
 import { spokenMathToLatex } from './math/dictate';
@@ -93,6 +94,14 @@ const LOCAL_MATH_OPS = new Set<string>([
   'multiply',
   'divide',
   'square',
+  'det',
+  'inverse',
+  'rank',
+  'dot',
+  'cross',
+  'magnitude',
+  'unit',
+  'angle',
 ]);
 const BOTH_SIDES_OPS = new Set<string>(['add', 'subtract', 'multiply', 'divide', 'square']);
 
@@ -119,6 +128,8 @@ export class Classroom {
    * student stage instead of their camera. The camera may still be off; this is only what is shown.
    */
   presenting = false;
+  /** a lit circle on the shared board; null means the board is fully visible */
+  spotlight: { x: number; y: number; r: number } | null = null;
 
   /** appearance preset id — the look the 2D figure and the 3D rig both paint from (ADR-061) */
   look: string = LOOKS[0].id;
@@ -214,6 +225,21 @@ export class Classroom {
     this.presenting = on;
     this.emit();
     return true;
+  }
+
+  setSpotlight(x: number, y: number, r = 180): void {
+    this.spotlight = {
+      x: Math.max(0, Math.min(1280, Math.round(x))),
+      y: Math.max(0, Math.min(720, Math.round(y))),
+      r: Math.max(40, Math.min(600, Math.round(r))),
+    };
+    this.emit();
+  }
+
+  clearSpotlight(): void {
+    if (!this.spotlight) return;
+    this.spotlight = null;
+    this.emit();
   }
 
   setSubject(subject: string): void {
@@ -885,6 +911,7 @@ export class Classroom {
       ...(this.photo ? { photo: this.photo } : {}),
       ...(this.teacherHidden ? { teacherHidden: true } : {}),
       ...(this.presenting ? { presenting: true } : {}),
+      ...(this.spotlight ? { spotlight: this.spotlight } : {}),
     };
   }
 
@@ -903,6 +930,9 @@ export class Classroom {
     this.photo = typeof s.photo === 'string' && isPhotoDataUrl(s.photo) ? s.photo : '';
     this.teacherHidden = s.teacherHidden === true;
     this.presenting = s.presenting === true;
+    this.spotlight = s.spotlight && Number.isFinite(s.spotlight.x) && Number.isFinite(s.spotlight.y) && Number.isFinite(s.spotlight.r)
+      ? { x: Math.max(0, Math.min(1280, s.spotlight.x)), y: Math.max(0, Math.min(720, s.spotlight.y)), r: Math.max(40, Math.min(600, s.spotlight.r)) }
+      : null;
     this.title = typeof s.title === 'string' ? s.title.slice(0, 60) : '';
     this.subject = typeof s.subject === 'string' ? s.subject.slice(0, 40) : '';
     this.boardTheme = Classroom.THEMES.includes(s.boardTheme as BoardTheme) ? (s.boardTheme as BoardTheme) : 'black';
@@ -1785,6 +1815,8 @@ export class Classroom {
 
   runMathAction(op: Extract<Action, { kind: 'MATH' }>['op'], input: string | null): ActionResult {
     const action: Action = { kind: 'MATH', op, input };
+    const three = op === 'solve' && input ? splitThree(input) : null;
+    if (three) return this.writeOutcome(solveThree(three[0], three[1], three[2]), action);
     const pair = input ? splitPair(input) : op === 'solve' ? this.lastEquationPair() : null;
     if (pair && op === 'solve') return this.writeOutcome(solvePair(pair[0], pair[1]), action);
 

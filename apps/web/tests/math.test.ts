@@ -41,6 +41,32 @@ describe('math engine (exact rationals, no floating point)', () => {
     if (r.ok) expect(r.outcome.resultLatex).toMatch(/x = -2.*x = -3/);
   });
 
+  it('solves a cubic with a rational root and a quadratic factor', () => {
+    const r = runMath('solve', 'x^3 - 6x^2 + 11x - 6 = 0');
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.outcome.title).toMatch(/Cubic/);
+      expect(r.outcome.resultLatex).toContain('x = 1');
+      expect(r.outcome.resultLatex).toContain('x = 2');
+      expect(r.outcome.resultLatex).toContain('x = 3');
+    }
+  });
+
+  it('solves a cubic with one rational root and exact surd roots', () => {
+    const r = runMath('solve', 'x^3 - 2x = 0');
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.outcome.resultLatex).toContain('x = 0');
+      expect(r.outcome.resultLatex).toContain('\\sqrt{8}');
+    }
+  });
+
+  it('refuses a cubic with no rational root instead of guessing', () => {
+    const r = runMath('solve', 'x^3 + x + 1 = 0');
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toMatch(/no rational root/i);
+  });
+
   it('solves a quadratic with irrational roots symbolically', () => {
     const r = runMath('solve', 'x^2 - 2 = 0');
     expect(r.ok).toBe(true);

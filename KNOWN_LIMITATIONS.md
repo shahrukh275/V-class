@@ -72,10 +72,14 @@ Real limits of the code in this repository today, not roadmap wishes.
    verification, lockdown, gradebook persistence or audit trail. An exam asks the student for a
    camera, disables submit until a video track is active, sends `camera: true` (the gateway rejects an exam
    answer without it), and asks the classroom media link to join so the teacher can see the camera. A
-   modified client can still lie; it is a classroom rule, not proctoring. Local-only classes have no quiz card.
-7. **Mathematics** covers one unknown, linear/quadratic (cubic through the optional service), factoring,
-   exact both-sides add/subtract/multiply/divide/square, statistics and exact polynomial plots. No
-   trigonometry, vectors, matrices, probability, geometric construction or numerical methods.
+   modified client can still lie; it is a classroom rule, not proctoring. A local-only class now has the
+   same quiz card through the Rust server, but that paper is link-scoped and its answers live in one
+   `<data>.assessment.json`, not a fleet store or a gradebook.
+7. **Mathematics** covers one unknown, linear/quadratic/cubic with a rational root, two- and
+   three-unknown linear systems, 2×2/3×3 determinant and inverse, factoring, exact both-sides
+   add/subtract/multiply/divide/square, statistics and exact polynomial plots. No trigonometry, vectors,
+   probability, geometric construction or numerical methods. A cubic without a rational root and any
+   calculus need the optional Python service.
 8. **Board editing** covers white/black themes synced to student views, write, erase, label, undo/redo, plot, draw, drag-move, corner-resize, turning
    (±15° / 90°), copy, copy/paste, ink colour, highlight and text size, over one object or a shift-clicked
    selection, one object has a **rotate handle** to drag (ADR-037), and a multi-selection can be **aligned**
@@ -168,7 +172,7 @@ Real limits of the code in this repository today, not roadmap wishes.
 12. **Python is bundled only in the Windows installer/portable build.** The workflow downloads the
     embeddable Python 3.12 and installs SymPy into it, and the server prefers `python/` beside the
     executable. A source/Linux/macOS run still needs a system `python3` with `sympy`; without it the
-    offline maths engine still answers, but cubics, calculus and equation pairs do not.
+    offline maths engine still answers, but calculus and cubics without a rational root do not.
 13. **The board budget counts objects, not pixels or cost.** It is a ceiling, not a measurement: on a
     slow machine a heavy board can still feel slow long before the ceiling. The `low` profile also
     removes blur, shadows and long transitions, and off-screen objects are culled; no frame time has

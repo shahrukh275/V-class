@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { fetchActiveQuiz, publishQuiz, submitAnswer } from '../src/assessment';
+import { assessmentAvailable, fetchActiveQuiz, gatewayAvailable, publishQuiz, submitAnswer } from '../src/assessment';
 
 const originalWindow = (globalThis as { window?: unknown }).window;
 const originalLocation = (globalThis as { location?: unknown }).location;
@@ -64,6 +64,30 @@ describe('online assessment client', () => {
 });
 
 import { remainingSeconds } from '../src/assessment';
+
+describe('gateway and local assessment availability', () => {
+  it('does not treat the Rust LAN server as the full gateway', async () => {
+    onlineWindow();
+    globalThis.fetch = (async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ ok: true, local: true, features: ['assessment'] }),
+    })) as unknown as typeof fetch;
+    expect(await assessmentAvailable()).toBe(true);
+    expect(await gatewayAvailable()).toBe(false);
+  });
+
+  it('keeps the full gateway available', async () => {
+    onlineWindow();
+    globalThis.fetch = (async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ ok: true }),
+    })) as unknown as typeof fetch;
+    expect(await assessmentAvailable()).toBe(true);
+    expect(await gatewayAvailable()).toBe(true);
+  });
+});
 
 describe('assessment timer', () => {
   it('counts whole seconds down and stops at zero', () => {

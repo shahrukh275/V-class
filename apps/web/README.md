@@ -12,7 +12,7 @@ device joins over the LAN; with the Go gateway, a class can run across the inter
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 960 unit tests, 86 files (engine, intent, maths, science, board, smart-board tools, selection, offline gate, sync, replay, relay revision, lipsync, visemes, rig3d, rtc, assessment, room feed)
+npm test         # 976 unit tests, 89 files (engine, intent, maths, science, board, smart-board tools, selection, offline gate, sync, replay, relay revision, lipsync, visemes, rig3d, rtc, assessment, room feed)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -54,13 +54,15 @@ npm run preview    # serve the build
 | A board toolbar for shapes, conics and tables; a page that scrolls; "write here" | buttons for line, arrow, number line, square, rectangle, circle, triangle, parabola, hyperbola, ellipse and table; the wheel and ↑/↓ scroll the written page; **এখানে লিখব · Write here** puts the next dictated block at a tapped point; new blocks are placed below existing content and left of the teacher; a table is one movable/rotatable block; exact solve happens in `engine/geometry.ts`, never in the renderer | `components/BoardToolbar.tsx`, `engine/board.ts` (`scrollTo`/`nextBottom`), `engine/geometry.ts`, `tests/board-geometry-viewport.test.ts` |
 | The offline copy opens only with the teacher's password | the packed copy (`vclass.local`), a static build with no classroom server, the Vite dev server, and `?offline=1` show a password screen; only a PBKDF2-SHA-256 salt/round-count/digest is in the shipped bundle, one correct entry opens this installation for 30 days (`localStorage` deadline), wrong passwords open nothing and five misses start a 30-second pause that doubles to 15 minutes, the Lesson menu can lock immediately, and uninstalling asks again; the password is not written in any `.md`/`.txt` file or the shipped source, and the tests use a disposable passphrase instead of the real one | `src/engine/offline-lock.ts`, `src/views/TeacherEntry.tsx`, `src/components/OfflineLock.tsx`, `tests/offline-lock.test.ts`, `offline-gate.test.ts` |
 | Two-way media: student camera/mic to teacher, teacher camera to student, teacher mute controls | LiveKit SFU first, browser mesh fallback; unit tests and token smoke test pass, no two-device camera run | `src/engine/sfu.ts`, `src/engine/rtc.ts`, `TeacherCamera`, `StudentVideo` |
-| Online quiz/exam: teacher publishes, student answers, teacher sees a live report | works on loopback; optional server-enforced timer with student countdown; link-scoped, in-memory by default, opt-in gateway snapshots with `--data` | `src/assessment.ts`, `AssessmentPanel`, `StudentQuiz`, `services/gateway/assessment.go` |
+| Online quiz/exam: teacher publishes, student answers, teacher sees a live report | works through the Go gateway **and the local Rust server**; optional server-enforced timer with student countdown; link-scoped, in-memory by default, opt-in snapshots with `--data` (`assessment.json` on the gateway, `<data>.assessment.json` locally) | `src/assessment.ts`, `AssessmentPanel`, `StudentQuiz`, `services/gateway/assessment.go`, `crates/vclass-server/src/local_assessment.rs` |
+| Spotlight one part of the board | `Classroom.spotlight` `{x,y,r}` rides in the snapshot; `Stage` paints a dimming mask and a lit circle, so the teacher and every student see the same area; the dock has On/Off and X/Y/R sliders | `Classroom.setSpotlight`, `Stage`, `BoardDock` |
+| Pick a student at random | the dock's **বাছাই · Pick** menu stores a name list in `localStorage` and draws one name; nothing is uploaded | `BoardDock` |
 | Class register: teacher opens the roll, students check in by name, teacher corrects it, CSV download | works on loopback; a name is self-declared and the room link is the only credential, so it is a roll call, not identity; the public `/status` read carries counts, never names | `src/attendance.ts`, `AttendancePanel`, `StudentCheckIn`, `services/gateway/attendance.go` |
 | Mark sheet for a quiz: one row per student, best first, CSV export | works from the results the quiz API already returns; `answered` is counted because a paper can be partial | `scoreSheet`/`scoreSheetCsv` in `src/assessment.ts`, `AssessmentPanel` |
 | Class messages, links and PDF/image delivery | works on loopback; teacher posts public to the room | `src/roomfeed.ts`, `ClassFeed`, `StudentFeed`, `services/gateway/feed.go` |
 | Raise-hand queue: a student taps once, the teacher sees who is waiting and lowers one or all | works through the online gateway and the Rust LAN relay; a name is self-declared and the room link is the only student credential, so it is a classroom cue, not identity; the waiting list needs the teacher token; `hands.json` survives a gateway restart with `--data`, while the LAN list is in memory | `src/hands.ts`, `StudentHand`, `HandsPanel`, `services/gateway/hands.go`, `crates/vclass-server/src/relay.rs` |
 | Private student messages/links and exam-paper photos | works on loopback; teacher token required to read | `StudentFeed`, `services/gateway/feed.go` |
-| Exam camera gate | UI gate plus `camera: true`; submit stays disabled until a video track is active; the classroom media link auto-joins so the teacher can see it | `StudentQuiz`, `StudentVideo`, `services/gateway/assessment.go` |
+| Exam camera gate | UI gate plus `camera: true`; submit stays disabled until a video track is active; the classroom media link auto-joins so the teacher can see it; the local server refuses an exam answer without the flag | `StudentQuiz`, `StudentVideo`, `services/gateway/assessment.go`, `crates/vclass-server/src/local_assessment.rs` |
 | Teacher local recording (camera+mic or screen+mic) | works where `MediaRecorder` exists; downloads a WebM; student video is not recorded separately | `RecordingPanel` |
 | Virtual teacher voice | browser/OS speech synthesis through `SpeechCard`; the mouth follows an approximate text viseme timeline; no bundled neural voice and no measured lip-sync | `SpeechCard`, `engine/speech.ts`, `engine/visemes.ts` |
 | Selective erase of one named object | works (`"ABC মুছে দাও"`) | `Board.findByLabel` |
@@ -130,9 +132,11 @@ Read this before trusting a demo.
 6. **The maths engine is our own exact-rational implementation, not SymPy.** It is deterministic and
    unit-tested, but it covers polynomials, linear and quadratic equations, and pairs of linear
    equations in two unknowns (determinant method, answer substituted back into both equations before
-   it is written), and both-sides add/subtract/multiply/divide/square with an exact operand. No
-   trigonometry, inequalities, or three-unknown systems. SymPy parity arrives with the
-   Python bridge; today's UI says so in the maths panel.
+   it is written), three-unknown systems (exact elimination, substituted back into all three), cubics
+   with a rational root (synthetic division + exact quadratic factor), 2×2/3×3 determinant and inverse,
+   and both-sides add/subtract/multiply/divide/square with an exact operand. No trigonometry,
+   inequalities, calculus or cubics without a rational root; those escalate to the optional Python
+   bridge, and today's UI says so in the maths panel.
 7. **There is no drawn teacher any more.** The owner removed the illustration and the 3D rig from every
    view (ADR-082); old snapshots may still carry `avatar`/`photo`/`look`, but nothing paints them. A real
    teacher camera can still appear through `TeacherLive`.
@@ -212,7 +216,10 @@ npm test
 | `speech-control.test.ts` | 53 | the speech-control matrix: start/pause/resume/finish, teacher-vs-explanation |
 | `writing-machine.test.ts` | 34 | the five writing states and every transition |
 | `classroom.test.ts` | 60 | dictation, commands, erase, undo, persistence, sliding board, "solve it" against the teacher's own problem, simultaneous equations |
-| `math.test.ts` | 22 | parser and solver: signs, fractions, no duplicated steps |
+| `math.test.ts` | 30 | parser and solver: signs, fractions, no duplicated steps, cubic roots |
+| `advanced-math.test.ts` | 6 | 2×2/3×3 determinant and inverse, singular refusal |
+| `three-unknown.test.ts` | 3 | exact three-unknown system, substitution check, inconsistent refusal |
+| `spotlight.test.ts` | 2 | circle clamp and snapshot round-trip, dimming mask rendered for both roles |
 | `science.test.ts` | 57 | physics + maths formulas (all symbols), chemical balancing incl. parentheses, molar mass, bilingual glossary, bn/en/mixed intent, board integration |
 | `ai-science.test.ts` | 3 | the Python `/science` route: accepts a shaped outcome, rejects 502 and malformed data |
 | `grammar.test.ts` | 15 | English/Bangla grammar: synonym, antonym, degree, সন্ধি, সমাস; bn/en/mixed phrasing; unknown words refused; board write |
@@ -234,7 +241,7 @@ npm test
 | `rtc.test.ts` | 11 | WebRTC teacher answers, ICE, bye, student offer/answer/track, peer id, two-way student stream, teacher mute control, TURN ICE |
 | `sfu.test.ts` | 5 | gateway token fetch, teacher credential, read-only vs camera publish, 503 and wrong-room fallback |
 | `sfu-room.test.ts` | 1 | join, local publish, remote track merge, mute packet, local track switch, disconnect |
-| `assessment.test.ts` | 4 | quiz client: publish, student read without answers, submit answer, timer countdown |
+| `assessment.test.ts` | 6 | quiz client: publish, student read without answers, submit answer, timer countdown, local-server availability |
 | `roomfeed.test.ts` | 4 | room feed URLs, teacher/student tokens, multipart upload, file allow-list |
 | `attendance.test.ts` | 11 | register client: check-in body and remembered name, blank-name refusal, teacher token on the roll but not on `/status`, 401 handled quietly, open/mark, CSV download filename, name normalisation, mark sheet and its CSV |
 

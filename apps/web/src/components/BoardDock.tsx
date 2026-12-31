@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Classroom } from '../engine/classroom';
 import { ObjectTools } from './ObjectTools';
 
@@ -64,6 +64,30 @@ export function BoardDock({
   const bottom = Math.round(Math.min(page, scroll + viewHeight));
   const zoom = classroom.boardZoom;
   const selected = classroom.selected.length;
+  const [names, setNames] = useState(() => {
+    try {
+      return localStorage.getItem('vclass.picker.names') ?? '';
+    } catch {
+      return '';
+    }
+  });
+  const [picked, setPicked] = useState('');
+  const pickStudent = () => {
+    const list = names.split(/[\n,]+/).map((name) => name.trim()).filter(Boolean);
+    if (list.length === 0) {
+      setPicked('নাম লিখুন · add some names first');
+      return;
+    }
+    setPicked(list[Math.floor(Math.random() * list.length)]);
+  };
+  const saveNames = (value: string) => {
+    setNames(value);
+    try {
+      localStorage.setItem('vclass.picker.names', value);
+    } catch {
+      /* a private window may refuse storage; the picker still works for this lesson */
+    }
+  };
 
   return (
     <div className={`board-dock${mode === 'focus' ? ' board-dock-focus' : ''}`}>
@@ -110,6 +134,71 @@ export function BoardDock({
             <TaskButton onClick={() => classroom.zoomBoardAt(1.2)} title="বড় · zoom in">+</TaskButton>
           </div>
           <TaskButton onClick={() => classroom.apply({ kind: 'FIT_BOARD' })} title="পুরো পাতা এক স্ক্রিনে · fit all writing">এক পাতায় · Fit all</TaskButton>
+        </TaskMenu>
+
+        <TaskMenu icon="👥" label="বাছাই · Pick" title="শিক্ষার্থী বাছাই · pick a student at random">
+          <div className="board-task-head">
+            <strong>কে উত্তর দেবে? · who answers?</strong>
+          </div>
+          <textarea
+            className="board-task-names"
+            value={names}
+            onChange={(e) => saveNames(e.target.value)}
+            placeholder="প্রতি লাইনে একটি নাম · one name per line"
+            aria-label="শিক্ষার্থীর নাম · student names"
+          />
+          <div className="board-task-row">
+            <TaskButton onClick={pickStudent} title="এলোমেলোভাবে বাছাই · pick at random">🎲 Pick</TaskButton>
+            <TaskButton onClick={() => setPicked('')} title="নাম মুছুন · clear the pick">Clear</TaskButton>
+          </div>
+          {picked && <div className="board-task-picked" role="status">{picked}</div>}
+        </TaskMenu>
+
+        <TaskMenu icon="◉" label="স্পট · Spot" title="স্পটলাইট · light one part of the board">
+          <div className="board-task-row">
+            <TaskButton onClick={() => classroom.setSpotlight(640, 360, classroom.spotlight?.r ?? 180)} title="স্পটলাইট চালু · turn the spotlight on">On</TaskButton>
+            <TaskButton onClick={() => classroom.clearSpotlight()} title="স্পটলাইট বন্ধ · turn it off">Off</TaskButton>
+          </div>
+          {classroom.spotlight && (
+            <>
+              <label className="board-task-range" title="ডান-বাম · move the light across">
+                <span>X</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={1280}
+                  step={10}
+                  value={classroom.spotlight.x}
+                  onChange={(e) => classroom.setSpotlight(Number(e.target.value), classroom.spotlight!.y, classroom.spotlight!.r)}
+                  aria-label="স্পটলাইট X · spotlight x"
+                />
+              </label>
+              <label className="board-task-range" title="উপর-নিচ · move the light down">
+                <span>Y</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={720}
+                  step={10}
+                  value={classroom.spotlight.y}
+                  onChange={(e) => classroom.setSpotlight(classroom.spotlight!.x, Number(e.target.value), classroom.spotlight!.r)}
+                  aria-label="স্পটলাইট Y · spotlight y"
+                />
+              </label>
+              <label className="board-task-range" title="আকার · size of the light">
+                <span>R</span>
+                <input
+                  type="range"
+                  min={40}
+                  max={600}
+                  step={10}
+                  value={classroom.spotlight.r}
+                  onChange={(e) => classroom.setSpotlight(classroom.spotlight!.x, classroom.spotlight!.y, Number(e.target.value))}
+                  aria-label="স্পটলাইট আকার · spotlight radius"
+                />
+              </label>
+            </>
+          )}
         </TaskMenu>
 
         <TaskMenu icon="▣" label="ভিউ · View" title="পর্দা · screen and board view">

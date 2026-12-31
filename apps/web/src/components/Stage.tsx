@@ -1,7 +1,8 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import type { Classroom } from '../engine/classroom';
 import { BoardLayer } from './BoardLayer';
 import { TeacherLive } from './TeacherLive';
+import { BOARD_HEIGHT, BOARD_WIDTH } from '../engine/types';
 
 interface Props {
   classroom: Classroom;
@@ -59,6 +60,7 @@ export function Stage({ classroom, interactive, onSelectObject, onSelectRect, on
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
   }, [interactive, classroom]);
+  const maskId = useId().replace(/:/g, '');
   // No drawn teacher: the board, the book and the real camera are the class.
   const useLive = !classroom.teacherHidden && Boolean(teacherLive);
   return (
@@ -90,6 +92,18 @@ export function Stage({ classroom, interactive, onSelectObject, onSelectRect, on
         onMoveEnd={() => classroom.endMove()}
         onResizeObject={(id, w, h) => classroom.resizeObject(id, w, h)}
       />
+      {classroom.spotlight && (
+        <svg className="board-spotlight" viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`} aria-hidden="true">
+          <defs>
+            <mask id={`spot-${maskId}`} maskUnits="userSpaceOnUse" x={0} y={0} width={BOARD_WIDTH} height={BOARD_HEIGHT}>
+              <rect width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="white" />
+              <circle cx={classroom.spotlight.x} cy={classroom.spotlight.y} r={classroom.spotlight.r} fill="black" />
+            </mask>
+          </defs>
+          <rect width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="#04080e" fillOpacity={0.78} mask={`url(#spot-${maskId})`} />
+          <circle cx={classroom.spotlight.x} cy={classroom.spotlight.y} r={classroom.spotlight.r} fill="none" stroke="rgba(255, 220, 120, 0.85)" strokeWidth="3" />
+        </svg>
+      )}
       {useLive && teacherLive && <TeacherLive avatar={avatar} stream={teacherLive} />}
       {children}
     </div>

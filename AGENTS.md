@@ -26,6 +26,22 @@ sees in sync.
   gateway with sharded rooms, quizzes, a class register (attendance) and a derived mark sheet, class
   messages/materials and private student submissions (ADR-050/051/052/062), and the language/scale review that keeps the working stack and names SFU/TURN plus
   persistent distributed stores as the missing scale tier (milestone 42).
+- **Offline quiz and exam** (ADR-090): the Rust local server now answers
+  `/api/gateway/assessment/{room}` (publish/read/close), `/answer` and `/results`. Teacher calls use the
+  local token; the active paper and a student answer use the room's share ticket, exactly like the board
+  stream. The student payload has prompts and options only; a second answer replaces the first; an exam
+  answer without `camera: true` is refused. With `--data` the paper and answers snapshot to
+  `<data>.assessment.json` and survive a restart. `AssessmentPanel` picks the gateway when one is
+  configured and the local server otherwise, so the same panel works online and offline. A local quiz is
+  link-scoped, not identity or proctoring.
+- **Deterministic maths grew up** (ADR-091): `engine/math/solver.ts` solves a cubic with a rational root
+  (synthetic division + exact quadratic factor), `engine/math/advanced.ts` gives 2×2/3×3 determinant and
+  inverse, and `engine/math/three.ts` solves a three-unknown system and substitutes the answer back into
+  all three equations before the green line. A cubic with no rational root still escalates to SymPy; a
+  singular or inconsistent system refuses.
+- **Spotlight and random picker** (ADR-091): `Classroom.spotlight` is `{x, y, r}` in the snapshot and
+  `Stage` paints a dimming mask, so teacher and students see the same lit area. The dock's **বাছাই · Pick**
+  menu keeps a name list in `localStorage` and draws one at random; nothing is uploaded.
 - **Optional AI sidecar** (`services/ai`, ADR-018/020): Python + SymPy for the mathematics the offline
   engine does not own (calculus, cubics, equation pairs) and a second opinion on speech the fast parser
   rejected. The Rust server starts it when Python and SymPy exist, proxies `/api/ai/*` for a loopback peer
@@ -317,10 +333,10 @@ sees in sync.
   `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
-- **Verified**: 960 web tests in 86 files (the `session-store` cases need a built Rust server; all 960
+- **Verified**: 976 web tests in 89 files (the `session-store` cases need a built Rust server; all 976
   ran green here on 2026-12-31), 78 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
   SymPy), 60 Go gateway tests
-  (`go test ./...` in `services/gateway`) and 40 Rust workspace tests (`cargo test`, core + server); teacher→student
+  (`go test ./...` in `services/gateway`) and 56 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
   narration writing nothing while dictation writes; Bengali → English switch inside one lesson; the class
@@ -655,6 +671,11 @@ running the schema check. Go code lives in `services/gateway`; there is no `serv
   to `teacherToken()`'s lookup order breaks the app silently, which is why
   `apps/web/tests/teacher-token.test.ts` pins it. The APK is **debug-signed**: installable by hand, not
   publishable on Play. It is a shell — no server, no classroom.
+- **The stock Android 11 WebView is Chrome 83, before `inset` and `aspect-ratio`.** Vite's CSS minifier
+  rewrites `top/right/bottom/left: 0` back to `inset: 0`, which Chrome 83 ignores; an absolutely positioned
+  overlay then lands *below* its stage. Keep `build.cssTarget: 'chrome83'` in `apps/web/vite.config.ts` and
+  spell the four sides out. The spotlight, avatar layer and student stage depend on it, and the failure is
+  invisible in desktop Chromium.
 
 ## Trap: the installer is unsigned, and `HOME` decides whether Python finds SymPy
 

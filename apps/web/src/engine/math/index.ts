@@ -1,3 +1,4 @@
+import { advancedMath } from './advanced';
 import { Frac } from './fraction';
 import { normalizeMathInput, variableOf } from './parser';
 import {
@@ -94,6 +95,15 @@ export function runMath(op: MathOp, input: string, xValue?: number): MathResult 
         return { ok: true, outcome: lcmOf(parseNumberList(src)) };
       case 'percent':
         return { ok: true, outcome: percentOf(src) };
+      case 'det':
+      case 'inverse':
+      case 'rank':
+      case 'dot':
+      case 'cross':
+      case 'magnitude':
+      case 'unit':
+      case 'angle':
+        return { ok: true, outcome: advancedMath(op, src) };
       case 'add':
       case 'subtract':
       case 'multiply':

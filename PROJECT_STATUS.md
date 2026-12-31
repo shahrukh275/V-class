@@ -1,7 +1,34 @@
 # V-Class — Project Status
 
-Updated: 2026-12-31 (milestone 69: zoomed board viewport and lesson templates)
+Updated: 2026-12-31 (milestone 70: offline quiz, cubic/matrix maths, spotlight and picker)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
+
+## Milestone 70 — the quiz works offline, and the board gains a spotlight and a picker (2026-12-31)
+
+- **Local quiz and exam.** `crates/vclass-server/src/local_assessment.rs` serves the same assessment
+  routes as the Go gateway on the local classroom server. A teacher publishes, reads, closes and reads
+  results with the local token; a student reads the active paper and answers with the room's share
+  ticket. The student payload never carries the key, a count or a name. A second answer replaces the
+  first; an exam answer without `camera: true` is refused; a closed paper is a 404. With `--data` the
+  paper and answers snapshot to `<data>.assessment.json`.
+- **Verified against the real Rust server:** publish → teacher read → share-open → student active read →
+  answer → results (1 correct), a replacement answer kept one row, an exam answer without camera was
+  refused (400), close answered 404, a live paper survived a server restart, and an unauthenticated
+  active read answered 401. `AssessmentPanel` now chooses the gateway when configured and the local
+  server otherwise.
+- **Offline mathematics.** Cubic equations with a rational root are solved by synthetic division and an
+  exact quadratic factor; 2×2/3×3 determinant and inverse live in `engine/math/advanced.ts`; a
+  three-unknown system is solved exactly and substituted back into all three equations. A cubic with no
+  rational root still escalates to the Python sidecar.
+- **Spotlight.** `Classroom.spotlight` (`{x, y, r}`) is in the snapshot; `Stage` paints a dimming mask
+  with a lit circle, so teacher and students see the same area. The dock has On/Off and X/Y/R sliders.
+- **Random picker.** The dock's **বাছাই · Pick** menu stores a name list in `localStorage` and draws one
+  name; it is a classroom helper, not attendance.
+- **Offline gate.** The PBKDF2 digest was checked against the owner's password with an independent
+  Python `hashlib.pbkdf2_hmac` run; the password appears in no source, doc, `.txt` or `.md` file.
+- **Verified locally:** 976 web tests in 89 files green, 56 Rust workspace tests green, `tsc --noEmit`
+  clean, `vite build` clean, and a 3.5 MB debug APK built from the current web bundle. Not verified here:
+  a real phone, and the new spotlight/picker on an emulator.
 
 Current code notes after the milestone log: browser speech recognition feeds finalized transcripts to the
 classroom when the host exposes the Web Speech API; browser `speechSynthesis` is an optional voice output.

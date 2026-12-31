@@ -1,5 +1,5 @@
 import { Frac } from './fraction';
-import { add, deg, isZeroPoly, mul, polyToLatex, scale, sub, toIntegerCoeffs, type Poly } from './poly';
+import { add, deg, isZeroPoly, mul, polyFrom, polyToLatex, scale, sub, toIntegerCoeffs, type Poly } from './poly';
 import { MathError, parseEquation, parseExpression } from './parser';
 
 export interface MathStep {
@@ -70,7 +70,63 @@ function solveEquationSteps(src: string, v = 'x'): MathOutcome {
     const result = `${v} = \\frac{${b.neg().toLatex()} \\pm \\sqrt{${disc.toLatex()}}}{${twoA.toLatex()}}`;
     return { op: 'solve', title: 'Quadratic equation', steps: [...steps, { latex: result, note: 'exact roots' }], resultLatex: result };
   }
-  throw new MathError('equations above degree 2 are outside the current engine scope');
+  if (d === 3) {
+    const rational = rationalRoots(p);
+    if (rational.length === 0) {
+      throw new MathError(
+        'this cubic has no rational root; the offline engine stops there — start the SymPy service for the exact surds',
+      );
+    }
+    const root = rational[0];
+    const quotient = divideByRoot(p, root);
+    const sign = root.isNegative() ? '+' : '-';
+    steps.push({
+      latex: `\\text{rational root: } ${v} = ${root.toLatex()}`,
+      note: 'rational root theorem',
+    });
+    steps.push({
+      latex: `${polyToLatex(p, v)} = \\left(${v} ${sign} ${(root.isNegative() ? root.neg() : root).toLatex()}\\right)\\left(${polyToLatex(quotient, v)}\\right)`,
+      note: 'divide by the known factor',
+    });
+    const a = quotient[2];
+    const b = quotient[1];
+    const c = quotient[0];
+    const disc = b.mul(b).sub(new Frac(4).mul(a).mul(c));
+    steps.push({ latex: `\\Delta = ${disc.toLatex()}`, note: 'discriminant of the quadratic factor' });
+    const roots: string[] = [root.toLatex()];
+    if (disc.isNegative()) {
+      steps.push({ latex: '\\Delta < 0', note: 'the quadratic factor has no other real root' });
+    } else {
+      const sqrtDisc = disc.exactSqrt();
+      const twoA = new Frac(2).mul(a);
+      if (sqrtDisc) {
+        const r1 = b.neg().add(sqrtDisc).div(twoA);
+        const r2 = b.neg().sub(sqrtDisc).div(twoA);
+        roots.push(r1.toLatex());
+        if (!r1.equals(r2)) roots.push(r2.toLatex());
+        steps.push({ latex: `${v} = \\frac{${b.neg().toLatex()} \\pm ${sqrtDisc.toLatex()}}{${twoA.toLatex()}}`, note: 'quadratic formula on the factor' });
+      } else {
+        roots.push(`\\frac{${b.neg().toLatex()} \\pm \\sqrt{${disc.toLatex()}}}{${twoA.toLatex()}}`);
+        steps.push({ latex: `${v} = \\frac{${b.neg().toLatex()} \\pm \\sqrt{${disc.toLatex()}}}{${twoA.toLatex()}}`, note: 'exact surd roots' });
+      }
+    }
+    const unique = [...new Set(roots)];
+    const result = unique.map((value) => `${v} = ${value}`).join(' \\;\\text{or}\\; ');
+    return { op: 'solve', title: 'Cubic equation', steps: [...steps, { latex: result, note: 'roots' }], resultLatex: result };
+  }
+  throw new MathError('equations above degree 3 are outside the current engine scope');
+}
+
+/** Synthetic division by (v - root); the caller already knows the remainder is zero. */
+function divideByRoot(p: Poly, root: Frac): Poly {
+  const out: Frac[] = new Array(deg(p)).fill(Frac.ZERO);
+  let carry = Frac.ZERO;
+  for (let i = deg(p); i >= 1; i -= 1) {
+    const value = p[i].add(carry);
+    out[i - 1] = value;
+    carry = value.mul(root);
+  }
+  return polyFrom(out);
 }
 
 /** All rational roots of a polynomial with integer coefficients, via the rational root theorem. */

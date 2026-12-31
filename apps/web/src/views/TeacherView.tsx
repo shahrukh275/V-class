@@ -890,8 +890,8 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
               {(['differentiate', 'integrate', 'det', 'inverse', 'rank', 'dot', 'cross', 'magnitude', 'unit', 'angle', 'limit', 'series', 'trig'] as const).map((op) => (
                 <button
                   key={op}
-                  disabled={ai !== 'ready'}
-                  title={ai === 'ready' ? 'SymPy, on this machine' : 'needs the local AI service'}
+                  disabled={ai !== 'ready' && ['differentiate', 'integrate', 'limit', 'series', 'trig'].includes(op)}
+                  title={['differentiate', 'integrate', 'limit', 'series', 'trig'].includes(op) ? (ai === 'ready' ? 'SymPy, on this machine' : 'needs the local AI service') : 'offline engine'}
                   onClick={() => {
                     void classroom.runMathActionWithAi(op, mathInput.trim() || null).then((res) => report([res]));
                   }}

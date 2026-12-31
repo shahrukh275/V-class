@@ -200,7 +200,7 @@ describe('the activity list tells the truth about an escalated sentence', () => 
 describe('a maths action the local engine refuses is escalated too', () => {
   it('solves a Bengali cubic sentence the fast engine could not read', async () => {
     const c = new Classroom();
-    const intent = vi.fn(() => Promise.resolve({ kind: 'MATH', op: 'solve', input: 'x^3 - 6x^2 + 11x - 6 = 0' }));
+    const intent = vi.fn(() => Promise.resolve({ kind: 'MATH', op: 'solve', input: 'x^3 + x + 1 = 0' }));
     c.setAiService({
       intent,
       math: vi.fn(() =>
@@ -216,7 +216,7 @@ describe('a maths action the local engine refuses is escalated too', () => {
       ),
     });
 
-    const sentence = 'x^3 - 6x^2 + 11x - 6 = 0 এর সমাধান করো';
+    const sentence = 'x^3 + x + 1 = 0 এর সমাধান করো';
     const { escalated, results } = await c.sayWithAi(sentence);
 
     expect(escalated).toBe(true);

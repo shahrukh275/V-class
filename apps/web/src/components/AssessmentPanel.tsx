@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { closeQuiz, fetchResults, gatewayAvailable, publishQuiz, scoreSheet, scoreSheetCsv, type ActiveQuiz, type NewQuestion, type QuizResults } from '../assessment';
-import { onRelayConfigChange, readRelayConfig } from '../relay';
+import { assessmentAvailable, closeQuiz, fetchResults, publishQuiz, scoreSheet, scoreSheetCsv, type ActiveQuiz, type NewQuestion, type QuizResults } from '../assessment';
+import { onRelayConfigChange } from '../relay';
 import { saveBlob } from '../save-file';
 
-/** Teacher-side quiz/exam authoring for the online gateway. Local-only classes still use the board. */
+/** Teacher-side quiz/exam authoring for the Go gateway or the Rust LAN server. */
 export function AssessmentPanel() {
-  const [online, setOnline] = useState(() => Boolean(readRelayConfig()));
+  const [online, setOnline] = useState(() => typeof window !== 'undefined');
   const [gateway, setGateway] = useState(false);
   const [title, setTitle] = useState('');
   const [mode, setMode] = useState<'quiz' | 'exam'>('quiz');
@@ -19,15 +19,12 @@ export function AssessmentPanel() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => onRelayConfigChange(() => setOnline(Boolean(readRelayConfig()))), []);
+  useEffect(() => onRelayConfigChange(() => setOnline(true)), []);
 
   useEffect(() => {
-    if (!online || !gateway) {
-      setGateway(false);
-      return;
-    }
+    if (!online) return;
     let cancelled = false;
-    void gatewayAvailable().then((ok) => {
+    void assessmentAvailable().then((ok) => {
       if (!cancelled) setGateway(ok);
     });
     return () => {
@@ -107,13 +104,13 @@ export function AssessmentPanel() {
     }
   };
 
-  if (!online) {
+  if (!gateway) {
     return (
       <section className="card assessment-card">
         <h3>কুইজ ও পরীক্ষা · quiz & exam</h3>
         <small>
-          অনলাইন gateway চালু করলে এখান থেকে MCQ/পরীক্ষা প্রকাশ করা যাবে। · Start the online gateway to publish
-          a quiz or exam here. LAN-only classes use the board.
+          স্থানীয় সার্ভার বা অনলাইন gateway চালু করলে এখান থেকে MCQ/পরীক্ষা প্রকাশ করা যাবে। · Start the local
+          server or the online gateway to publish a quiz or exam here.
         </small>
       </section>
     );

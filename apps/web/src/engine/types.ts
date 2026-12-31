@@ -176,6 +176,8 @@ export interface ClassroomSnapshot {
   teacherHidden?: boolean;
   /** the teacher is showing a screen (Zoom, Meet, a slide deck) instead of the camera (ADR-074) */
   presenting?: boolean;
+  /** a lit circle on the board; the rest is dimmed for every viewer */
+  spotlight?: { x: number; y: number; r: number } | null;
 }
 
 export const BOARD_WIDTH = 1280;

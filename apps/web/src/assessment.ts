@@ -165,14 +165,36 @@ export function remainingSeconds(quiz: Pick<ActiveQuiz, 'durationSec' | 'expires
   return Math.max(0, Math.ceil((quiz.expiresAt - now) / 1000));
 }
 
-/** True only when the Go gateway is in front; the Rust LAN server has no gateway routes. */
-export async function gatewayAvailable(fetchImpl: typeof fetch = fetch): Promise<boolean> {
+interface GatewayHealth {
+  ok?: boolean;
+  local?: boolean;
+  features?: string[];
+}
+
+async function gatewayHealth(fetchImpl: typeof fetch): Promise<GatewayHealth | null> {
   const root = base();
-  if (!root) return false;
+  if (!root) return null;
   try {
     const res = await fetchImpl(`${root}/api/gateway/health`, { headers: { accept: 'application/json' } });
-    return res.ok;
+    if (!res.ok) return null;
+    return (await res.json().catch(() => null)) as GatewayHealth | null;
   } catch {
-    return false;
+    return null;
   }
+}
+
+/** True only when the Go gateway is in front. The Rust LAN server marks itself `local`. */
+export async function gatewayAvailable(fetchImpl: typeof fetch = fetch): Promise<boolean> {
+  const health = await gatewayHealth(fetchImpl);
+  if (!health) return false;
+  if (health.local) return health.features?.includes('all') ?? false;
+  return true;
+}
+
+/** True when the local Rust server (or the Go gateway) can answer the quiz API. */
+export async function assessmentAvailable(fetchImpl: typeof fetch = fetch): Promise<boolean> {
+  const health = await gatewayHealth(fetchImpl);
+  if (!health) return false;
+  if (health.local) return health.features?.includes('assessment') ?? false;
+  return true;
 }

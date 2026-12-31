@@ -2481,3 +2481,58 @@ it is never uploaded. The 25 MB cap is a guard against an accidental huge file, 
 **Rejected.** A ZIP of the SQLite file (the browser store has no file to zip, and the server file is not
 portable across a browser-only install). A cloud sync (no account and no server in the offline product).
 Silently merging by title (two classes can share a title; the id is the identity).
+
+## ADR-090 — A quiz runs on the local classroom server too
+
+**Context.** The quiz and exam panel only worked through the Go online gateway. A school that runs the
+Rust server on its own LAN — the normal offline installation — could not publish a question set, so the
+assessment feature disappeared exactly where the classroom was most likely to be used. The local server
+already owned the room, the share ticket and the teacher token, so it was the natural owner of a
+room-scoped quiz.
+
+**Decision.** `crates/vclass-server/src/local_assessment.rs` adds `/api/gateway/assessment/{room}` and
+`.../answer` plus `.../results` and `DELETE` (close). The routes reuse the existing teacher token
+(`x-vclass-token`, query token or cookie) and the share ticket: publishing, reading with the token,
+closing and reading results are teacher calls; the active quiz and a student answer require the room's
+share ticket, exactly like the board stream. The public answer is the prompt and options only — never the
+key, the count of answers or a student name. A student answer is keyed by (question, student), so a
+second answer replaces the first; an exam answer without `camera: true` is refused; a closed quiz answers
+404 and an expired one is not offered. The timer is the same shape as the gateway (`durationSec`,
+`expiresAt`, `publishedAt`). State is in memory and snapshots to `<data>.assessment.json` when `--data`
+is set, so a live paper survives a restart.
+
+**Consequences.** The browser's `AssessmentPanel` now chooses the gateway when a gateway is configured
+and the local server otherwise; the same panel drives both. A local quiz is link-scoped and name-scoped,
+not identity or proctoring. The snapshot is one file per local server, not a fleet store, and the quiz
+lives beside one classroom file. Results are the teacher's view of the room, not a gradebook.
+
+**Rejected.** Reusing the Go gateway inside the Rust server (two servers, two stores, no offline path).
+A separate quiz database (a classroom-sized paper does not justify one). Trusting the student's clock
+(the server stamps `at` and `expiresAt`). Returning the answer key in the student payload (it would let
+any student read the key from the network tab).
+
+## ADR-091 — Offline cubic, matrix and three-unknown mathematics; a spotlight and a picker
+
+**Context.** The deterministic maths engine stopped at quadratics and two-unknown pairs, so a cubic or a
+3×3 system needed the optional Python sidecar even when the question was exact. Teachers also asked for
+two ordinary classroom tools the board did not have: a way to light one part of a written page, and a
+way to pick a student at random without leaving the board.
+
+**Decision.** `engine/math/solver.ts` adds a degree-3 branch: rational roots first, then synthetic
+division and the quadratic factor, with exact surd roots. `engine/math/advanced.ts` adds determinant and
+inverse for 2×2 and 3×3 matrices, and `engine/math/three.ts` solves a 3×3 linear system by exact
+elimination and substitutes the answer back into all three equations before writing the green line.
+`Classroom.spotlight` is a circle `{x, y, r}` in the snapshot; `Stage` paints a dimming mask over the
+board, so the teacher and every student see the same lit area. The dock's **বাছাই · Pick** menu keeps a
+name list in `localStorage` and draws one name at random; it never leaves the browser.
+
+**Consequences.** A cubic with a rational root, a 3×3 determinant/inverse and a three-unknown system are
+answered without SymPy. A cubic with no rational root still escalates to the sidecar; a singular matrix
+and an inconsistent three-equation system refuse instead of guessing. The spotlight is part of the
+lesson snapshot, so a saved class restores the lit area. The picker is a classroom helper, not an
+attendance record; it stores names only on that device.
+
+**Rejected.** Approximate numeric roots for every cubic (the answer script promises exact values where
+they exist). A floating-point matrix inverse (it would print rounded answers). A server-side picker
+(the class list is local and no account exists). A second "spotlight" object type (the mask is a view of
+the board, not board content; undo and export must not treat it as ink).
