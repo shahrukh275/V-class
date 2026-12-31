@@ -219,7 +219,7 @@ map, not a claim that every product requirement is finished.
 | Class register / quiz / marks / feed / homework | link-scoped online features with CSV; `--data` snapshots; not identity or proctoring | `attendance.go`, `assessment.go`, `feed.go`, `assignments.go` |
 | Raise hand | per-room student cue on the gateway and the Rust LAN relay, teacher-only read/lower, 100/room cap; gateway `hands.json` | `hands.go`, `relay.rs`, `hands.test.ts`, ADR-077 |
 | Android APK | installs and opens on an Android 34 x86_64 emulator; debug-signed; no KVM in this container | `docs/06-delivery/mvp-verification.md` |
-| Windows installer | CI silently installs it, checks the installed files, starts the server and calls `/api/health`; **run `52832052420` passed** (`{"ok":true,...}`) | `.github/workflows/release-windows.yml` |
+| Windows installer | CI silently installs it, checks the installed files, starts the server and calls `/api/health`; **runs `52832052420` and `52877380568` passed** (`{"ok":true,...}`; installed page rendered at 1280×800) | `.github/workflows/release-windows.yml` |
 | TURN / LiveKit start | short-lived TURN credentials and SFU token endpoint exist; coturn/LiveKit not run for a real browser pair | `turn.go`, `sfu.go`, `deploy/media` |
 | PostgreSQL schema | applies to `pgvector/pgvector:pg17`; idempotency/lease tested; **not the shipped runtime** (SQLite) | `0001_init.sql`, `database-design.md` |
 | VPS compose | Caddy + Go gateway + classroom image + coturn, optional SFU profile | `deploy/vps` |

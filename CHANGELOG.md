@@ -10,6 +10,9 @@
 - **Current Android APK installs.** `android` run `52863293216` built the debug APK from current `main`;
   it installed on an Android 34 x86_64 emulator and rendered the bilingual role screen. The host has no
   KVM, so software TCG raised a System UI ANR before the offline-class tap-through.
+- **Installed Windows page renders.** `release-windows` run `52877380568` used headless Edge against
+the installed server and produced a 1280×800, 269,846-byte PNG; the artifact is uploaded as
+`windows-ui.png`. This is a render check, not an interactive desktop session.
 - **Documentation links.** The three missing diagram files referenced by
   `VClass_Complete_Bangla_Requirements.md` now exist as SVG (`images/`), so the Markdown link check is clean.
 

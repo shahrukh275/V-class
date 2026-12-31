@@ -622,6 +622,6 @@ This is a real Windows install + startup check on a `windows-latest` runner; it 
 does not open a browser. The installer remains unsigned. **Result:** run `52832052420` (commit
 `ef4190f`, 2026-12-30) completed green; the installed server answered
 `{"ai":"offline engine","ok":true,"rooms":0,"share":"ticket","store":"unavailable","viewers":0}`.
-The APK side is run `52863293216`: current main built the debug APK, which installed on an Android 34
+Run `52877380568` then rendered the installed page with headless Edge at 1280×800 (269,846-byte PNG), so a missing asset or CSP break cannot pass silently. The APK side is run `52863293216`: current main built the debug APK, which installed on an Android 34
 emulator and rendered the bilingual role screen; the no-KVM TCG emulator then raised a System UI ANR
 before the offline-class tap-through.

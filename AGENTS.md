@@ -139,7 +139,8 @@ sees in sync.
   `52233584861` contains `python/python.exe`, SymPy and `services/ai/vclass_ai/server.py`. CI run
   `52832052420` silently installed the NSIS setup on a `windows-latest` runner, found the bundled files,
   started the installed server and read `{"ok":true,"ai":"offline engine","share":"ticket"}` from
-  `/api/health`. The installer is still unsigned and no GUI browser window was opened.
+  `/api/health`. A later run (`52877380568`) also rendered the installed page with headless Edge at
+  1280×800 (269 846-byte PNG). The installer is still unsigned and no interactive GUI window was opened.
 - **Class 9 science pack** (`apps/web/src/engine/science.ts`, ADR-058/059): 28 formula entries (17 physics
   incl. momentum, heat and lens, 9 general/higher maths, and chemistry numerics for moles and molarity) each solved for
   every symbol with SI units; the separate `chem` op owns the gas law (PV = nRT, with atm/L/°C converted
