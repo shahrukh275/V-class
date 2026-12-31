@@ -2391,3 +2391,39 @@ WebViews; a width-22 highlighter is the useful part). A CSS `transform` on the w
 and text sharpness break at zoom). Persisting the unlock in `sessionStorage` (closing the app asked again
 the same day) or in a cookie (it would travel to a server). A visible "show password" button (the owner
 asked that nobody can see the entry).
+
+## ADR-087 — The Android device is the board, and exports land in Downloads
+
+**Context.** On the virtual phone the classroom WebView still sat under Android's status and navigation
+bars, and the page opened in portrait, so a 16:9 board used a small part of the screen. The owner asked for
+the whole device to be the smart board. A second offline defect surfaced in the same run: board PNG/SVG,
+lesson JSON, CSVs and recordings are created as blob URLs and clicked through an `<a download>`; an Android
+WebView has no download shelf, so those files silently disappeared. `window.print()` has the same problem:
+the WebView has no print dialog of its own.
+
+**Decision.** `MainActivity` enters sticky immersive mode (`setDecorFitsSystemWindows(false)` plus
+`WindowInsetsController.hide(statusBars|navigationBars)` on API 30+, the layout flags below it), draws into
+the display cutout, keeps the screen awake, and re-applies the mode after focus, rotation and resume. The
+role chooser is portrait; `openClass` requests `SENSOR_LANDSCAPE`, so the classroom, tools and taskbar get a
+landscape board. A swipe still reveals the system bars for a moment.
+
+The shell exposes a narrow `VClassHost` JavaScript bridge. `saveData(name, mime, base64)` writes through
+MediaStore `Downloads/V-Class` on API 29+ and the app's external Downloads directory below that;
+`printPage()` hands the WebView to Android `PrintManager`. The bridge is available only while the current
+page host equals the host the classroom was opened on, and `shouldOverrideUrlLoading` blocks navigation to
+any other host, so an external link cannot inherit it. Web code calls one helper, `saveBlob` in
+`src/save-file.ts`, which uses the bridge when present and the blob-anchor fallback in a normal browser;
+`printPageNative` falls back to `window.print()`.
+
+**Consequences.** On the APK the board owns the screen, the status and navigation bars are gone during a
+lesson, and every existing export path (board PNG/SVG, lesson file, attendance/homework/marks CSV, class
+file, recording, command pack) reaches `Downloads/V-Class`. Print reaches the Android print service. The
+bridge is a privileged local API, so it is origin-checked and blocked from external navigation; a future
+in-app browser or embedded third-party page must not receive it. API 24–28 save into the app's external
+Downloads folder, which a file manager can reach but which is not the shared Downloads collection. The APK
+is now 1.8 (versionCode 9).
+
+**Rejected.** CSS-only full screen (it cannot hide the Android system bars). A `DownloadListener` alone
+(blob URLs are not HTTP downloads). Keeping anchor-only downloads and telling the teacher to "use a
+laptop" (the offline APK is the product). Making the bridge globally available to every page (an external
+page could write arbitrary files into Downloads).

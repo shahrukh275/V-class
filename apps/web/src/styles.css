@@ -2029,7 +2029,7 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194
 .class-timer-actions button { flex: 1 1 auto; }
 .class-timer-actions .primary { background: #1d7dfa; border-color: #1d7dfa; color: #fff; }
 
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 520px) {
   .board-mode-focus .board-toolbar { flex-wrap: wrap; overflow: visible; }
   .board-taskbar { gap: 3px; padding: 4px; }
   .board-task-label { display: none; }
@@ -2046,7 +2046,7 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194
 .header-class-fields input { width: 100%; }
 .board-menu-icon { display: inline-block; min-width: 16px; text-align: center; }
 
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 520px) {
   .board-mode-focus .teacher-topbar {
     flex-wrap: nowrap; overflow: visible; gap: 6px; padding: 5px 8px;
   }

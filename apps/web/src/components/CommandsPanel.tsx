@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CommandBook } from '../command-store';
+import { saveBlob } from '../save-file';
 import {
   DIRECTIONS,
   MATH_OPS,
@@ -149,19 +150,13 @@ export function CommandsPanel({ book, onChange, onSync, syncNote, lang }: Props)
 
   const exportPack = () => {
     const content = JSON.stringify(book.exportPack(bn ? 'আমার কমান্ড' : 'my commands'), null, 2);
-    try {
-      const blob = new Blob([content], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'vclass-commands.json';
-      link.click();
-      URL.revokeObjectURL(url);
-      setMessage({ ok: true, text: bn ? 'প্যাক ডাউনলোড হয়েছে' : 'pack downloaded' });
-    } catch {
-      setPack(content);
-      setMessage({ ok: true, text: bn ? 'ডাউনলোড সম্ভব নয় — নিচে কপি করে রাখুন' : 'download unavailable — copy the text below' });
-    }
+    void saveBlob(new Blob([content], { type: 'application/json' }), 'vclass-commands.json').then(
+      () => setMessage({ ok: true, text: bn ? 'প্যাক ডাউনলোড হয়েছে' : 'pack downloaded' }),
+      () => {
+        setPack(content);
+        setMessage({ ok: true, text: bn ? 'ডাউনলোড সম্ভব নয় — নিচে কপি করে রাখুন' : 'download unavailable — copy the text below' });
+      },
+    );
   };
 
   const importPack = () => {

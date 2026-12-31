@@ -236,14 +236,18 @@ sees in sync.
   the data dirs. Verified: 200 → 403 → 200 through the real gateway, both images built, the shard container
   started the SymPy sidecar, and a minted TURN credential matched an independent HMAC. Not verified: real TLS, a
   public coturn relay, a LiveKit run, any load test.
-- **Android app** (`apps/android`, ADR-073): one APK, two roles. The teacher enters the school address and the
+- **Android app** (`apps/android`, ADR-073/087): one APK, two roles. The teacher enters the school address and the
   monthly token once and opens `https://<school>/#token=<token>` (the fragment never reaches a server); the
   student pastes the share link. One Java `Activity` around a `WebView`, **no AndroidX/Compose/Play Services**,
-  camera and microphone through Android runtime permissions, a 7.1 MB debug APK (1.7, versionCode 8) built by
-  `.github/workflows/android.yml`. The token contract is pinned by `apps/web/tests/teacher-token.test.ts`.
-  The current APK installed on an Android 11 (API 30) x86_64 emulator; the bilingual role screen and the
-  offline password gate rendered, and a wrong password was rejected. It is not run on a real phone, and
-  debug-signed, so there is no Play listing.
+  camera and microphone through Android runtime permissions, a 5.5 MB debug APK (1.8, versionCode 9) built by
+  `.github/workflows/android.yml`. The classroom is **sticky immersive and landscape**: the status and
+  navigation bars are hidden, the board owns the screen, and the role chooser returns to portrait. A
+  `VClassHost` bridge saves board/lesson/CSV/recording blobs to `Downloads/V-Class` (MediaStore on API 29+)
+  and hands printing to Android `PrintManager`; a normal browser keeps the blob-anchor path. The token
+  contract is pinned by `apps/web/tests/teacher-token.test.ts`. The 1.8 APK installed on an Android 11
+  (API 30) x86_64 emulator: full-screen landscape board, top tools, bottom taskbar, offline unlock, and a
+  bridge-written file in `Downloads/V-Class` were checked. It is not run on a real phone, and debug-signed,
+  so there is no Play listing.
 - **A board toolbar, a scrolling page and blocks that move** (ADR-081): `BoardToolbar` draws a line,
   arrow, number line, square, rectangle, circle, triangle, parabola, hyperbola, ellipse or table without
   speech; the wheel and ↑/↓ slide `Board.scroll`, and `Board.moveBy`/`resize` clamp against the written
@@ -308,7 +312,7 @@ sees in sync.
   `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
-- **Verified**: 952 web tests in 84 files (the `session-store` cases need a built Rust server; all 952
+- **Verified**: 955 web tests in 85 files (the `session-store` cases need a built Rust server; all 955
   ran green here on 2026-12-31), 78 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
   SymPy), 60 Go gateway tests
   (`go test ./...` in `services/gateway`) and 40 Rust workspace tests (`cargo test`, core + server); teacher→student
@@ -318,8 +322,8 @@ sees in sync.
   register end to end in two windows through the gateway (open roll → student check-in → teacher marks
   absent → close → the student card goes away, and the sheet survives a gateway restart); the NSIS
   installer silently installed on `windows-latest` and its server answered `/api/health` (run
-  `52832052420`); the current 1.7 APK installed on an Android 11 emulator, rendered the role screen and
-  the offline password gate, and rejected a wrong password. Evidence,
+  `52832052420`); the current 1.8 APK installed on an Android 11 emulator, rendered the full-screen
+  landscape board, rejected a wrong offline password, and saved a bridge file into `Downloads/V-Class`. Evidence,
   and the defects each run found: `docs/06-delivery/mvp-verification.md`.
 - **Verified (schema)**: `infrastructure/database/schema/0001_init.sql` applies to
   `pgvector/pgvector:pg17`; event idempotency and the single-writer session lease were tested (see
@@ -342,7 +346,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 952 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 955 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 
@@ -631,6 +635,16 @@ running the schema check. Go code lives in `services/gateway`; there is no `serv
   `read_timeout 0`, or the student board updates only in bursts.
 - **The gateway image runs as uid 65532.** A bind-mounted `data/gateway` must be writable by that user
   (`install.sh` chowns it); otherwise the gateway exits with `mkdir /data/feed-files: permission denied`.
+- **A WebView has no download shelf and no print dialog.** Every export goes through
+  `src/save-file.ts` `saveBlob`, which calls the Android `VClassHost.saveData` bridge when present (MediaStore
+  `Downloads/V-Class` on API 29+) and otherwise uses a blob anchor. Do not reintroduce a bare
+  `<a download>` or `link.click()` for a new export: it works on the desktop and silently vanishes on the
+  APK. `printPageNative()` hands the page to Android `PrintManager`; `window.print()` is only the browser
+  fallback. The bridge is origin-checked, so a new page host must not inherit it.
+- **Never call a WebView method from the JavaScript bridge thread.** `saveData` runs on `JavaBridge`, and
+  `web.getUrl()` there throws `WebView method was called on thread 'JavaBridge'`. Track the current host in
+  `doUpdateVisitedHistory` (UI thread) and compare that; block navigation to any host other than the one
+  the classroom was opened on.
 - **The APK hands the token in the URL fragment, never the query.** `#token=` never reaches a server; a change
   to `teacherToken()`'s lookup order breaks the app silently, which is why
   `apps/web/tests/teacher-token.test.ts` pins it. The APK is **debug-signed**: installable by hand, not

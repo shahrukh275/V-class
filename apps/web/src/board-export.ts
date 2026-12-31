@@ -1,6 +1,7 @@
 import bengaliFontUrl from './assets/fonts/noto-sans-bengali-bengali-400-normal.woff2?url';
 import { latexToSvg, layout } from './engine/latex-svg';
 import { BOARD_HEIGHT, BOARD_WIDTH } from './engine/types';
+import { saveBlob } from './save-file';
 
 /** Selection handles, rubber bands and rotate knobs are editor chrome, never lesson content. */
 const EDITOR_CHROME = '.selection, .board-band, .rotate-handle';
@@ -55,12 +56,7 @@ export async function boardSvgMarkup(svg: SVGSVGElement): Promise<string> {
 /** Download the board as an SVG file; the caller supplies the live `.board-svg` element. */
 export async function downloadBoardSvg(svg: SVGSVGElement, filename = 'v-class-board.svg'): Promise<void> {
   const blob = new Blob([await boardSvgMarkup(svg)], { type: 'image/svg+xml;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
+  await saveBlob(blob, filename);
 }
 
 /** PNG dimensions for the board export; scale is clamped so a typo cannot allocate a huge canvas. */
@@ -96,11 +92,5 @@ export async function boardPngBlob(svg: SVGSVGElement, scale = 2): Promise<Blob>
 }
 
 export async function downloadBoardPng(svg: SVGSVGElement, filename = 'v-class-board.png', scale = 2): Promise<void> {
-  const blob = await boardPngBlob(svg, scale);
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
+  await saveBlob(await boardPngBlob(svg, scale), filename);
 }

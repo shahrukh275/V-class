@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { saveBlob } from '../save-file';
 
 function pickMime(): string {
   const choices = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
@@ -22,7 +23,7 @@ function stamp(): string {
 export function RecordingPanel() {
   const [recording, setRecording] = useState<'camera' | 'screen' | null>(null);
   const [seconds, setSeconds] = useState(0);
-  const [download, setDownload] = useState<{ url: string; name: string; size: number } | null>(null);
+  const [download, setDownload] = useState<{ blob: Blob; url: string; name: string; size: number } | null>(null);
   const [note, setNote] = useState('');
   const streamRef = useRef<MediaStream | null>(null);
   const screenRef = useRef<MediaStream | null>(null);
@@ -94,7 +95,7 @@ export function RecordingPanel() {
         if (blob.size === 0) return;
         const url = URL.createObjectURL(blob);
         downloadRef.current = url;
-        setDownload({ url, name: `vclass-recording-${stamp()}.webm`, size: blob.size });
+        setDownload({ blob, url, name: `vclass-recording-${stamp()}.webm`, size: blob.size });
         setNote('রেকর্ডিং তৈরি হয়েছে — ডাউনলোড করুন · recording ready — download it');
       };
       recorder.start(1000);
@@ -141,9 +142,9 @@ export function RecordingPanel() {
           </>
         )}
         {download && (
-          <a className="ghost" href={download.url} download={download.name}>
+          <button type="button" className="ghost" onClick={() => void saveBlob(download.blob, download.name)}>
             ⬇ ডাউনলোড · download ({Math.round(download.size / 1024)} KB)
-          </a>
+          </button>
         )}
       </div>
       {note && <small className="recording-note">{note}</small>}

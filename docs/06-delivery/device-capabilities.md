@@ -16,7 +16,9 @@ first screen opens it.
 | Spoken maths, science, grammar, transforms | yes | yes | runs in the page; the phone is as capable as the laptop |
 | Bengali text, thousands of lines, page fitting (`এক পাতায়`) | yes | yes | four columns at ≥ 18 px (ADR-075) |
 | Teacher's chalk / duster / sticky note | yes, **and by finger on a touch screen** | yes, by finger | `touch-action: none` on the board SVG |
-| Undo / redo / duster / page scroll / minimap / full screen | yes | yes | the classified menu above and dock below wrap on a phone; the 16:9 board letterboxes in portrait |
+| Undo / redo / duster / page scroll / minimap / full screen | yes | yes | the APK is **sticky immersive landscape** (ADR-087); a browser uses the View menu's full screen; the 16:9 board letterboxes when the window is wide |
+| Export board PNG/SVG, lesson, CSV, recording | yes (browser download) | yes — `Downloads/V-Class` | the APK has no download shelf, so `VClassHost.saveData` writes the blob (ADR-087); API 24–28 use the app-specific folder |
+| Print the board | yes (browser print) | yes (Android `PrintManager`) | not tested on a real printer |
 | Share link, QR, password, expiry | yes | yes (share sheet when the browser has one) | |
 | Lesson replay, autosave, crash recovery | yes | yes | the class file lives on the device's storage |
 | Quizzes, roll call, mark sheet, class feed | yes | yes (the phone can answer a quiz) | link-scoped, not proctoring |
@@ -32,7 +34,7 @@ first screen opens it.
 | Teacher mutes a student; a student mutes themself | yes | yes | the relay refuses a student `control` message; only the teacher may mute |
 | **Present a screen (Zoom, Meet, WhatsApp, slides)** | **yes** | **no — present from the laptop** | `getDisplayMedia` does not exist in the Android WebView (ADR-074) |
 | Join a presentation (see the teacher's screen) | yes | yes | |
-| Record the class (`MediaRecorder`) | yes (WebM download) | depends on the WebView | the probe says whether |
+| Record the class (`MediaRecorder`) | yes (WebM download) | depends on the WebView | the probe says whether; a finished recording downloads through the bridge |
 | Voice commands | Chrome/Edge with the browser recogniser, or the local ASR service | usually **no** browser recogniser in the WebView → type, or use the local ASR service | keeps the classroom usable on every phone |
 
 ## What needs the server, and what does not

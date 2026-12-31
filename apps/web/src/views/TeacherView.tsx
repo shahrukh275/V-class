@@ -30,6 +30,7 @@ import { TeacherCamera } from '../components/TeacherCamera';
 import { BoardToolbar } from '../components/BoardToolbar';
 import { ClassTimer } from '../components/ClassTimer';
 import { lockOffline } from '../engine/offline-lock';
+import { printPageNative } from '../save-file';
 import { BoardDock } from '../components/BoardDock';
 import { BoardNavigator } from '../components/BoardNavigator';
 import { createTape } from '../replay';
@@ -575,7 +576,9 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
     }
   };
 
-  const printBoard = () => window.print();
+  const printBoard = () => {
+    if (!printPageNative()) window.print();
+  };
 
   const exportBoard = async () => {
     const svg = document.querySelector<SVGSVGElement>('.board-svg');

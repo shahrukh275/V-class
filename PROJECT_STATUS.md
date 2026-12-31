@@ -14,8 +14,10 @@ server-dependent cases, with the Rust server built), **58 Go gateway tests**, **
 **Windows:** `release-windows` run `52891114567` installed the NSIS setup on `windows-latest`, the installed
 server answered `/api/health`, and headless Edge rendered the installed classroom at 1280×800 (board, avatar,
 panels, offline pill); the installer is unsigned and no interactive desktop session was used. **Android:**
-the current 1.7 debug APK installed and launched on an Android 11 (API 30) x86_64 emulator; the
-bilingual role screen and the offline password gate rendered, and a wrong password was rejected; no real phone. **TURN:**
+the current 1.8 debug APK installed and launched on an Android 11 (API 30) x86_64 emulator; the
+classroom ran in sticky immersive landscape (no status or navigation bars), the bilingual role screen
+returned to portrait, the offline password gate rejected a wrong password, and a bridge-written file
+appeared in `Downloads/V-Class`; no real phone. **TURN:**
 coturn relayed a loopback test with a minted HMAC credential (20/20 packets, 0 lost); no public NAT or
 100-student load. **Security:** CodeQL, gitleaks, `npm audit`, `pip-audit`, `govulncheck` and a CycloneDX
 npm SBOM are CI jobs; `npm audit --omit=dev` is clean after the KaTeX 0.19 upgrade.
@@ -1962,3 +1964,33 @@ against the owner's password without printing it.
 **Not verified.** A real phone or pen, a 30-day wall-clock expiry (the unit test moves the deadline
 instead), and a DOCX/PDF with tables, charts or equations. The highlighter is one fixed width and
 colour, not a palette. The laser is teacher-only and is not relayed to students.
+
+## Milestone 83 — The whole Android screen is the board, and exports land in Downloads (2026-12-31)
+
+**Goal.** The owner asked for the device itself to be the smart board: tools above, writing and
+PDF/DOCX/PPTX in the middle, and the remaining controls as Windows 11-style menus below, with no scrolling
+during class. The same run exposed offline exports that disappeared on the phone.
+
+**Delivered.**
+- `MainActivity` is sticky immersive: status and navigation bars are hidden, the display cutout is used,
+  the screen stays awake, and the mode is re-applied on focus, rotation and resume. The role chooser is
+  portrait; the classroom requests landscape, so the top tools, the 16:9 board and the bottom taskbar get
+  the screen.
+- A `VClassHost` bridge writes exported board PNG/SVG, lesson JSON, CSVs, class files, recordings and
+  command packs into `Downloads/V-Class` through MediaStore on API 29+, with the app's external Downloads
+  folder below that. `printPage()` opens Android's print service. A normal browser keeps the blob-anchor
+  path and `window.print()`.
+- The bridge is origin-checked: navigation to any host other than the one the classroom was opened on is
+  blocked, and the current host is tracked on the UI thread. Calling `WebView.getUrl()` from the
+  `JavaBridge` thread throws, which the first build proved.
+- APK 1.8 (versionCode 9, 5.5 MB debug).
+
+**Verified.** Web **955 tests / 85 files** green, `tsc --noEmit` and `vite build` clean. On the Android 11
+(API 30) x86_64 emulator: the 1.8 APK installed, the classroom filled a 2340×1080 landscape screen with no
+system bars, the top toolbar and bottom taskbar were reachable, a bridge call wrote `hello` to
+`Downloads/V-Class/bridge-test.txt`, and a second call wrote `ok` to `final-check.txt`. The offline unlock
+and the board were unchanged.
+
+**Not verified.** A real phone or pen, Android 24–28 shared Downloads (the fallback is the app-specific
+folder), the Android print dialog on a real printer, and a full lesson on the phone. The APK is
+debug-signed.

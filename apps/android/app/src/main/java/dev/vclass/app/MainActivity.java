@@ -3,15 +3,29 @@ package dev.vclass.app;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ContentValues;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
 import android.os.Bundle;
+import android.print.PrintAttributes;
+import android.print.PrintManager;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.util.Base64;
+import android.provider.MediaStore;
+import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebView;
 import android.webkit.WebChromeClient;
@@ -26,7 +40,11 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -52,6 +70,8 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private WebView web;
     private PermissionRequest pendingRequest;
+    private String trustedHost;
+    private String currentHost;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
 
     @Override
@@ -63,6 +83,55 @@ public class MainActivity extends Activity {
             openClass(last);
         } else {
             showChooser();
+        }
+        applyImmersive();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        applyImmersive();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) applyImmersive();
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration configuration) {
+        super.onConfigurationChanged(configuration);
+        applyImmersive();
+    }
+
+    /**
+     * The device is the board: hide the status and navigation bars, draw behind the cutout, and keep
+     * the screen awake. A swipe still reveals the bars for a moment, so the phone is never trapped.
+     */
+    private void applyImmersive() {
+        Window window = getWindow();
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams attrs = window.getAttributes();
+            attrs.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            window.setAttributes(attrs);
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.setDecorFitsSystemWindows(false);
+            WindowInsetsController controller = window.getInsetsController();
+            if (controller != null) {
+                controller.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        } else {
+            window.getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                            | View.SYSTEM_UI_FLAG_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         }
     }
 
@@ -80,6 +149,8 @@ public class MainActivity extends Activity {
     /** The first screen: which side of the class is this device on. */
     private void showChooser() {
         detachWeb();
+        // The chooser is a normal phone screen; the classroom rotates itself to a board.
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(24), dp(32), dp(24), dp(24));
@@ -337,6 +408,9 @@ public class MainActivity extends Activity {
 
     private void openClass(String url) {
         prefs.edit().putString(KEY_LINK, url).apply();
+        trustedHost = Uri.parse(url).getHost();
+        // A board is landscape: the page, the tools and the taskbar get the whole screen.
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         web = new WebView(this);
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -351,6 +425,7 @@ public class MainActivity extends Activity {
         settings.setBuiltInZoomControls(false);
         settings.setDisplayZoomControls(false);
         settings.setTextZoom(100);
+        web.addJavascriptInterface(new HostBridge(), "VClassHost");
         web.setLongClickable(false);
         web.setOnLongClickListener(view -> true);
 
@@ -358,7 +433,16 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return false; // the classroom is a single origin; everything else is handled by it
+                // Keep the JavaScript save/print bridge on the classroom origin; a stray external
+                // link must not inherit it.
+                Uri target = request.getUrl();
+                return target.getHost() == null || !target.getHost().equalsIgnoreCase(trustedHost);
+            }
+
+            @Override
+            public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+                Uri current = Uri.parse(url == null ? "" : url);
+                currentHost = current.getHost();
             }
 
             @Override
@@ -391,6 +475,90 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setContentView(web);
         web.loadUrl(url);
+        web.postDelayed(this::applyImmersive, 600);
+    }
+
+    /**
+     * The offline APK has no browser download shelf and no print dialog. The page hands a finished
+     * board, lesson, CSV or recording here; Android writes it to Downloads/V-Class. Only the page the
+     * classroom was opened on may call this bridge.
+     */
+    private final class HostBridge {
+        @JavascriptInterface
+        public void saveData(String name, String mime, String base64) {
+            if (!trustedPage()) return;
+            String safe = safeFileName(name);
+            try {
+                byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+                if (Build.VERSION.SDK_INT >= 29) {
+                    saveToDownloads(safe, mime, bytes);
+                } else {
+                    saveToAppDownloads(safe, bytes);
+                }
+                toast("সংরক্ষিত · saved: Downloads/V-Class/" + safe);
+            } catch (Exception error) {
+                toast("সংরক্ষণ ব্যর্থ · could not save " + safe);
+            }
+        }
+
+        @JavascriptInterface
+        public void printPage() {
+            if (!trustedPage()) return;
+            runOnUiThread(() -> {
+                if (web == null) return;
+                PrintManager manager = (PrintManager) getSystemService(PRINT_SERVICE);
+                if (manager == null) {
+                    toast("প্রিন্ট নেই · this device has no print service");
+                    return;
+                }
+                String job = getString(R.string.app_name) + " board";
+                manager.print(job, web.createPrintDocumentAdapter(job), new PrintAttributes.Builder().build());
+            });
+        }
+    }
+
+    private boolean trustedPage() {
+        return trustedHost != null && trustedHost.equalsIgnoreCase(currentHost);
+    }
+
+    private static String safeFileName(String name) {
+        String safe = name == null ? "" : name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_").trim();
+        if (safe.isEmpty()) safe = "vclass-file";
+        return safe.length() > 120 ? safe.substring(0, 120) : safe;
+    }
+
+    private void saveToDownloads(String name, String mime, byte[] bytes) throws IOException {
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.Downloads.DISPLAY_NAME, name);
+        values.put(MediaStore.Downloads.MIME_TYPE, mime == null || mime.isEmpty() ? "application/octet-stream" : mime);
+        values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/V-Class");
+        values.put(MediaStore.Downloads.IS_PENDING, 1);
+        Uri item = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+        if (item == null) throw new IOException("no Downloads collection");
+        try (OutputStream out = getContentResolver().openOutputStream(item)) {
+            if (out == null) throw new IOException("no output stream");
+            out.write(bytes);
+        } catch (IOException error) {
+            getContentResolver().delete(item, null, null);
+            throw error;
+        }
+        values.clear();
+        values.put(MediaStore.Downloads.IS_PENDING, 0);
+        getContentResolver().update(item, values, null, null);
+    }
+
+    private void saveToAppDownloads(String name, byte[] bytes) throws IOException {
+        File base = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+        if (base == null) base = getFilesDir();
+        File dir = new File(base, "V-Class");
+        if (!dir.exists() && !dir.mkdirs()) throw new IOException("cannot create download folder");
+        try (FileOutputStream out = new FileOutputStream(new File(dir, name))) {
+            out.write(bytes);
+        }
+    }
+
+    private void toast(String message) {
+        runOnUiThread(() -> Toast.makeText(this, message, Toast.LENGTH_LONG).show());
     }
 
     private static boolean grants(PermissionRequest request, String resource) {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { closeQuiz, fetchResults, gatewayAvailable, publishQuiz, scoreSheet, scoreSheetCsv, type ActiveQuiz, type NewQuestion, type QuizResults } from '../assessment';
 import { onRelayConfigChange, readRelayConfig } from '../relay';
+import { saveBlob } from '../save-file';
 
 /** Teacher-side quiz/exam authoring for the online gateway. Local-only classes still use the board. */
 export function AssessmentPanel() {
@@ -160,14 +161,7 @@ export function AssessmentPanel() {
                       type="button"
                       onClick={() => {
                         const csv = scoreSheetCsv(sheet, active.title);
-                        const href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-                        const link = document.createElement('a');
-                        link.href = href;
-                        link.download = 'marks.csv';
-                        document.body.appendChild(link);
-                        link.click();
-                        link.remove();
-                        URL.revokeObjectURL(href);
+                        void saveBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), 'marks.csv');
                       }}
                     >
                       নম্বরপত্র CSV · marks CSV

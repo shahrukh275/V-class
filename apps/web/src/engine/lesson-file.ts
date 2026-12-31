@@ -1,3 +1,4 @@
+import { saveBlob } from '../save-file';
 import type { ClassroomSnapshot } from './types';
 
 /**
@@ -82,15 +83,7 @@ export function parseLessonFile(text: string): LessonFile {
 }
 
 /** Downloads the lesson as a file. Works with no server: the blob never leaves the device. */
-export function downloadLesson(file: LessonFile, document: Document = window.document): void {
+export function downloadLesson(file: LessonFile): void {
   const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = lessonFileName(file.title);
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  // revoking at once cancels the download in some browsers
-  window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+  void saveBlob(blob, lessonFileName(file.title));
 }

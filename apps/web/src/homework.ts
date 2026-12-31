@@ -1,4 +1,5 @@
 import { readRelayConfig } from './relay';
+import { saveBlob } from './save-file';
 import { teacherToken } from './session-store';
 import { normaliseStudentName } from './attendance';
 
@@ -148,13 +149,5 @@ export async function downloadAssignmentCsv(id: string, title: string): Promise<
   if (!target) throw new Error('no classroom relay');
   const response = await fetch(target, { cache: 'no-store', headers: teacherHeaders() });
   if (!response.ok) throw new Error(`homework sheet failed (${response.status})`);
-  const blob = await response.blob();
-  const href = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = href;
-  link.download = `assignment-${title.trim().replace(/\s+/g, '-').slice(0, 40) || 'class'}.csv`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(href);
+  await saveBlob(await response.blob(), `assignment-${title.trim().replace(/\s+/g, '-').slice(0, 40) || 'class'}.csv`);
 }

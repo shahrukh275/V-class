@@ -1,4 +1,5 @@
 import { readRelayConfig } from './relay';
+import { saveBlob } from './save-file';
 import { teacherToken } from './session-store';
 
 /** The gateway's per-room notice board and private student inbox (services/gateway/feed.go). */
@@ -137,11 +138,5 @@ export async function downloadRoomFile(post: RoomPost, teacher: boolean): Promis
   if (!url) throw new Error('no classroom relay');
   const response = await fetch(url, { headers: teacher ? teacherHeaders() : {} });
   if (!response.ok) throw new Error(`download failed (${response.status})`);
-  const blob = await response.blob();
-  const href = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = href;
-  anchor.download = post.filename || 'vclass-file';
-  anchor.click();
-  window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+  await saveBlob(await response.blob(), post.filename || 'vclass-file');
 }

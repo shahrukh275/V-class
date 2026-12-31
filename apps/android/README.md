@@ -46,18 +46,38 @@ it**, except two things — it cannot *present a screen* (`getDisplayMedia` does
 it usually has no *browser voice recogniser* (type, or use the local ASR service). The full matrix is
 `docs/06-delivery/device-capabilities.md`; the app's own probe page is the live version of it.
 
+## The device is the board (ADR-087)
+
+The role chooser is portrait. Opening a class switches to **sticky immersive landscape**: the status and
+navigation bars are hidden, the display cutout is used, the screen stays awake, and the mode is re-applied
+after focus, rotation and resume. A swipe still reveals the system bars for a moment. The top toolbar
+(undo, redo, duster, pen, highlighter, laser and tool menus), the 16:9 board and the Windows 11-style
+bottom taskbar fill the screen.
+
+The WebView has no download shelf and no print dialog, so the shell exposes a narrow `VClassHost` bridge:
+
+- `saveData(name, mime, base64)` writes to `Downloads/V-Class` through MediaStore on API 29+, or the
+  app-specific external Downloads folder on API 24–28. Board PNG/SVG, lesson JSON, CSVs, class files,
+  recordings and command packs all use it through `apps/web/src/save-file.ts`.
+- `printPage()` opens Android's `PrintManager` for the board.
+- The bridge is origin-checked and external navigation is blocked; only the host the classroom was opened
+  on can call it.
+
 ## Verified on the virtual device (2026-12-31)
 
-Version 1.7 (versionCode 8, 7.1 MB) was built locally with Gradle 8.7 and installed on an Android 11
+Version 1.8 (versionCode 9, 5.5 MB) was built locally with Gradle 8.7 and installed on an Android 11
 (API 30) x86_64 emulator (`emulator-5554`, no KVM, software GPU). The role screen rendered in Bengali and
-English, **অফলাইন ক্লাস · Offline class** opened the password gate after the local shell loaded, and a
-wrong password showed **ভুল পাসওয়ার্ড · wrong password** without opening the board. The gate is a teacher lock, not encryption: the digest ships in the bundle and
-anyone who can edit the page can bypass it; there is no server to ask because the copy is local. The
+English, **অফলাইন ক্লাস · Offline class** opened the password gate, and a wrong password showed
+**ভুল পাসওয়ার্ড · wrong password** without opening the board. The classroom then filled a 2340×1080
+landscape screen with no status or navigation bars; the top toolbar and bottom taskbar were reachable. A
+CDP call to `VClassHost.saveData` wrote `hello` to `Downloads/V-Class/bridge-test.txt`, and a second call
+wrote `ok` to `final-check.txt`. The gate is a teacher lock, not encryption: the digest ships in the bundle
+and anyone who can edit the page can bypass it; there is no server to ask because the copy is local. The
 correct-password path is covered by `tests/offline-lock.test.ts` with a disposable passphrase, not by
 typing the real one into a log.
 
-Still not verified: a real phone, a pen, TalkBack, and a full lesson on the phone. The APK is
-debug-signed.
+Still not verified: a real phone, a pen, TalkBack, a real printer, Android 24–28 shared Downloads (the
+fallback is app-specific), and a full lesson on the phone. The APK is debug-signed.
 
 ## Signing
 
