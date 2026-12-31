@@ -430,6 +430,7 @@ public class MainActivity extends Activity {
         settings.setDisplayZoomControls(false);
         settings.setTextZoom(100);
         web.addJavascriptInterface(new HostBridge(), "VClassHost");
+        web.addJavascriptInterface(new PdfBridge(this), "VClassPdf");
         web.setLongClickable(false);
         web.setOnLongClickListener(view -> true);
 

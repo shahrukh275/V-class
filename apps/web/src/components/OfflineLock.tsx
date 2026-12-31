@@ -84,6 +84,8 @@ export function OfflineLock({
             autoFocus
             autoComplete="new-password"
             autoCapitalize="none"
+            autoCorrect="off"
+            enterKeyHint="go"
             spellCheck={false}
             aria-label="Offline class password"
             onChange={(event) => {

@@ -1,11 +1,24 @@
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.js?url';
 
-/**
- * Render PDF pages to JPEG data URLs. The board object model stores pictures, so a PDF becomes one
- * picture per page that the teacher can move, keep and erase; it is not a live PDF viewer.
- * PDF.js is loaded lazily so a classroom that never imports a PDF does not pay for the parser.
- */
 const MAX_PDF_PAGES = 12;
+
+type NativePdf = { renderPages?: (base64: string, maxPages: number) => string };
+
+/** The APK exposes the platform renderer; a browser does not, so PDF.js stays the fallback. */
+async function nativePageImages(file: File, maxPages: number): Promise<string[] | null> {
+  const bridge = (globalThis as unknown as { VClassPdf?: NativePdf }).VClassPdf;
+  if (!bridge?.renderPages) return null;
+  const base64 = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
+    reader.onerror = () => reject(reader.error ?? new Error('could not read the PDF'));
+    reader.readAsDataURL(file);
+  });
+  const result = JSON.parse(bridge.renderPages(base64, maxPages)) as { pages?: string[]; error?: string };
+  if (result.error) throw new Error(result.error);
+  if (!Array.isArray(result.pages) || result.pages.length === 0) throw new Error('the PDF has no page to render');
+  return result.pages.map((page) => `data:image/jpeg;base64,${page}`);
+}
 
 /** A PDF may have hundreds of pages; one board object per page stops at a classroom-sized batch. */
 export function pdfPageLimit(numPages: number, maxPages = MAX_PDF_PAGES): number {
@@ -35,7 +48,16 @@ async function renderPage(page: PdfPage): Promise<string> {
 }
 
 export async function pdfPageImages(file: File, maxPages = MAX_PDF_PAGES): Promise<string[]> {
-  const pdfjs = await import('pdfjs-dist');
+  // The legacy build keeps PDF.js working in the older WebView that ships with Android 11 and
+  // below; the modern build uses syntax those engines reject, which looked like a broken PDF.
+  try {
+    const native = await nativePageImages(file, maxPages);
+    if (native) return native;
+  } catch {
+    // PDF.js below is the fallback for a platform renderer that refuses this file.
+  }
+  const loaded = await import('pdfjs-dist/legacy/build/pdf.js');
+  const pdfjs = (loaded as unknown as { default?: typeof loaded }).default ?? loaded;
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
   const loadingTask = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });

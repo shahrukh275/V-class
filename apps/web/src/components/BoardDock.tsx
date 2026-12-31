@@ -48,6 +48,14 @@ export function BoardDock({
   onPanels = () => undefined,
   onFocus,
   onMinimize,
+  offline = false,
+  onLockOffline,
+  onSaveLesson,
+  onOpenLesson,
+  onExportSvg,
+  onExportPng,
+  onPrint,
+  onImage,
 }: {
   classroom: Classroom;
   mode: BoardMode;
@@ -55,6 +63,14 @@ export function BoardDock({
   onPanels?: () => void;
   onFocus: () => void;
   onMinimize: () => void;
+  offline?: boolean;
+  onLockOffline?: () => void;
+  onSaveLesson?: () => void;
+  onOpenLesson?: (file: File) => void;
+  onExportSvg?: () => void;
+  onExportPng?: () => void;
+  onPrint?: () => void;
+  onImage?: (file: File) => void;
 }) {
   const scroll = classroom.boardScroll;
   const max = Math.max(0, classroom.maxBoardScroll);
@@ -72,13 +88,33 @@ export function BoardDock({
     }
   });
   const [picked, setPicked] = useState('');
+  const [groupSize, setGroupSize] = useState(3);
+  const [groups, setGroups] = useState<string[][]>([]);
+  const parseNames = () => names.split(/[\n,]+/).map((name) => name.trim()).filter(Boolean);
   const pickStudent = () => {
-    const list = names.split(/[\n,]+/).map((name) => name.trim()).filter(Boolean);
+    const list = parseNames();
     if (list.length === 0) {
       setPicked('নাম লিখুন · add some names first');
       return;
     }
     setPicked(list[Math.floor(Math.random() * list.length)]);
+  };
+  const makeGroups = () => {
+    const list = parseNames();
+    if (list.length === 0) {
+      setPicked('নাম লিখুন · add some names first');
+      return;
+    }
+    const shuffled = [...list];
+    for (let i = shuffled.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    const size = Math.max(2, Math.min(8, Math.round(groupSize) || 2));
+    const next: string[][] = [];
+    for (let i = 0; i < shuffled.length; i += size) next.push(shuffled.slice(i, i + size));
+    setGroups(next);
+    setPicked('');
   };
   const saveNames = (value: string) => {
     setNames(value);
@@ -102,6 +138,88 @@ export function BoardDock({
           <span className="task-icon" aria-hidden="true">⊞</span>
           <span className="task-label">মেনু · Menu</span>
         </button>
+
+        <TaskMenu icon="🏫" label="ক্লাস · Class" title="শ্রেণি, ভাষা, ফাইল ও শিক্ষার্থী · class, language, files and students">
+          <div className="board-task-head">
+            <strong>শ্রেণি · class</strong>
+            <span>{offline ? 'অফলাইন · offline' : 'সার্ভার · server'}</span>
+          </div>
+          <label className="board-task-field">
+            <span>শ্রেণি · class</span>
+            <input
+              value={classroom.title}
+              maxLength={60}
+              placeholder="নবম শ্রেণি — বিজ্ঞান · Class 9 Science"
+              onChange={(event) => classroom.setTitle(event.target.value)}
+            />
+          </label>
+          <label className="board-task-field">
+            <span>বিষয় · subject</span>
+            <input
+              value={classroom.subject}
+              maxLength={40}
+              placeholder="বিষয় · subject"
+              onChange={(event) => classroom.setSubject(event.target.value)}
+            />
+          </label>
+          <div className="board-task-row">
+            {(['bn', 'en', 'mixed'] as const).map((lang) => (
+              <TaskButton
+                key={lang}
+                onClick={() => classroom.apply({ kind: 'SET_LANG', lang })}
+                title={lang === 'bn' ? 'বাংলা' : lang === 'en' ? 'English' : 'মিশ্র · mixed'}
+              >
+                {classroom.lang === lang ? '● ' : ''}{lang === 'bn' ? 'বাংলা' : lang === 'en' ? 'English' : 'Mixed'}
+              </TaskButton>
+            ))}
+          </div>
+          <a className="board-task-link" href="?view=student" target="vclass-student" rel="noreferrer">
+            শিক্ষার্থী · Student
+          </a>
+          <div className="board-task-row">
+            {onSaveLesson && <TaskButton onClick={onSaveLesson} title="পাঠ ফাইল সেভ করুন · save the lesson file">💾 Lesson file</TaskButton>}
+            {onOpenLesson && (
+              <label className="board-task-file" title="পাঠ ফাইল খুলুন · open a lesson file">
+                📂 Open
+                <input
+                  type="file"
+                  accept=".json,application/json"
+                  hidden
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = '';
+                    if (file) onOpenLesson(file);
+                    event.currentTarget.closest('details')?.removeAttribute('open');
+                  }}
+                />
+              </label>
+            )}
+          </div>
+          <div className="board-task-row">
+            {onExportSvg && <TaskButton onClick={onExportSvg} title="SVG নামান · export SVG">SVG</TaskButton>}
+            {onExportPng && <TaskButton onClick={onExportPng} title="PNG নামান · export PNG">PNG</TaskButton>}
+            {onPrint && <TaskButton onClick={onPrint} title="প্রিন্ট বা PDF · print or PDF">Print</TaskButton>}
+            {onImage && (
+              <label className="board-task-file" title="ছবি যোগ করুন · add an image">
+                🖼 Image
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  hidden
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = '';
+                    if (file) onImage(file);
+                    event.currentTarget.closest('details')?.removeAttribute('open');
+                  }}
+                />
+              </label>
+            )}
+          </div>
+          {offline && onLockOffline && (
+            <TaskButton onClick={onLockOffline} title="এখনই লক করুন · lock offline now">🔒 Lock offline</TaskButton>
+          )}
+        </TaskMenu>
 
         <TaskMenu icon="▤" label="পাতা · Page" title="বোর্ডের পাতা · the written page">
           <div className="board-task-head">
@@ -147,11 +265,28 @@ export function BoardDock({
             placeholder="প্রতি লাইনে একটি নাম · one name per line"
             aria-label="শিক্ষার্থীর নাম · student names"
           />
+          <label className="board-task-range" title="একটি দলে কতজন · students per group">
+            <span>দলে · per group</span>
+            <input
+              type="number"
+              min={2}
+              max={8}
+              value={groupSize}
+              onChange={(event) => setGroupSize(Number(event.target.value))}
+              aria-label="দলের আকার · group size"
+            />
+          </label>
           <div className="board-task-row">
             <TaskButton onClick={pickStudent} title="এলোমেলোভাবে বাছাই · pick at random">🎲 Pick</TaskButton>
-            <TaskButton onClick={() => setPicked('')} title="নাম মুছুন · clear the pick">Clear</TaskButton>
+            <TaskButton onClick={makeGroups} title="শিক্ষার্থীদের দলে ভাগ করুন · make random groups">👥 Groups</TaskButton>
+            <TaskButton onClick={() => { setPicked(''); setGroups([]); }} title="নাম মুছুন · clear the pick">Clear</TaskButton>
           </div>
           {picked && <div className="board-task-picked" role="status">{picked}</div>}
+          {groups.map((group, index) => (
+            <div className="board-task-picked" key={`group-${index}`} role="status">
+              দল {index + 1} · Group {index + 1}: {group.join(' · ')}
+            </div>
+          ))}
         </TaskMenu>
 
         <TaskMenu icon="◉" label="স্পট · Spot" title="স্পটলাইট · light one part of the board">
@@ -207,6 +342,9 @@ export function BoardDock({
           </TaskButton>
           <TaskButton onClick={onMinimize} title="বোর্ড ছোট করুন · minimize the board">
             {mode === 'min' ? '▣ Restore board' : '▁ Minimize'}
+          </TaskButton>
+          <TaskButton onClick={() => classroom.toggleCurtain()} title="শিক্ষার্থীদের থেকে বোর্ড ঢাকুন · cover the board for students">
+            {classroom.curtain ? '🌙 Curtain off' : '🌙 Curtain on'}
           </TaskButton>
           <TaskButton onClick={() => classroom.resetBoardView()} title="জুম ও স্ক্রল শুরুতে · reset zoom and scroll">Reset view</TaskButton>
         </TaskMenu>

@@ -212,6 +212,38 @@ button.chip:hover { background: #221a0b; }
   pointer-events: none;
   z-index: 6;
 }
+.board-curtain {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: #04080e;
+  pointer-events: none;
+}
+.board-curtain-teacher {
+  background: rgba(4, 8, 14, 0.58);
+}
+.board-curtain-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 520px;
+  padding: 18px 22px;
+  border: 1px solid rgba(200, 225, 255, 0.35);
+  border-radius: 16px;
+  background: rgba(10, 20, 34, 0.94);
+  color: #e9eef6;
+  text-align: center;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+}
+.board-curtain-card strong { font-size: 16px; }
+.board-curtain-card span { color: #9fb4cc; font-size: 12px; }
 /* A finger on the board draws; it must never scroll or zoom the page instead (touch screens). */
 .board-svg {
   display: block;
@@ -1922,13 +1954,9 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194
   display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-height: 0;
   overflow: hidden; background: #0b1220;
 }
-.board-mode-focus .teacher-topbar {
-  display: flex !important; flex: 0 0 auto; align-items: center; gap: 10px;
-  padding: 6px 10px; border-bottom: 1px solid var(--line); background: #0b1220;
-}
-.board-mode-focus .teacher-topbar .brand .sub { display: none; }
-.board-mode-focus .teacher-topbar .brand .logo { width: 30px; height: 30px; font-size: 16px; }
-.board-mode-focus .teacher-topbar .brand strong { font-size: 14px; }
+/* The board owns the whole screen; class, language, files and the student link live in the bottom
+   Class menu, so no header steals height from the writing surface. */
+.board-mode-focus .teacher-topbar { display: none !important; }
 .board-mode-focus .teacher-class { flex: 1 1 360px; max-width: 640px; }
 .board-mode-focus .teacher-class input { padding: 5px 8px; font-size: 12px; }
 .board-mode-focus .layout {
@@ -1984,12 +2012,23 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194
 .board-dock-start.on { background: #22405f !important; color: #d8efff; }
 .board-dock-start span { font-size: 11px; }
 
-@media (max-width: 760px) {
-  .board-mode-focus .teacher-topbar { flex-wrap: nowrap; overflow-x: auto; }
-  .board-mode-focus .teacher-class { flex: 1 1 auto; min-width: 150px; }
-  .board-mode-focus .teacher-topbar .topbar-right > .seg,
-  .board-mode-focus .teacher-topbar .topbar-right > .teacher-student-link { display: none; }
-  .board-mode-focus .board-toolbar { flex-wrap: nowrap; overflow-x: auto; }
+@media (max-width: 900px) {
+  /* Tools stay visible above the board; icons wrap into a second row instead of hiding behind a scroll. */
+  .board-mode-focus .board-toolbar { flex-wrap: wrap; overflow: visible; justify-content: center; }
+  .board-mode-focus .board-toolbar .board-menu-title { display: none; }
+  .board-mode-focus .board-toolbar .board-menu summary { padding: 8px 9px; }
+  .board-mode-focus .board-toolbar .board-quick { padding: 8px 9px; }
+  .board-mode-focus .board-toolbar .board-quick span { display: none; }
+  .board-mode-focus .board-toolbar .board-write-here { padding: 8px 9px; }
+  .board-mode-focus .board-toolbar .board-write-here-label,
+  .board-mode-focus .board-toolbar .board-write-here small { display: none; }
+  /* The bottom bar is a Windows 11 taskbar: icon buttons only, never a sideways scroll. */
+  .board-mode-focus .board-taskbar { gap: 2px; padding: 4px; justify-content: space-between; }
+  .board-mode-focus .board-taskbar .task-label,
+  .board-mode-focus .board-taskbar .board-task-readout { display: none; }
+  .board-mode-focus .board-task-start,
+  .board-mode-focus .board-task-menu > summary { padding: 8px 9px; min-width: 38px; justify-content: center; }
+  .board-mode-focus .board-task-pop { max-width: calc(100vw - 16px); }
 }
 
 /* ---------- Windows 11-style bottom taskbar: compact menus, never a scrolling strip ---------- */
@@ -2032,6 +2071,17 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194
 .board-task-pop button:disabled { opacity: 0.35; cursor: default; }
 .board-task-range { display: block; padding: 5px 2px 2px; }
 .board-task-range input { width: 100%; }
+.board-task-field { display: flex; flex-direction: column; gap: 3px; padding: 2px; color: var(--muted); font-size: 10px; }
+.board-task-field input {
+  width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px;
+  background: #0d1728; color: var(--text); font-size: 12px;
+}
+.board-task-link, .board-task-file {
+  display: flex; align-items: center; justify-content: center; padding: 7px 10px;
+  border: 1px solid var(--line); border-radius: 8px; background: #0d1728; color: var(--text);
+  font-size: 12px; text-decoration: none; cursor: pointer;
+}
+.board-task-link:hover, .board-task-file:hover { border-color: var(--accent); }
 .board-task-pop .object-tools { flex-wrap: wrap; overflow: visible; max-width: min(560px, 88vw); margin: 0; }
 .board-task-spacer { flex: 1 1 auto; min-width: 4px; }
 .board-task-readout { color: var(--muted); font-size: 10px; white-space: nowrap; padding: 0 4px; }

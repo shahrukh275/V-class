@@ -220,8 +220,11 @@ export function BoardToolbar({
         className={`board-write-here${classroom.placingWriteAt ? ' on' : ''}`}
         onClick={() => (classroom.placingWriteAt ? classroom.cancelWriteHere() : classroom.beginWriteHere())}
         title="বোর্ডে যেখানে চাপবেন, পরের লেখা সেখানেই বসবে · the next dictated block starts where you tap"
+        aria-label={classroom.placingWriteAt ? 'বাতিল · cancel write here' : 'এখানে লিখব · write here'}
       >
-        {classroom.placingWriteAt ? '✕ বাতিল · Cancel' : '✎ এখানে লিখব · Write here'}
+        <span className="board-write-here-label">
+          {classroom.placingWriteAt ? '✕ বাতিল · Cancel' : '✎ এখানে লিখব · Write here'}
+        </span>
         {at && !classroom.placingWriteAt && <small> {Math.round(at.x)},{Math.round(at.y)}</small>}
       </button>
       {at && (

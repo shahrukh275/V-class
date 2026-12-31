@@ -104,6 +104,18 @@ export function Stage({ classroom, interactive, onSelectObject, onSelectRect, on
           <circle cx={classroom.spotlight.x} cy={classroom.spotlight.y} r={classroom.spotlight.r} fill="none" stroke="rgba(255, 220, 120, 0.85)" strokeWidth="3" />
         </svg>
       )}
+      {classroom.curtain && (
+        <div className={`board-curtain${interactive ? ' board-curtain-teacher' : ''}`} role="status" aria-live="polite">
+          <div className="board-curtain-card">
+            <strong>{interactive ? 'পর্দা ঢাকা · curtain on' : 'শিক্ষক পর্দা ঢেকে রেখেছেন · the teacher covered the board'}</strong>
+            <span>
+              {interactive
+                ? 'শিক্ষার্থীরা বোর্ড দেখতে পাচ্ছে না · students cannot see the board'
+                : 'শিক্ষক খুললে আবার দেখা যাবে · it returns when the teacher opens it'}
+            </span>
+          </div>
+        </div>
+      )}
       {useLive && teacherLive && <TeacherLive avatar={avatar} stream={teacherLive} />}
       {children}
     </div>

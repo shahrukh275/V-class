@@ -178,6 +178,8 @@ export interface ClassroomSnapshot {
   presenting?: boolean;
   /** a lit circle on the board; the rest is dimmed for every viewer */
   spotlight?: { x: number; y: number; r: number } | null;
+  /** the board is covered for students; the teacher keeps a dimmed working view */
+  curtain?: boolean;
 }
 
 export const BOARD_WIDTH = 1280;

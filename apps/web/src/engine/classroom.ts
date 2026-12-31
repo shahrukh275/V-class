@@ -130,6 +130,8 @@ export class Classroom {
   presenting = false;
   /** a lit circle on the shared board; null means the board is fully visible */
   spotlight: { x: number; y: number; r: number } | null = null;
+  /** true hides the board from every student while the teacher keeps a dimmed working view */
+  curtain = false;
 
   /** appearance preset id — the look the 2D figure and the 3D rig both paint from (ADR-061) */
   look: string = LOOKS[0].id;
@@ -240,6 +242,18 @@ export class Classroom {
     if (!this.spotlight) return;
     this.spotlight = null;
     this.emit();
+  }
+
+  /** Cover the board for students without changing a single object. */
+  setCurtain(on: boolean): void {
+    if (this.curtain === on) return;
+    this.curtain = on;
+    this.note(on ? 'board curtain closed' : 'board curtain opened', 'info');
+    this.emit();
+  }
+
+  toggleCurtain(): void {
+    this.setCurtain(!this.curtain);
   }
 
   setSubject(subject: string): void {
@@ -912,6 +926,7 @@ export class Classroom {
       ...(this.teacherHidden ? { teacherHidden: true } : {}),
       ...(this.presenting ? { presenting: true } : {}),
       ...(this.spotlight ? { spotlight: this.spotlight } : {}),
+      ...(this.curtain ? { curtain: true } : {}),
     };
   }
 
@@ -933,6 +948,7 @@ export class Classroom {
     this.spotlight = s.spotlight && Number.isFinite(s.spotlight.x) && Number.isFinite(s.spotlight.y) && Number.isFinite(s.spotlight.r)
       ? { x: Math.max(0, Math.min(1280, s.spotlight.x)), y: Math.max(0, Math.min(720, s.spotlight.y)), r: Math.max(40, Math.min(600, s.spotlight.r)) }
       : null;
+    this.curtain = s.curtain === true;
     this.title = typeof s.title === 'string' ? s.title.slice(0, 60) : '';
     this.subject = typeof s.subject === 'string' ? s.subject.slice(0, 40) : '';
     this.boardTheme = Classroom.THEMES.includes(s.boardTheme as BoardTheme) ? (s.boardTheme as BoardTheme) : 'black';

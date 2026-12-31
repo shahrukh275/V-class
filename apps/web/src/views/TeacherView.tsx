@@ -511,10 +511,7 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
     setSavingState('পাঠ ফাইল সেভ হয়েছে · lesson file saved');
   };
 
-  const openFile = async (input: HTMLInputElement) => {
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
+  const openLessonFile = async (file: File) => {
     try {
       const lesson = parseLessonFile(await file.text());
       classroom.load(lesson.snapshot);
@@ -529,10 +526,13 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
     }
   };
 
-  const importImage = (input: HTMLInputElement) => {
+  const openFile = (input: HTMLInputElement) => {
     const file = input.files?.[0];
     input.value = '';
-    if (!file) return;
+    if (file) void openLessonFile(file);
+  };
+
+  const importImageFile = (file: File) => {
     const alt = file.name.replace(/\.[^.]+$/, '');
 
     if (file.type === 'application/pdf') {
@@ -573,6 +573,12 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
     };
     reader.onerror = () => setSavingState('ছবি পড়া যায়নি · could not read the image');
     reader.readAsDataURL(file);
+  };
+
+  const importImage = (input: HTMLInputElement) => {
+    const file = input.files?.[0];
+    input.value = '';
+    if (file) importImageFile(file);
   };
 
   const importBook = async (file: File) => {
@@ -814,6 +820,17 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
             onPanels={() => setPanelOpen((open) => !open)}
             onFocus={() => void toggleFocus()}
             onMinimize={() => void toggleMinimize()}
+            offline={offline}
+            onLockOffline={() => {
+              lockOffline();
+              window.location.reload();
+            }}
+            onSaveLesson={saveFile}
+            onOpenLesson={(file) => void openLessonFile(file)}
+            onExportSvg={() => void exportBoard()}
+            onExportPng={() => void exportBoardPng()}
+            onPrint={printBoard}
+            onImage={(file) => importImageFile(file)}
           />
           <div className="board-footer">
             <span>
