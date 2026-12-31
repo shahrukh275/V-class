@@ -2,7 +2,7 @@ import katex from 'katex';
 import { FigureBody } from './FigureBody';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import 'katex/dist/katex.min.css';
-import { angleTo, boardDelta, boardPoint, lineOffset, lineStep, normaliseRect, visibleObjects } from '../engine/board';
+import { angleTo, boardView, lineOffset, lineStep, normaliseRect, objectsInView, viewDelta, viewPoint, type BoardView } from '../engine/board';
 import { formatTick, ticks, type PlotSpec } from '../engine/math/plot';
 import type { BoardObject, BoardTheme, BoardTool, BoardWallpaper, Lang } from '../engine/types';
 import { BOARD_HEIGHT, BOARD_WIDTH } from '../engine/types';
@@ -11,6 +11,8 @@ interface Props {
   objects: BoardObject[];
   /** vertical slide of the writing surface, so a full board scrolls instead of overwriting */
   scroll?: number;
+  /** zoomed viewport; when absent the full 1280×720 board at the current scroll is used */
+  view?: BoardView;
   selected: string[];
   interactive: boolean;
   /** board theme: white, black, green or navy */
@@ -32,6 +34,8 @@ interface Props {
   /** axis labels follow the language the teacher writes in */
   lang?: Lang;
   onSelect?: (id: string | null, additive?: boolean) => void;
+  /** a pointer drag with the pan tool: dx/dy are already in board units */
+  onPan?: (dx: number, dy: number) => void;
   /** a pointer drag on an object: dx/dy are already in board units */
   onMoveObject?: (id: string, dx: number, dy: number) => void;
   /** a move drag began/ended, so the whole gesture is one undo step */
@@ -99,11 +103,11 @@ function lineUnder(
   clientX: number,
   clientY: number,
   svg: SVGSVGElement | null,
-  scroll: number,
+  view: BoardView,
 ): { id: string; index: number } | null {
   if (obj.type !== 'text' || obj.style.note || !obj.text.includes('\n') || !svg) return null;
   const box = svg.getBoundingClientRect();
-  const at = boardPoint(box, clientX, clientY, box.left, box.top, scroll);
+  const at = viewPoint(box, clientX, clientY, box.left, box.top, view);
   const lines = obj.text.split('\n').length;
   const local = at.y - obj.geometry.y;
   let index = 0;
@@ -111,9 +115,12 @@ function lineUnder(
   return { id: obj.id, index };
 }
 
-export function BoardLayer({ objects, scroll = 0, selected, interactive, theme = 'white', wallpaper = 'grid', tool = 'select', placing = false, writeCursor = null, lang = 'bn', onBoardClick, onSelect, onMoveObject, onMoveStart, onMoveEnd, onSelectLine, onResizeObject, onSelectRect, onErase, onStroke, onRotateStart, onRotate, onRotateEnd }: Props) {
+export function BoardLayer({ objects, scroll = 0, view: propView, selected, interactive, theme = 'white', wallpaper = 'grid', tool = 'select', placing = false, writeCursor = null, lang = 'bn', onBoardClick, onSelect, onPan, onMoveObject, onMoveStart, onMoveEnd, onSelectLine, onResizeObject, onSelectRect, onErase, onStroke, onRotateStart, onRotate, onRotateEnd }: Props) {
+  const view = propView ?? boardView(scroll);
   /** Where the pointer started, in screen pixels, and what is being dragged. */
   const drag = useRef<{ id: string; x: number; y: number; w: number; h: number; mode: 'move' | 'resize' } | null>(null);
+  /** A hand-tool drag in screen pixels; the board itself is panned in board units. */
+  const panning = useRef<{ x: number; y: number } | null>(null);
   /** A prose block painted several lines; a drag on one line detaches it on the first movement. */
   const pendingLine = useRef<{ id: string; index: number } | null>(null);
 
@@ -153,7 +160,7 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
     if (placing && root.current) {
       finish();
       const box = root.current.getBoundingClientRect();
-      onBoardClick?.(boardPoint(box, clientX, clientY, box.left, box.top, scroll));
+      onBoardClick?.(viewPoint(box, clientX, clientY, box.left, box.top, view));
       return true;
     }
     if (!claimPointer(pointerId, element)) return false;
@@ -161,7 +168,7 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
     // Dragging an unselected paragraph pulls one painted line out; a selected block moves whole.
     pendingLine.current =
       mode === 'move' && !selected.includes(obj.id)
-        ? lineUnder(obj, clientX, clientY, root.current, scroll)
+        ? lineUnder(obj, clientX, clientY, root.current, view)
         : null;
     drag.current = { id: obj.id, x: clientX, y: clientY, w: obj.geometry.w, h: obj.geometry.h, mode };
     return true;
@@ -174,7 +181,7 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
 
   const moveTo = (x: number, y: number, box: DOMRect) => {
     if (erasing.current || chalking.current) {
-      const at = boardPoint(box, x, y, box.left, box.top, scroll);
+      const at = viewPoint(box, x, y, box.left, box.top, view);
       if (erasing.current) {
         erasing.current = at;
         setDusterAt(at);
@@ -185,19 +192,25 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
       }
       return;
     }
+    if (panning.current) {
+      const { dx, dy } = viewDelta(box, x - panning.current.x, y - panning.current.y, view);
+      panning.current = { x, y };
+      onPan?.(dx, dy);
+      return;
+    }
     if (turning.current) {
-      const at = boardPoint(box, x, y, box.left, box.top, scroll);
+      const at = viewPoint(box, x, y, box.left, box.top, view);
       onRotate?.(angleTo(turning.current.center, at));
       return;
     }
     if (band) {
-      const to = boardPoint(box, x, y, box.left, box.top, scroll);
+      const to = viewPoint(box, x, y, box.left, box.top, view);
       setBand({ from: band.from, to });
       return;
     }
     const session = drag.current;
     if (!session) return;
-    const { dx, dy } = boardDelta(box.width, box.height, x - session.x, y - session.y);
+    const { dx, dy } = viewDelta(box, x - session.x, y - session.y, view);
     if (dx === 0 && dy === 0) return;
     session.x = x;
     session.y = y;
@@ -230,6 +243,10 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
 
   const finish = () => {
     owner.current = null;
+    if (panning.current) {
+      panning.current = null;
+      return;
+    }
     if (erasing.current) {
       erasing.current = null;
       setDusterAt(null);
@@ -266,13 +283,17 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
     if (!painting && !onSurface) return;
     if (!claimPointer(id, svg)) return;
     const box = svg.getBoundingClientRect();
-    const at = boardPoint(box, x, y, box.left, box.top, scroll);
+    const at = viewPoint(box, x, y, box.left, box.top, view);
     if (placing) {
       finish();
       onBoardClick?.(at);
       return;
     }
     onSelect?.(null);
+    if (tool === 'pan') {
+      panning.current = { x, y };
+      return;
+    }
     if (tool === 'duster') {
       erasing.current = at;
       setDusterAt(at);
@@ -499,7 +520,7 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
       // inline as well as in the stylesheet: a stale or overridden CSS bundle must not turn a finger
       // stroke into a page scroll on a phone
       style={{ touchAction: 'none', WebkitUserSelect: 'none', userSelect: 'none' }}
-      viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`}
+      viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
       role="img"
       aria-label={palette.label}
       onPointerDown={onPointerDown}
@@ -533,12 +554,12 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
       </defs>
       {/* keyed by look, so changing the theme or wallpaper replays a short wipe instead of a flash */}
       <g key={`${theme}-${wallpaper}`} className="board-surface">
-        <rect data-board-surface="1" width={BOARD_WIDTH} height={BOARD_HEIGHT} fill={surface} style={{ transition: 'fill 480ms ease' }} />
+        <rect data-board-surface="1" x={view.x} y={view.y} width={view.w} height={view.h} fill={surface} style={{ transition: 'fill 480ms ease' }} />
         {wallpaper !== 'plain' && (
-          <rect data-board-surface="1" width={BOARD_WIDTH} height={BOARD_HEIGHT} fill={`url(#board-${wallpaper})`} />
+          <rect data-board-surface="1" x={view.x} y={view.y} width={view.w} height={view.h} fill={`url(#board-${wallpaper})`} />
         )}
       </g>
-      {palette.dust && <rect data-board-surface="1" width={BOARD_WIDTH} height={BOARD_HEIGHT} fill="url(#board-dust)" />}
+      {palette.dust && <rect data-board-surface="1" x={view.x} y={view.y} width={view.w} height={view.h} fill="url(#board-dust)" />}
       <rect
         x={7}
         y={7}
@@ -553,7 +574,7 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
 
       {(() => {
         if (!interactive || selected.length !== 1) return null;
-        const obj = visibleObjects(objects, scroll).find((o) => o.id === selected[0]);
+        const obj = objectsInView(objects, view).find((o) => o.id === selected[0]);
         if (!obj) return null;
         const { x, y, w } = obj.geometry;
         const knob = { x: x + w / 2, y: y - 34 };
@@ -627,7 +648,7 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
       })()}
 
       {/* only what the window can see: on a long board this is a few dozen objects, not hundreds */}
-      <g transform={scroll ? `translate(0 ${-scroll})` : undefined} data-drawn={visibleObjects(objects, scroll).length}>
+      <g data-drawn={objectsInView(objects, view).length}>
       {writeCursor && (
         <g data-write-cursor pointerEvents="none">
           <line x1={writeCursor.x} y1={writeCursor.y - 10} x2={writeCursor.x} y2={writeCursor.y + 38} stroke="#1d7dfa" strokeWidth={3} strokeDasharray="5 4" />
@@ -637,7 +658,7 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
           </text>
         </g>
       )}
-      {visibleObjects(objects, scroll).map((obj) => {
+      {objectsInView(objects, view).map((obj) => {
         const { x, y, w, h, rotation, scale } = obj.geometry;
         const transform = `rotate(${rotation} ${x + w / 2} ${y + h / 2}) scale(${scale})`;
         const isSelected = interactive && selected.includes(obj.id);

@@ -1,6 +1,6 @@
 # V-Class — Project Status
 
-Updated: 2026-12-31 (milestone 68: board toolbar, scrolling page, tables and conics)
+Updated: 2026-12-31 (milestone 69: zoomed board viewport and lesson templates)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 Current code notes after the milestone log: browser speech recognition feeds finalized transcripts to the
@@ -8,7 +8,7 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification (2026-12-31): **915 web tests in 77 files all green** (including the 9
+Latest local verification (2026-12-31): **943 web tests in 82 files all green** (including the 9
 server-dependent cases, with the Rust server built), **58 Go gateway tests**, **51 Rust workspace tests**,
 **66 Python tests / 1 skipped**, `tsc`, `vite build`, the free-only gate and the language-boundary gate clean.
 **Windows:** `release-windows` run `52891114567` installed the NSIS setup on `windows-latest`, the installed
@@ -19,6 +19,25 @@ bilingual role screen and the offline password gate rendered, and a wrong passwo
 coturn relayed a loopback test with a minted HMAC credential (20/20 packets, 0 lost); no public NAT or
 100-student load. **Security:** CodeQL, gitleaks, `npm audit`, `pip-audit`, `govulncheck` and a CycloneDX
 npm SBOM are CI jobs; `npm audit --omit=dev` is clean after the KaTeX 0.19 upgrade.
+
+## Milestone 69 — a zoomed board, a hand tool and ready-made lesson sheets (2026-12-31)
+
+- **Zoom and pan.** `Board.zoom`, `Board.panX` and the existing scroll form a `BoardView`; the SVG paints
+  that rectangle and every pointer/drag uses `viewPoint`/`viewDelta`, so chalk, duster, rubber band,
+  resize and object moves stay under the finger at 50 %–400 %. Ctrl/Cmd+wheel zooms at the pointer,
+  Shift+wheel pans sideways, the dock has `−`/percentage/`+`, and **হাত · Pan** drags the board.
+- **The view travels with the class.** `zoom`/`panX` are in the snapshot and restore with a saved lesson;
+  `maxScroll`, `reveal`, the page rail and the dock range all use the zoomed window height. `Fit all`
+  returns to 100 % because the fitted page is laid out for the whole board.
+- **Templates.** The toolbar has **টেমপ্লেট · Templates** with a lesson plan, geometry sheet and science
+  sheet. Each is ordinary objects written through `Board.addMany` in one undo step, appended below the
+  existing writing; no template object type and no server dependency.
+- **Line moves remain real.** A paragraph selected in `ObjectTools` can be **ভাঙো · Split lines**, after
+  which each painted line is its own object; shift-click or a rubber band selects many lines and a drag
+  moves the whole selection or group. The new zoom makes those targets reachable on a phone.
+- **Verified locally:** 943 web tests in 82 files green, `tsc --noEmit` clean. The existing Android debug
+  APK artifact was downloaded (`app-debug.apk`, 5.7 MB) and contains the packed web assets; the next CI
+  build will carry this change. Not verified here: a real phone or an emulator for the new zoom controls.
 
 ## Milestone 68 — the board scrolls, and a figure or a table is a block (2026-12-31)
 

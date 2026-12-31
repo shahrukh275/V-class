@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Classroom } from '../engine/classroom';
+import { TEMPLATES } from '../engine/templates';
 import type { FigureKind, ShapeKind } from '../engine/types';
 
 type BoardMode = 'normal' | 'focus' | 'min';
@@ -101,7 +102,8 @@ export function BoardToolbar({
       <Menu label="টুল · Tools">
         {(
           [
-            ['select', 'হাত · Select'],
+            ['select', 'নির্বাচন · Select'],
+            ['pan', 'হাত · Pan'],
             ['note', 'নোট · Note'],
           ] as const
         ).map(([value, text]) => (
@@ -187,6 +189,21 @@ export function BoardToolbar({
         <Item onClick={() => classroom.cycleBoardTheme()}>বোর্ডের রং · Board colour</Item>
         <Item onClick={() => classroom.cycleWallpaper()}>পেছনের নকশা · Wallpaper</Item>
         <Item onClick={() => classroom.apply({ kind: 'FIT_BOARD' })}>এক পাতায় · Fit all</Item>
+      </Menu>
+
+      <Menu label="টেমপ্লেট · Templates" className="board-menu-wide">
+        <span className="board-menu-label">শুরু করার খাতা · ready-made sheets</span>
+        <div className="board-menu-grid">
+          {TEMPLATES.map((template) => (
+            <Item
+              key={template.id}
+              onClick={() => classroom.applyTemplate(template.id)}
+              title={template.description}
+            >
+              {template.bn} <small>{template.en}</small>
+            </Item>
+          ))}
+        </div>
       </Menu>
 
       {book && (

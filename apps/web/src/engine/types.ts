@@ -119,8 +119,8 @@ export interface BoardObject {
   deleted: boolean;
 }
 
-/** What a pointer does on the board: pick and move, rub out, write free-hand, or drop a note. */
-export type BoardTool = 'select' | 'duster' | 'chalk' | 'note';
+/** What a pointer does on the board: pick and move, pan the zoomed canvas, rub out, write free-hand, or drop a note. */
+export type BoardTool = 'select' | 'pan' | 'duster' | 'chalk' | 'note';
 
 export type WritingState = 'IDLE' | 'WRITING' | 'PAUSED' | 'RESUMING' | 'COMPLETED';
 
@@ -159,6 +159,9 @@ export interface ClassroomSnapshot {
   updatedAt: number;
   problem?: string | null;
   scroll?: number;
+  /** viewport zoom and horizontal pan (ADR-083); absent means 100 % at x=0 */
+  zoom?: number;
+  panX?: number;
   dictation?: boolean;
   boardTheme?: BoardTheme;
   wallpaper?: BoardWallpaper;

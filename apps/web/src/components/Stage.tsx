@@ -35,7 +35,23 @@ export function Stage({ classroom, interactive, onSelectObject, onSelectRect, on
     const el = stage.current;
     if (!el) return;
     const onWheel = (event: WheelEvent) => {
-      if (event.ctrlKey || Math.abs(event.deltaY) < 1) return;
+      if (Math.abs(event.deltaY) < 1 && Math.abs(event.deltaX) < 1) return;
+      const box = el.getBoundingClientRect();
+      // ctrl+wheel and a trackpad pinch zoom around the pointer; shift+wheel pans sideways.
+      if (event.ctrlKey || event.metaKey) {
+        const fx = box.width > 0 ? (event.clientX - box.left) / box.width : 0.5;
+        const fy = box.height > 0 ? (event.clientY - box.top) / box.height : 0.5;
+        const before = classroom.boardZoom;
+        classroom.zoomBoardAt(event.deltaY < 0 ? 1.1 : 1 / 1.1, fx, fy);
+        if (classroom.boardZoom !== before) event.preventDefault();
+        return;
+      }
+      if (event.shiftKey && Math.abs(event.deltaX) < 1) {
+        const before = classroom.board.panX;
+        classroom.panBoardBy(event.deltaY, 0);
+        if (classroom.board.panX !== before) event.preventDefault();
+        return;
+      }
       const before = classroom.board.scroll;
       classroom.scrollBoardBy(event.deltaY);
       if (classroom.board.scroll !== before) event.preventDefault();
@@ -50,6 +66,7 @@ export function Stage({ classroom, interactive, onSelectObject, onSelectRect, on
       <BoardLayer
         objects={objects}
         scroll={classroom.board.scroll}
+        view={classroom.boardView}
         selected={classroom.selected}
         interactive={interactive}
         theme={classroom.boardTheme}
@@ -59,6 +76,7 @@ export function Stage({ classroom, interactive, onSelectObject, onSelectRect, on
         writeCursor={writeCursor}
         onBoardClick={onBoardClick}
         lang={classroom.lang}
+        onPan={(dx, dy) => classroom.panBoardBy(dx, dy)}
         onErase={(rect) => classroom.duster(rect)}
         onStroke={(points) => classroom.chalk(points)}
         onSelect={onSelectObject}

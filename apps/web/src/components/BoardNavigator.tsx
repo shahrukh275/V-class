@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
 import type { Classroom } from '../engine/classroom';
-import { BOARD_HEIGHT } from '../engine/types';
 
 /**
  * A minimap for the written page: the rail is the whole lesson, the bright thumb is what the class
@@ -13,7 +12,8 @@ export function BoardNavigator({ classroom }: { classroom: Classroom }) {
   const [dragging, setDragging] = useState(false);
   const scroll = classroom.boardScroll;
   const max = Math.max(0, classroom.maxBoardScroll);
-  const content = BOARD_HEIGHT + max;
+  const viewHeight = classroom.boardView.h;
+  const content = viewHeight + max;
   const objects = classroom.board.live();
 
   if (max <= 0) return null;
@@ -26,7 +26,7 @@ export function BoardNavigator({ classroom }: { classroom: Classroom }) {
   };
 
   const thumbTop = (scroll / content) * 100;
-  const thumbHeight = Math.max(7, (BOARD_HEIGHT / content) * 100);
+  const thumbHeight = Math.max(7, (viewHeight / content) * 100);
 
   return (
     <div className="board-nav" aria-label="বোর্ড মিনিম্যাপ · board minimap">

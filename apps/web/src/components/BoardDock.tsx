@@ -1,5 +1,4 @@
 import type { Classroom } from '../engine/classroom';
-import { BOARD_HEIGHT } from '../engine/types';
 import { ObjectTools } from './ObjectTools';
 
 type BoardMode = 'normal' | 'focus' | 'min';
@@ -21,9 +20,11 @@ export function BoardDock({
 }) {
   const scroll = classroom.boardScroll;
   const max = Math.max(0, classroom.maxBoardScroll);
-  const page = max + BOARD_HEIGHT;
+  const viewHeight = classroom.boardView.h;
+  const page = max + viewHeight;
   const top = Math.round(scroll);
-  const bottom = Math.round(Math.min(page, scroll + BOARD_HEIGHT));
+  const bottom = Math.round(Math.min(page, scroll + viewHeight));
+  const zoom = classroom.boardZoom;
 
   return (
     <div className={`board-dock${mode === 'focus' ? ' board-dock-focus' : ''}`}>
@@ -54,6 +55,16 @@ export function BoardDock({
         </button>
         <button type="button" onClick={() => classroom.scrollBoardTo(max)} disabled={scroll >= max} title="শেষ লেখা · latest writing">
           ⤓
+        </button>
+        <span className="board-dock-sep" />
+        <button type="button" onClick={() => classroom.zoomBoardAt(1 / 1.2)} title="ছোট করে দেখুন · zoom out">
+          −
+        </button>
+        <button type="button" onClick={() => classroom.resetBoardView()} title="১০০% ও শুরুতে · reset view to 100%">
+          {Math.round(zoom * 100)}%
+        </button>
+        <button type="button" onClick={() => classroom.zoomBoardAt(1.2)} title="বড় করে দেখুন · zoom in">
+          +
         </button>
         <span className="board-dock-sep" />
         <button

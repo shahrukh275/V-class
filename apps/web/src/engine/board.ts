@@ -149,8 +149,51 @@ export function rectsTouch(
  * that are only just off-screen, so a line never pops in at its edge.
  */
 export function visibleObjects(objects: BoardObject[], scroll = 0, height = BOARD_HEIGHT, margin = 120): BoardObject[] {
-  const top = scroll - margin;
-  const bottom = scroll + height + margin;
+  return objectsInView(objects, { x: 0, y: scroll, w: BOARD_WIDTH, h: height, zoom: 1 }, margin);
+}
+
+/** The board rectangle currently on screen, in board units. */
+export interface BoardView {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  zoom: number;
+}
+
+export function boardView(scroll = 0, zoom = 1, panX = 0): BoardView {
+  const safeZoom = Math.max(0.5, Math.min(4, zoom));
+  return { x: panX, y: scroll, w: BOARD_WIDTH / safeZoom, h: BOARD_HEIGHT / safeZoom, zoom: safeZoom };
+}
+
+/** Client pixels to board units for any zoom/pan. A zoomed view must not move a line twice. */
+export function viewPoint(
+  box: { width: number; height: number },
+  clientX: number,
+  clientY: number,
+  originX: number,
+  originY: number,
+  view: BoardView,
+): { x: number; y: number } {
+  const scaleX = box.width > 0 ? view.w / box.width : 1;
+  const scaleY = box.height > 0 ? view.h / box.height : 1;
+  return {
+    x: view.x + (clientX - originX) * scaleX,
+    y: view.y + (clientY - originY) * scaleY,
+  };
+}
+
+/** A screen drag in board units, using the zoomed viewport rather than the full 1280×720 board. */
+export function viewDelta(box: { width: number; height: number }, clientDx: number, clientDy: number, view: BoardView): { dx: number; dy: number } {
+  return {
+    dx: clientDx * (box.width > 0 ? view.w / box.width : 1),
+    dy: clientDy * (box.height > 0 ? view.h / box.height : 1),
+  };
+}
+
+export function objectsInView(objects: BoardObject[], view: BoardView, margin = 120): BoardObject[] {
+  const top = view.y - margin;
+  const bottom = view.y + view.h + margin;
   return objects.filter((obj) => {
     const { y, h } = obj.geometry;
     return y + h >= top && y <= bottom;
@@ -174,8 +217,72 @@ export class Board {
   groupCounter = 0;
   /** Vertical slide of the writing surface: content moves up when the bottom of the board fills. */
   scroll = 0;
+  /** 1 = the whole 1280×720 board; 2 = twice as close. Clamped by `clampView`. */
+  zoom = 1;
+  /** Left edge of the zoomed window in board units; 0 at 100 %. */
+  panX = 0;
   /** How many live objects this machine was judged able to render; null means no limit known. */
   limit: number | null = null;
+
+  get viewWidth(): number {
+    return BOARD_WIDTH / this.zoom;
+  }
+
+  get viewHeight(): number {
+    return BOARD_HEIGHT / this.zoom;
+  }
+
+  get view(): BoardView {
+    return boardView(this.scroll, this.zoom, this.panX);
+  }
+
+  /** Lowest painted edge, including the 40-unit air a new line needs below it. */
+  contentBottom(): number {
+    return this.live().reduce((max, obj) => Math.max(max, obj.geometry.y + obj.geometry.h), BOARD_HEIGHT);
+  }
+
+  /** Zoom is kept where a line is readable and the surface still covers the stage. */
+  clampView(): void {
+    this.zoom = Math.max(0.5, Math.min(4, Math.round(this.zoom * 100) / 100));
+    const width = this.viewWidth;
+    const minX = Math.min(0, BOARD_WIDTH - width);
+    const maxX = Math.max(0, BOARD_WIDTH - width);
+    this.panX = Math.max(minX, Math.min(maxX, this.panX));
+    this.scroll = Math.max(0, Math.min(this.maxScroll(), this.scroll));
+  }
+
+  /**
+   * Zoom around a point given as a fraction of the stage (0..1). The board point under the teacher's
+   * pointer stays under it, so ctrl+wheel feels like a map rather than a jump.
+   */
+  zoomAt(nextZoom: number, fractionX = 0.5, fractionY = 0.5): number {
+    const view = this.view;
+    const boardX = view.x + fractionX * view.w;
+    const boardY = view.y + fractionY * view.h;
+    this.zoom = nextZoom;
+    this.clampView();
+    const next = this.view;
+    this.panX = boardX - fractionX * next.w;
+    this.scroll = boardY - fractionY * next.h;
+    this.clampView();
+    return this.zoom;
+  }
+
+  zoomBy(factor: number, fractionX = 0.5, fractionY = 0.5): number {
+    return this.zoomAt(this.zoom * factor, fractionX, fractionY);
+  }
+
+  resetView(): void {
+    this.zoom = 1;
+    this.panX = 0;
+    this.scroll = Math.min(this.scroll, this.maxScroll());
+  }
+
+  panBy(dx: number, dy: number): void {
+    this.panX += dx;
+    this.scroll += dy;
+    this.clampView();
+  }
   private undoStack: HistoryEntry[] = [];
   private redoStack: HistoryEntry[] = [];
 
@@ -244,7 +351,14 @@ export class Board {
   /** Keeps the newest line visible: the surface slides up instead of writing over the top lines. */
   private reveal(obj: BoardObject) {
     const bottom = obj.geometry.y + obj.geometry.h + 40;
-    if (bottom > BOARD_HEIGHT + this.scroll) this.scroll = bottom - BOARD_HEIGHT;
+    if (bottom > this.scroll + this.viewHeight) this.scroll = bottom - this.viewHeight;
+  }
+
+  /** Insert several objects as one undo step; a template must not take six undos to remove. */
+  addMany(inputs: NewObjectInput[]): BoardObject[] {
+    if (inputs.length === 0) return [];
+    this.pushHistory('add many');
+    return inputs.map((input) => this.add(input, false));
   }
 
   update(id: string, patch: Partial<Omit<BoardObject, 'id' | 'createdAt' | 'style'>> & { style?: Partial<BoardStyle> }, record = true): BoardObject | null {
@@ -533,15 +647,14 @@ export class Board {
     return Math.round(bottom + gap);
   }
 
-  /** The lowest point a block may reach: the current page plus one screen of room. */
+  /** The lowest point a block may reach: the current view plus one screen of room. */
   private pageBottom(): number {
-    return Math.max(BOARD_HEIGHT, this.scroll + BOARD_HEIGHT, this.maxScroll() + BOARD_HEIGHT + BOARD_HEIGHT);
+    return Math.max(BOARD_HEIGHT, this.scroll + this.viewHeight, this.maxScroll() + this.viewHeight * 2);
   }
 
   /** How far the writing surface can slide before the lowest object is at the bottom edge. */
   maxScroll(): number {
-    const bottom = this.live().reduce((max, obj) => Math.max(max, obj.geometry.y + obj.geometry.h), BOARD_HEIGHT);
-    return Math.max(0, Math.round(bottom - BOARD_HEIGHT));
+    return Math.max(0, Math.round(this.contentBottom() - this.viewHeight));
   }
 
   /** Move the visible window, clamped to the written page. */
@@ -785,7 +898,7 @@ export class Board {
     };
   }
 
-  load(state: { objects: BoardObject[]; zCounter: number; idCounter: number; scroll?: number }) {
+  load(state: { objects: BoardObject[]; zCounter: number; idCounter: number; scroll?: number; zoom?: number; panX?: number }) {
     this.objects = state.objects.map(clone);
     // a class saved before a paragraph's box followed its lines still has h = one line; grow it so
     // the paragraph can be rubber-banded and clamped as a whole (never shrink a fitted column)
@@ -796,7 +909,10 @@ export class Board {
     }
     this.zCounter = state.zCounter;
     this.idCounter = state.idCounter;
+    this.zoom = Math.max(0.5, Math.min(4, state.zoom ?? 1));
+    this.panX = state.panX ?? 0;
     this.scroll = state.scroll ?? 0;
+    this.clampView();
     this.undoStack = [];
     this.redoStack = [];
   }

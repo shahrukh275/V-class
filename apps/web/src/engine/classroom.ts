@@ -18,6 +18,7 @@ import { WritingMachine } from './writing';
 import { validateRemoteAction, type RemoteIntent, type RemoteMath } from './ai-client';
 import { balanceEquation, chemNumeric, lookupDefinition, molarMass, solvePhysics, type ScienceOp } from './science';
 import { higherMath } from './higher';
+import { templateById } from './templates';
 import { solveCircle, solveEllipse, solveHyperbola, solveParabola, solveRectangle, solveSquare, solveTriangle } from './geometry';
 
 /** The rectangle a docked book occupies, in board units. */
@@ -414,6 +415,19 @@ export class Classroom {
     return obj;
   }
 
+  /** Insert a ready-made lesson sheet as ordinary objects, in one undo step. */
+  applyTemplate(id: string): BoardObject[] {
+    const template = templateById(id);
+    if (!template) return [];
+    const top = Math.max(this.board.scroll + 40, this.board.nextBottom(36));
+    const made = this.board.addMany(template.blocks(top));
+    if (template.title) this.title = template.title;
+    if (template.subject) this.subject = template.subject;
+    this.selection = [];
+    this.emit();
+    return made;
+  }
+
   /** The book a teacher imported, if one is on the board. */
   get book(): BookSpec | null {
     return this.bookObject()?.book ?? null;
@@ -556,6 +570,41 @@ export class Classroom {
 
   get boardScroll(): number {
     return this.board.scroll;
+  }
+
+  get boardView() {
+    return this.board.view;
+  }
+
+  get boardZoom(): number {
+    return this.board.zoom;
+  }
+
+  /** Ctrl+wheel / pinch / the dock buttons: zoom around a stage fraction. */
+  zoomBoardAt(factor: number, fractionX = 0.5, fractionY = 0.5): number {
+    const before = this.board.zoom;
+    const next = this.board.zoomBy(factor, fractionX, fractionY);
+    if (next !== before) this.emit();
+    return next;
+  }
+
+  setBoardZoom(zoom: number): number {
+    const before = this.board.zoom;
+    const next = this.board.zoomAt(zoom);
+    if (next !== before) this.emit();
+    return next;
+  }
+
+  panBoardBy(dx: number, dy: number): void {
+    const before = `${this.board.panX}:${this.board.scroll}`;
+    this.board.panBy(dx, dy);
+    if (`${this.board.panX}:${this.board.scroll}` !== before) this.emit();
+  }
+
+  resetBoardView(): void {
+    const before = `${this.board.zoom}:${this.board.panX}:${this.board.scroll}`;
+    this.board.resetView();
+    if (`${this.board.zoom}:${this.board.panX}:${this.board.scroll}` !== before) this.emit();
   }
 
   /** The next dictated line starts here instead of below the last line. */
@@ -817,6 +866,8 @@ export class Classroom {
       updatedAt: Date.now(),
       problem: this.problem,
       scroll: this.board.scroll,
+      zoom: this.board.zoom,
+      panX: this.board.panX,
       dictation: this.dictationMode,
       boardTheme: this.boardTheme,
       wallpaper: this.wallpaper,
@@ -835,7 +886,7 @@ export class Classroom {
     const objects = s.objects.map((o) =>
       o.style?.ink === '#12263a' || o.style?.ink === '#f7f7ef' ? { ...o, style: { ...o.style, ink: '' } } : o,
     );
-    this.board.load({ objects, zCounter: s.zCounter, idCounter: s.idCounter, scroll: s.scroll });
+    this.board.load({ objects, zCounter: s.zCounter, idCounter: s.idCounter, scroll: s.scroll, zoom: s.zoom, panX: s.panX });
     this.lang = s.lang;
     this.avatar = { ...s.avatar };
     this.writing.load(s.writing);
@@ -1031,7 +1082,11 @@ export class Classroom {
       });
     }
     const created = this.board.reflowText(blocks);
-    if (created.length) this.emit();
+    if (created.length) {
+      // the fitted page is laid out for the whole board, so show all of it
+      this.board.resetView();
+      this.emit();
+    }
     return created.length;
   }
 
@@ -1457,7 +1512,9 @@ export class Classroom {
               ? 'duster: drag over the board to rub out'
               : action.tool === 'chalk'
                 ? 'chalk: drag on the board to write free-hand'
-                : 'select: drag to move, tap to pick',
+                : action.tool === 'pan'
+                  ? 'pan: drag the board to move the zoomed view'
+                  : 'select: drag to move, tap to pick',
         };
       }
       case 'CHALK': {

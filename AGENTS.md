@@ -253,6 +253,16 @@ sees in sync.
   step, spoken as **সব দেখাও**/**fit the board** (`FIT_BOARD`) or the toolbar's **এক পাতায় · Fit all**;
   `present screen` publishes `getDisplayMedia()` over the camera's peer link and `presenting` rides the
   snapshot, so the student stage shows it full width — even when the silicon teacher is hidden.
+- **The board zooms and pans without moving the lesson** (ADR-084): `Board.zoom` (0.5–4), `Board.panX` and
+  `Board.scroll` form a `BoardView`; `BoardLayer` uses it as its `viewBox`, and `viewPoint`/`viewDelta`
+  convert every pointer and drag with the visible scale. Ctrl/Cmd+wheel zooms at the pointer, Shift+wheel
+  pans sideways, the dock has `−`/percentage/`+`, and the **হাত · Pan** tool drags the surface. The view is
+  saved in the snapshot. Never rescale text or wrap the stage in `transform: scale()`: the saved board
+  coordinates and the pointer maths would disagree. `maxScroll` and `reveal` must use `viewHeight`.
+- **A lesson sheet is ordinary objects in one undo step** (`engine/templates.ts`, `Board.addMany`,
+  `Classroom.applyTemplate`): the toolbar's **টেমপ্লেট · Templates** writes a lesson/geometry/science sheet
+  below the existing writing, and one undo removes it. Do not add a `template` object type; move, erase,
+  save, replay and export already work because every part is a normal object.
 - **Device probe** (`engine/device.ts`, `views/DeviceView.tsx`, `?view=device`, and the APK chooser's third
   button): every row is a live feature test in the page (WebRTC, mic, screen share, speech API, storage,
   WebGL2, wake lock) with a bilingual "what you lose" line. The honest matrix is
@@ -275,7 +285,7 @@ sees in sync.
   `crypto.subtle` (`verifyOfflinePasswordSecure`); the pure-JS SHA-256 fallback is kept for a host without
   WebCrypto, because the Android x86_64 emulator's WebView mis-compiled the JS hash and returned
   `0x7fffffff` words for every input.
-- **Verified**: 934 web tests in 80 files (the `session-store` cases need a built Rust server; all 934
+- **Verified**: 943 web tests in 82 files (the `session-store` cases need a built Rust server; all 943
   ran green here on 2026-12-31), 66 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
   SymPy), 58 Go gateway tests
   (`go test ./...` in `services/gateway`) and 51 Rust workspace tests (`cargo test`, core + server); teacher→student

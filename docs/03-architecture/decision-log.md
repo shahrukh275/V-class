@@ -2228,3 +2228,48 @@ started this). A CSS-only full screen (it cannot hide the browser chrome on desk
 to fill a portrait phone (content would leave the board coordinates). A separate "minimap canvas"
 (drawing it again would duplicate renderer work). Wrapping the old 40-unit figure box in `overflow:
 visible` (labels would spill over a neighbouring block instead of staying in the figure's own box).
+
+---
+
+## ADR-084 — A zoomed, pannable board and ready-made lesson sheets
+
+**Context.** The board could scroll vertically but always showed exactly 1280×720 board units. On a
+phone the writing was small, and on a projector a teacher had no way to inspect one equation closely
+without changing the font size (which changes the saved lesson). A new class also started on an empty
+surface every time, so the teacher rebuilt the same title/objective/example layout. The owner asked for
+a whole line to be movable from one place to another and for many lines to be selected and moved; the
+existing "Split lines" object tool already turns a paragraph into one object per line, and a selected
+group already moves as one block, but neither was reachable when the view was too small to aim.
+
+**Decision.** The viewport is part of the board state: `Board.zoom` (0.5–4), `Board.panX` and the
+existing `Board.scroll` produce a `BoardView {x, y, w, h, zoom}`. `BoardLayer` renders that rectangle as
+its `viewBox`; `viewPoint` and `viewDelta` convert pointer positions and drags with the visible scale,
+so a finger, pen, duster, chalk line, rubber band and resize handle all stay under the pointer at every
+zoom. The surface, wallpaper and dust cover the view, while objects are culled by `objectsInView`.
+`Board.clampView` keeps the view inside the board horizontally and inside the written page vertically.
+`maxScroll` and `reveal` use `viewHeight`, so a zoomed board still follows new writing. The view is saved
+in the class snapshot and restored with it.
+
+`Ctrl`/`Cmd` + wheel (and a trackpad pinch, which the browser reports as ctrl+wheel) zooms around the
+pointer; `Shift` + wheel pans sideways. The dock has `−`, the current percentage and `+`, and the
+percentage is also a reset to 100 %. A new **হাত · Pan** tool drags the board itself; Select still
+moves objects and splits a painted line. The page rail uses the zoomed window height for its thumb.
+`Fit all` returns the view to 100 % because the fitted page is laid out for the whole board.
+
+`engine/templates.ts` holds three sheets (lesson plan, geometry, science). Each is a list of ordinary
+`NewObjectInput`s; `Board.addMany` writes them inside **one** history entry, and `Classroom.applyTemplate`
+sets the class title/subject and appends the sheet below existing writing. A sheet is therefore moved,
+undone, saved, replayed, exported and relayed with the existing machinery; there is no template object
+type and no server dependency.
+
+**Consequences.** A teacher can zoom in on a phone without changing the lesson's font size, pan with the
+hand tool, and reset to the whole board in one tap. The view is presentation state that travels with the
+class, so a restored lesson opens where the teacher left it. A template is several objects, so a teacher
+who wants only one part of it deletes that object; one undo removes the whole sheet. The 50 %–400 %
+range is a UI limit, not a claim that every phone can render every zoom smoothly.
+
+**Rejected.** Rescaling the written text on zoom (the saved coordinates and the board would disagree).
+A CSS `transform: scale()` on the stage (pointer maths and text sharpness become wrong). Storing zoom in
+`localStorage` only (a student or a second teacher window would not follow the lesson). A server-side
+template catalogue (the classroom must work offline, and a template is only a few ordinary objects).
+Adding a `template` board object (it would need its own move, erase, replay and export paths for no gain).
