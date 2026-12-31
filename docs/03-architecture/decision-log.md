@@ -1973,9 +1973,9 @@ toolbar wrapped into the board column, leaving a 210 px board at the bottom of t
   does not split.
 - `ভাঙো · Split lines` in ObjectTools exposes the same split for a whole paragraph; after it, a rubber band
   can pick any subset.
-- Offline gate: `engine/offline-lock.ts` stores only the **SHA-256 digest** of the password; `TeacherEntry`
+- Offline gate: `engine/offline-lock.ts` stores only a **PBKDF2-SHA-256 salt/round-count/digest** of the password (ADR-088); `TeacherEntry`
   gates the packed copy (`vclass.local`), a static build with no classroom server, the Vite dev server (it
-  has no classroom API), and `?offline=1`. The unlock is `sessionStorage` for this tab, never the password;
+  has no classroom API), and `?offline=1`. The unlock is a 30-day `localStorage` deadline, never the password;
   the offline chip re-locks. The password is not in the shipped source, docs or any `.md`/`.txt` file; the
   old plaintext test fixture was removed, and `tests/offline-lock.test.ts` now checks a disposable
   passphrase through `verifyOfflinePasswordAgainst`.
@@ -2373,7 +2373,7 @@ page-based classroom and refuses the ones that need a different data model.
   `vclass.offline.unlockedUntil` in `localStorage`. `offlineUnlocked()` treats an expired or malformed
   value as locked and removes it. Uninstalling the APK clears `localStorage`, so a fresh install asks
   again. The field stays `type=password` with no reveal control, and the Lesson menu can lock immediately.
-  Only the SHA-256 digest is in the bundle; the password is never written to a doc, `.txt` or `.md` file.
+  Only a PBKDF2-SHA-256 salt/round-count/digest is in the bundle (ADR-088); the password is never written to a doc, `.txt` or `.md` file.
 
 **Consequences.** The classroom now looks and behaves like a dedicated board on a laptop, tablet or
 phone, and the controls a teacher needs mid-sentence are one tap away without a scrolling strip. The
@@ -2431,3 +2431,30 @@ with Bengali text was imported end to end on the emulator through the new picker
 (blob URLs are not HTTP downloads). Keeping anchor-only downloads and telling the teacher to "use a
 laptop" (the offline APK is the product). Making the bridge globally available to every page (an external
 page could write arbitrary files into Downloads).
+
+## ADR-088 — The offline password is PBKDF2 and repeated misses are throttled
+
+**Context.** The offline gate stored a plain SHA-256 digest of the teacher's password. That is far too
+fast to be a useful brute-force cost, and the gate had no pause after repeated wrong entries, so a script
+could try thousands of guesses against a copied bundle. The owner asked that nobody can read the entry and
+that one correct entry keeps the installation open for 30 days; the entry was already masked, but the
+digest itself was weak.
+
+**Decision.** `engine/offline-lock.ts` stores a PBKDF2-HMAC-SHA-256 digest with a 16-byte salt and 210,000
+rounds. The browser uses native `crypto.subtle` when it exists and a pure-JS PBKDF2 fallback otherwise
+(the Android x86_64 WebView has mis-compiled the JS SHA-256 before, so the native path stays first). The
+password is still never written to the source, a doc, a `.txt` or a `.md`; only salt, round count and
+digest are in the bundle. The first four wrong entries are free; the fifth starts a 30-second pause and
+each further miss doubles it up to 15 minutes. A correct entry clears the count. The unlock remains
+`now + 30 days` in `localStorage`; uninstalling clears it.
+
+**Consequences.** A copied bundle costs 210,000 PBKDF2 rounds per guess instead of one SHA-256, and a
+teacher who mistypes repeatedly sees a countdown instead of an endless retry button. The gate is still a
+teacher lock, not encryption: the digest ships in the bundle and a page editor can bypass the UI. The
+throttle is stored in `localStorage` and can be cleared by the same editor. It raises the cost of a casual
+or scripted guess; it does not make the APK a secret store. Changing the password now means deriving a new
+salt/digest pair, never committing the plaintext.
+
+**Rejected.** Keeping SHA-256 (too fast). A visible "show password" control (the owner asked that nobody
+can read it). Storing the password in a cookie (it would travel to a server). A server-side verifier
+(the offline APK has no server).

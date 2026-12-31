@@ -1,9 +1,15 @@
-import { useState, type FormEvent } from 'react';
-import { markOfflineUnlocked, verifyOfflinePasswordSecure } from '../engine/offline-lock';
+import { useEffect, useState, type FormEvent } from 'react';
+import {
+  clearOfflineFailures,
+  markOfflineUnlocked,
+  offlineLockRemaining,
+  recordOfflineFailure,
+  verifyOfflinePasswordSecure,
+} from '../engine/offline-lock';
 
 /**
  * The offline classroom is a full teacher board packed into the app, so it opens behind a password.
- * The password is checked against a stored digest; wrong guesses are reported and nothing opens.
+ * The password is checked against a PBKDF2 digest; wrong guesses are throttled and nothing opens.
  * One success writes a 30-day deadline in localStorage, which an uninstall clears.
  */
 export function OfflineLock({
@@ -16,19 +22,40 @@ export function OfflineLock({
   const [value, setValue] = useState('');
   const [error, setError] = useState('');
   const [tries, setTries] = useState(0);
+  const [waitMs, setWaitMs] = useState(() => offlineLockRemaining());
+
+  useEffect(() => {
+    if (waitMs <= 0) return;
+    const timer = setInterval(() => setWaitMs(offlineLockRemaining()), 1000);
+    return () => clearInterval(timer);
+  }, [waitMs]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    const remaining = offlineLockRemaining();
+    if (remaining > 0) {
+      setWaitMs(remaining);
+      setError(`অনেকবার ভুল হয়েছে · wait ${Math.ceil(remaining / 1000)}s`);
+      return;
+    }
     const finish = (ok: boolean) => {
       if (ok) {
+        clearOfflineFailures();
         markOfflineUnlocked();
         setError('');
+        setWaitMs(0);
         onUnlock();
         return;
       }
+      const wait = recordOfflineFailure();
       setTries((n) => n + 1);
       setValue('');
-      setError('ভুল পাসওয়ার্ড · wrong password');
+      setWaitMs(wait);
+      setError(
+        wait > 0
+          ? `অনেকবার ভুল হয়েছে · wait ${Math.ceil(wait / 1000)}s`
+          : 'ভুল পাসওয়ার্ড · wrong password',
+      );
     };
     const answer = verify(value);
     if (typeof answer === 'boolean') finish(answer);
@@ -65,8 +92,8 @@ export function OfflineLock({
             }}
           />
         </label>
-        <button type="submit" className="primary" disabled={value.length === 0}>
-          খুলুন · Unlock
+        <button type="submit" className="primary" disabled={value.length === 0 || waitMs > 0}>
+          {waitMs > 0 ? `অপেক্ষা করুন · ${Math.ceil(waitMs / 1000)}s` : 'খুলুন · Unlock'}
         </button>
         <p className="offline-lock-error" role="alert" aria-live="assertive">
           {error}

@@ -12,7 +12,7 @@ device joins over the LAN; with the Go gateway, a class can run across the inter
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 955 unit tests, 85 files (engine, intent, maths, science, board, smart-board tools, selection, offline gate, sync, replay, relay revision, lipsync, visemes, rig3d, rtc, assessment, room feed)
+npm test         # 957 unit tests, 85 files (engine, intent, maths, science, board, smart-board tools, selection, offline gate, sync, replay, relay revision, lipsync, visemes, rig3d, rtc, assessment, room feed)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -52,7 +52,7 @@ npm run preview    # serve the build
 | Touch-screen writing: chalk, duster, notes anywhere on the board, a finger moves a line, the duster rubs it out | pointer events on `.board-svg` with `touch-action: none`; a touch drag fires `pointerleave` while the finger is down, so the gesture owns its pointer and ends only on `pointerup`/`pointercancel`; a touch-first device opens on the chalk; every object has an invisible grab box so a thin line can be moved. Verified by emulating a phone (`Input.dispatchTouchEvent`) in Chromium — a finger stroke, a stroke over an existing line, a 90×72 px drag and a duster pass all landed, and a student page went 8 → 9 objects; **not** verified on a real phone, pen or Windows touchscreen | `BoardLayer`, `engine/device.ts`, `tests/board-touch.test.ts` |
 | Move a block of lines, or one line out of a paragraph | a rubber band selects every object it touches (touching only part of a paragraph splits it into lines first, one undo step, and picks only the lines it covers); dragging any member moves the whole block (bounding-box clamped, a locked member refuses) in one undo step; the arrows or the ObjectTools arrows nudge it; dragging a painted line of an unselected prose block detaches that line and moves it alone (a selected block drags whole); **ভাঙো · Split lines** turns the paragraph into one object per line so any subset can be picked; verified with a finger in a 390×844 phone emulation (`Input.dispatchTouchEvent`) | `Board.moveMany`/`splitLine`/`splitText`, `Classroom.moveObject`/`selectLine`/`nudgeSelection`, `BoardLayer`, `tests/board-selection-move.test.ts`, `board-lines.test.ts`, `board-line-drag.test.ts` |
 | A board toolbar for shapes, conics and tables; a page that scrolls; "write here" | buttons for line, arrow, number line, square, rectangle, circle, triangle, parabola, hyperbola, ellipse and table; the wheel and ↑/↓ scroll the written page; **এখানে লিখব · Write here** puts the next dictated block at a tapped point; new blocks are placed below existing content and left of the teacher; a table is one movable/rotatable block; exact solve happens in `engine/geometry.ts`, never in the renderer | `components/BoardToolbar.tsx`, `engine/board.ts` (`scrollTo`/`nextBottom`), `engine/geometry.ts`, `tests/board-geometry-viewport.test.ts` |
-| The offline copy opens only with the teacher's password | the packed copy (`vclass.local`), a static build with no classroom server, the Vite dev server, and `?offline=1` show a password screen; only the SHA-256 digest is in the shipped bundle, one correct entry opens this installation for 30 days (`localStorage` deadline), wrong passwords open nothing, the Lesson menu can lock immediately, and uninstalling asks again; the password is not written in any `.md`/`.txt` file or the shipped source, and the tests use a disposable passphrase instead of the real one | `src/engine/offline-lock.ts`, `src/views/TeacherEntry.tsx`, `src/components/OfflineLock.tsx`, `tests/offline-lock.test.ts`, `offline-gate.test.ts` |
+| The offline copy opens only with the teacher's password | the packed copy (`vclass.local`), a static build with no classroom server, the Vite dev server, and `?offline=1` show a password screen; only a PBKDF2-SHA-256 salt/round-count/digest is in the shipped bundle, one correct entry opens this installation for 30 days (`localStorage` deadline), wrong passwords open nothing and five misses start a 30-second pause that doubles to 15 minutes, the Lesson menu can lock immediately, and uninstalling asks again; the password is not written in any `.md`/`.txt` file or the shipped source, and the tests use a disposable passphrase instead of the real one | `src/engine/offline-lock.ts`, `src/views/TeacherEntry.tsx`, `src/components/OfflineLock.tsx`, `tests/offline-lock.test.ts`, `offline-gate.test.ts` |
 | Two-way media: student camera/mic to teacher, teacher camera to student, teacher mute controls | LiveKit SFU first, browser mesh fallback; unit tests and token smoke test pass, no two-device camera run | `src/engine/sfu.ts`, `src/engine/rtc.ts`, `TeacherCamera`, `StudentVideo` |
 | Online quiz/exam: teacher publishes, student answers, teacher sees a live report | works on loopback; optional server-enforced timer with student countdown; link-scoped, in-memory by default, opt-in gateway snapshots with `--data` | `src/assessment.ts`, `AssessmentPanel`, `StudentQuiz`, `services/gateway/assessment.go` |
 | Class register: teacher opens the roll, students check in by name, teacher corrects it, CSV download | works on loopback; a name is self-declared and the room link is the only credential, so it is a roll call, not identity; the public `/status` read carries counts, never names | `src/attendance.ts`, `AttendancePanel`, `StudentCheckIn`, `services/gateway/attendance.go` |
@@ -100,10 +100,11 @@ Read this before trusting a demo.
 2b. **The fitted page is a layout.** `এক পাতায় · Fit all` (or **সব দেখাও**) re-lays the written lines into
    up to four columns; undo restores the teacher's own arrangement. Below 18 px it stops shrinking and the
    board scrolls. See ADR-075.
-2c. **The offline password is a teacher lock, not encryption.** `engine/offline-lock.ts` holds a SHA-256
-   digest, not the password, and the unlock is per tab; but the digest ships in the bundle, so anyone who
-   can edit the page can bypass the gate. It keeps a student out of the packed APK copy, not a determined
-   attacker.
+2c. **The offline password is a teacher lock, not encryption.** `engine/offline-lock.ts` holds a
+   PBKDF2-SHA-256 salt, round count and digest, not the password; five wrong entries start a 30-second
+   pause that doubles to 15 minutes. The digest still ships in the bundle, so anyone who can edit the page
+   can bypass the gate. It keeps a student out of the packed APK copy and slows a scripted guess, not a
+   determined attacker.
 3. **Speech recognition is not self-hosted.** `🎙 Mic` calls the browser Speech API (Chrome's is
    cloud-backed, so it needs a network). Offline, the teacher types into the same box; the intent and
    board paths are identical. A local Whisper/IndicConformer bridge is the next infrastructure step
@@ -203,7 +204,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-955 tests in 85 files (955 green here; the 9 `session-store` cases are skipped without a built Rust server):
+957 tests in 85 files (957 green here; the 9 `session-store` cases are skipped without a built Rust server):
 
 | File | Tests | Covers |
 |---|---|---|
@@ -240,7 +241,7 @@ npm test
 | `board-selection-move.test.ts` | 8 | dragging a multi-selection moves every member and leaves the rest, bounding-box clamp, locked member refuses, one drag = one undo step, arrow nudge |
 | `board-lines.test.ts` | 12 | split a prose block at its painted y, detach one line, note/single-line/locked refusal, one undo, selection reports multiline |
 | `board-line-drag.test.ts` | 3 | a drag on a painted line detaches and moves only that line; a tap does not split it |
-| `offline-lock.test.ts` | 6 | SHA-256 vectors, exact password, session unlock, offline-entry detection, the password absent from every `.md`/`.txt` and the module source |
+| `offline-lock.test.ts` | 9 | SHA-256 and PBKDF2 vectors, exact password, failed-attempt throttle, 30-day unlock, offline-entry detection, the password absent from every `.md`/`.txt` and the module source |
 | `offline-gate.test.ts` | 3 | a wrong password opens nothing, the teacher password opens and stores no password, the unlock button is disabled while empty |
 
 Unit tests do not cover audio, rendering, or the two-window link; those were verified by hand — see

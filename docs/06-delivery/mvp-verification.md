@@ -610,7 +610,7 @@ and a teacher who can edit the page can bypass it. Bengali handwriting was not r
 - **Offline gate:** tapping **অফলাইন ক্লাস · Offline class** opened the password card. A wrong password
   showed **ভুল পাসওয়ার্ড · wrong password** and left the board closed; the counter read `1 / try`. The
   correct password was not typed into the emulator log; `tests/offline-lock.test.ts` covers the accepted
-  path with a disposable digest, and the shipped digest is the real teacher password's SHA-256.
+  path with a disposable digest, and the shipped digest is the real teacher password's PBKDF2-SHA-256 (ADR-088).
 - **Not verified:** a full offline-class lesson on the emulator, a physical phone, a pen, and the
   camera/microphone path. The gate is a teacher lock, not encryption: the digest ships in the bundle and
   anyone who can edit the page can bypass it.

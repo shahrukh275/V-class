@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react-dom/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OfflineLock } from '../src/components/OfflineLock';
-import { lockOffline, offlineUnlocked } from '../src/engine/offline-lock';
+import { clearOfflineFailures, lockOffline, offlineUnlocked } from '../src/engine/offline-lock';
 
 const PASSWORD = 'a test passphrase, not the teacher password';
 
@@ -36,6 +36,7 @@ afterEach(() => {
   root = null;
   host = null;
   lockOffline();
+  clearOfflineFailures();
 });
 
 describe('the offline class opens only with the password', () => {

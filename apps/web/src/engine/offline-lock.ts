@@ -2,20 +2,53 @@
  * The offline classroom is the copy packed inside the app (the APK's `vclass.local` origin) or any
  * static build opened with no school server. It must not open without the teacher's password.
  *
- * Only the SHA-256 digest is stored here. The password itself is deliberately not written into this
- * file, into the docs, or into any text file in the repository. To change the password, compute its
- * SHA-256 digest and replace `OFFLINE_PASSWORD_SHA256`; never commit the password.
+ * Only a PBKDF2-SHA-256 digest, its salt and the round count are stored here. The password itself is
+ * deliberately not written into this file, into the docs, or into any text file in the repository.
+ * To change the password, derive a new digest with `pbkdf2Hex` and replace the three constants;
+ * never commit the password. The digest still ships in the bundle, so this is a teacher lock, not
+ * encryption: it slows a brute-force guess and keeps a student out, but a page editor can bypass it.
  */
-const OFFLINE_PASSWORD_SHA256 = '1617c061040aac2c09789042b2370c129d25550947d14f2b9fca53e2cf85919b';
+const OFFLINE_PASSWORD_SALT = '4400f5b9596f2f42399983e399382a73';
+const OFFLINE_PASSWORD_ITERATIONS = 210_000;
+const OFFLINE_PASSWORD_PBKDF2 = '443bac0a646394a6fc4393638677cabb4cfe4b906b131b142420bef3167907b5';
 
 const UNLOCK_KEY = 'vclass.offline.unlockedUntil';
 const UNLOCK_DAYS = 30;
 export const OFFLINE_UNLOCK_MS = UNLOCK_DAYS * 24 * 60 * 60 * 1000;
 const OFFLINE_HOST = 'vclass.local';
 
-/** Plain SHA-256 as hex. WebCrypto needs a secure context; this runs anywhere and is deterministic. */
+const FAILURE_KEY = 'vclass.offline.failures';
+const LOCK_KEY = 'vclass.offline.lockedUntil';
+const MAX_FAILURES = 5;
+const BASE_LOCK_MS = 30_000;
+const MAX_LOCK_MS = 15 * 60_000;
+
+/** Plain SHA-256 as hex, kept for the board and for old tests. Passwords use PBKDF2 below. */
 export function sha256Hex(text: string): string {
-  const data = new TextEncoder().encode(text.normalize('NFC'));
+  return bytesToHex(sha256Bytes(new TextEncoder().encode(text.normalize('NFC'))));
+}
+
+function bytesToHex(bytes: Uint8Array): string {
+  let hex = '';
+  for (const byte of bytes) hex += byte.toString(16).padStart(2, '0');
+  return hex;
+}
+
+function hexToBytes(hex: string): Uint8Array {
+  if (!/^[0-9a-f]*$/i.test(hex) || hex.length % 2 !== 0) throw new Error('bad hex');
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i += 1) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  return out;
+}
+
+function concatBytes(first: Uint8Array, second: Uint8Array): Uint8Array {
+  const out = new Uint8Array(first.length + second.length);
+  out.set(first);
+  out.set(second, first.length);
+  return out;
+}
+
+function sha256Bytes(data: Uint8Array): Uint8Array {
   const bits = data.length * 8;
   const size = (((data.length + 9) + 63) >> 6) << 6;
   const buffer = new Uint8Array(size);
@@ -65,9 +98,71 @@ export function sha256Hex(text: string): string {
     h[7] = (h[7] + hh) >>> 0;
   }
 
-  let hex = '';
-  for (const word of h) hex += word.toString(16).padStart(8, '0');
-  return hex;
+  const out = new Uint8Array(32);
+  const outView = new DataView(out.buffer);
+  for (let i = 0; i < 8; i += 1) outView.setUint32(i * 4, h[i]);
+  return out;
+}
+
+function hmacSha256(key: Uint8Array, message: Uint8Array): Uint8Array {
+  const block = 64;
+  const padded = new Uint8Array(block);
+  padded.set(key.length > block ? sha256Bytes(key) : key);
+  const inner = new Uint8Array(block);
+  const outer = new Uint8Array(block);
+  for (let i = 0; i < block; i += 1) {
+    inner[i] = padded[i] ^ 0x36;
+    outer[i] = padded[i] ^ 0x5c;
+  }
+  return sha256Bytes(concatBytes(outer, sha256Bytes(concatBytes(inner, message))));
+}
+
+/** PBKDF2-HMAC-SHA-256, one 32-byte block. Used when WebCrypto is unavailable. */
+export function pbkdf2Hex(password: string, saltHex: string, iterations: number): string {
+  if (!Number.isInteger(iterations) || iterations < 1) throw new Error('bad iteration count');
+  const pass = new TextEncoder().encode(password.normalize('NFC'));
+  const salt = hexToBytes(saltHex);
+  const block = new Uint8Array(4);
+  new DataView(block.buffer).setUint32(0, 1);
+  let u = hmacSha256(pass, concatBytes(salt, block));
+  const out = u.slice();
+  for (let i = 1; i < iterations; i += 1) {
+    u = hmacSha256(pass, u);
+    for (let j = 0; j < out.length; j += 1) out[j] ^= u[j];
+  }
+  return bytesToHex(out);
+}
+
+function sameHex(first: string, second: string): boolean {
+  if (first.length !== second.length) return false;
+  let diff = 0;
+  for (let i = 0; i < first.length; i += 1) diff |= first.charCodeAt(i) ^ second.charCodeAt(i);
+  return diff === 0;
+}
+
+/** Compares one input with a legacy SHA-256 digest; exact and case-sensitive. */
+export function verifyOfflinePasswordAgainst(input: string, digest: string): boolean {
+  return sameHex(sha256Hex(input), digest);
+}
+
+/** PBKDF2 check with an explicit salt and round count; the tests use a disposable passphrase. */
+export function verifyOfflinePasswordPbkdf2(
+  input: string,
+  saltHex: string,
+  iterations: number,
+  digest: string,
+): boolean {
+  return sameHex(pbkdf2Hex(input, saltHex, iterations), digest);
+}
+
+/** True only for the teacher's password; comparison is exact and case-sensitive. */
+export function verifyOfflinePassword(input: string): boolean {
+  return verifyOfflinePasswordPbkdf2(
+    input,
+    OFFLINE_PASSWORD_SALT,
+    OFFLINE_PASSWORD_ITERATIONS,
+    OFFLINE_PASSWORD_PBKDF2,
+  );
 }
 
 function rotr(value: number, shift: number): number {
@@ -84,16 +179,6 @@ const SHA256_K = new Uint32Array([
   0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
   0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ]);
-
-/** Compares one input with a digest; exact and case-sensitive. */
-export function verifyOfflinePasswordAgainst(input: string, digest: string): boolean {
-  return sha256Hex(input) === digest;
-}
-
-/** True only for the teacher's password; comparison is exact and case-sensitive. */
-export function verifyOfflinePassword(input: string): boolean {
-  return verifyOfflinePasswordAgainst(input, OFFLINE_PASSWORD_SHA256);
-}
 
 /** The offline classroom itself, or an explicit `?offline=1` for testing a static copy. */
 export function isOfflineEntry(hostname: string, search: string): boolean {
@@ -138,6 +223,43 @@ export function lockOffline(): void {
   storage()?.removeItem(UNLOCK_KEY);
 }
 
+function readNumber(key: string): number {
+  const raw = storage()?.getItem(key);
+  const value = raw ? Number(raw) : 0;
+  return Number.isFinite(value) && value > 0 ? value : 0;
+}
+
+/** Milliseconds left on the failed-attempt throttle; 0 when the teacher may try again. */
+export function offlineLockRemaining(now = Date.now()): number {
+  const until = readNumber(LOCK_KEY);
+  if (!until) return 0;
+  if (until <= now) {
+    storage()?.removeItem(LOCK_KEY);
+    return 0;
+  }
+  return until - now;
+}
+
+/**
+ * Count one wrong password. The first four tries are free; the fifth starts a 30 s pause and each
+ * further miss doubles it up to 15 minutes. A correct password clears the count.
+ */
+export function recordOfflineFailure(now = Date.now()): number {
+  const remaining = offlineLockRemaining(now);
+  if (remaining > 0) return remaining;
+  const count = Math.min(readNumber(FAILURE_KEY) + 1, 1000);
+  storage()?.setItem(FAILURE_KEY, String(count));
+  if (count < MAX_FAILURES) return 0;
+  const wait = Math.min(BASE_LOCK_MS * 2 ** (count - MAX_FAILURES), MAX_LOCK_MS);
+  storage()?.setItem(LOCK_KEY, String(now + wait));
+  return wait;
+}
+
+export function clearOfflineFailures(): void {
+  storage()?.removeItem(FAILURE_KEY);
+  storage()?.removeItem(LOCK_KEY);
+}
+
 /**
  * Ask this page's own origin whether a classroom server answers. A static host or the APK's packed
  * copy fails (or answers HTML), so the page is offline; the Rust server answers `{"ok":true}`.
@@ -161,17 +283,32 @@ export async function detectOfflineMode(): Promise<boolean> {
 }
 
 /**
- * Native SHA-256 when the page has WebCrypto. Some Android WebViews mis-optimise the pure-JS
- * hash (the virtual-device run returned 0x7fffffff words), so the UI prefers this path and
+ * Native PBKDF2 when the page has WebCrypto. Some Android WebViews mis-optimise the pure-JS
+ * SHA-256 (the virtual-device run returned 0x7fffffff words), so the UI prefers this path and
  * falls back to `verifyOfflinePassword` only when `crypto.subtle` is unavailable.
  */
 export async function verifyOfflinePasswordSecure(input: string): Promise<boolean> {
   const subtle = globalThis.crypto?.subtle;
   if (!subtle) return verifyOfflinePassword(input);
   try {
-    const digest = await subtle.digest('SHA-256', new TextEncoder().encode(input.normalize('NFC')));
-    const hex = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-    return hex === OFFLINE_PASSWORD_SHA256;
+    const key = await subtle.importKey(
+      'raw',
+      new TextEncoder().encode(input.normalize('NFC')),
+      { name: 'PBKDF2' },
+      false,
+      ['deriveBits'],
+    );
+    const bits = await subtle.deriveBits(
+      {
+        name: 'PBKDF2',
+        salt: hexToBytes(OFFLINE_PASSWORD_SALT) as unknown as BufferSource,
+        iterations: OFFLINE_PASSWORD_ITERATIONS,
+        hash: 'SHA-256',
+      },
+      key,
+      256,
+    );
+    return sameHex(bytesToHex(new Uint8Array(bits)), OFFLINE_PASSWORD_PBKDF2);
   } catch {
     return verifyOfflinePassword(input);
   }

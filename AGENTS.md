@@ -239,7 +239,7 @@ sees in sync.
 - **Android app** (`apps/android`, ADR-073/087): one APK, two roles. The teacher enters the school address and the
   monthly token once and opens `https://<school>/#token=<token>` (the fragment never reaches a server); the
   student pastes the share link. One Java `Activity` around a `WebView`, **no AndroidX/Compose/Play Services**,
-  camera and microphone through Android runtime permissions, a 5.5 MB debug APK (1.8, versionCode 9) built by
+  camera and microphone through Android runtime permissions, a 3.5 MB debug APK (1.8, versionCode 9) built by
   `.github/workflows/android.yml`. The classroom is **sticky immersive and landscape**: the status and
   navigation bars are hidden, the board owns the screen, and the role chooser returns to portrait. A
   `VClassHost` bridge saves board/lesson/CSV/recording blobs to `Downloads/V-Class` (MediaStore on API 29+),
@@ -296,15 +296,15 @@ sees in sync.
   lines** turns the paragraph into one object per line so any subset can be rubber-banded. The detach + drag is one history entry, so one undo returns the paragraph. **এখানে সরাও · Move here** puts the selected block's centre at the next board tap (`Classroom.beginMoveSelection`/`placeSelectionAt`), so a phone teacher can move chosen lines without a drag; one undo restores every line.
 - **The offline copy opens on a password** (ADR-076): the packed copy (`vclass.local`), a static build with
   no classroom server, the Vite dev server (it has no classroom API), and `?offline=1` show `OfflineLock`;
-  `engine/offline-lock.ts` stores only the **SHA-256 digest**; one correct entry writes a **30-day deadline** in
+  `engine/offline-lock.ts` stores only a **PBKDF2-SHA-256 digest** (16-byte salt, 210,000 rounds); one correct entry writes a **30-day deadline** in
   `localStorage`, a wrong password opens nothing, the Lesson menu can lock immediately, and an uninstall
   clears the deadline so a fresh install asks again. The password is deliberately not in any
   `.md`/`.txt` file or the shipped source; the plaintext fixture was removed, and the tests compare a
   disposable passphrase through `verifyOfflinePasswordAgainst` instead of holding the real one. It is a
   teacher lock, not encryption (the digest ships in the bundle). The UI checks through native
-  `crypto.subtle` (`verifyOfflinePasswordSecure`); the pure-JS SHA-256 fallback is kept for a host without
+  `crypto.subtle` (`verifyOfflinePasswordSecure`); the pure-JS PBKDF2 fallback is kept for a host without
   WebCrypto, because the Android x86_64 emulator's WebView mis-compiled the JS hash and returned
-  `0x7fffffff` words for every input.
+  `0x7fffffff` words for every input. The fifth wrong entry starts a 30-second pause, doubling to 15 minutes.
 - **Gap closure in every layer** (ADR-085): the C++ ADPCM codec returns the RMS level from the same sample
   loop (no second Rust scan); teacher tokens use constant-time comparison and every response carries
   `no-store`, `nosniff`, `no-referrer`, `DENY` framing, same-origin resources and a camera/mic/display
@@ -313,7 +313,7 @@ sees in sync.
   `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
-- **Verified**: 955 web tests in 85 files (the `session-store` cases need a built Rust server; all 955
+- **Verified**: 957 web tests in 85 files (the `session-store` cases need a built Rust server; all 957
   ran green here on 2026-12-31), 78 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
   SymPy), 60 Go gateway tests
   (`go test ./...` in `services/gateway`) and 40 Rust workspace tests (`cargo test`, core + server); teacher→student
@@ -347,7 +347,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 955 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 957 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 
@@ -569,13 +569,14 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
 - **A prose block is many lines in one object.** Dragging it moves the paragraph; a drag on a painted
   line detaches that line first. Do not "fix" a merged paragraph by rendering one object per line: the
   merge, `fit`, replay and the one-text-block acceptance test all depend on it.
-- **The offline password is a digest, never a string.** `engine/offline-lock.ts` holds a SHA-256 digest;
+- **The offline password is a digest, never a string.** `engine/offline-lock.ts` holds a PBKDF2-SHA-256 digest;
   the password itself must not appear in the source, a README, a doc or any `.md`/`.txt` file.
-  `tests/offline-lock.test.ts` scans for it. Changing the password means replacing the digest.
+  `tests/offline-lock.test.ts` scans for it. Changing the password means replacing the salt, round count and digest.
   A success stores `now + 30 days` under `vclass.offline.unlockedUntil` in `localStorage`; an uninstall
   clears it. The entry field is `type=password` and has no reveal control. The unlock prefers
   `crypto.subtle`; a virtual Android WebView returned `0x7fffffff` for every pure-JS hash word, so keep
-  the native path first and the JS path only as a fallback.
+  the native path first and the JS path only as a fallback. Five wrong entries start a 30-second pause
+  that doubles to 15 minutes; the count is in `localStorage`, so it is a deterrent, not a server lock.
 - **A language swap is not a performance fix by itself.** Measure the hot path first. The browser UI cannot
   become C++/Rust; the Rust relay already answers in sub-millisecond loopback time; Go now has a real caller
   (the online gateway) and C++ has the browser-native WebRTC/Opus stack. A new language layer still needs a

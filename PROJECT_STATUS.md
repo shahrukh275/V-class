@@ -1985,7 +1985,7 @@ during class. The same run exposed offline exports that disappeared on the phone
   `JavaBridge` thread throws, which the first build proved.
 - APK 1.8 (versionCode 9, 5.5 MB debug).
 
-**Verified.** Web **955 tests / 85 files** green, `tsc --noEmit` and `vite build` clean. On the Android 11
+**Verified.** Web **957 tests / 85 files** green, `tsc --noEmit` and `vite build` clean. On the Android 11
 (API 30) x86_64 emulator: the 1.8 APK installed, the classroom filled a 2340×1080 landscape screen with no
 system bars, the top toolbar and bottom taskbar were reachable, a bridge call wrote `hello` to
 `Downloads/V-Class/bridge-test.txt`, and a second call wrote `ok` to `final-check.txt`. The offline unlock
