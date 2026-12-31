@@ -603,6 +603,14 @@ html[data-profile='low'] .board-object { transition: none; }
   color: var(--muted);
 }
 
+.object-tools-hint {
+  flex: 1 0 100%;
+  width: 100%;
+  color: #cfe4f6;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 .object-tools button {
   border: 1px solid rgba(19, 32, 46, 0.15);
   background: #fff;
@@ -612,6 +620,13 @@ html[data-profile='low'] .board-object { transition: none; }
   font: inherit;
   font-size: 12px;
   cursor: pointer;
+  white-space: nowrap;
+}
+
+.object-tools button.active {
+  background: #1d7dfa;
+  border-color: #1d7dfa;
+  color: #fff;
 }
 
 .object-tools-sep {

@@ -19,6 +19,8 @@ interface Props {
   wallpaper?: BoardWallpaper;
   /** what a pointer drag means: pick, rub out, chalk, or drop a note */
   tool?: BoardTool;
+  /** the selection is waiting for its new place: the next tap moves it instead of drawing */
+  placing?: boolean;
   /** a click on empty board with the note tool: where the note goes, in board units */
   onBoardClick?: (point: { x: number; y: number }) => void;
   /** the duster passed over this rectangle */
@@ -107,7 +109,7 @@ function lineUnder(
   return { id: obj.id, index };
 }
 
-export function BoardLayer({ objects, scroll = 0, selected, interactive, theme = 'white', wallpaper = 'grid', tool = 'select', lang = 'bn', onBoardClick, onSelect, onMoveObject, onMoveStart, onMoveEnd, onSelectLine, onResizeObject, onSelectRect, onErase, onStroke, onRotateStart, onRotate, onRotateEnd }: Props) {
+export function BoardLayer({ objects, scroll = 0, selected, interactive, theme = 'white', wallpaper = 'grid', tool = 'select', placing = false, lang = 'bn', onBoardClick, onSelect, onMoveObject, onMoveStart, onMoveEnd, onSelectLine, onResizeObject, onSelectRect, onErase, onStroke, onRotateStart, onRotate, onRotateEnd }: Props) {
   /** Where the pointer started, in screen pixels, and what is being dragged. */
   const drag = useRef<{ id: string; x: number; y: number; w: number; h: number; mode: 'move' | 'resize' } | null>(null);
   /** A prose block painted several lines; a drag on one line detaches it on the first movement. */
@@ -137,18 +139,34 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
   /** The pointer or touch a rescue took over, so the window listeners can carry it to its end. */
   const rescue = useRef<{ id: number; byTouch: boolean } | null>(null);
 
-  const startDrag = (e: ReactPointerEvent, obj: BoardObject, mode: 'move' | 'resize') => {
-    if (!interactive) return;
-    e.stopPropagation();
-    const id = pointerIdOf(e);
-    if (!claimPointer(id, e.currentTarget as Element)) return;
+  const beginObjectDrag = (
+    obj: BoardObject,
+    clientX: number,
+    clientY: number,
+    pointerId: number,
+    mode: 'move' | 'resize',
+    element: Element,
+  ) => {
+    if (!interactive) return false;
+    if (placing && root.current) {
+      const box = root.current.getBoundingClientRect();
+      onBoardClick?.(boardPoint(box, clientX, clientY, box.left, box.top, scroll));
+      return true;
+    }
+    if (!claimPointer(pointerId, element)) return false;
     if (mode === 'move') onMoveStart?.();
     // Dragging an unselected paragraph pulls one painted line out; a selected block moves whole.
     pendingLine.current =
       mode === 'move' && !selected.includes(obj.id)
-        ? lineUnder(obj, e.clientX, e.clientY, root.current, scroll)
+        ? lineUnder(obj, clientX, clientY, root.current, scroll)
         : null;
-    drag.current = { id: obj.id, x: e.clientX, y: e.clientY, w: obj.geometry.w, h: obj.geometry.h, mode };
+    drag.current = { id: obj.id, x: clientX, y: clientY, w: obj.geometry.w, h: obj.geometry.h, mode };
+    return true;
+  };
+
+  const startDrag = (e: ReactPointerEvent, obj: BoardObject, mode: 'move' | 'resize') => {
+    e.stopPropagation();
+    beginObjectDrag(obj, e.clientX, e.clientY, pointerIdOf(e), mode, e.currentTarget as Element);
   };
 
   const moveTo = (x: number, y: number, box: DOMRect) => {
@@ -246,6 +264,11 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
     if (!claimPointer(id, svg)) return;
     const box = svg.getBoundingClientRect();
     const at = boardPoint(box, x, y, box.left, box.top, scroll);
+    if (placing) {
+      finish();
+      onBoardClick?.(at);
+      return;
+    }
     onSelect?.(null);
     if (tool === 'duster') {
       erasing.current = at;
@@ -305,7 +328,16 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
       const touch = e.changedTouches[0];
       if (!touch) return;
       e.preventDefault();
-      startAt(touch.clientX, touch.clientY, touch.identifier, e.target as Element, svg);
+      const target = e.target as Element;
+      const group = target.closest?.('g.board-object');
+      const id = group?.getAttribute('data-object-id');
+      const obj = id ? objects.find((o) => o.id === id) : undefined;
+      if (group && obj) {
+        if (!selected.includes(obj.id)) onSelect?.(obj.id, false);
+        beginObjectDrag(obj, touch.clientX, touch.clientY, touch.identifier, 'move', group);
+        return;
+      }
+      startAt(touch.clientX, touch.clientY, touch.identifier, target, svg);
     };
     const moving = (e: TouchEvent) => {
       if (!untouched() || owner.current === null) return;
@@ -601,6 +633,7 @@ export function BoardLayer({ objects, scroll = 0, selected, interactive, theme =
         return (
           <g
             key={obj.id}
+            data-object-id={obj.id}
             transform={rotation || scale !== 1 ? transform : undefined}
             onPointerDown={
               // Only the hand tool grabs an object. With chalk or the duster the press belongs to the

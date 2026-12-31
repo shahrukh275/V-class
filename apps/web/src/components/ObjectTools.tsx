@@ -33,10 +33,22 @@ export function ObjectTools({ classroom }: { classroom: Classroom }) {
 
   return (
     <div className="object-tools">
+      {classroom.placingSelection && (
+        <span className="object-tools-hint">
+          বোর্ডে নতুন জায়গা ছোঁও · tap the new place on the board
+        </span>
+      )}
       <span className="object-tools-count">
         {selected.length > 1 ? `${selected.length} বাছা · selected` : '1 বাছা · selected'}
       </span>
       <span className="object-tools-label">সরাও · move</span>
+      <button
+        className={classroom.placingSelection ? 'active' : ''}
+        onClick={() => (classroom.placingSelection ? classroom.cancelMoveSelection() : classroom.beginMoveSelection())}
+        title="বোর্ডে নতুন জায়গা ছোঁও · tap the new place on the board, or cancel"
+      >
+        {classroom.placingSelection ? 'বাতিল · Cancel' : 'এখানে সরাও · Move here'}
+      </button>
       <button onClick={() => classroom.nudgeSelection(-40, 0)} title="move the selection left · বাঁয়ে">
         ←
       </button>

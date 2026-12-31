@@ -145,3 +145,20 @@ export async function detectOfflineMode(): Promise<boolean> {
     clearTimeout(timer);
   }
 }
+
+/**
+ * Native SHA-256 when the page has WebCrypto. Some Android WebViews mis-optimise the pure-JS
+ * hash (the virtual-device run returned 0x7fffffff words), so the UI prefers this path and
+ * falls back to `verifyOfflinePassword` only when `crypto.subtle` is unavailable.
+ */
+export async function verifyOfflinePasswordSecure(input: string): Promise<boolean> {
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) return verifyOfflinePassword(input);
+  try {
+    const digest = await subtle.digest('SHA-256', new TextEncoder().encode(input.normalize('NFC')));
+    const hex = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+    return hex === OFFLINE_PASSWORD_SHA256;
+  } catch {
+    return verifyOfflinePassword(input);
+  }
+}

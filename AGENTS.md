@@ -233,16 +233,19 @@ sees in sync.
   step. A dictated prose paragraph is still one text object with `\n`; dragging a painted line of an
   **unselected** paragraph detaches that line (`Board.splitLine`, the `lineOffset` rhythm shared with
   `BoardLayer`) and moves it alone, while dragging a **selected** block moves the whole block. **ভাঙো · Split
-  lines** turns the paragraph into one object per line so any subset can be rubber-banded. The detach + drag is one history entry, so one undo returns the paragraph.
+  lines** turns the paragraph into one object per line so any subset can be rubber-banded. The detach + drag is one history entry, so one undo returns the paragraph. **এখানে সরাও · Move here** puts the selected block's centre at the next board tap (`Classroom.beginMoveSelection`/`placeSelectionAt`), so a phone teacher can move chosen lines without a drag; one undo restores every line.
 - **The offline copy opens on a password** (ADR-076): the packed copy (`vclass.local`), a static build with
   no classroom server, the Vite dev server (it has no classroom API), and `?offline=1` show `OfflineLock`;
   `engine/offline-lock.ts` stores only the **SHA-256 digest**, the unlock is `sessionStorage` for this tab,
   a wrong password opens nothing, and the offline chip re-locks. The password is deliberately not in any
   `.md`/`.txt` file or the shipped source; the plaintext fixture was removed, and the tests compare a
   disposable passphrase through `verifyOfflinePasswordAgainst` instead of holding the real one. It is a
-  teacher lock, not encryption (the digest ships in the bundle).
-- **Verified**: 893 web tests in 75 files (the `session-store` cases need a built Rust server; all 893
-  ran green here on 2026-12-30), 57 Pytest cases (`services/ai`; the 8 `test_science.py` cases run without
+  teacher lock, not encryption (the digest ships in the bundle). The UI checks through native
+  `crypto.subtle` (`verifyOfflinePasswordSecure`); the pure-JS SHA-256 fallback is kept for a host without
+  WebCrypto, because the Android x86_64 emulator's WebView mis-compiled the JS hash and returned
+  `0x7fffffff` words for every input.
+- **Verified**: 900 web tests in 75 files (the `session-store` cases need a built Rust server; all 900
+  ran green here on 2026-12-31), 57 Pytest cases (`services/ai`; the 8 `test_science.py` cases run without
   SymPy), 57 Go gateway tests
   (`go test ./...` in `services/gateway`) and 50 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
@@ -493,6 +496,8 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
 - **The offline password is a digest, never a string.** `engine/offline-lock.ts` holds a SHA-256 digest;
   the password itself must not appear in the source, a README, a doc or any `.md`/`.txt` file.
   `tests/offline-lock.test.ts` scans for it. Changing the password means replacing the digest.
+  The unlock prefers `crypto.subtle`; a virtual Android WebView returned `0x7fffffff` for every pure-JS
+  hash word, so keep the native path first and the JS path only as a fallback.
 - **A language swap is not a performance fix by itself.** Measure the hot path first. The browser UI cannot
   become C++/Rust; the Rust relay already answers in sub-millisecond loopback time; Go now has a real caller
   (the online gateway) and C++ has the browser-native WebRTC/Opus stack. A new language layer still needs a

@@ -20,6 +20,8 @@ interface Props {
   onSelectAvatar?: () => void;
   /** a click on empty board while the note tool is active */
   onBoardClick?: (point: { x: number; y: number }) => void;
+  /** the selection is waiting for its new place */
+  placing?: boolean;
   /** the teacher's own camera, when the student has joined the media link; it replaces the figure */
   teacherLive?: MediaStream | null;
   /** drawn inside the stage box, above the board: the note composer */
@@ -34,7 +36,7 @@ interface Props {
 const PRESENTATION_SCALE = 0.45;
 
 /** Shared presentation stage: board layer + avatar layer. Both views render from the same state. */
-export function Stage({ classroom, interactive, avatarSelected, onSelectObject, onSelectAvatar, onSelectRect, onSelectLine, onRotateStart, onRotate, onRotateEnd, onBoardClick, teacherLive, children }: Props) {
+export function Stage({ classroom, interactive, avatarSelected, onSelectObject, onSelectAvatar, onSelectRect, onSelectLine, onRotateStart, onRotate, onRotateEnd, onBoardClick, placing, teacherLive, children }: Props) {
   const objects = classroom.board.live();
   const avatar = classroom.avatarView();
   const wants3d = useSyncExternalStore(subscribeAvatar3D, avatar3DFlag);
@@ -58,6 +60,7 @@ export function Stage({ classroom, interactive, avatarSelected, onSelectObject, 
         theme={classroom.boardTheme}
         wallpaper={classroom.wallpaper}
         tool={classroom.tool}
+        placing={placing ?? classroom.placingSelection}
         onBoardClick={onBoardClick}
         lang={classroom.lang}
         onErase={(rect) => classroom.duster(rect)}

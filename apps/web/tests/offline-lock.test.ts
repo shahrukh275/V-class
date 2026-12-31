@@ -11,6 +11,7 @@ import {
   sha256Hex,
   verifyOfflinePassword,
   verifyOfflinePasswordAgainst,
+  verifyOfflinePasswordSecure,
 } from '../src/engine/offline-lock';
 
 const TEST_PASSWORD = 'a test passphrase, not the teacher password';
@@ -34,6 +35,10 @@ describe('the offline password is checked against a digest', () => {
     expect(verifyOfflinePasswordAgainst(TEST_PASSWORD + ' ', TEST_DIGEST)).toBe(false);
     expect(verifyOfflinePasswordAgainst('a test passphras', TEST_DIGEST)).toBe(false);
     expect(verifyOfflinePassword(TEST_PASSWORD)).toBe(false);
+  });
+
+  it('refuses a wrong password through the native digest too', async () => {
+    await expect(verifyOfflinePasswordSecure(TEST_PASSWORD)).resolves.toBe(false);
   });
 
   it('unlocks this session only, and locks again on request', () => {

@@ -135,6 +135,8 @@ export class Classroom {
   private pose: AvatarPose = 'idle';
   private listeners = new Set<() => void>();
   private selection: string[] = [];
+  /** The teacher chose a block and is about to tap its new place on the board. */
+  private placing = false;
   /** monotonic counter used by React's useSyncExternalStore */
   private revisionCounter = 0;
 
@@ -284,6 +286,7 @@ export class Classroom {
   setTool(tool: BoardTool): void {
     if (this.tool === tool) return;
     this.tool = tool;
+    this.placing = false;
     this.emit();
   }
 
@@ -364,6 +367,49 @@ export class Classroom {
 
   endMove() {
     this.moving = false;
+  }
+
+  /**
+   * Start a "move here" gesture: the selection stays visible, and the next tap on the board puts the
+   * block's centre at that point. This is the touch-friendly version of dragging several lines.
+   */
+  beginMoveSelection(): boolean {
+    if (this.selection.length === 0) return false;
+    this.placing = true;
+    this.emit();
+    return true;
+  }
+
+  get placingSelection(): boolean {
+    return this.placing;
+  }
+
+  cancelMoveSelection(): void {
+    if (!this.placing) return;
+    this.placing = false;
+    this.emit();
+  }
+
+  /** Put the selected block's centre at (x, y), clamped by `moveMany`, as one undo step. */
+  placeSelectionAt(x: number, y: number): boolean {
+    if (!this.placing) return false;
+    this.placing = false;
+    const targets = this.board.live().filter((o) => this.selection.includes(o.id));
+    if (targets.length === 0) {
+      this.emit();
+      return false;
+    }
+    const left = Math.min(...targets.map((o) => o.geometry.x));
+    const right = Math.max(...targets.map((o) => o.geometry.x + o.geometry.w));
+    const top = Math.min(...targets.map((o) => o.geometry.y));
+    const bottom = Math.max(...targets.map((o) => o.geometry.y + o.geometry.h));
+    const changed = this.board.moveMany(
+      targets.map((o) => o.id),
+      Math.round(x - (left + right) / 2),
+      Math.round(y - (top + bottom) / 2),
+    );
+    this.emit();
+    return changed.length > 0;
   }
 
   /** Move the whole selection by a fixed nudge, in one undo step (arrow keys, toolbar buttons). */

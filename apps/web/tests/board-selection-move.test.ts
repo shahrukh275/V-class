@@ -95,6 +95,53 @@ describe('the teacher view drags a selected block', () => {
     expect(c.board.live().find((o) => o.id === b.id)?.geometry).toMatchObject({ x: 300, y: 300 });
   });
 
+  it('puts the chosen block at the tapped point, keeping every line together', () => {
+    const c = new Classroom();
+    const a = place(c, 'one', 100, 100);
+    const b = place(c, 'two', 300, 300);
+    c.select([a.id, b.id]);
+
+    expect(c.placeSelectionAt(800, 500)).toBe(false);
+    expect(c.beginMoveSelection()).toBe(true);
+    expect(c.placingSelection).toBe(true);
+    expect(c.placeSelectionAt(800, 500)).toBe(true);
+    expect(c.placingSelection).toBe(false);
+    const live = c.board.live();
+    expect(live.find((o) => o.id === a.id)?.geometry).toMatchObject({ x: 600, y: 377 });
+    expect(live.find((o) => o.id === b.id)?.geometry).toMatchObject({ x: 800, y: 577 });
+
+    expect(c.board.undo()).toBe(true);
+    const back = c.board.live();
+    expect(back.find((o) => o.id === a.id)?.geometry).toMatchObject({ x: 100, y: 100 });
+    expect(back.find((o) => o.id === b.id)?.geometry).toMatchObject({ x: 300, y: 300 });
+  });
+
+  it('can cancel a move without touching the board', () => {
+    const c = new Classroom();
+    const a = place(c, 'one', 100, 100);
+    c.select([a.id]);
+    expect(c.beginMoveSelection()).toBe(true);
+    c.cancelMoveSelection();
+    expect(c.placingSelection).toBe(false);
+    expect(c.placeSelectionAt(700, 500)).toBe(false);
+    expect(c.board.live()[0].geometry).toMatchObject({ x: 100, y: 100 });
+  });
+
+  it('a tool change cancels the pending move', () => {
+    const c = new Classroom();
+    const a = place(c, 'one', 100, 100);
+    c.select([a.id]);
+    expect(c.beginMoveSelection()).toBe(true);
+    c.setTool('chalk');
+    expect(c.placingSelection).toBe(false);
+    expect(c.placeSelectionAt(700, 500)).toBe(false);
+  });
+
+  it('does not start a move with nothing chosen', () => {
+    const c = new Classroom();
+    expect(c.beginMoveSelection()).toBe(false);
+  });
+
   it('keeps a block inside the board when nudged at the edge', () => {
     const c = new Classroom();
     const a = place(c, 'one', 0, 0);

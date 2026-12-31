@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { markOfflineUnlocked, verifyOfflinePassword } from '../engine/offline-lock';
+import { markOfflineUnlocked, verifyOfflinePasswordSecure } from '../engine/offline-lock';
 
 /**
  * The offline classroom is a full teacher board packed into the app, so it opens behind a password.
@@ -7,10 +7,10 @@ import { markOfflineUnlocked, verifyOfflinePassword } from '../engine/offline-lo
  */
 export function OfflineLock({
   onUnlock,
-  verify = verifyOfflinePassword,
+  verify = verifyOfflinePasswordSecure,
 }: {
   onUnlock: () => void;
-  verify?: (input: string) => boolean;
+  verify?: (input: string) => boolean | Promise<boolean>;
 }) {
   const [value, setValue] = useState('');
   const [error, setError] = useState('');
@@ -18,15 +18,20 @@ export function OfflineLock({
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (verify(value)) {
-      markOfflineUnlocked();
-      setError('');
-      onUnlock();
-      return;
-    }
-    setTries((n) => n + 1);
-    setValue('');
-    setError('ভুল পাসওয়ার্ড · wrong password');
+    const finish = (ok: boolean) => {
+      if (ok) {
+        markOfflineUnlocked();
+        setError('');
+        onUnlock();
+        return;
+      }
+      setTries((n) => n + 1);
+      setValue('');
+      setError('ভুল পাসওয়ার্ড · wrong password');
+    };
+    const answer = verify(value);
+    if (typeof answer === 'boolean') finish(answer);
+    else void answer.then(finish);
   };
 
   return (

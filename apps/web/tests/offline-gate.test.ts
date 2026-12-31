@@ -69,6 +69,24 @@ describe('the offline class opens only with the password', () => {
     expect(stored).not.toContain(PASSWORD);
   });
 
+  it('waits for an asynchronous password check', async () => {
+    const onUnlock = vi.fn();
+    const box = render(
+      createElement(OfflineLock, { onUnlock, verify: async (value) => value === PASSWORD }),
+    );
+    const input = box.querySelector('input') as HTMLInputElement;
+    const form = box.querySelector('form') as HTMLFormElement;
+
+    act(() => type(input, PASSWORD));
+    await act(async () => {
+      submit(form);
+      await Promise.resolve();
+    });
+
+    expect(onUnlock).toHaveBeenCalledTimes(1);
+    expect(offlineUnlocked()).toBe(true);
+  });
+
   it('keeps the unlock button disabled while the field is empty', () => {
     const box = render(createElement(OfflineLock, { onUnlock: () => {}, verify: (value) => value === PASSWORD }));
     const button = box.querySelector('button[type="submit"]') as HTMLButtonElement;

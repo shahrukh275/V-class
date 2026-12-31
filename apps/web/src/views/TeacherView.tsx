@@ -729,7 +729,14 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
             onRotate={(deg) => classroom.setRotation(deg)}
             onRotateEnd={() => classroom.endRotate()}
             onSelectAvatar={() => setAvatarSelected(true)}
-            onBoardClick={(point) => setNoteDraft({ x: point.x, y: point.y, text: '' })}
+            placing={classroom.placingSelection}
+            onBoardClick={(point) => {
+              if (classroom.placingSelection) {
+                classroom.placeSelectionAt(point.x, point.y);
+                return;
+              }
+              setNoteDraft({ x: point.x, y: point.y, text: '' });
+            }}
           >
             {noteDraft && (
               <div

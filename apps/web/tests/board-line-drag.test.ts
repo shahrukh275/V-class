@@ -38,6 +38,37 @@ afterEach(() => {
   host = null;
 });
 
+describe('a tap while moving a selection places it', () => {
+  it('reports the tapped point without clearing the selection', () => {
+    const c = new Classroom();
+    const line = c.board.add({ type: 'text', text: 'one', x: 100, y: 100, w: 200, h: 46 });
+    c.select([line.id]);
+    const onBoardClick = vi.fn();
+    const onSelect = vi.fn();
+    const box = render(
+      createElement(BoardLayer, {
+        objects: c.board.live(),
+        selected: c.selected,
+        interactive: true,
+        tool: 'select',
+        placing: true,
+        onBoardClick,
+        onSelect,
+      }),
+    );
+    const svg = box.querySelector('svg') as Element;
+    pinBox(svg);
+
+    act(() => {
+      svg.dispatchEvent(pointer('pointerdown', 640, 360));
+      svg.dispatchEvent(pointer('pointerup', 640, 360));
+    });
+
+    expect(onBoardClick).toHaveBeenCalledWith({ x: 640, y: 360 });
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+});
+
 describe('dragging one line of a paragraph moves only that line', () => {
   it('detaches the line under the finger on the first movement', () => {
     const c = new Classroom();
