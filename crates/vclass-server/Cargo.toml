@@ -25,7 +25,7 @@ argon2 = "0.5"
 subtle = "2"
 vclass-core = { path = "../vclass-core" }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
-if-addrs = "0.13"
+if-addrs = "0.16"
 sysinfo = "0.33"
 
 [build-dependencies]
