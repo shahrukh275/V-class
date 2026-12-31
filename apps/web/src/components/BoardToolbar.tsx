@@ -175,7 +175,11 @@ export function BoardToolbar({
             {bookBusy || '📄 PDF · DOCX · PPTX খুলুন'}
             <input
               type="file"
-              accept="application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.pdf,.pptx,.docx"
+              accept={
+                typeof window !== 'undefined' && window.VClassHost
+                  ? '*/*'
+                  : 'application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.pdf,.pptx,.docx'
+              }
               hidden
               onChange={(e) => {
                 const file = e.target.files?.[0];

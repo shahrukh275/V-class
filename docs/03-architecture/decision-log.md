@@ -2411,17 +2411,21 @@ The shell exposes a narrow `VClassHost` JavaScript bridge. `saveData(name, mime,
 MediaStore `Downloads/V-Class` on API 29+ and the app's external Downloads directory below that;
 `printPage()` hands the WebView to Android `PrintManager`. The bridge is available only while the current
 page host equals the host the classroom was opened on, and `shouldOverrideUrlLoading` blocks navigation to
-any other host, so an external link cannot inherit it. Web code calls one helper, `saveBlob` in
-`src/save-file.ts`, which uses the bridge when present and the blob-anchor fallback in a normal browser;
-`printPageNative` falls back to `window.print()`.
+any other host, so an external link cannot inherit it. `onShowFileChooser` opens the Android document
+picker for the Document menu's PDF/DOCX/PPTX input; under the bridge that input asks for `*/*` because
+DocumentsUI greyed out a valid DOCX under the MIME-only filter, and the existing JS check still refuses
+anything that is not a PDF, DOCX or PPTX. Web code calls one helper, `saveBlob` in `src/save-file.ts`, which
+uses the bridge when present and the blob-anchor fallback in a normal browser; `printPageNative` falls back
+to `window.print()`.
 
 **Consequences.** On the APK the board owns the screen, the status and navigation bars are gone during a
 lesson, and every existing export path (board PNG/SVG, lesson file, attendance/homework/marks CSV, class
 file, recording, command pack) reaches `Downloads/V-Class`. Print reaches the Android print service. The
 bridge is a privileged local API, so it is origin-checked and blocked from external navigation; a future
 in-app browser or embedded third-party page must not receive it. API 24–28 save into the app's external
-Downloads folder, which a file manager can reach but which is not the shared Downloads collection. The APK
-is now 1.8 (versionCode 9).
+Downloads folder, which a file manager can reach but which is not the shared Downloads collection. A DOCX
+with Bengali text was imported end to end on the emulator through the new picker. The APK is now 1.8
+(versionCode 9).
 
 **Rejected.** CSS-only full screen (it cannot hide the Android system bars). A `DownloadListener` alone
 (blob URLs are not HTTP downloads). Keeping anchor-only downloads and telling the teacher to "use a

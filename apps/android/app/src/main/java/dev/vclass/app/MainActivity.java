@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ContentValues;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.content.pm.ActivityInfo;
@@ -27,6 +28,7 @@ import android.util.Base64;
 import android.provider.MediaStore;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
+import android.webkit.ValueCallback;
 import android.webkit.WebView;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -70,6 +72,8 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private WebView web;
     private PermissionRequest pendingRequest;
+    private ValueCallback<Uri[]> filePathCallback;
+    private static final int REQUEST_FILE = 41;
     private String trustedHost;
     private String currentHost;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -454,6 +458,21 @@ public class MainActivity extends Activity {
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (filePathCallback != null) filePathCallback.onReceiveValue(null);
+                filePathCallback = callback;
+                try {
+                    startActivityForResult(params.createIntent(), REQUEST_FILE);
+                    return true;
+                } catch (Exception error) {
+                    filePathCallback = null;
+                    callback.onReceiveValue(null);
+                    toast("ফাইল খোলা যায়নি · could not open the file picker");
+                    return false;
+                }
+            }
+
+            @Override
             public void onPermissionRequest(PermissionRequest request) {
                 runOnUiThread(() -> {
                     boolean wantsVideo = grants(request, PermissionRequest.RESOURCE_VIDEO_CAPTURE);
@@ -559,6 +578,27 @@ public class MainActivity extends Activity {
 
     private void toast(String message) {
         runOnUiThread(() -> Toast.makeText(this, message, Toast.LENGTH_LONG).show());
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQUEST_FILE) {
+            if (filePathCallback == null) return;
+            Uri[] result = null;
+            if (resultCode == RESULT_OK && data != null) {
+                if (data.getClipData() != null) {
+                    int count = data.getClipData().getItemCount();
+                    result = new Uri[count];
+                    for (int i = 0; i < count; i++) result[i] = data.getClipData().getItemAt(i).getUri();
+                } else if (data.getData() != null) {
+                    result = new Uri[]{data.getData()};
+                }
+            }
+            filePathCallback.onReceiveValue(result);
+            filePathCallback = null;
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
     }
 
     private static boolean grants(PermissionRequest request, String resource) {

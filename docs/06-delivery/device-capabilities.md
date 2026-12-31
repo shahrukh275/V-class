@@ -19,6 +19,7 @@ first screen opens it.
 | Undo / redo / duster / page scroll / minimap / full screen | yes | yes | the APK is **sticky immersive landscape** (ADR-087); a browser uses the View menu's full screen; the 16:9 board letterboxes when the window is wide |
 | Export board PNG/SVG, lesson, CSV, recording | yes (browser download) | yes — `Downloads/V-Class` | the APK has no download shelf, so `VClassHost.saveData` writes the blob (ADR-087); API 24–28 use the app-specific folder |
 | Print the board | yes (browser print) | yes (Android `PrintManager`) | not tested on a real printer |
+| Open a PDF/DOCX/PPTX on the board | yes | yes (Android document picker) | the picker accepts any file; the page refuses anything that is not PDF/DOCX/PPTX |
 | Share link, QR, password, expiry | yes | yes (share sheet when the browser has one) | |
 | Lesson replay, autosave, crash recovery | yes | yes | the class file lives on the device's storage |
 | Quizzes, roll call, mark sheet, class feed | yes | yes (the phone can answer a quiz) | link-scoped, not proctoring |

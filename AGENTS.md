@@ -242,11 +242,12 @@ sees in sync.
   camera and microphone through Android runtime permissions, a 5.5 MB debug APK (1.8, versionCode 9) built by
   `.github/workflows/android.yml`. The classroom is **sticky immersive and landscape**: the status and
   navigation bars are hidden, the board owns the screen, and the role chooser returns to portrait. A
-  `VClassHost` bridge saves board/lesson/CSV/recording blobs to `Downloads/V-Class` (MediaStore on API 29+)
-  and hands printing to Android `PrintManager`; a normal browser keeps the blob-anchor path. The token
-  contract is pinned by `apps/web/tests/teacher-token.test.ts`. The 1.8 APK installed on an Android 11
-  (API 30) x86_64 emulator: full-screen landscape board, top tools, bottom taskbar, offline unlock, and a
-  bridge-written file in `Downloads/V-Class` were checked. It is not run on a real phone, and debug-signed,
+  `VClassHost` bridge saves board/lesson/CSV/recording blobs to `Downloads/V-Class` (MediaStore on API 29+),
+  hands printing to Android `PrintManager`, and opens the document picker for PDF/DOCX/PPTX import; a normal
+  browser keeps the blob-anchor path. The token contract is pinned by
+  `apps/web/tests/teacher-token.test.ts`. The 1.8 APK installed on an Android 11 (API 30) x86_64 emulator:
+  full-screen landscape board, top tools, bottom taskbar, offline unlock, a bridge-written file in
+  `Downloads/V-Class`, and a Bengali DOCX imported through the picker were checked. It is not run on a real phone, and debug-signed,
   so there is no Play listing.
 - **A board toolbar, a scrolling page and blocks that move** (ADR-081): `BoardToolbar` draws a line,
   arrow, number line, square, rectangle, circle, triangle, parabola, hyperbola, ellipse or table without

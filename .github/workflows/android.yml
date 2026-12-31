@@ -48,6 +48,7 @@ jobs:
         run: |
           npm ci
           npx vite build --base=./ --outDir ../android/app/src/main/assets/web --emptyOutDir
+          find ../android/app/src/main/assets/web -name '*.map' -delete
           test -s ../android/app/src/main/assets/web/index.html
 
       - uses: actions/setup-java@v4
