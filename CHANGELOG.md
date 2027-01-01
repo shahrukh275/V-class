@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.1.30 — 2027-01-01
+### Added
+- **A book can be searched (ADR-100).** `pdfPageImages`, `docxPageImages` and `pptxPageImages` now hand back
+  the text of every page they render through an optional `sink`, and `engine/book-text.ts` keeps that index
+  in `localStorage` (512 KB cap, keyed by the book object id). `BookSearch` in the Book menu turns to the page
+  a hit is on, so the class follows. The index is deliberately not part of `BookSpec` — it must never ride
+  the snapshot to students — and a scanned book says it has no text layer instead of pretending.
+- **A recorded class stays with the class (ADR-101).** The Rust server owns a per-room recording store:
+  `POST /api/recordings/{room}` streams a WebM/MP4 upload to `<data>.recordings/` (teacher token, 512 MB per
+  file, 40 per room), `GET` lists and streams it back to anyone with the room's share ticket, and `DELETE` is
+  the teacher's. `RecordingPanel` gained **ক্লাসে রাখুন · keep in the class**, the student view shows
+  **আগের ক্লাস · past classes**, and the gateway's `needsTeacher` gates writes only. `tokio-util` (MIT) joins
+  the free list so downloads stream instead of filling memory.
+
+## 0.1.29 — 2027-01-01
+### Added
+- **Offline symbolic calculus (ADR-099).** `engine/math/symbolic.ts` is an exact expression tree (BigInt
+  rationals, Pratt parser) with `differentiate`, `integrate` and `latex`; `calculus.ts` falls back to it when
+  the polynomial reader refuses, so products, quotients, chains, `e^u`, `ln u`, `sqrt u` and
+  `sin/cos/tan u` are solved offline. A student device is told when a quiz opens.
+
 ## 0.1.28 — 2026-12-31
 ### Security
 - **Password shares now use Argon2id.** New password shares store a PHC `$argon2id$…` hash (Argon2

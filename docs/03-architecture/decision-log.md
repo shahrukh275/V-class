@@ -2844,3 +2844,58 @@ ADR-082 keeps the book a picture). Re-parsing the file on every search (the file
 stored — ADR-082 — so there is nothing to re-parse). An OCR pass for scanned books (a model, a licence
 and a CPU budget this milestone does not own; it is a named future gap). A server-side index (the offline
 copy has no server, and the search must work in an offline class).
+
+## ADR-101 — A recorded class is kept beside the classroom, not only in a download folder
+
+**Context.** The teacher could record the class (ADR-…, `RecordingPanel`: `MediaRecorder` over the camera or
+the presented screen) and the file landed in the browser's download folder. That is a file on one device: a
+student who was absent could not watch it, a second teacher device could not show it, and nothing tied it to
+the room. The named gap was "server-side recording store". The upload side already existed — a WebM blob in
+memory — so what was missing was a place to put it and a way to fetch it back with the credential the
+student already has.
+
+**Decision.** A new Rust module, `crates/vclass-server/src/local_recordings.rs`, owns a per-room store of
+recordings:
+
+- `POST /api/recordings/{room}` — teacher only. The body is the file itself; the name arrives
+  percent-encoded in `x-vclass-name` (an HTTP header carries visible ASCII only, so a Bengali lesson name
+  cannot travel raw) and the type in `content-type` (`video/webm`, `video/mp4` or
+  `application/octet-stream`; anything else is 415). The upload **streams** to `<id>.part` and is renamed
+  into place, so a 300 MB lesson never sits in memory and a half-finished upload never becomes a row.
+  Caps: 512 MB per file, 40 per room, 4 GB per room; the oldest is dropped to make room.
+- `GET /api/recordings/{room}` — teacher **or** the room's share ticket. Metadata only (id, name, size,
+  time, type), newest first.
+- `GET /api/recordings/{room}/{id}` — teacher or share ticket. Streams the file back with
+  `content-type` and `content-disposition: attachment`, so the browser saves it and the Android bridge can
+  hand it to `Downloads/V-Class`.
+- `DELETE /api/recordings/{room}/{id}` — teacher only.
+
+The index is `recordings.json` inside `<data>.recordings/`; a row whose blob is missing is dropped on load,
+so the panel never shows a dead link. Without `--data` the store falls back to the system temp directory and
+the docs say the files do not survive a reboot. On the web side `src/recordings.ts` is the client (URL
+building, `sizeLabel`, upload/list/delete with the teacher token), `RecordingPanel` gains **ক্লাসে রাখুন ·
+keep in the class** plus the stored list, and `StudentRecordings` in the student view is a "past classes"
+list that downloads through the Android bridge where one exists and through a normal link otherwise.
+
+The Go gateway is a public TLS front for loopback shards, so it must not let a recording write look local:
+`needsTeacher` now answers true for `POST`/`DELETE` on `/api/recordings/…`, while `GET` stays open to the
+share ticket that the shard checks. A gateway test pins both halves.
+
+**Consequences.**
+
+- A LAN class keeps its recordings on the teacher's machine and any student with the link can watch them;
+  nothing leaves the classroom network.
+- The store is per room and per server directory, not a fleet store: two gateway shards do not share
+  recordings, and there is no retention policy beyond the caps. It is a classroom archive, not a video
+  platform.
+- Anyone holding the room link can watch a recording, exactly like the board stream — this is link-scoped,
+  not identity-scoped, and it must not be described as a private archive.
+- A WebM written by `MediaRecorder` is not seekable until it is remuxed; the browser can play it from the
+  start. Remuxing to a fast-start MP4 is a future task, not a claim.
+- `tokio-util` (`io` feature, MIT) enters the server for `ReaderStream`, so a download is a stream rather
+  than a `read` into memory. It is on the free-dependency list.
+
+**Rejected.** Keeping recordings in the classroom SQLite file (a 300 MB blob per lesson, rewritten on every
+snapshot). Base64 in JSON (a third more bytes, and the whole file in memory twice). A gateway-side store
+(the file belongs beside the shard that owns the room, and the shard already knows the ticket). An HLS/segmented
+archive (a transcoder and a licence decision this milestone does not own).

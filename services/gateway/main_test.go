@@ -306,3 +306,31 @@ func TestShardProbeReportsEveryShard(t *testing.T) {
 		t.Fatalf("shards=%+v", body.Shards)
 	}
 }
+
+func TestRecordingWritesNeedTheTeacherAndWatchingDoesNot(t *testing.T) {
+        var got seen
+        up := upstream(t, &got)
+        defer up.Close()
+        h := newGateway(t, up.URL)
+        // a student watches and lists with the room link; the shard checks the ticket
+        for _, path := range []string{"/api/recordings/room-1", "/api/recordings/room-1/abcdef0123456789"} {
+                if rec := do(t, h, http.MethodGet, path, nil); rec.Code != http.StatusOK {
+                        t.Fatalf("%s: %d", path, rec.Code)
+                }
+                if got.token != "" {
+                        t.Fatalf("%s was given a teacher token", path)
+                }
+        }
+        // writing and deleting a file is the teacher's, and the gateway must not let it look loopback
+        for _, method := range []string{http.MethodPost, http.MethodDelete} {
+                if rec := do(t, h, method, "/api/recordings/room-1/abcdef0123456789", nil); rec.Code != http.StatusUnauthorized {
+                        t.Fatalf("%s without a token: %d", method, rec.Code)
+                }
+        }
+        if rec := do(t, h, http.MethodPost, "/api/recordings/room-1", map[string]string{teacherHeader: "teacher-a"}); rec.Code != http.StatusOK {
+                t.Fatalf("teacher upload: %d %s", rec.Code, rec.Body.String())
+        }
+        if got.token != "upstream-secret" {
+                t.Fatalf("upstream token=%q", got.token)
+        }
+}

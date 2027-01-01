@@ -45,6 +45,7 @@ export const FREE_RUST = {
   axum: 'MIT',
   tokio: 'MIT',
   'tokio-stream': 'MIT',
+  'tokio-util': 'MIT',
   rand: 'MIT OR Apache-2.0',
   hmac: 'MIT OR Apache-2.0',
   hex: 'MIT OR Apache-2.0',

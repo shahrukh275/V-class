@@ -400,6 +400,10 @@ func (g *gateway) needsTeacher(r *http.Request) bool {
 		return true
 	case path == "/api/share":
 		return true // create/list; /api/share/{id}/info|open are public
+	case strings.HasPrefix(path, "/api/recordings/"):
+		// a student may list and watch a recording with the room's share ticket; only writing and
+		// deleting a file is the teacher's. The shard checks the ticket on the read path.
+		return r.Method == http.MethodPost || r.Method == http.MethodDelete
 	case strings.HasPrefix(path, "/api/share/"):
 		rest := strings.TrimPrefix(path, "/api/share/")
 		parts := strings.Split(strings.Trim(rest, "/"), "/")

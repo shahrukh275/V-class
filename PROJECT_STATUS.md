@@ -2228,3 +2228,30 @@ full-window board with its top tools and bottom taskbar.
 **Not verified.** A real 200-page textbook PDF imported through the file picker in a browser (no file
 upload was available to this session), the DOCX/PPTX page text on a real document, and search on a device
 whose `localStorage` is full.
+
+## Milestone 86 — A recorded class stays with the class (2027-01-01)
+
+**Built.** The Rust local server now owns a per-room recording store
+(`crates/vclass-server/src/local_recordings.rs`): the teacher's finished WebM streams in through
+`POST /api/recordings/{room}` (teacher token; 512 MB per file, 40 per room, 4 GB per room, the oldest
+dropped to make room) to `<data>.recordings/<room>/<id>.webm` with a JSON index, and streams back out through
+`GET /api/recordings/{room}/{id}` to anyone holding the room's share ticket. `DELETE` is the teacher's. The
+upload writes to a `.part` file and renames it, so a broken upload never becomes a row; a row whose blob is
+gone is dropped on load. The name travels percent-encoded in `x-vclass-name`, because a header carries visible
+ASCII only and a Bengali lesson name has to survive. On the web side `src/recordings.ts` is the client,
+`RecordingPanel` gained **ক্লাসে রাখুন · keep in the class** and the stored list, and the student view shows
+**আগের ক্লাস · past classes** with a download that goes through the Android bridge where one exists. The Go
+gateway's `needsTeacher` now covers `POST`/`DELETE` on `/api/recordings/…` only, so a student reads with the
+ticket while a write cannot look loopback.
+
+**Verified.** Rust **66 tests** (18 core + 48 server, 7 of them the recording store), Go **61 tests**,
+web **1068 tests / 101 files**, `tsc`, `vite build`, `check-free` and `check-languages` clean. Over real HTTP
+against the release server: teacher upload 201, student list and download through a share ticket 200 with
+`content-type: video/webm`, `content-disposition: attachment`, and bytes identical to the upload; a Bengali
+name stored and served as `ক্লাস-আজ.webm`; 415 for `text/html`; 400 for an empty body and a bad id; 404 for a
+deleted file; the list survived a server restart; the student page in a real browser showed "past classes (1)"
+with the link.
+
+**Not verified.** A real 30-minute screen recording end to end (the uploaded files were 4 KB stand-ins), a
+phone download through the Android bridge, seeking inside a WebM that `MediaRecorder` left unfinalised, and
+a gateway round trip with a real TLS front.

@@ -3,6 +3,7 @@ import { createSyncChannel } from '../sync';
 import { readRelayConfig, subscribeRelay } from '../relay';
 import { useClassroom } from '../useClassroom';
 import { Stage } from '../components/Stage';
+import { StudentRecordings } from '../components/StudentRecordings';
 import { StudentAudio } from '../components/StudentAudio';
 import { StudentVideo } from '../components/StudentVideo';
 import { StudentQuiz } from '../components/StudentQuiz';
@@ -336,6 +337,8 @@ export function StudentView() {
           </div>
         )}
       </div>
+
+      <StudentRecordings />
 
       {fullBoard && (
         <button

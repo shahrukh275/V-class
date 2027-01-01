@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
-import { saveBlob } from '../save-file';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { hasNativeHost, saveBlob } from '../save-file';
+import { readRelayConfig } from '../relay';
+import { deleteRecording, listRecordings, recordingFileUrl, sizeLabel, uploadRecording, type StoredRecording } from '../recordings';
 
 function pickMime(): string {
   const choices = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
@@ -22,6 +24,9 @@ function stamp(): string {
  */
 export function RecordingPanel() {
   const [recording, setRecording] = useState<'camera' | 'screen' | null>(null);
+  const [stored, setStored] = useState<StoredRecording[]>([]);
+  const [storeNote, setStoreNote] = useState('');
+  const [storeBusy, setStoreBusy] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [download, setDownload] = useState<{ blob: Blob; url: string; name: string; size: number } | null>(null);
   const [note, setNote] = useState('');
@@ -56,6 +61,68 @@ export function RecordingPanel() {
       clearDownload();
     };
   }, []);
+
+  const refreshStored = useCallback(async () => {
+    const target = readRelayConfig();
+    if (!target) return;
+    try {
+      setStored(await listRecordings({ base: target.base, room: target.room, token: target.token }));
+    } catch {
+      // a classroom without the recording route simply shows no list
+      setStored([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshStored();
+  }, [refreshStored]);
+
+  const keepInClass = async () => {
+    const target = readRelayConfig();
+    if (!download) return;
+    if (!target) {
+      setStoreNote('ক্লাস সার্ভার নেই · no classroom server is configured, so the file stays on this device');
+      return;
+    }
+    setStoreBusy(true);
+    setStoreNote('');
+    try {
+      const saved = await uploadRecording({ base: target.base, room: target.room, token: target.token }, download.blob, download.name);
+      setStoreNote(`ক্লাসে রাখা হয়েছে · kept in the class (${sizeLabel(saved.size)})`);
+      await refreshStored();
+    } catch (error) {
+      setStoreNote(`রাখা যায়নি · could not keep it: ${(error as Error).message}`);
+    } finally {
+      setStoreBusy(false);
+    }
+  };
+
+  const downloadStored = async (item: StoredRecording) => {
+    const target = readRelayConfig();
+    if (!target) return;
+    setStoreNote('');
+    try {
+      const response = await fetch(recordingFileUrl(target.base, target.room, item.id));
+      if (!response.ok) throw new Error(`the classroom answered ${response.status}`);
+      await saveBlob(await response.blob(), item.name);
+    } catch (error) {
+      setStoreNote(`নামানো যায়নি · could not download it: ${(error as Error).message}`);
+    }
+  };
+
+  const removeStored = async (id: string) => {
+    const target = readRelayConfig();
+    if (!target) return;
+    setStoreBusy(true);
+    try {
+      await deleteRecording({ base: target.base, room: target.room, token: target.token }, id);
+      await refreshStored();
+    } catch (error) {
+      setStoreNote(`মোছা যায়নি · could not delete it: ${(error as Error).message}`);
+    } finally {
+      setStoreBusy(false);
+    }
+  };
 
   const start = async (mode: 'camera' | 'screen') => {
     clearDownload();
@@ -142,12 +209,42 @@ export function RecordingPanel() {
           </>
         )}
         {download && (
-          <button type="button" className="ghost" onClick={() => void saveBlob(download.blob, download.name)}>
-            ⬇ ডাউনলোড · download ({Math.round(download.size / 1024)} KB)
-          </button>
+          <>
+            <button type="button" className="ghost" onClick={() => void saveBlob(download.blob, download.name)}>
+              ⬇ ডাউনলোড · download ({Math.round(download.size / 1024)} KB)
+            </button>
+            <button type="button" className="ghost" disabled={storeBusy} onClick={() => void keepInClass()}>
+              ☁ ক্লাসে রাখুন · keep in the class
+            </button>
+          </>
         )}
       </div>
       {note && <small className="recording-note">{note}</small>}
+      {storeNote && <small className="recording-note">{storeNote}</small>}
+      {stored.length > 0 && (
+        <ul className="recording-list">
+          {stored.map((item) => (
+            <li key={item.id}>
+              <a
+                href={recordingFileUrl(readRelayConfig()?.base ?? '', readRelayConfig()?.room ?? '', item.id)}
+                download={item.name}
+                onClick={(event) => {
+                  // a WebView has no download shelf: the file has to go through the Android bridge
+                  if (!hasNativeHost()) return;
+                  event.preventDefault();
+                  void downloadStored(item);
+                }}
+              >
+                🎬 {item.name}
+              </a>
+              <span>{sizeLabel(item.size)}</span>
+              <button type="button" className="ghost" disabled={storeBusy} onClick={() => void removeStored(item.id)}>
+                ✕
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

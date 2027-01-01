@@ -9,6 +9,7 @@ mod local_assessment;
 mod local_feed;
 mod local_homework;
 mod local_marks;
+mod local_recordings;
 mod local_register;
 mod relay;
 mod share;
@@ -52,6 +53,7 @@ pub struct AppState {
     pub feed: Mutex<LocalFeed>,
     pub register: Mutex<LocalRegister>,
     pub marks: Mutex<LocalMarks>,
+    pub recordings: Mutex<local_recordings::LocalRecordings>,
     pub http: reqwest::Client,
 }
 
@@ -175,6 +177,10 @@ async fn run() {
         data.display()
     ))));
     let feed = LocalFeed::load(Some(PathBuf::from(format!("{}.feed", data.display()))));
+    let recordings = local_recordings::LocalRecordings::load(Some(PathBuf::from(format!(
+        "{}.recordings",
+        data.display()
+    ))));
     let ai = if flag(&args, "--no-ai") {
         None
     } else {
@@ -193,6 +199,7 @@ async fn run() {
         feed: Mutex::new(feed),
         register: Mutex::new(register),
         marks: Mutex::new(marks),
+        recordings: Mutex::new(recordings),
         http: reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(5))
             .build()
@@ -223,6 +230,14 @@ async fn run() {
         .route("/api/gateway/room/{room}/{action}", any(local_feed::action))
         .route("/api/gateway/room/{room}/upload", any(local_feed::upload))
         .route("/api/gateway/room/{room}/file/{id}", get(local_feed::file))
+        .route(
+            "/api/recordings/{room}",
+            any(local_recordings::room_root).layer(DefaultBodyLimit::disable()),
+        )
+        .route(
+            "/api/recordings/{room}/{id}",
+            any(local_recordings::item).layer(DefaultBodyLimit::disable()),
+        )
         .route("/api/system", get(system::system_handler))
         .route("/api/ai/{*path}", any(ai::ai_handler))
         .route("/api/classroom/{room}/{action}", any(relay::relay_handler))

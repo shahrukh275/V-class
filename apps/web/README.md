@@ -12,7 +12,7 @@ device joins over the LAN; with the Go gateway, a class can run across the inter
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 1061 unit tests, 100 files (engine, intent, maths, science, board, smart-board tools, selection, offline gate, sync, replay, relay revision, lipsync, visemes, rig3d, rtc, assessment, room feed)
+npm test         # 1068 unit tests, 101 files (engine, intent, maths, science, board, smart-board tools, selection, offline gate, sync, replay, relay revision, lipsync, visemes, rig3d, rtc, assessment, room feed)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -213,7 +213,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-1061 tests in 100 files (1061 green here; the 9 `session-store` cases are skipped without a built Rust server):
+1068 tests in 101 files (1068 green here; the 9 `session-store` cases are skipped without a built Rust server):
 
 | File | Tests | Covers |
 |---|---|---|
@@ -223,6 +223,7 @@ npm test
 | `classroom.test.ts` | 60 | dictation, commands, erase, undo, persistence, sliding board, "solve it" against the teacher's own problem, simultaneous equations |
 | `math.test.ts` | 30 | parser and solver: signs, fractions, no duplicated steps, cubic roots |
 | `calculus.test.ts` | 6 | exact polynomial derivative/integral, constant of integration, bn/en/mixed intent |
+| `recordings.test.ts` | 7 | the recording client: URLs, readable sizes, the token header, a Bengali name, refusals |
 | `book-text.test.ts` | 6 | the book index: whitespace, page order, short query, hit cap, broken entry, size cap |
 | `pdf-extract.test.ts` | 1 | a real PDF through PDF.js: the words come back in page order |
 | `book-search-render.test.ts` | 2 | the search box, and the honest line for a scan |

@@ -14,6 +14,11 @@ declare global {
   }
 }
 
+/** True inside the Android shell, where a download must go through the bridge instead of an anchor. */
+export function hasNativeHost(): boolean {
+  return typeof host()?.saveData === 'function';
+}
+
 function host(): Window['VClassHost'] | undefined {
   return typeof window === 'undefined' ? undefined : window.VClassHost;
 }

@@ -223,6 +223,14 @@ sees in sync.
   dictated line, figure, table, plot and glossary card uses it. Dragging a docked book makes it `free`.
   Page turns are presentation state, not undo steps; limits are 24 pages, 3.5 MB/page and 14 MB total
   (DOCX caps at 12 rendered pages).
+- **A recorded class is kept beside the classroom** (ADR-101): `crates/vclass-server/src/local_recordings.rs`
+  streams a WebM/MP4 upload to `<data>.recordings/<room>/<id>.webm` (teacher token; 512 MB per file, 40 per
+  room, 4 GB per room, oldest dropped), lists it for the room's share ticket, and streams it back with
+  `content-disposition`. The name travels percent-encoded in `x-vclass-name` because a header is visible
+  ASCII only. The index is `recordings.json`; a row whose blob is gone is dropped on load. `src/recordings.ts`
+  is the client, `RecordingPanel` has **ক্লাসে রাখুন**, and `StudentRecordings` is the student's "past
+  classes" list. The gateway's `needsTeacher` covers POST/DELETE only — a student reads with the ticket.
+  Link-scoped like the board: not a private archive, and not a fleet store.
 - **A book is searchable, and the index stays on the device** (ADR-100): each importer takes an optional
   `sink?: string[]` and pushes the text of every page it renders (`pdfPageImages` reads `getTextContent()`
   in the same loop, `docxPageImages` appends each drawn line, `pptxPageImages` pushes the slide outline).
@@ -408,10 +416,10 @@ sees in sync.
   `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
-- **Verified**: 1061 web tests in 100 files (the `session-store` cases need a built Rust server; all 1061
+- **Verified**: 1068 web tests in 101 files (the `session-store` cases need a built Rust server; all 1068
   ran green here on 2027-01-01), 78 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
-  SymPy), 60 Go gateway tests
-  (`go test ./...` in `services/gateway`) and 68 Rust workspace tests (`cargo test`, core + server); teacher→student
+  SymPy), 61 Go gateway tests
+  (`go test ./...` in `services/gateway`) and 66 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
   narration writing nothing while dictation writes; Bengali → English switch inside one lesson; the class
