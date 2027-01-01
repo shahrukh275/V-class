@@ -170,6 +170,8 @@ export interface ClassroomSnapshot {
   snapShapes?: boolean;
   /** Ink over the presented screen, in the shared 0..1000 square. */
   annotations?: AnnotationStroke[];
+  /** y lines that cut the written page into pages for the sorter (ADR-110). */
+  pageBreaks?: number[];
   /** appearance preset id (engine/look.ts) */
   look?: string;
   /** class name and paper shown on the student screen (ADR-063) */

@@ -767,6 +767,13 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
   and `drawSmartArt` prints them as a numbered stack. Only the DrawingML runs (`a:t`) are read — a wildcard `t`
   lookup also matches the wrapping `dgm:t` and doubles every line — and a slide with a diagram gives it the body
   area that a chart would take. A real layout engine is out of scope; do not describe this as PowerPoint fidelity.
+- **A page is a break line, not a second board** (`engine/pages.ts`, `PageSorterPanel`, ADR-110). The board is
+  one tall surface, so `Classroom.pageBreaks` holds y lines and `pagesOf` cuts the writing into pages for the
+  sorter; a new page cuts at `nextBottom()` unless the teacher names a line. Moving a page up swaps the two
+  blocks (each object moves by the other page's height) in **one** history entry, and the seams follow the new
+  heights. Breaks are saved with the class and sanitised on load (`cleanBreaks`), because an old file may hold
+  junk. Renders through `BoardLayer pageBreaks` only in the teacher view — the student screen shows the lesson,
+  not the teacher's working seams.
 - **Erased board objects stay in the snapshot as `deleted: true`.** `live()` filters them, so a restore shows
   the same board; do not "clean up" tombstones — ids, undo and redo depend on them.
 - **A prose block is many lines in one object.** Dragging it moves the paragraph; a drag on a painted

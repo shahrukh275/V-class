@@ -3060,3 +3060,20 @@ wildcard `t` lookup matches both `a:t` and the wrapping `dgm:t` and every line w
 That is stated in the panel and the docs — a SmartArt-heavy deck is readable, not faithful.
 **Rejected alternatives.** A layout engine for `dgm:layoutDef` (weeks of work for one file type); rendering the
 diagram as a picture (no such part exists in a PPTX — only the drawing instructions do).
+
+## ADR-110 — Pages over a scrolling board are break lines
+**Context.** Every brand whiteboard (SMART Notebook, EZWrite) has a page sorter: thumbnails, jump, reorder, and
+"a new page starts here". V-Class had one tall scrolling board plus a PDF book, so a teacher had no way to say
+"question three is on page two" and no way to move a finished part of the lesson below the new part.
+**Decision.** A page is a **break line** at a y coordinate in `Classroom.pageBreaks`, saved in the snapshot.
+`engine/pages.ts` turns the lines plus the writing into pages (`pagesOf`), maps a y to its page (`pageAt`),
+adds/removes a line, and swaps two adjacent pages. `PageSorterPanel` shows a thumbnail per page (object boxes at
+their real place), a tap to bring the page on screen, `↑` to swap it with the page above, and `✕` to drop the
+seam. `BoardLayer` paints the seams dashed and numbered, in the teacher view only. Swapping moves every object of
+both pages in one `updateMany` call, so one undo restores the lesson.
+**Consequences.** Nothing is rewritten and no object moves unless a page is swapped; the board stays one surface,
+so scrolling, zoom, fit and the book are untouched. A seam past the writing shows an empty page — the sorter says
+`0 বস্তু`, which is honest. Reordering is an adjacent swap, not drag-and-drop.
+**Rejected alternatives.** A real paged document (a list of boards) — it would break the scroll, fit, spotlight
+and book contracts and every saved class; virtual pages derived from a fixed height — a teacher's page would then
+move whenever a block grew.

@@ -1,0 +1,103 @@
+/**
+ * Pages over a scrolling board. A teacher thinks in pages ("page 3 of the lesson"), but the board is one tall
+ * surface: a page is therefore a **break line** at a y coordinate, and everything above the first break is page
+ * one. Breaks are saved in the class, so a restored lesson keeps its pages.
+ */
+export interface BoardPage {
+  index: number;
+  from: number;
+  to: number;
+  count: number;
+}
+
+type Box = { geometry: { y: number; h: number } };
+
+/** Breaks that survive a save/load: finite, positive, whole, sorted, unique. */
+export function cleanBreaks(breaks: unknown): number[] {
+  if (!Array.isArray(breaks)) return [];
+  const seen = new Set<number>();
+  for (const value of breaks) {
+    const y = Math.round(Number(value));
+    if (!Number.isFinite(y) || y <= 0) continue;
+    seen.add(y);
+  }
+  return [...seen].sort((a, b) => a - b);
+}
+
+/** The pages a board has, with what each one holds. `bottom` is the end of the written page. */
+export function pagesOf(objects: Box[], breaks: number[], bottom: number): BoardPage[] {
+  const lines = cleanBreaks(breaks).filter((y) => y < bottom);
+  const tops = objects.map((object) => object.geometry.y);
+  return lines
+    .concat(bottom)
+    .map((edge, index) => {
+      const from = index === 0 ? 0 : lines[index - 1];
+      return {
+        index,
+        from,
+        to: edge,
+        count: tops.filter((y) => y >= from && y < edge).length,
+      };
+    })
+    .filter((page) => page.to > page.from);
+}
+
+/** Which page an object's top belongs to, or -1 for an object that is not on the written page. */
+export function pageAt(breaks: number[], bottom: number, y: number): number {
+  const lines = cleanBreaks(breaks).filter((edge) => edge < bottom);
+  let index = 0;
+  for (const edge of lines) {
+    if (y < edge) return index;
+    index += 1;
+  }
+  return y < bottom ? index : -1;
+}
+
+export function addBreak(breaks: unknown, y: number): number[] {
+  const line = Math.round(y);
+  if (!Number.isFinite(line) || line <= 0) return cleanBreaks(breaks);
+  return cleanBreaks([...cleanBreaks(breaks), line]);
+}
+
+export function removeBreak(breaks: unknown, index: number): number[] {
+  const lines = cleanBreaks(breaks);
+  if (index < 0 || index >= lines.length) return lines;
+  return lines.filter((_, position) => position !== index);
+}
+
+/**
+ * Swap two adjacent pages. Page `index` and page `index + 1` trade places, so every object of the upper page
+ * drops by the lower page's height and every object of the lower one rises by the upper page's height. Only the
+ * break between them stays; the breaks further down follow the new heights.
+ */
+export function swapPages(
+  breaks: unknown,
+  index: number,
+  bottom: number,
+): { breaks: number[]; shift: (y: number) => number } | null {
+  const lines = cleanBreaks(breaks).filter((edge) => edge < bottom);
+  if (index < 0 || index >= lines.length) return null;
+  const fromA = index === 0 ? 0 : lines[index - 1];
+  const edge = lines[index];
+  const fromB = edge;
+  const toB = lines[index + 1] ?? bottom;
+  const heightA = edge - fromA;
+  const heightB = toB - fromB;
+  if (heightA <= 0 || heightB <= 0) return null;
+
+  const next = cleanBreaks(breaks).map((line, position) => {
+    if (position < index) return line;
+    if (position === index) return fromA + heightB;
+    return line + heightB - heightA;
+  });
+
+  return {
+    breaks: next,
+    shift: (y: number) => {
+      const page = y >= fromA && y < edge ? 0 : y >= fromB && y < toB ? 1 : -1;
+      if (page === 0) return heightB;
+      if (page === 1) return -heightA;
+      return 0;
+    },
+  };
+}

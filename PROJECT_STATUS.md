@@ -1,3 +1,16 @@
+## Milestone 72 — the lesson has pages
+
+Verified locally on 2027-01-01: **1145 web tests in 113 files**, `tsc --noEmit` clean.
+
+- **Pages over the scrolling board** (`engine/pages.ts`, `Classroom.pageBreaks`, `PageSorterPanel`, ADR-110): the
+  header panel's `📑 পাতা · Pages` shows one thumbnail per page with a tap-to-jump, `↑` swaps a page with the one
+  above it (one undo), `✕` drops the seam, and `＋ পাতা · New page` cuts at the end of the writing. Seams are
+  drawn dashed and numbered on the teacher's board and saved with the class; a student screen shows the lesson,
+  not the teacher's working seams.
+
+Not claimed: reordering is an adjacent swap rather than drag-and-drop, and a page is not a separate scroll
+surface — the board stays one tall page underneath.
+
 ## Milestone 71 — nested groups, several rooms, a question bank and a recording shelf
 
 Verified locally on 2027-01-01 and in CI (`verify`, `android`, `security`, `release-unix` green on `f087c2bd`):

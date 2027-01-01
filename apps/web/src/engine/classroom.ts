@@ -1,5 +1,6 @@
 import { addStroke, parseAnnotations, type AnnotationStroke, type InkPoint } from './annotate';
 import { readRoom, saveRoom } from './rooms';
+import { addBreak, cleanBreaks, pagesOf, removeBreak, swapPages, type BoardPage } from './pages';
 import { isPhotoDataUrl } from './avatar-photo';
 import { dropBookText } from './book-text';
 import { Board, type AlignMode, type DistributeAxis, type NewObjectInput } from './board';
@@ -128,6 +129,8 @@ export class Classroom {
   annotations: AnnotationStroke[] = [];
   /** The room this class belongs to; several rooms can live in one tab. */
   room = 'classroom';
+  /** y lines that cut the written page into pages (ADR-110). */
+  pageBreaks: number[] = [];
   /** what the class is called and which paper it is, shown on the student screen (ADR-063) */
   title = '';
   subject = '';
@@ -964,6 +967,7 @@ export class Classroom {
       wallpaper: this.wallpaper,
       snapShapes: this.snapShapes,
       annotations: this.annotations,
+      pageBreaks: [...this.pageBreaks],
       look: this.look,
       title: this.title,
       subject: this.subject,
@@ -998,6 +1002,7 @@ export class Classroom {
     this.subject = typeof s.subject === 'string' ? s.subject.slice(0, 40) : '';
     this.boardTheme = Classroom.THEMES.includes(s.boardTheme as BoardTheme) ? (s.boardTheme as BoardTheme) : 'black';
     this.wallpaper = Classroom.WALLPAPERS.includes(s.wallpaper as BoardWallpaper) ? (s.wallpaper as BoardWallpaper) : 'grid';
+    this.pageBreaks = cleanBreaks(s.pageBreaks);
     this.snapShapes = s.snapShapes !== false;
     this.annotations = parseAnnotations(s.annotations);
     this.look = lookById(s.look).id;
@@ -1853,6 +1858,76 @@ export class Classroom {
       this.emit();
     }
     return true;
+  }
+
+  /** The pages the current board has, for the sorter. */
+  pages(): BoardPage[] {
+    return pagesOf(this.board.live(), this.pageBreaks, this.pagesBottom());
+  }
+
+  /** The end of the written pages: the writing, or a seam the teacher cut ahead of the writing. */
+  private pagesBottom(): number {
+    const seam = this.pageBreaks.reduce((max, line) => Math.max(max, line + 1), 0);
+    return Math.max(this.board.nextBottom(0), seam);
+  }
+
+  /** Which page the teacher is looking at. */
+  currentPage(): number {
+    const pages = this.pages();
+    const top = this.board.scroll;
+    const hit = pages.find((page) => top >= page.from && top < page.to);
+    return hit ? hit.index : pages.length - 1;
+  }
+
+  /**
+   * Cut the page here — at the end of the writing unless a y is given — so the next block starts page two.
+   */
+  addPageBreak(y?: number): number {
+    const line = Math.round(y ?? this.board.nextBottom(12));
+    if (line <= 0) return 0;
+    const before = this.pageBreaks.length;
+    this.pageBreaks = addBreak(this.pageBreaks, line);
+    if (this.pageBreaks.length === before) return 0;
+    this.emit();
+    return line;
+  }
+
+  removePageBreak(index: number): boolean {
+    const before = this.pageBreaks.length;
+    this.pageBreaks = removeBreak(this.pageBreaks, index);
+    if (this.pageBreaks.length === before) return false;
+    this.emit();
+    return true;
+  }
+
+  /**
+   * Put page `index + 1` above page `index`. Every object of both pages moves as one undo step, and the break
+   * between them stays where the seam lands.
+   */
+  movePageUp(index: number): boolean {
+    const plan = swapPages(this.pageBreaks, index, this.pagesBottom());
+    if (!plan) return false;
+    const moved = this.board.updateMany(
+      this.board.live().map((object) => object.id),
+      (object) => {
+        const dy = plan.shift(object.geometry.y);
+        return dy === 0 ? {} : { geometry: { ...object.geometry, y: Math.max(0, Math.round(object.geometry.y + dy)) } };
+      },
+      'move page',
+    );
+    this.pageBreaks = plan.breaks;
+    if (moved.length === 0) return false;
+    this.board.scrollTo(plan.breaks[Math.max(0, index - 1)] ?? 0);
+    this.selection = [];
+    this.emit();
+    return true;
+  }
+
+  /** Bring a page into view. */
+  goToPage(index: number): number {
+    const page = this.pages().find((entry) => entry.index === index);
+    if (!page) return this.board.scroll;
+    return this.board.scrollTo(page.from);
   }
 
   /**

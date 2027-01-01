@@ -2442,3 +2442,13 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194
   font-size: 12px;
   color: #5a6b7c;
 }
+
+/* Page sorter (ADR-110): the lesson's pages, a thumbnail each, revealed only in the panel grid. */
+.page-sorter .page-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.page-sorter .page-row { display: grid; grid-template-columns: 132px 1fr; gap: 10px; align-items: start; padding: 6px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); }
+.page-sorter .page-row.current { outline: 1px solid var(--accent, #3aa0ff); background: rgba(58, 160, 255, 0.12); }
+.page-sorter .page-thumb { position: relative; display: block; padding: 0; border: 0; background: transparent; cursor: pointer; width: 132px; height: 84px; }
+.page-sorter .page-thumb svg { width: 132px; height: 84px; border-radius: 6px; background: rgba(0, 0, 0, 0.28); }
+.page-sorter .page-label { position: absolute; left: 4px; bottom: 2px; font-size: 11px; padding: 0 5px; border-radius: 6px; background: rgba(0, 0, 0, 0.55); color: #fff; }
+.page-sorter .page-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.page-sorter .page-count { font-size: 12px; opacity: 0.75; }

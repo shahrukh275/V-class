@@ -25,6 +25,8 @@ interface Props {
   tool?: BoardTool;
   /** the selection is waiting for its new place: the next tap moves it instead of drawing */
   placing?: boolean;
+  /** y lines that cut the written page into pages, drawn as a labelled seam (ADR-110) */
+  pageBreaks?: number[];
   /** the teacher's chosen writing point, drawn as a caret until the next block starts */
   writeCursor?: { x: number; y: number } | null;
   /** a click on empty board with the note tool: where the note goes, in board units */
@@ -122,7 +124,7 @@ function lineUnder(
   return { id: obj.id, index };
 }
 
-export function BoardLayer({ objects, scroll = 0, view: propView, selected, interactive, theme = 'white', wallpaper = 'grid', tool = 'select', placing = false, writeCursor = null, lang = 'bn', onBoardClick, onSelect, onPan, onMoveObject, onMoveStart, onMoveEnd, onSelectLine, onResizeObject, onSelectRect, onErase, onStroke, onRotateStart, onRotate, onRotateBy, onRotateEnd }: Props) {
+export function BoardLayer({ objects, scroll = 0, view: propView, selected, interactive, theme = 'white', wallpaper = 'grid', tool = 'select', placing = false, pageBreaks = [], writeCursor = null, lang = 'bn', onBoardClick, onSelect, onPan, onMoveObject, onMoveStart, onMoveEnd, onSelectLine, onResizeObject, onSelectRect, onErase, onStroke, onRotateStart, onRotate, onRotateBy, onRotateEnd }: Props) {
   const view = propView ?? boardView(scroll);
   /** Where the pointer started, in screen pixels, and what is being dragged. */
   const drag = useRef<{ id: string; x: number; y: number; w: number; h: number; mode: 'move' | 'resize' } | null>(null);
@@ -604,6 +606,30 @@ export function BoardLayer({ objects, scroll = 0, view: propView, selected, inte
         )}
       </g>
       {palette.dust && <rect data-board-surface="1" x={view.x} y={view.y} width={view.w} height={view.h} fill="url(#board-dust)" />}
+      {pageBreaks.map((line: number, index: number) => (
+        <g key={`page-break-${line}-${index}`} className="board-page-break" data-page-break={line}>
+          <line
+            x1={view.x}
+            y1={line}
+            x2={view.x + view.w}
+            y2={line}
+            stroke={ink}
+            strokeOpacity={0.45}
+            strokeWidth={2}
+            strokeDasharray="14 10"
+          />
+          <text
+            x={view.x + 18}
+            y={line - 8}
+            fontSize={20}
+            fill={ink}
+            fillOpacity={0.6}
+            fontFamily='"VClass Bengali", "Noto Sans Bengali", Inter, system-ui, sans-serif'
+          >
+            {`পাতা ${index + 2} · page ${index + 2}`}
+          </text>
+        </g>
+      ))}
       <rect
         x={7}
         y={7}

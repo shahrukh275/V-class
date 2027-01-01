@@ -76,6 +76,7 @@ export function Stage({ classroom, interactive, onSelectObject, onSelectRect, on
         wallpaper={classroom.wallpaper}
         tool={classroom.tool}
         placing={placing ?? classroom.placingSelection}
+        pageBreaks={interactive ? classroom.pageBreaks : []}
         writeCursor={writeCursor}
         onBoardClick={onBoardClick}
         lang={classroom.lang}
