@@ -43,7 +43,8 @@ describe('the teacher board is one page with menus above and a dock below', () =
     expect(labels).toContain('জ্যামিতি · Geometry');
     expect(labels).toContain('লেখা · Writing on');
     expect(labels).toContain('বোর্ড · Board');
-    expect(host.querySelectorAll('.board-toolbar-history button')).toHaveLength(6);
+    // undo, redo, duster, pen, highlight, shape snap, laser — one row, no wrapping
+    expect(host.querySelectorAll('.board-toolbar-history button')).toHaveLength(7);
   });
 
   it('offers a minimap only when the written page is taller than the window', () => {

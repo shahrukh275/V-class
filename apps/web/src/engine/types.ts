@@ -165,6 +165,8 @@ export interface ClassroomSnapshot {
   dictation?: boolean;
   boardTheme?: BoardTheme;
   wallpaper?: BoardWallpaper;
+  /** Hand-drawn shapes are straightened as the pen lifts; absent means yes, like a fresh class. */
+  snapShapes?: boolean;
   /** appearance preset id (engine/look.ts) */
   look?: string;
   /** class name and paper shown on the student screen (ADR-063) */

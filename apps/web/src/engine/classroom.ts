@@ -116,6 +116,12 @@ export class Classroom {
   lang: Lang = 'bn';
   boardTheme: BoardTheme = 'black';
   wallpaper: BoardWallpaper = 'grid';
+  /**
+   * Hand-drawn shapes are straightened as the pen lifts (engine/shape-recognize.ts). On by default
+   * because a recognised stroke is an undo away from the teacher's own hand; off for a teacher who
+   * wants every mark to stay exactly as drawn.
+   */
+  snapShapes = true;
   /** what the class is called and which paper it is, shown on the student screen (ADR-063) */
   title = '';
   subject = '';
@@ -278,6 +284,13 @@ export class Classroom {
   /** What is printed on the surface, in the order a teacher would cycle it. */
   static readonly WALLPAPERS: BoardWallpaper[] = ['grid', 'ruled', 'dots', 'plain'];
 
+  /** Straighten the next hand-drawn shape, or leave every mark exactly as drawn. */
+  setSnapShapes(on: boolean): void {
+    if (this.snapShapes === on) return;
+    this.snapShapes = on;
+    this.emit();
+  }
+
   setWallpaper(wallpaper: BoardWallpaper): void {
     if (this.wallpaper === wallpaper) return;
     this.wallpaper = wallpaper;
@@ -361,7 +374,7 @@ export class Classroom {
   /** Free-hand chalk, in board units. */
   chalk(points: { x: number; y: number }[]): BoardObject | null {
     const ink = this.inkColour();
-    const obj = this.board.addStroke(points, 6, ink);
+    const obj = this.board.addStroke(points, 6, ink, this.snapShapes);
     if (obj) this.emit();
     return obj;
   }
@@ -928,6 +941,7 @@ export class Classroom {
       dictation: this.dictationMode,
       boardTheme: this.boardTheme,
       wallpaper: this.wallpaper,
+      snapShapes: this.snapShapes,
       look: this.look,
       title: this.title,
       subject: this.subject,
@@ -962,6 +976,7 @@ export class Classroom {
     this.subject = typeof s.subject === 'string' ? s.subject.slice(0, 40) : '';
     this.boardTheme = Classroom.THEMES.includes(s.boardTheme as BoardTheme) ? (s.boardTheme as BoardTheme) : 'black';
     this.wallpaper = Classroom.WALLPAPERS.includes(s.wallpaper as BoardWallpaper) ? (s.wallpaper as BoardWallpaper) : 'grid';
+    this.snapShapes = s.snapShapes !== false;
     this.look = lookById(s.look).id;
     this.pending = null;
     this.emit();

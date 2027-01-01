@@ -1,5 +1,6 @@
 import type { PlotSpec } from './math/plot';
 import { nounOf } from './nouns';
+import { recognizeStroke } from './shape-recognize';
 import { BOARD_HEIGHT, BOARD_WIDTH, type BoardObject, type BoardStyle, type BoardObjectType, type BookSpec, type FigureSpec, type Geometry, type ShapeKind, type StrokeSpec, type TableSpec } from './types';
 
 /** Which edge or centre of the selection's bounding box the chosen objects line up on. */
@@ -589,7 +590,7 @@ export class Board {
    * A free-hand chalk line. The bounding box is the polyline's own, padded by the pen width, so the
    * eraser, the rubber band and the saved file all treat it like any other object.
    */
-  addStroke(points: { x: number; y: number }[], width = 5, ink?: string): BoardObject | null {
+  addStroke(points: { x: number; y: number }[], width = 5, ink?: string, snap = false): BoardObject | null {
     if (points.length < 2) return null;
     const xs = points.map((p) => p.x);
     const ys = points.map((p) => p.y);
@@ -598,7 +599,7 @@ export class Board {
     const y = Math.min(...ys) - pad;
     const w = Math.max(...xs) - Math.min(...xs) + pad * 2;
     const h = Math.max(...ys) - Math.min(...ys) + pad * 2;
-    return this.add({
+    const stroke = this.add({
       type: 'stroke',
       stroke: { points: points.map((p) => ({ x: p.x - x, y: p.y - y })), width },
       label: 'chalk',
@@ -608,6 +609,31 @@ export class Board {
       h: Math.max(h, pad * 2),
       ...(ink ? { style: { ink } } : {}),
     });
+    if (!snap) return stroke;
+
+    // The chalk stays underneath as its own history entry, so one undo brings the teacher's own hand
+    // back. Recognition refuses anything ambiguous, so a wrong guess can only come from a clear stroke.
+    const kind = recognizeStroke(points);
+    if (!kind) return stroke;
+    this.pushHistory('snap');
+    const at = this.objects.findIndex((obj) => obj.id === stroke.id);
+    if (at >= 0) this.objects[at] = { ...stroke, deleted: true, version: stroke.version + 1 };
+    const shape: ShapeKind =
+      kind === 'rectangle' ? (Math.abs(w - h) <= Math.max(w, h) * 0.12 ? 'square' : 'rect') : kind;
+    const snapped = this.add(
+      {
+        type: 'shape',
+        shape,
+        label: kind,
+        x,
+        y,
+        w: Math.max(w, pad * 2),
+        h: Math.max(h, pad * 2),
+        ...(ink ? { style: { ink } } : {}),
+      },
+      false,
+    );
+    return snapped;
   }
 
   /**

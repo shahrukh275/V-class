@@ -115,6 +115,14 @@ export function BoardToolbar({
         </button>
         <button
           type="button"
+          className={`board-quick${classroom.snapShapes ? ' on' : ''}`}
+          onClick={() => classroom.setSnapShapes(!classroom.snapShapes)}
+          title="আকৃতি · straighten a hand-drawn line, ring, box or triangle (one undo gives the chalk back)"
+        >
+          ◻ <span>Shape</span>
+        </button>
+        <button
+          type="button"
           className={`board-quick${tool === 'laser' ? ' on' : ''}`}
           onClick={() => classroom.setTool(tool === 'laser' ? 'select' : 'laser')}
           title="লেজার পয়েন্টার · point at the board; nothing is saved"

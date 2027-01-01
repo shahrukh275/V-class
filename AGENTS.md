@@ -703,6 +703,15 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
 - **The resume slot is per classroom file, not per room.** `__resume` is one row in the SQLite file, so every
   window — and every new room — opens the same restored class. A "clean" measurement needs a fresh `--data`
   file, not just a new room name.
+- **A hand-drawn shape is straightened as the pen lifts** (`engine/shape-recognize.ts`, `Board.addStroke`'s
+  fourth `snap` argument, `Classroom.snapShapes`, the **◻ Shape** quick button). A straight run becomes a
+  line, a closed ring a circle, a closed box a rectangle (a square when it is square), and three corners
+  that hold the stroke a triangle. Box and ring are told apart by the **enclosed area** (79% of the box
+  for a ring, ~100% for a box, 50% for a triangle) — not by distance to the bounds, which marks every
+  circle as a rectangle. The chalk is added first and the shape replaces it **in a second history entry**,
+  so one undo gives the teacher's own hand back; a squiggle, an open arc or anything under 60 units is
+  never guessed. The preference rides in the snapshot (`snapShapes`, absent means on). The highlighter
+  never snaps.
 - **Erased board objects stay in the snapshot as `deleted: true`.** `live()` filters them, so a restore shows
   the same board; do not "clean up" tombstones — ids, undo and redo depend on them.
 - **A prose block is many lines in one object.** Dragging it moves the paragraph; a drag on a painted

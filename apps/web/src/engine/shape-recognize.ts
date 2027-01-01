@@ -51,23 +51,19 @@ export function recognizeStroke(points: Pt[]): Recognized | null {
   const meanRadius = radii.reduce((sum, r) => sum + r, 0) / radii.length;
   const spread = Math.sqrt(radii.reduce((sum, r) => sum + (r - meanRadius) ** 2, 0) / radii.length);
 
-  // A ring: closed, roughly square, and every point the same distance from the middle.
-  const square = box.w / Math.max(1, box.h);
-  if (square > 0.72 && square < 1.38 && spread < meanRadius * 0.2) return 'circle';
-
-  // A box: nearly every point lies on one of the four sides of its own bounds.
-  let onEdge = 0;
-  const tolerance = Math.min(box.w, box.h) * 0.16;
-  for (const p of points) {
-    const nearest = Math.min(
-      Math.abs(p.x - box.minX),
-      Math.abs(p.x - box.maxX),
-      Math.abs(p.y - box.minY),
-      Math.abs(p.y - box.maxY),
-    );
-    if (nearest <= tolerance) onEdge += 1;
+  // A ring encloses about 79% of its own box, a box almost all of it, a triangle about half. The
+  // enclosed area tells them apart without counting corners, which jitter would ruin.
+  const ratio = box.w / Math.max(1, box.h);
+  let area = 0;
+  for (let i = 0; i < points.length; i += 1) {
+    const a = points[i];
+    const b = points[(i + 1) % points.length];
+    area += a.x * b.y - b.x * a.y;
   }
-  if (onEdge / points.length > 0.85 && square > 0.3 && square < 3.2) return 'rectangle';
+  const filled = Math.abs(area / 2) / Math.max(1, box.w * box.h);
+
+  if (filled > 0.9 && ratio > 0.3 && ratio < 3.2) return 'rectangle';
+  if (filled > 0.62 && ratio > 0.72 && ratio < 1.38 && spread < meanRadius * 0.25) return 'circle';
 
   // A triangle: the farthest point in each third around the middle is a corner, and the three edges
   // between them must hold the whole stroke.
