@@ -1,3 +1,19 @@
+## Milestone 75 — a class roll, join codes and a gradebook
+
+Verified locally on 2027-01-01: **1185 web tests in 117 files**, `tsc --noEmit` clean.
+
+- **Class roll + join codes** (`src/roster.ts`, `RosterPanel`, `JoinCard`, ADR-116): the teacher types the names
+  once, gets a numbered roll with a six-character code per student (no `0/O/1/I/L`), a repeated name is refused
+  instead of merged, and the roll downloads as CSV. A student types the code once and the device remembers the name
+  for the check-in and every later form.
+- **Gradebook** (`src/gradebook.ts`): one row per student — present/absent, mean quiz percentage, homework count,
+  and the mean of the parts that exist — joined on `studentId` first and the roll name second, with a CSV export
+  and a class average.
+
+Not claimed: this is a classroom key, not authentication. The roll lives in the teacher's browser and the gateway
+still stores self-declared names, so it is not attendance evidence, proctoring or a gradebook of record until the
+roster and a signed student token exist on the server.
+
 ## Milestone 74 — connectors, shape fill, manipulatives and a speech-report command
 
 Verified locally on 2027-01-01: **1172 web tests in 116 files**, `tsc --noEmit` clean, **40 Python tests / 1

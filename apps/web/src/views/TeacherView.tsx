@@ -25,6 +25,7 @@ import { RecordingPanel } from '../components/RecordingPanel';
 import { QuestionBankPanel } from '../components/QuestionBankPanel';
 import { PageSorterPanel } from '../components/PageSorterPanel';
 import { ManipulativesPanel } from '../components/ManipulativesPanel';
+import { RosterPanel } from '../components/RosterPanel';
 import { RoomSwitcher } from '../components/RoomSwitcher';
 import { ReplayPanel } from '../components/ReplayPanel';
 import { SystemCard } from '../components/SystemCard';
@@ -60,6 +61,11 @@ function describeSync(report: SyncReport): string {
 
 export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}) {
   const { classroom, ai } = useClassroom();
+  // the room this teacher is publishing to, so the roll and the student card agree on the key
+  const roomName = useMemo(
+    () => readRelayConfig()?.room ?? new URLSearchParams(window.location.search).get('room') ?? 'classroom',
+    [],
+  );
   const book = useMemo(() => new CommandBook(), []);
   // The teacher's own commands are matched before the built-in phrases, so they are in place from the
   // first utterance — not after the panel has been opened once.
@@ -966,6 +972,7 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
           <RecordingPanel />
           <PageSorterPanel classroom={classroom} />
           <ManipulativesPanel classroom={classroom} />
+          <RosterPanel classroom={classroom} room={roomName} />
           <QuestionBankPanel classroom={classroom} />
           <SpeechCard lang={classroom.lang} />
           <div className="panel">

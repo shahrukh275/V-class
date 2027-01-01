@@ -771,6 +771,13 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
   **selected** blocks with the host voice at a chosen rate; LaTeX commands are stripped so the digits and words are
   read, not the markup, and `mixed` speaks as Bengali. There is still no automatic narration — do not wire this to
   a write.
+- **Identity is a class roll with join codes, not accounts** (`src/roster.ts`, `RosterPanel`, `JoinCard`,
+  `src/gradebook.ts`, ADR-116). The teacher types names once; each student gets a six-character code (alphabet
+  without `0/O/1/I/L`), a repeated name is **refused** rather than merged, and the student's device stores
+  `vclass.identity.<room>`. The gradebook joins on `studentId` when a submission carries one and on the roll name
+  otherwise. It is a classroom key, **not** authentication: the roll is in the teacher's browser and the gateway
+  still stores self-declared names. Do not describe it as attendance evidence, proctoring or a gradebook of record
+  until a roster exists server-side with a signed student token.
 - **A connector is an arrow with two owners** (`engine/connectors.ts`, `Board.connectObjects`, ADR-112). It is a
   normal `arrow` object with `connector: {from, to}`; its box is the segment between the two boxes' edges and its
   turn is the segment's angle. `Board.refreshConnectors()` re-aims it after every `moveMany` and `eraseIds` **without

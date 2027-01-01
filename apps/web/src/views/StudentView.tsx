@@ -8,6 +8,7 @@ import { StudentAudio } from '../components/StudentAudio';
 import { StudentVideo } from '../components/StudentVideo';
 import { StudentQuiz } from '../components/StudentQuiz';
 import { StudentCheckIn } from '../components/StudentCheckIn';
+import { JoinCard } from '../components/JoinCard';
 import { StudentHomework } from '../components/StudentHomework';
 import { NotifyBell } from '../components/NotifyBell';
 import { StudentFeed } from '../components/StudentFeed';
@@ -394,6 +395,7 @@ export function StudentView() {
         presenting={classroom.presenting}
         annotations={classroom.annotations}
       />
+      <JoinCard room={room} />
       <StudentCheckIn hasRelay={hasRelay} />
       <StudentHomework hasRelay={hasRelay} />
       <StudentQuiz hasRelay={hasRelay} />

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { checkIn, fetchRegisterStatus, normaliseStudentName, STUDENT_NAME_KEY } from '../attendance';
+import { loadIdentity } from '../roster';
 import { onRelayConfigChange } from '../relay';
 import { announce, type ClassState } from '../engine/notify';
 
@@ -12,7 +13,9 @@ export function StudentCheckIn({ hasRelay }: { hasRelay: boolean }) {
   const [present, setPresent] = useState(0);
   const [name, setName] = useState(() => {
     try {
-      return localStorage.getItem(STUDENT_NAME_KEY) ?? '';
+      // a claimed join code names this student, so the roll call uses the teacher's spelling (ADR-116)
+      const claimed = loadIdentity(new URLSearchParams(window.location.search).get('room') ?? '');
+      return claimed?.name ?? localStorage.getItem(STUDENT_NAME_KEY) ?? '';
     } catch {
       return '';
     }

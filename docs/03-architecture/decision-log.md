@@ -3154,3 +3154,24 @@ export work because the fill rides on the shape. An exported PNG/SVG keeps the p
 inlines data URLs, which it already does for image objects.
 **Rejected alternatives.** A separate `image` object plus a mask object (two things to keep aligned); CSS
 `background-image` (it does not survive the SVG export).
+
+## ADR-116 — A class roll with join codes, and a gradebook that joins on the roll
+**Context.** The register, the quiz and the homework all keyed on a **self-declared name**, so two students called
+রফিক collapsed into one row and a mark could land on the wrong child. The roadmap's step 2 is identity before any
+"record", and accounts are the wrong shape for a Bangladeshi classroom that has no email per child.
+**Decision.** No accounts. `src/roster.ts` is a **class roll**: the teacher types the names once
+(`parseNameList` — one per line or comma separated, trimmed, capped at 200), `buildRoster` numbers them and gives
+each a six-character **join code** from an alphabet with no `0/O/1/I/L`, and refuses a repeated name instead of
+merging it. The roll is stored per room (`vclass.roster.<room>`) and prints or downloads as CSV. A student types
+the code once on their device (`JoinCard`), which stores `vclass.identity.<room>` = `{id, name, code, joinedAt}`;
+the check-in and every later form use **that name**, not a typed one. `src/gradebook.ts` builds one row per roll
+entry — present/absent from the register, the mean quiz percentage, the homework count, and the mean of the parts
+that exist — joining on `studentId` when a submission carries one and on the roll name otherwise, and exports CSV.
+**Consequences.** The same-name bug is closed for anything that carries an id or comes through the roll, and the
+teacher can hand out a printed sheet of codes. It is **not** authentication: a code is a classroom key that anyone
+holding it can use, the roll lives in the teacher's browser, and the gateway still stores self-declared names. That
+is stated in the panel, in `apps/web/README.md` and here. Server-side enforcement (a signed student token per
+code, a roster on the gateway) is the next step and needs its own ADR.
+**Rejected alternatives.** Email/password accounts (a class of 40 children with no email); a shared class code
+(no per-student identity at all); matching on name plus roll number typed by the student (still self-declared, and
+one typo loses the mark).
