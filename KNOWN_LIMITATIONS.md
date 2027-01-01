@@ -78,8 +78,9 @@ Real limits of the code in this repository today, not roadmap wishes.
    (left / centre / right / top / middle / bottom) or **distributed** with even gaps (ADR-040). What is still
    present: local PNG/JPEG/WebP image import (2 MB cap, data URL only), PDF import through the platform `PdfRenderer` in the APK or PDF.js 2.16 in a browser (20 MB input, up to 12 pages, each rendered to a JPEG), a table object, SVG and PNG export, and Print / PDF through the browser print dialog. absent: live PDF text selection/search and matrix objects.
    Grouping/ungrouping, locking and front/back are in (ADR-045); a real number line (`shape: numberline`,
-   ticks -5..5) is drawn by the default command. Groups do not nest, and a group with a locked member refuses
-   to move as a whole. Dragging any member of a selection moves the whole block (ADR-076); a rubber band
+   ticks -5..5) is drawn by the default command. Groups nest now (`g2/g1`, ADR-108): grouping a selection that
+   already holds groups adds a level, a click chooses the outermost group and one ungroup peels one level; a
+   group with a locked member still refuses to move as a whole. Dragging any member of a selection moves the whole block (ADR-076); a rubber band
    replaces the selection unless Shift is held as it starts, and tapping a selected member does not collapse
    the selection to that one object (that is the trade-off that keeps a drag from dropping the rest).
 9. **Deletions of custom commands do not replicate** between devices (no tombstones).
@@ -200,9 +201,10 @@ Real limits of the code in this repository today, not roadmap wishes.
 ## Class materials and recordings
 
 - **One teacher view publishes to one room at a time.** The share panel can create several rooms and the
-  gateway shards them, but the board, quiz and feed in one browser tab belong to one room. Separate rooms
-  with different content need separate teacher windows/browser profiles; the resume slot is per classroom
-  file, not per room.
+  gateway shards them; one tab now keeps **one saved class per room** and the header's `🚪 ঘর · rooms` switcher
+  moves between them (ADR-108), but it is a save + load: a tab still publishes exactly one room, and the quiz,
+  register and feed panels answer for the room the relay config names. Two rooms **live at once** (both being
+  written to) still need two windows or profiles; the resume slot is per classroom file, not per room.
 - **The class feed runs on the LAN server as well as the gateway.** Teacher messages/links/files and the
   private student inbox live in the Go gateway (`services/gateway/feed.go`) and in the Rust LAN server
   (`crates/vclass-server/src/local_feed.rs`, ADR-092). With `--data` the local copy snapshots to
