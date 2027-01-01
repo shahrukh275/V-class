@@ -23,7 +23,6 @@ export function parseSmartArt(xml: string): SmartArtSpec | null {
   const drawing = 'http://schemas.openxmlformats.org/drawingml/2006/main';
   for (const point of source) {
     const runs = Array.from(point.getElementsByTagNameNS(drawing, 't'));
-    const texts = runs.length ? runs : nodes(point, 't');
     const text = (runs.length ? runs.map((node) => node.textContent ?? '').join(' ') : point.textContent ?? '')
       .replace(/\s+/g, ' ')
       .trim()
