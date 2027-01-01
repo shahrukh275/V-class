@@ -204,9 +204,19 @@ function extractNumberList(text: string): string | null {
 }
 
 /** Calculus may be a bare variable ("differentiate x"), which the generic extractor rejects. */
-function extractCalculusExpression(text: string): string | null {
-  const stripped = text.replace(MATH_NOISE, ' ').replace(/\s+/g, ' ').trim();
-  return /[0-9x]/i.test(stripped) ? stripped : null;
+/** The verbs that name a calculus question; they are stripped so only the expression is left. */
+const CALCULUS_VERB =
+  /(অন্তরীকরণ|অবকলন|সমাকলন|differentiate|derivative|antiderivative|integrate|integral|d\s*\/\s*dx)/giu;
+
+/**
+ * The expression a calculus sentence names. It is read from the raw sentence, not from the normalised
+ * text, because normalisation drops brackets and `ln(x^2+1)` is not `ln x^2+1`.
+ */
+function extractCalculusExpression(raw: string): string | null {
+  const withoutVerb = raw.replace(CALCULUS_VERB, ' ').replace(MATH_NOISE, ' ').replace(/\s+/g, ' ').trim();
+  const spoken = spokenMath(withoutVerb);
+  const text = (spoken.converted ? spoken.text : withoutVerb).replace(/\s+/g, ' ').trim();
+  return /[0-9x]/i.test(text) ? text : null;
 }
 
 /** Pulls an expression out of a sentence like "2x+3=7 সমাধান করি". */
@@ -402,6 +412,20 @@ export function parseUtterance(raw: string, ctx: ParseContext): ParseResult {
   // 7. both-sides algebra before the generic maths verbs: "উভয় পাশে ২ দিয়ে গুণ করো" names an operand
   const both = bothSidesAction(text);
   if (both) return done([both], both.input ? 0.95 : 0.9, `math:${both.op} both sides`, 'action');
+
+  // 6z. calculus before the science pack: "differentiate sin(2x)" is a derivative, and the higher-maths
+  //     table would otherwise read the "sin 2" inside it as a standard angle
+  for (const op of ['derivative', 'integral'] as const) {
+    if (MATH[op].test(text)) {
+      const input = extractCalculusExpression(raw);
+      return done(
+        [{ kind: 'MATH', op, input }],
+        input ? 0.95 : 0.85,
+        `math:${op}${input ? '' : ' (uses the last expression)'}`,
+        'action',
+      );
+    }
+  }
 
   // 7a. deterministic science (physics formula, chemical balance, glossary) before generic maths,
   //     so "calculate force m=5 a=2" is not read as a plain arithmetic evaluate

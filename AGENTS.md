@@ -34,6 +34,19 @@ sees in sync.
   `<data>.assessment.json` and survive a restart. `AssessmentPanel` picks the gateway when one is
   configured and the local server otherwise, so the same panel works online and offline. A local quiz is
   link-scoped, not identity or proctoring.
+- **The offline engine differentiates and integrates beyond polynomials** (ADR-099):
+  `engine/math/symbolic.ts` is an exact expression tree (`BigInt` `Frac`) with a Pratt parser and
+  `differentiate`/`integrate`/`latex`; `calculus.ts` keeps the polynomial path and falls back to it. It owns
+  sums, constant multiples, product, quotient, chain, powers, `e^u`, `ln u`, `sqrt u`, `sin/cos/tan u`, and
+  integrates powers, `1/x`, `e^{au}`, `sin/cos(au+b)` and `ln u`; anything outside that table throws so
+  `runMathActionWithAi` still escalates to the SymPy sidecar. A calculus verb is matched in `intent.ts`
+  **before** the science pack (otherwise `differentiate sin(2x)` was read as a standard angle `trig:sin:2`)
+  and the expression is read from the raw sentence, because normalisation drops the bracket `ln` needs.
+- **A student device is told when a quiz opens** (ADR-099): `engine/notify.ts` (`noticesFor` pure,
+  `showNotice` never throws, `announce` from an existing poll) fires a browser notification for a new quiz,
+  an exam (with the camera reminder), the roll opening and a newly set task. `NotifyBell` in the student top
+  bar is the tap that grants permission; a device without the Notification API shows no bell and the class is
+  unchanged. It is a convenience over link-scoped data, not evidence of attendance.
 - **Deterministic maths grew up** (ADR-091): `engine/math/solver.ts` solves a cubic with a rational root
   (synthetic division + exact quadratic factor), `engine/math/advanced.ts` gives 2×2/3×3 determinant and
   inverse, and `engine/math/three.ts` solves a three-unknown system and substitutes the answer back into
@@ -411,8 +424,9 @@ sees in sync.
   only by energy envelope, the 3D figure is a low-poly beta, internet media still needs TURN/SFU on strict NATs,
   the gateway shards rooms across Rust processes but its quiz/register/feed snapshot is one directory per
   gateway, not a shared fleet store (a LAN class keeps its own book and feed beside its classroom file); the register and the quiz answers are link-scoped with self-declared
-  names, so neither is identity, proctoring or a subject gradebook; the offline maths engine stops at polynomials, linear/quadratic equations and pairs of linear
-  equations (calculus, cubics, matrices, vectors, limits, series and trig need `services/ai` running), there are no graphs, and Tauri is not built
+  names, so neither is identity, proctoring or a subject gradebook; the offline maths engine covers polynomials, linear/quadratic equations, pairs of linear equations and
+  exact calculus through its own table (cubics, matrices, vectors, limits, series, general trig identities and
+  any integral outside that table still need `services/ai` running), there are no graphs, and Tauri is not built
   (ADR-019). The exam camera gate and local teacher recording are UI/device features, not proctoring or a
   cloud recording store. Keep this list in `apps/web/README.md` current whenever a gap closes.
 

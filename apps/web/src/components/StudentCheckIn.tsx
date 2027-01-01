@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { checkIn, fetchRegisterStatus, normaliseStudentName, STUDENT_NAME_KEY } from '../attendance';
 import { onRelayConfigChange } from '../relay';
+import { announce, type ClassState } from '../engine/notify';
 
 /**
  * The student's half of the register. It shows itself only while the teacher has the roll open, so a
@@ -24,9 +25,12 @@ export function StudentCheckIn({ hasRelay }: { hasRelay: boolean }) {
   useEffect(() => {
     if (!hasRelay) return;
     let cancelled = false;
+    let seen: ClassState | null = null;
     const read = () => {
       void fetchRegisterStatus().then((status) => {
         if (cancelled || !status) return;
+        announce(seen, { rollOpen: status.open });
+        seen = { rollOpen: status.open };
         setOpen(status.open);
         setPresent(status.present);
         if (!status.open) setMine(false);

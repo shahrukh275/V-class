@@ -26,7 +26,7 @@ npm run preview    # serve the build
 | Dictation of equations, Bengali digits (`x^2 + ৫x + ৬ = 0`) | works | `src/engine/math/parser.ts` |
 | Command mode (start / pause / resume / finish, erase line, erase by label, undo / redo, move, language switch) | works | `src/engine/intent.ts` |
 | Demonstration mode (solve / simplify / expand / factor / evaluate / mean / median / mode / GCD / LCM / percentage) | works for linear + quadratic equations, polynomial expressions, whole-number GCD/LCM and `25% of 80` | `src/engine/math/solver.ts` |
-| Polynomial calculus | exact derivative/integral of a polynomial in bn/en/mixed; trig, limits and series still need the optional SymPy sidecar | `src/engine/math/calculus.ts`, `intent.ts` |
+| Calculus | exact derivative/integral of a polynomial, a product, a quotient, a chain, `e^u`, `ln u`, `sqrt u` and `sin/cos/tan u` in bn/en/mixed; limits, series, general `a^x` and an integral outside that table still need the optional SymPy sidecar | `src/engine/math/calculus.ts`, `src/engine/math/symbolic.ts`, `intent.ts` |
 | Class 9 science pack: physics + general/higher-maths formulas, chemical balancing, molar mass, glossary | deterministic and offline; 28 formula entries (physics incl. momentum, heat, lens; maths; moles; molarity) each solved for every symbol with units; single-balance integer chemistry; M = Σ(count × atomic weight); ~130-entry bilingual glossary across all seven subjects; works by typing or any voice transcript in bn / en / mixed | `src/engine/science.ts`, `intent.ts`, `classroom.ts` |
 | Python second opinion for balancing / molar mass | optional: the local service exposes `/science` (behind the Rust proxy's explicit allow-list); the offline TypeScript table stays primary | `services/ai/vclass_ai/science.py`, `crates/vclass-server/src/ai.rs`, `src/engine/ai-client.ts` |
 | Higher/General Mathematics calculators: trigonometry, logarithms, AP/GP, nPr/nCr, probability | deterministic and offline; `sin 30`, `log base 2 of 8`, `সমান্তর ধারার ১০তম পদ a=2 d=3`, `ncr 5 2`, `সম্ভাবনা ৩ ১০`; a non-standard angle or a non-integer logarithm is refused or shown as an approximation | `src/engine/higher.ts`, `science.ts` |
@@ -165,7 +165,7 @@ Read this before trusting a demo.
     `সন্ধি`, `সমাস`); voice/narration/বাচ্য/উক্তি work only for the curated table, and a general
     transformer and essays are not attempted.
     Higher/General Maths calculators cover standard angles, exact integer logarithms, AP/GP, nPr/nCr and
-    simple probability; general symbolic calculus, arbitrary trigonometry, matrices, vectors, limits and
+    simple probability; symbolic calculus beyond the school table, arbitrary trigonometry, matrices, vectors, limits and
     series still need the optional SymPy service (exact `det`, `inverse`, `rank`, `dot`, `cross`,
     `magnitude`, `unit`, `angle`, `limit`, `series`, `trig`).
 
@@ -223,6 +223,8 @@ npm test
 | `classroom.test.ts` | 60 | dictation, commands, erase, undo, persistence, sliding board, "solve it" against the teacher's own problem, simultaneous equations |
 | `math.test.ts` | 30 | parser and solver: signs, fractions, no duplicated steps, cubic roots |
 | `calculus.test.ts` | 6 | exact polynomial derivative/integral, constant of integration, bn/en/mixed intent |
+| `symbolic-calculus.test.ts` | 18 | product/quotient/chain/trig/log/exponential derivative and integral, the spoken intent, and the line written on the real board |
+| `notify.test.ts` | 10 | quiz/exam/roll/homework notices, no duplicate, no Notification API, permission denied |
 | `advanced-math.test.ts` | 6 | 2×2/3×3 determinant and inverse, singular refusal |
 | `three-unknown.test.ts` | 3 | exact three-unknown system, substitution check, inconsistent refusal |
 | `spotlight.test.ts` | 2 | circle clamp and snapshot round-trip, dimming mask rendered for both roles |

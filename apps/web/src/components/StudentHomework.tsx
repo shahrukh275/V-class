@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { fetchOpenAssignments, submitAnswer, type OpenAssignment } from '../homework';
 import { STUDENT_NAME_KEY } from '../attendance';
 import { onRelayConfigChange } from '../relay';
+import { announce, type ClassState } from '../engine/notify';
 
 /**
  * The student's half of the homework book. It appears only while the teacher has work set and open, so
@@ -26,9 +27,14 @@ export function StudentHomework({ hasRelay }: { hasRelay: boolean }) {
   useEffect(() => {
     if (!hasRelay) return;
     let cancelled = false;
+    let seen: ClassState | null = null;
     const read = () => {
       void fetchOpenAssignments().then((list) => {
-        if (!cancelled && list) setItems(list);
+        if (cancelled || !list) return;
+        // a task set during the lesson is announced once, not on every poll
+        announce(seen, { homeworkIds: list.map((item) => item.id) });
+        seen = { homeworkIds: list.map((item) => item.id) };
+        setItems(list);
       });
     };
     read();

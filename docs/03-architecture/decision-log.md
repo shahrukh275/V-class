@@ -2746,3 +2746,62 @@ not student data.
 it is the LAN store, not the gateway's, and the two data files would drift). A shared Go package imported by
 the Rust server (they are different processes in different languages). Storing derived rows (a second truth,
 exactly what ADR-097 refused).
+
+## ADR-099 — The offline engine differentiates and integrates beyond polynomials, and a student device is told when a quiz opens
+
+**Context.** Two gaps the owner named, both in the offline path a school actually uses:
+
+1. `engine/math/calculus.ts` differentiated and integrated polynomials exactly and refused everything
+   else, so "differentiate sin 2x" needed the Python sidecar. A classroom laptop with no sidecar running
+   answered "not in the offline engine", and with the sidecar stopped the teacher could not show a
+   derivative of a product or a logarithm at all. Measured on the built app: `differentiate sin(2x)` did
+   not even reach the maths engine — the Class 9 science pack matched the `sin 2` inside it as a
+   standard angle (`trig:sin:2`), and `d/dx ln(x^2+1)` lost its brackets to normalisation and became
+   `ln x^2+1`, which is a different expression.
+2. A student watching the board never learns that the teacher opened a quiz, an exam, the roll or a new
+   task. The student view polls those books every 3–15 s, so the information was already on the device,
+   just invisible unless the student happened to look at the right panel.
+
+**Decision.** Add `engine/math/symbolic.ts`: a small exact expression tree with `BigInt` rational
+coefficients, a Pratt parser (`+ - * / ^`, brackets, implicit multiplication, `sin cos tan ln exp sqrt`,
+`e`), `differentiate`, `integrate` and a LaTeX writer. `calculus.ts` keeps its polynomial path and falls
+back to the symbolic engine only when the polynomial reader refuses. The rules it owns are the ones a
+school needs and can be checked exactly: sums, constant multiples, the product rule, the quotient rule,
+the chain rule, powers, `e^u`, `ln u`, `sqrt u`, `sin/cos/tan u`, and integrals of powers, `1/x`, `e^{au}`,
+`sin/cos(au+b)` and `ln u`. Anything outside that table (a product of two functions inside an integral, a
+general `a^x` with a non-`e` base, `log` base 10) throws, and the caller escalates to the SymPy sidecar
+exactly as before — the engine still never guesses.
+
+Two intent fixes came with it: a calculus verb is matched **before** the science pack, because
+"differentiate sin 2x" is a derivative and not a standard angle; and the expression is read from the raw
+sentence (after the verb is removed) rather than from the normalised text, because normalisation drops
+the bracket `ln` needs.
+
+For alerts, add `engine/notify.ts`: `noticesFor(previous, next)` is pure and returns the notices that
+describe what changed between two polls; `showNotice` is the only place that touches the Notification API
+and it never throws. `StudentQuiz`, `StudentCheckIn` and `StudentHomework` call `announce` from their
+existing polls, and the student top bar carries a 🔔 button (`NotifyBell`) because a browser grants
+notification permission only from a real tap. A device without the Notification API renders no bell and
+the class is unchanged.
+
+**Consequences.**
+
+- A derivative or integral the table owns is written offline, in exact fractions, as a board line — the
+  answer reads like the book (`2\,\cos(2\,x)`, `\frac{\sin(3\,x)}{3}`), and the polynomial path is
+  untouched (`derivative x^3 + 2x` still gives `3x^{2} + 2`).
+- The refusal is still a refusal: `integrate x*sin(x)` fails locally, `runMath` says so, and
+  `runMathActionWithAi` asks the sidecar. Nothing is invented.
+- A notice is a convenience, not evidence: it is the same link-scoped, self-declared-name data the
+  panels already show. Permission is per device and per browser; a denied permission is a disabled bell,
+  not a hidden error. The bell is the only new control, so a class that never taps it behaves exactly as
+  before.
+- `noticesFor` compares ids, not content, so re-opening the same quiz does not re-announce it, and a
+  background tab that is throttled cannot produce a storm of duplicates (`showNotice` drops a repeat of
+  the same tag).
+
+**Rejected.** A full computer-algebra system in TypeScript (a second maths truth beside SymPy, and the
+offline engine only needs the school table). Symbolic integration by pattern-guessing on the string
+instead of an expression tree (a product would be "integrated" wrongly rather than refused). A service
+worker push subscription for the alerts (it needs a push server, a VAPID key and a network — the device
+already polls, and the offline copy has no server at all). Polling the three books a second time from a
+separate component (duplicate traffic for a feature that is only a comparison).

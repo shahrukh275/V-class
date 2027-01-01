@@ -8,6 +8,7 @@ import { StudentVideo } from '../components/StudentVideo';
 import { StudentQuiz } from '../components/StudentQuiz';
 import { StudentCheckIn } from '../components/StudentCheckIn';
 import { StudentHomework } from '../components/StudentHomework';
+import { NotifyBell } from '../components/NotifyBell';
 import { StudentFeed } from '../components/StudentFeed';
 import { StudentHand } from '../components/StudentHand';
 import {
@@ -299,6 +300,7 @@ export function StudentView() {
           >
             {classroom.teacherHidden ? 'কণ্ঠে শিক্ষক · voice' : 'শ্রেণিকক্ষ · live class'}
           </span>
+          <NotifyBell />
           <time className="student-clock" aria-label="Class clock">{time}</time>
           <button
             type="button"

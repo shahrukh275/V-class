@@ -1,0 +1,663 @@
+/**
+ * Exact calculus for the offline engine. `calculus.ts` keeps the polynomial path because it is exact,
+ * short and prints nicely; this module owns everything a school asks that is not a polynomial —
+ * products, quotients, chains, trigonometry, exponentials and logarithms — and refuses anything outside
+ * its table so the request can escalate to the SymPy sidecar instead of being answered wrongly.
+ *
+ * Every number is a `Frac`, so `d/dx 3x^2 = 6x` is exact and `∫ cos(3x) dx = sin(3x)/3` never becomes
+ * `0.3333333`.
+ */
+
+import { Frac } from './fraction';
+
+export type FnName =
+  | 'sin'
+  | 'cos'
+  | 'tan'
+  | 'cot'
+  | 'sec'
+  | 'csc'
+  | 'ln'
+  | 'log'
+  | 'exp'
+  | 'sqrt'
+  | 'asin'
+  | 'acos'
+  | 'atan'
+  | 'sinh'
+  | 'cosh'
+  | 'tanh';
+
+export type Expr =
+  | { k: 'num'; v: Frac }
+  | { k: 'const'; name: 'e' | 'pi' }
+  | { k: 'var'; name: string }
+  | { k: 'add'; terms: Expr[] }
+  | { k: 'mul'; factors: Expr[] }
+  | { k: 'pow'; base: Expr; exp: Expr }
+  | { k: 'fn'; name: FnName; arg: Expr };
+
+const FUNCTIONS: FnName[] = [
+  'sin',
+  'cos',
+  'tan',
+  'cot',
+  'sec',
+  'csc',
+  'ln',
+  'log',
+  'exp',
+  'sqrt',
+  'asin',
+  'acos',
+  'atan',
+  'sinh',
+  'cosh',
+  'tanh',
+];
+
+function toFrac(value: Frac | number | string): Frac {
+  if (value instanceof Frac) return value;
+  if (typeof value === 'number') return new Frac(value);
+  const text = value.trim();
+  if (/^-?\d+$/.test(text)) return new Frac(BigInt(text));
+  const match = /^(-?)(\d*)\.(\d+)$/.exec(text);
+  if (!match) throw new Error(`not a number: ${value}`);
+  const digits = match[3].length;
+  const whole = BigInt(match[2] || '0');
+  const scale = 10n ** BigInt(digits);
+  const total = whole * scale + BigInt(match[3]);
+  return new Frac(match[1] === '-' ? -total : total, scale);
+}
+
+export function num(value: Frac | number | string): Expr {
+  return { k: 'num', v: toFrac(value) };
+}
+
+export function variable(name: string): Expr {
+  return { k: 'var', name };
+}
+
+function isNum(expr: Expr, value?: Frac | number): boolean {
+  if (expr.k !== 'num') return false;
+  if (value === undefined) return true;
+  const other = toFrac(value);
+  return expr.v.equals(other);
+}
+
+/** The numeric value of a constant expression, or null when it still depends on the unknown. */
+function constantValue(expr: Expr): Frac | null {
+  switch (expr.k) {
+    case 'num':
+      return expr.v;
+    case 'add': {
+      let total = Frac.ZERO;
+      for (const term of expr.terms) {
+        const value = constantValue(term);
+        if (value === null) return null;
+        total = total.add(value);
+      }
+      return total;
+    }
+    case 'mul': {
+      let total = Frac.ONE;
+      for (const factor of expr.factors) {
+        const value = constantValue(factor);
+        if (value === null) return null;
+        total = total.mul(value);
+      }
+      return total;
+    }
+    case 'pow': {
+      const base = constantValue(expr.base);
+      const exponent = constantValue(expr.exp);
+      if (base === null || exponent === null || !exponent.isInteger()) return null;
+      return base.pow(Number(exponent.n));
+    }
+    default:
+      return null;
+  }
+}
+
+export function add(...parts: Expr[]): Expr {
+  const terms: Expr[] = [];
+  let constant = Frac.ZERO;
+  const push = (term: Expr): void => {
+    if (term.k === 'add') {
+      term.terms.forEach(push);
+      return;
+    }
+    const value = constantValue(term);
+    if (value !== null) {
+      constant = constant.add(value);
+      return;
+    }
+    terms.push(term);
+  };
+  parts.forEach(push);
+  const combined = combineLikeTerms(terms);
+  if (!constant.isZero()) combined.push(num(constant));
+  if (combined.length === 0) return num(Frac.ZERO);
+  if (combined.length === 1) return combined[0];
+  return { k: 'add', terms: combined };
+}
+
+/**
+ * `2x + 3x` must print as `5x`, not as a sum of two products: a derivative the class reads has to look
+ * like the answer in the book. Terms are grouped by their printed form, which is deterministic because
+ * every factor is ordered.
+ */
+function combineLikeTerms(terms: Expr[]): Expr[] {
+  const groups = new Map<string, { coefficient: Frac; rest: Expr }>();
+  const order: string[] = [];
+  for (const term of terms) {
+    const { coefficient, rest } = splitCoefficient(term);
+    const key = latex(rest);
+    const existing = groups.get(key);
+    if (existing) {
+      existing.coefficient = existing.coefficient.add(coefficient);
+      continue;
+    }
+    groups.set(key, { coefficient, rest });
+    order.push(key);
+  }
+  const out: Expr[] = [];
+  for (const key of order) {
+    const group = groups.get(key)!;
+    if (group.coefficient.isZero()) continue;
+    out.push(mul(num(group.coefficient), group.rest));
+  }
+  return out;
+}
+
+function splitCoefficient(term: Expr): { coefficient: Frac; rest: Expr } {
+  if (term.k === 'num') return { coefficient: term.v, rest: num(Frac.ONE) };
+  if (term.k === 'mul') {
+    let coefficient = Frac.ONE;
+    const rest: Expr[] = [];
+    for (const factor of term.factors) {
+      if (factor.k === 'num') coefficient = coefficient.mul(factor.v);
+      else rest.push(factor);
+    }
+    return { coefficient, rest: rest.length === 0 ? num(Frac.ONE) : mul(...rest) };
+  }
+  return { coefficient: Frac.ONE, rest: term };
+}
+
+export function mul(...parts: Expr[]): Expr {
+  const factors: Expr[] = [];
+  let coefficient = Frac.ONE;
+  const push = (factor: Expr): void => {
+    if (factor.k === 'mul') {
+      factor.factors.forEach(push);
+      return;
+    }
+    if (factor.k === 'num') {
+      coefficient = coefficient.mul(factor.v);
+      return;
+    }
+    factors.push(factor);
+  };
+  parts.forEach(push);
+  if (coefficient.isZero()) return num(Frac.ZERO);
+  if (!coefficient.equals(Frac.ONE) || factors.length === 0) factors.unshift(num(coefficient));
+  if (factors.length === 1) return factors[0];
+  return { k: 'mul', factors };
+}
+
+export function power(base: Expr, exp: Expr): Expr {
+  if (isNum(exp, 0)) return num(Frac.ONE);
+  if (isNum(exp, 1)) return base;
+  if (base.k === 'pow') return power(base.base, mul(base.exp, exp));
+  return { k: 'pow', base, exp };
+}
+
+export function call(name: FnName, arg: Expr): Expr {
+  if (name === 'exp') return power({ k: 'const', name: 'e' }, arg);
+  if (name === 'sqrt') return power(arg, num(new Frac(1, 2)));
+  if (name === 'ln') return { k: 'fn', name: 'ln', arg };
+  return { k: 'fn', name, arg };
+}
+
+// ---------------------------------------------------------------- parsing
+
+type Token = { t: 'num'; v: Frac } | { t: 'name'; v: string } | { t: 'op'; v: string };
+
+function tokenize(src: string): Token[] {
+  const text = src.replace(/\s+/g, '').replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-');
+  const tokens: Token[] = [];
+  let i = 0;
+  while (i < text.length) {
+    const ch = text[i];
+    if (/[0-9.]/.test(ch)) {
+      let j = i;
+      while (j < text.length && /[0-9.]/.test(text[j])) j++;
+      const raw = text.slice(i, j);
+      if (raw.split('.').length > 2) throw new Error(`not a number: ${raw}`);
+      if (raw.includes('.')) {
+        const [whole, part] = raw.split('.');
+        tokens.push({ t: 'num', v: toFrac(`${whole || '0'}.${part}`) });
+      } else {
+        tokens.push({ t: 'num', v: toFrac(raw) });
+      }
+      i = j;
+      continue;
+    }
+    if (/[a-zA-Z]/.test(ch)) {
+      let j = i;
+      while (j < text.length && /[a-zA-Z]/.test(text[j])) j++;
+      tokens.push({ t: 'name', v: text.slice(i, j).toLowerCase() });
+      i = j;
+      continue;
+    }
+    if (text.startsWith('**', i)) {
+      tokens.push({ t: 'op', v: '^' });
+      i += 2;
+      continue;
+    }
+    if ('+-*/^()'.includes(ch)) {
+      tokens.push({ t: 'op', v: ch });
+      i++;
+      continue;
+    }
+    throw new Error(`unexpected character "${ch}"`);
+  }
+  return tokens;
+}
+
+/** A recursive-descent reader with implicit multiplication, so `2x`, `3sin(x)` and `x(x+1)` all parse. */
+class Reader {
+  private i = 0;
+  readonly unknown: string;
+
+  constructor(private readonly tokens: Token[], src: string) {
+    const letters = new Set((src.match(/[a-zA-Z]/g) ?? []).map((c) => c.toLowerCase()));
+    letters.delete('e');
+    letters.delete('p'); // "pi" reads as a constant below, so its letters do not count
+    letters.delete('i');
+    for (const name of FUNCTIONS) for (const c of name) letters.delete(c);
+    this.unknown = [...letters][0] ?? 'x';
+  }
+
+  atEnd(): boolean {
+    return this.i >= this.tokens.length;
+  }
+
+  private peek(): Token | undefined {
+    return this.tokens[this.i];
+  }
+
+  private take(): Token {
+    const token = this.tokens[this.i];
+    if (!token) throw new Error('the expression ends early');
+    this.i++;
+    return token;
+  }
+
+  private accept(op: string): boolean {
+    const token = this.peek();
+    if (token && token.t === 'op' && token.v === op) {
+      this.i++;
+      return true;
+    }
+    return false;
+  }
+
+  parse(): Expr {
+    const expr = this.parseSum();
+    if (!this.atEnd()) throw new Error('unexpected trailing input');
+    return expr;
+  }
+
+  private parseSum(): Expr {
+    let left = this.parseProduct();
+    for (;;) {
+      if (this.accept('+')) left = add(left, this.parseProduct());
+      else if (this.accept('-')) left = add(left, mul(num(-1), this.parseProduct()));
+      else return left;
+    }
+  }
+
+  private parseProduct(): Expr {
+    let left = this.parsePower();
+    for (;;) {
+      if (this.accept('*')) left = mul(left, this.parsePower());
+      else if (this.accept('/')) left = mul(left, power(this.parsePower(), num(-1)));
+      else if (this.startsAtom()) left = mul(left, this.parsePower());
+      else return left;
+    }
+  }
+
+  private parsePower(): Expr {
+    const base = this.parseUnary();
+    if (this.accept('^')) return power(base, this.parsePower());
+    return base;
+  }
+
+  private parseUnary(): Expr {
+    if (this.accept('-')) return mul(num(-1), this.parseUnary());
+    if (this.accept('+')) return this.parseUnary();
+    return this.parseAtom();
+  }
+
+  private startsAtom(): boolean {
+    const token = this.peek();
+    if (!token) return false;
+    if (token.t === 'num') return true;
+    if (token.t === 'name') return true;
+    return token.t === 'op' && token.v === '(';
+  }
+
+  private parseAtom(): Expr {
+    const token = this.take();
+    if (token.t === 'num') return num(token.v);
+    if (token.t === 'op' && token.v === '(') {
+      const inner = this.parseSum();
+      if (!this.accept(')')) throw new Error('a bracket is not closed');
+      return inner;
+    }
+    if (token.t === 'name') {
+      const name = token.v;
+      if (name === 'pi') return { k: 'const', name: 'pi' };
+      if (name === 'e') return { k: 'const', name: 'e' };
+      if ((FUNCTIONS as string[]).includes(name)) {
+        if (!this.accept('(')) throw new Error(`${name} needs a bracket`);
+        const inner = this.parseSum();
+        if (!this.accept(')')) throw new Error('a bracket is not closed');
+        return call(name as FnName, inner);
+      }
+      if (name.length > 1) throw new Error(`unknown name "${name}"`);
+      return variable(name);
+    }
+    throw new Error('the expression has an unexpected symbol');
+  }
+}
+
+export function parse(src: string): { expr: Expr; v: string } {
+  if (!src.trim()) throw new Error('no expression given');
+  if (src.includes('=')) throw new Error('this is an equation, not an expression');
+  const reader = new Reader(tokenize(src), src);
+  return { expr: reader.parse(), v: reader.unknown };
+}
+
+// ---------------------------------------------------------------- derivative
+
+function dependsOn(expr: Expr, v: string): boolean {
+  switch (expr.k) {
+    case 'var':
+      return expr.name === v;
+    case 'add':
+      return expr.terms.some((term) => dependsOn(term, v));
+    case 'mul':
+      return expr.factors.some((factor) => dependsOn(factor, v));
+    case 'pow':
+      return dependsOn(expr.base, v) || dependsOn(expr.exp, v);
+    case 'fn':
+      return dependsOn(expr.arg, v);
+    default:
+      return false;
+  }
+}
+
+const DERIVATIVES: Partial<Record<FnName, (u: Expr) => Expr>> = {
+  sin: (u) => call('cos', u),
+  cos: (u) => mul(num(-1), call('sin', u)),
+  tan: (u) => power(call('cos', u), num(-2)),
+  cot: (u) => mul(num(-1), power(call('sin', u), num(-2))),
+  sec: (u) => mul(call('sec', u), call('tan', u)),
+  csc: (u) => mul(num(-1), call('csc', u), call('cot', u)),
+  ln: (u) => power(u, num(-1)),
+  exp: (u) => power({ k: 'const', name: 'e' }, u),
+  sqrt: (u) => mul(num(new Frac(1, 2)), power(u, num(new Frac(-1, 2)))),
+  asin: (u) => power(add(num(1), mul(num(-1), power(u, num(2)))), num(new Frac(-1, 2))),
+  acos: (u) => mul(num(-1), power(add(num(1), mul(num(-1), power(u, num(2)))), num(new Frac(-1, 2)))),
+  atan: (u) => power(add(num(1), power(u, num(2))), num(-1)),
+  sinh: (u) => call('cosh', u),
+  cosh: (u) => call('sinh', u),
+  tanh: (u) => power(call('cosh', u), num(-2)),
+};
+
+/** d/dv of an expression, exactly, with the product, quotient, power and chain rules. */
+export function differentiate(expr: Expr, v: string): Expr {
+  switch (expr.k) {
+    case 'num':
+    case 'const':
+      return num(Frac.ZERO);
+    case 'var':
+      return num(expr.name === v ? Frac.ONE : Frac.ZERO);
+    case 'add':
+      return add(...expr.terms.map((term) => differentiate(term, v)));
+    case 'mul': {
+      // product rule, one term per factor
+      const pieces: Expr[] = [];
+      expr.factors.forEach((factor, index) => {
+        const derivative = differentiate(factor, v);
+        if (constantValue(derivative) !== null && constantValue(derivative)!.isZero()) return;
+        pieces.push(mul(...expr.factors.map((other, otherIndex) => (otherIndex === index ? derivative : other))));
+      });
+      return add(...pieces);
+    }
+    case 'pow': {
+      // d/dv e^g = e^g · g', which is the chain rule without the ln(e) factor the general rule brings
+      if (expr.base.k === 'const' && expr.base.name === 'e') {
+        const inner = differentiate(expr.exp, v);
+        if (constantValue(inner)?.isZero()) return num(Frac.ZERO);
+        return mul(expr, inner);
+      }
+      if (!dependsOn(expr.exp, v)) {
+        const inner = differentiate(expr.base, v);
+        if (constantValue(inner) !== null && constantValue(inner)!.isZero()) return num(Frac.ZERO);
+        return mul(expr.exp, power(expr.base, add(expr.exp, num(-1))), inner);
+      }
+      // f^g = e^{g ln f}:  d/dv = f^g (g' ln f + g f'/f)
+      const left = mul(differentiate(expr.exp, v), call('ln', expr.base));
+      const right = mul(expr.exp, power(expr.base, num(-1)), differentiate(expr.base, v));
+      return mul(expr, add(left, right));
+    }
+    case 'fn': {
+      const rule = DERIVATIVES[expr.name];
+      // log base 10 needs an irrational factor, which this exact engine does not print
+      if (!rule) throw new Error(`${expr.name} needs the maths service`);
+      const inner = differentiate(expr.arg, v);
+      return mul(rule(expr.arg), inner);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- integral
+
+/** The linear form a·v + b of an expression, or null when it is not linear in v. */
+export function linearForm(expr: Expr, v: string): { a: Frac; b: Frac } | null {
+  const expanded = collect(expr);
+  if (expanded.k !== 'add') {
+    return singleLinear(expanded, v);
+  }
+  let a = Frac.ZERO;
+  let b = Frac.ZERO;
+  for (const term of expanded.terms) {
+    const part = singleLinear(term, v);
+    if (!part) return null;
+    a = a.add(part.a);
+    b = b.add(part.b);
+  }
+  return { a, b };
+}
+
+function singleLinear(expr: Expr, v: string): { a: Frac; b: Frac } | null {
+  const value = constantValue(expr);
+  if (value !== null) return { a: Frac.ZERO, b: value };
+  if (expr.k === 'var' && expr.name === v) return { a: Frac.ONE, b: Frac.ZERO };
+  if (expr.k === 'mul') {
+    const coefficient = splitCoefficient(expr);
+    if (coefficient.rest.k === 'var' && coefficient.rest.name === v) {
+      return { a: coefficient.coefficient, b: Frac.ZERO };
+    }
+  }
+  return null;
+}
+
+function collect(expr: Expr): Expr {
+  return expr;
+}
+
+/**
+ * ∫ f dv for the table a school actually writes on the board. Anything else throws, so the caller can
+ * say "this needs the maths service" instead of printing a wrong antiderivative.
+ */
+export function integrate(expr: Expr, v: string): Expr {
+  const constant = constantValue(expr);
+  if (constant !== null) return mul(num(constant), variable(v));
+  if (expr.k === 'add') return add(...expr.terms.map((term) => integrate(term, v)));
+  if (expr.k === 'mul') {
+    const independent: Expr[] = [];
+    const dependent: Expr[] = [];
+    for (const factor of expr.factors) {
+      (dependsOn(factor, v) ? dependent : independent).push(factor);
+    }
+    if (dependent.length === 1) return mul(...independent, integrate(dependent[0], v));
+    throw new Error('this integral needs the maths service');
+  }
+  if (expr.k === 'var' && expr.name === v) return mul(num(new Frac(1, 2)), power(variable(v), num(2)));
+  if (expr.k === 'pow' && expr.base.k === 'const' && expr.base.name === 'e') {
+    const line = linearForm(expr.exp, v);
+    if (line && !line.a.isZero()) return mul(num(Frac.ONE.div(line.a)), expr);
+    throw new Error('this integral needs the maths service');
+  }
+  if (expr.k === 'pow') {
+    const exponent = constantValue(expr.exp);
+    const line = linearForm(expr.base, v);
+    if (exponent !== null && line && !line.a.isZero()) {
+      if (exponent.equals(new Frac(-1))) {
+        return mul(num(Frac.ONE.div(line.a)), call('ln', power(expr.base, num(1))));
+      }
+      const next = exponent.add(Frac.ONE);
+      return mul(num(Frac.ONE.div(line.a.mul(next))), power(expr.base, num(next)));
+    }
+    throw new Error('this integral needs the maths service');
+  }
+  if (expr.k === 'fn') {
+    const line = linearForm(expr.arg, v);
+    if (line && !line.a.isZero()) {
+      const scale = num(Frac.ONE.div(line.a));
+      if (expr.name === 'sin') return mul(scale, num(-1), call('cos', expr.arg));
+      if (expr.name === 'cos') return mul(scale, call('sin', expr.arg));
+      if (expr.name === 'ln') {
+        // ∫ ln(u) du = u ln u − u
+        return mul(scale, add(mul(expr.arg, call('ln', expr.arg)), mul(num(-1), expr.arg)));
+      }
+    }
+    throw new Error('this integral needs the maths service');
+  }
+  throw new Error('this integral needs the maths service');
+}
+
+// ---------------------------------------------------------------- printing
+
+const RENDERED: Record<FnName, string> = {
+  sin: '\\sin',
+  cos: '\\cos',
+  tan: '\\tan',
+  cot: '\\cot',
+  sec: '\\sec',
+  csc: '\\csc',
+  ln: '\\ln',
+  log: '\\log',
+  exp: '\\exp',
+  sqrt: '\\sqrt',
+  asin: '\\arcsin',
+  acos: '\\arccos',
+  atan: '\\arctan',
+  sinh: '\\sinh',
+  cosh: '\\cosh',
+  tanh: '\\tanh',
+};
+
+function needsParens(expr: Expr): boolean {
+  return expr.k === 'add' || (expr.k === 'mul' && expr.factors.some((factor) => factor.k === 'add'));
+}
+
+function wrap(expr: Expr): string {
+  return needsParens(expr) ? `\\left(${latex(expr)}\\right)` : latex(expr);
+}
+
+function latexProduct(factors: Expr[]): string {
+  // a leading negative number is a minus sign, never "-1\," followed by the rest
+  const lead = factors[0];
+  if (lead && lead.k === 'num' && lead.v.isNegative()) {
+    const magnitude = lead.v.neg();
+    const rest = magnitude.equals(Frac.ONE) ? factors.slice(1) : [num(magnitude), ...factors.slice(1)];
+    if (rest.length === 0) return lead.v.toLatex();
+    return `-${latexProduct(rest)}`;
+  }
+  const numerator: Expr[] = [];
+  const denominator: Expr[] = [];
+  for (const factor of factors) {
+    if (factor.k === 'num' && !factor.v.isInteger()) {
+      numerator.push(num(new Frac(factor.v.n)));
+      denominator.push(num(new Frac(factor.v.d)));
+      continue;
+    }
+    if (factor.k === 'pow') {
+      const exponent = constantValue(factor.exp);
+      if (exponent !== null && exponent.isNegative()) {
+        denominator.push(power(factor.base, num(exponent.neg())));
+        continue;
+      }
+    }
+    numerator.push(factor);
+  }
+  // a lone "1" over a denominator is never written: x³/3, not 1x³/3
+  const top = numerator.length === 0 ? '1' : joinFactors(numerator);
+  if (denominator.length === 0) return top;
+  return `\\frac{${top}}{${joinFactors(denominator)}}`;
+}
+
+function joinFactors(factors: Expr[]): string {
+  const kept = factors.length > 1 ? factors.filter((factor) => !isNum(factor, 1)) : factors;
+  const list = kept.length === 0 ? [num(1)] : kept;
+  // a fraction's own top and bottom are delimited by the fraction bar, so a single sum needs no brackets
+  if (list.length === 1) return latex(list[0]);
+  return list.map(joinFactor).join('\\,');
+}
+
+function joinFactor(factor: Expr): string {
+  if (factor.k === 'pow') {
+    const exponent = constantValue(factor.exp);
+    if (exponent !== null && exponent.isNegative()) return `\\frac{1}{${wrap(factor.base)}}`;
+  }
+  return wrap(factor);
+}
+
+export function latex(expr: Expr): string {
+  switch (expr.k) {
+    case 'num':
+      return expr.v.toLatex();
+    case 'const':
+      return expr.name === 'e' ? 'e' : '\\pi';
+    case 'var':
+      return expr.name;
+    case 'add': {
+      let out = '';
+      expr.terms.forEach((term, index) => {
+        const { coefficient, rest } = splitCoefficient(term);
+        const negative = coefficient.isNegative();
+        const magnitude = negative ? coefficient.neg() : coefficient;
+        const body = latex(mul(num(magnitude), rest));
+        if (index === 0) out += negative ? `-${body}` : body;
+        else out += ` ${negative ? '-' : '+'} ${body}`;
+      });
+      return out;
+    }
+    case 'mul':
+      return latexProduct(expr.factors);
+    case 'pow': {
+      const exponent = constantValue(expr.exp);
+      if (exponent !== null && exponent.isNegative()) {
+        return `\\frac{1}{${wrap(power(expr.base, num(exponent.neg())))}}`;
+      }
+      return `${wrap(expr.base)}^{${latex(expr.exp)}}`;
+    }
+    case 'fn':
+      return `${RENDERED[expr.name]}\\left(${latex(expr.arg)}\\right)`;
+  }
+}

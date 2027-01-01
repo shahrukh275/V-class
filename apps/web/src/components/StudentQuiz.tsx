@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { fetchActiveQuiz, remainingSeconds, submitAnswer, type ActiveQuiz } from '../assessment';
+import { announce, type ClassState } from '../engine/notify';
 import { onRelayConfigChange, readRelayConfig } from '../relay';
 
 const NAME_KEY = 'vclass.student-name';
@@ -77,10 +78,18 @@ export function StudentQuiz({ hasRelay }: { hasRelay: boolean }) {
   useEffect(() => {
     if (!hasRelay || !online) return;
     let cancelled = false;
+    let seen: ClassState | null = null;
     const read = () => {
       void fetchActiveQuiz()
         .then((next) => {
           if (cancelled) return;
+          // a quiz that opens while the student is looking at the board is the one thing a student misses
+          announce(seen, {
+            quizId: next?.id ?? null,
+            quizTitle: next?.title ?? null,
+            quizMode: next?.mode ?? null,
+          });
+          seen = { quizId: next?.id ?? null, quizTitle: next?.title ?? null, quizMode: next?.mode ?? null };
           setQuiz((current) => {
             if (current?.id !== next?.id) {
               setAnswers({});

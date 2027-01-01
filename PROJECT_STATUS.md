@@ -2181,3 +2181,29 @@ and the board were unchanged.
 **Not verified.** A real phone or pen, Android 24–28 shared Downloads (the fallback is the app-specific
 folder), the Android print dialog on a real printer, and a full lesson on the phone. The APK is
 debug-signed.
+
+## Milestone 84 — The offline engine owns school calculus, and a student device is told when a quiz opens (2027-01-01)
+
+**Built.** `apps/web/src/engine/math/symbolic.ts` is an exact expression tree with `BigInt` rational
+coefficients, a Pratt parser and `differentiate` / `integrate` / `latex`. `calculus.ts` keeps its
+polynomial path and falls back to the symbolic engine only when the polynomial reader refuses, so the
+offline engine now differentiates sums, constant multiples, products, quotients, chains, powers, `e^u`,
+`ln u`, `sqrt u`, `sin/cos/tan u` and integrates powers, `1/x`, `e^{au}`, `sin/cos(au+b)` and `ln u`.
+Anything outside that table throws and the existing escalation to the SymPy sidecar is unchanged.
+
+Two intent defects the work exposed are fixed: `differentiate sin(2x)` was read by the Class 9 science
+pack as the standard angle `trig:sin:2` (a calculus verb is now matched before the science pack), and
+`d/dx ln(x^2+1)` reached the engine as `ln x^2+1` because normalisation drops brackets (the calculus
+expression is now read from the raw sentence). `engine/notify.ts` + `NotifyBell` announce a new quiz, an
+exam (with the camera reminder), the roll opening and a newly set task from the polls the student view
+already runs; a device without the Notification API renders no bell.
+
+**Verified.** Web **1049 tests / 97 files** green, `tsc --noEmit` and `vite build` clean. Measured output:
+`d/dx sin(2x)` → `2\,\cos(2\,x)`, `d/dx ln(x^2+1)` → `\frac{2\,x}{x^{2} + 1}`, `∫ cos(3x)` →
+`\frac{\sin(3\,x)}{3} + C`, `d/dx (2x+1)^3` … the polynomial path still gives `3x^{2} + 2` for
+`x^3 + 2x`. The board line is pinned by a test that drives `Classroom.say()` and reads the object back,
+and the bell renders in the student top bar of the built app.
+
+**Not verified.** A real phone showing a system notification (the emulator and the desktop browser were
+not exercised with a granted permission end to end), an integral outside the table with the sidecar
+running, and any measurement of how often a school actually taps the bell.

@@ -1,0 +1,159 @@
+import { describe, expect, it } from 'vitest';
+import { runMath } from '../src/engine/math';
+import { parseUtterance } from '../src/engine/intent';
+import { Classroom } from '../src/engine/classroom';
+import { differentiate, integrate, latex, parse } from '../src/engine/math/symbolic';
+
+const d = (src: string): string => {
+  const { expr, v } = parse(src);
+  return latex(differentiate(expr, v));
+};
+const D = (src: string): string => {
+  const { expr, v } = parse(src);
+  return latex(integrate(expr, v));
+};
+
+describe('the offline engine differentiates beyond polynomials', () => {
+  it('keeps the exact polynomial path', () => {
+    const result = runMath('derivative', 'x^3 + 2x');
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.outcome.resultLatex).toBe('\\frac{d}{dx}\\left(x^{3} + 2x\\right) = 3x^{2} + 2');
+  });
+
+  it('differentiates trigonometry, with the chain rule', () => {
+    expect(d('sin(x)')).toBe('\\cos\\left(x\\right)');
+    expect(d('cos(x)')).toBe('-\\sin\\left(x\\right)');
+    expect(d('sin(2x)')).toBe('2\\,\\cos\\left(2\\,x\\right)');
+    expect(d('tan(x)')).toBe('\\frac{1}{\\cos\\left(x\\right)^{2}}');
+  });
+
+  it('differentiates a product by the product rule', () => {
+    expect(d('x^2*sin(x)')).toBe('2\\,x\\,\\sin\\left(x\\right) + x^{2}\\,\\cos\\left(x\\right)');
+  });
+
+  it('differentiates a quotient, a logarithm and an exponential', () => {
+    expect(d('ln(x^2+1)')).toBe('\\frac{2\\,x}{x^{2} + 1}');
+    expect(d('exp(3x)')).toBe('3\\,e^{3\\,x}');
+    expect(d('e^(2x)')).toBe('2\\,e^{2\\,x}');
+    expect(d('sqrt(x)')).toBe('\\frac{1}{2\\,x^{\\frac{1}{2}}}');
+  });
+
+  it('combines like terms so the answer reads like the book', () => {
+    expect(d('2x + 3x')).toBe('5');
+    expect(d('x*x')).toBe('2\\,x');
+    expect(d('5')).toBe('0');
+  });
+
+  it('refuses what it cannot do exactly instead of guessing', () => {
+    expect(() => d('log(x)')).toThrow(/maths service/);
+    expect(() => d('foo(x)')).toThrow(/unknown name/);
+  });
+});
+
+describe('the offline engine integrates beyond polynomials', () => {
+  it('integrates trigonometry and exponentials exactly', () => {
+    expect(D('cos(3x)')).toBe('\\frac{\\sin\\left(3\\,x\\right)}{3}');
+    expect(D('sin(x)')).toBe('-\\cos\\left(x\\right)');
+    expect(D('e^(2x)')).toBe('\\frac{e^{2\\,x}}{2}');
+  });
+
+  it('integrates a power, a reciprocal and a linear bracket', () => {
+    expect(D('x^2')).toBe('\\frac{x^{3}}{3}');
+    expect(D('1/x')).toBe('\\ln\\left(x\\right)');
+    expect(D('(2x+1)^3')).toBe('\\frac{\\left(2\\,x + 1\\right)^{4}}{8}');
+  });
+
+  it('pulls a constant factor out and adds the terms', () => {
+    expect(D('3x^2 + 2x')).toBe('x^{3} + x^{2}');
+  });
+
+  it('refuses an integral outside its table so the maths service can answer', () => {
+    expect(() => D('x*sin(x)')).toThrow(/maths service/);
+    const result = runMath('integral', 'x*sin(x)');
+    expect(result.ok).toBe(false);
+  });
+
+  it('writes the whole step on the board for an integral the engine owns', () => {
+    const result = runMath('integral', 'cos(3x)');
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.outcome.resultLatex).toBe('\\int \\cos\\left(3\\,x\\right)\\,dx = \\frac{\\sin\\left(3\\,x\\right)}{3} + C');
+  });
+
+  it('writes a derivative of a function the offline engine now owns', () => {
+    const result = runMath('derivative', 'sin(2x)');
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.outcome.resultLatex).toBe('\\frac{d}{dx}\\left(\\sin\\left(2\\,x\\right)\\right) = 2\\,\\cos\\left(2\\,x\\right)');
+  });
+});
+
+describe('a spoken calculus question reaches the offline engine', () => {
+  const spoken = (utterance: string) =>
+    parseUtterance(utterance, {
+      lang: 'en',
+      writingState: 'WRITING',
+      hasBoardContent: false,
+      lastEquation: null,
+      hasSelection: false,
+    }).actions[0];
+
+  it('reads "differentiate sin(2x)" as a derivative, not as a standard angle', () => {
+    const action = spoken('differentiate sin(2x)');
+    expect(action).toEqual({ kind: 'MATH', op: 'derivative', input: 'sin(2x)' });
+    if (action.kind !== 'MATH') return;
+    const result = runMath('derivative', action.input ?? '');
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.outcome.resultLatex).toBe('\\frac{d}{dx}\\left(\\sin\\left(2\\,x\\right)\\right) = 2\\,\\cos\\left(2\\,x\\right)');
+  });
+
+  it('keeps the bracket a logarithm needs', () => {
+    const action = spoken('d/dx ln(x^2+1)');
+    expect(action).toEqual({ kind: 'MATH', op: 'derivative', input: 'ln(x^2+1)' });
+    if (action.kind !== 'MATH') return;
+    const result = runMath('derivative', action.input ?? '');
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.outcome.resultLatex).toBe('\\frac{d}{dx}\\left(\\ln\\left(x^{2} + 1\\right)\\right) = \\frac{2\\,x}{x^{2} + 1}');
+  });
+
+  it('reads an integral and still keeps the polynomial path exact', () => {
+    expect(spoken('integrate cos(3x)')).toEqual({ kind: 'MATH', op: 'integral', input: 'cos(3x)' });
+    const polynomial = spoken('differentiate 3x^2+2x');
+    expect(polynomial).toEqual({ kind: 'MATH', op: 'derivative', input: '3x^2+2x' });
+    if (polynomial.kind !== 'MATH') return;
+    const result = runMath('derivative', polynomial.input ?? '');
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.outcome.resultLatex).toBe('\\frac{d}{dx}\\left(3x^{2} + 2x\\right) = 6x + 2');
+  });
+
+  it('leaves a physics formula to the science pack', () => {
+    const action = spoken('calculate force m=5 a=2');
+    expect(action.kind).toBe('SCIENCE');
+  });
+});
+
+describe('a calculus question is written on the real board', () => {
+  it('writes d/dx sin(2x) through Classroom.apply', () => {
+    const classroom = new Classroom();
+    classroom.apply({ kind: 'SET_LANG', lang: 'en' });
+    classroom.apply({ kind: 'WRITE_MODE' });
+    const { results } = classroom.say('differentiate sin(2x)');
+    expect(results[0].ok).toBe(true);
+    const lines = classroom.board.live().map((object) => object.latex ?? object.text);
+    expect(lines.join('\n')).toContain('2\\,\\cos\\left(2\\,x\\right)');
+  });
+
+  it('writes an integral the offline engine owns, with the constant of integration', () => {
+    const classroom = new Classroom();
+    classroom.apply({ kind: 'SET_LANG', lang: 'en' });
+    classroom.apply({ kind: 'WRITE_MODE' });
+    const { results } = classroom.say('integrate cos(3x)');
+    expect(results[0].ok).toBe(true);
+    const lines = classroom.board.live().map((object) => object.latex ?? object.text);
+    expect(lines.join('\n')).toContain('+ C');
+  });
+});

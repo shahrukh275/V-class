@@ -21,8 +21,9 @@ Status words: **full** = works and is tested here; **partial** = works with a do
 |---|---|---|---|---|---|
 | Smart board (write, theme+wipe, wallpaper, duster, chalk, notes, undo/redo, groups, lock, layers, resize/turn) | **full** | **full** | **full** | `apps/web/src/engine/board.ts`, `components/BoardLayer.tsx` | — |
 | Measured geometry, number line, plots | **full** | **full** | **full** | `engine/geometry.ts`, `math/plot.ts` | — |
-| Maths / science / grammar / higher-maths answers | **full** | **full** | **full** | `engine/*.ts` | off-engine cases (cubic, calculus, pairs beyond linear) need the SymPy sidecar |
-| Cubic / calculus / equation pairs | **partial** | **partial** | **partial** | `services/ai` (SymPy) | needs the sidecar running; the Windows build bundles Python+SymPy, a dev checkout needs `pip install sympy` |
+| Maths / science / grammar / higher-maths answers | **full** | **full** | **full** | `engine/*.ts` | off-engine cases (a cubic without a rational root, limits, series, an integral outside the school table) need the SymPy sidecar |
+| Cubic / limits / series / advanced calculus | **partial** | **partial** | **partial** | `services/ai` (SymPy) | needs the sidecar running; the Windows build bundles Python+SymPy, a dev checkout needs `pip install sympy`. A product, quotient, chain, `e^u`, `ln u` or `sin/cos/tan u` derivative and the integrals of the school table are now **full** offline (ADR-099) |
+| A quiz opens while the student is on the board | **full** | **full** | **full** | `engine/notify.ts`, `NotifyBell` | a browser notification from the existing poll; a device without the Notification API, or a denied permission, is a disabled bell and nothing else changes |
 | Save, autosave, crash restore, replay | **full** | **full** | **full** | `crates/vclass-core/src/store.rs` | — |
 | Import image / PDF, export PNG/SVG, print | **full** | **full** | **full** | `board-export.ts`, `pdfjs-dist` (bundled) | PDF is a rendered JPEG per page, not a live PDF view |
 | App loads with no network at all | **full** | **full** | **full** | `sw/sw.ts` service worker, bundled woff2 | must be loaded once from the local server (or the installed app) |

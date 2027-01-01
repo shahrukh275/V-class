@@ -527,6 +527,16 @@ html[data-profile='low'] .board-object { transition: none; }
 }
 .student-full:hover { background: rgba(63, 177, 240, 0.24); border-color: rgba(63, 177, 240, 0.55); }
 
+/* class alerts: the bell is a real tap, because a browser only grants notifications from one */
+.student-bell {
+  width: 30px; height: 30px; display: inline-grid; place-items: center; border-radius: 8px;
+  color: #cfe4f6; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(169, 195, 218, 0.28);
+  font-size: 14px; line-height: 1; pointer-events: auto; cursor: pointer;
+}
+.student-bell:hover:not(:disabled) { background: rgba(63, 177, 240, 0.24); border-color: rgba(63, 177, 240, 0.55); }
+.student-bell.on { border-color: rgba(96, 214, 143, 0.6); background: rgba(96, 214, 143, 0.16); }
+.student-bell:disabled { opacity: 0.45; cursor: not-allowed; }
+
 /* The student can turn the room chrome off and keep only the board, like a wall-mounted smart board. */
 .student-view.full-board .student-topbar,
 .student-view.full-board .student-statusbar,
