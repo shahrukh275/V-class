@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { assessmentAvailable, feedAvailable, fetchActiveQuiz, gatewayAvailable, homeworkAvailable, publishQuiz, submitAnswer } from '../src/assessment';
+import { assessmentAvailable, attendanceAvailable, feedAvailable, fetchActiveQuiz, gatewayAvailable, homeworkAvailable, marksAvailable, publishQuiz, submitAnswer } from '../src/assessment';
 
 const originalWindow = (globalThis as { window?: unknown }).window;
 const originalLocation = (globalThis as { location?: unknown }).location;
@@ -110,6 +110,34 @@ describe('gateway and local assessment availability', () => {
     })) as unknown as typeof fetch;
     expect(await homeworkAvailable()).toBe(false);
     expect(await feedAvailable()).toBe(false);
+  });
+
+  it('opens the register and the mark sheet on the local server that advertises them', async () => {
+    onlineWindow();
+    globalThis.fetch = (async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ok: true,
+        local: true,
+        features: ['assessment', 'assignments', 'feed', 'attendance', 'marks'],
+      }),
+    })) as unknown as typeof fetch;
+    expect(await attendanceAvailable()).toBe(true);
+    expect(await marksAvailable()).toBe(true);
+    // the register is not a reason to believe the multi-shard gateway is in front
+    expect(await gatewayAvailable()).toBe(false);
+  });
+
+  it('keeps the register and the mark sheet closed on a server that does not advertise them', async () => {
+    onlineWindow();
+    globalThis.fetch = (async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ ok: true, local: true, features: ['assessment', 'assignments', 'feed'] }),
+    })) as unknown as typeof fetch;
+    expect(await attendanceAvailable()).toBe(false);
+    expect(await marksAvailable()).toBe(false);
   });
 
   it('says no when no server answers at all', async () => {

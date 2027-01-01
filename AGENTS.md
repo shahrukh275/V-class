@@ -128,6 +128,17 @@ sees in sync.
   arrives without GPS, device model or timestamp and a 7 MB phone photo fits the 5 MB feed cap. A file the
   browser cannot decode is sent untouched rather than lost. The server does not re-encode: the guarantee is
   "the app does not upload metadata", not "the server strips it".
+- **A mark sheet is derived, never typed** (ADR-097): `crates/vclass-server/src/local_marks.rs` answers
+  `/api/gateway/marks/{room}` (`GET` the sheet, `POST` the rubric) and `/csv`. It adds no new record — it
+  joins the register, the homework book and the live quiz into one row per name, weighed by a rubric the
+  teacher sets (default quiz 50 / homework 50, pass 40). A category the room set carries its weight even
+  when a student did nothing (skipping homework must cost marks); a category the room never set carries
+  none; a name with no work of either kind has **no mark** rather than a zero. `AttendancePanel`,
+  `MarkSheetPanel`, `HomeworkPanel`, `AssessmentPanel` and `ClassFeed` gate on
+  `attendanceAvailable()`/`marksAvailable()`/… (`featureAvailable` in `assessment.ts`), not on
+  `gatewayAvailable()` — the LAN server advertises its features in `/api/gateway/health`, so a panel shows
+  exactly what the server in front can answer. `HandsPanel`/`StudentHand` still use `gatewayAvailable()`
+  on purpose: there `false` means "use the relay endpoint", not "hide".
 - **The roll call works offline too** (ADR-096): `crates/vclass-server/src/local_register.rs` answers
   `/api/gateway/attendance/{room}` (teacher `GET`, `POST` opens, `DELETE` closes), `/present` (student, share
   ticket), `/mark` (teacher), `/status` (student, counts only) and `/csv` (teacher). It is the same contract

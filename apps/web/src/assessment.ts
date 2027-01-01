@@ -220,3 +220,13 @@ export async function homeworkAvailable(fetchImpl: typeof fetch = fetch): Promis
 export async function feedAvailable(fetchImpl: typeof fetch = fetch): Promise<boolean> {
   return featureAvailable('feed', fetchImpl);
 }
+
+/** The class register: `/api/gateway/attendance`. */
+export async function attendanceAvailable(fetchImpl: typeof fetch = fetch): Promise<boolean> {
+  return featureAvailable('attendance', fetchImpl);
+}
+
+/** The mark sheet: `/api/gateway/marks`. */
+export async function marksAvailable(fetchImpl: typeof fetch = fetch): Promise<boolean> {
+  return featureAvailable('marks', fetchImpl);
+}

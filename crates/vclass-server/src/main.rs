@@ -8,6 +8,7 @@ mod audio_codec;
 mod local_assessment;
 mod local_feed;
 mod local_homework;
+mod local_marks;
 mod local_register;
 mod relay;
 mod share;
@@ -34,6 +35,7 @@ use ai::AiService;
 use local_assessment::LocalAssessment;
 use local_feed::LocalFeed;
 use local_homework::LocalHomework;
+use local_marks::LocalMarks;
 use local_register::LocalRegister;
 use relay::Relay;
 use share::ShareStore;
@@ -49,6 +51,7 @@ pub struct AppState {
     pub homework: Mutex<LocalHomework>,
     pub feed: Mutex<LocalFeed>,
     pub register: Mutex<LocalRegister>,
+    pub marks: Mutex<LocalMarks>,
     pub http: reqwest::Client,
 }
 
@@ -167,6 +170,10 @@ async fn run() {
         "{}.register.json",
         data.display()
     ))));
+    let marks = LocalMarks::load(Some(PathBuf::from(format!(
+        "{}.marks.json",
+        data.display()
+    ))));
     let feed = LocalFeed::load(Some(PathBuf::from(format!("{}.feed", data.display()))));
     let ai = if flag(&args, "--no-ai") {
         None
@@ -185,6 +192,7 @@ async fn run() {
         homework: Mutex::new(homework),
         feed: Mutex::new(feed),
         register: Mutex::new(register),
+        marks: Mutex::new(marks),
         http: reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(5))
             .build()
@@ -198,6 +206,11 @@ async fn run() {
         .route(
             "/api/gateway/attendance/{room}/{action}",
             any(local_register::room_action),
+        )
+        .route("/api/gateway/marks/{room}", any(local_marks::room_root))
+        .route(
+            "/api/gateway/marks/{room}/{action}",
+            any(local_marks::room_action),
         )
         .route("/api/gateway/assessment/{room}", any(local_assessment::root))
         .route("/api/gateway/assessment/{room}/{action}", any(local_assessment::action))
@@ -250,7 +263,8 @@ async fn run() {
     }
     println!("Share sessions are stored in {}.shares.json", data.display());
     println!(
-        "Homework, the register and the class feed are stored in {}.homework.json, {}.register.json and {}.feed/",
+        "Homework, the register, the rubric and the class feed are stored in {}.homework.json, {}.register.json, {}.marks.json and {}.feed/",
+        data.display(),
         data.display(),
         data.display(),
         data.display()

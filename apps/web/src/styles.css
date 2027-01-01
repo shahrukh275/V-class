@@ -1248,6 +1248,71 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194
   font-size: 12px;
 }
 
+.marks-rubric {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.marks-rubric label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: #9fb3c8;
+}
+
+.marks-rubric input {
+  width: 84px;
+  font-size: 13px;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #0d1728;
+  color: var(--text);
+}
+
+.marks-summary {
+  display: block;
+  margin: 6px 0;
+  color: #9fb3c8;
+}
+
+.marks-table-wrap {
+  max-height: 340px;
+  overflow: auto;
+  margin-top: 6px;
+}
+
+.marks-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.marks-table th,
+.marks-table td {
+  text-align: left;
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.marks-table th {
+  position: sticky;
+  top: 0;
+  background: #0d1728;
+  color: #9fb3c8;
+  font-weight: 600;
+}
+
+.marks-table tr.marks-pass td:last-child {
+  color: #43d17c;
+}
+
+.marks-table tr.marks-fail td:last-child {
+  color: #ff8c7a;
+}
+
 .attendance-state {
   display: flex;
   justify-content: space-between;

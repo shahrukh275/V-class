@@ -2686,3 +2686,35 @@ record a teacher keeps.
 classroom SQLite file (the store holds board snapshots and sessions; the small JSON books are already the
 offline convention, and a corrupt register must never cost a lesson). Letting `/status` answer without a
 share ticket (it would leak class size to anyone who guessed a room name).
+
+## ADR-097 — A mark sheet is derived from three books, not a new record book
+
+**Context.** The classroom kept three separate books — a roll call, a homework book and a quiz — and each
+exported its own CSV. A school wants one line per student. The obvious move (a fourth book of typed marks)
+would have created a second truth that immediately drifts from the roll and the submissions, and the docs
+already said no mark exists without a rubric.
+
+**Decision.** `crates/vclass-server/src/local_marks.rs` stores **only the rubric** (quiz weight, homework
+weight, pass mark) and derives one row per name from `local_register::students`, `local_homework`'s ticked
+submissions and `local_assessment`'s per-name `QuizTally`. The derivation is one pure function,
+`build_sheet`, so the rules are arguable in a test: a category the room set carries its weight even when a
+student did nothing (skipping homework must cost marks, or the teacher's tick means nothing), a category the
+room never set carries none, and a name with no work of either kind has **no mark** rather than a zero. The
+sheet and its CSV sit behind the teacher token at `/api/gateway/marks/{room}`; the panel previews the effect
+of a weight with the same rule (`weightedTotal`) before the teacher saves.
+
+The panel gate was the deeper defect: `AttendancePanel` asked `gatewayAvailable()`, which is false on a LAN
+server, so panels hid features the server could answer. `assessment.ts` now exposes
+`attendanceAvailable()`/`marksAvailable()` on top of the existing `featureAvailable`, and the local server
+advertises `attendance` and `marks` in `/api/gateway/health`. `HandsPanel`/`StudentHand` deliberately keep
+`gatewayAvailable()`: there `false` means "use `/api/classroom/{room}/hand`", not "hide".
+
+**Consequences.** A LAN class gets one derived mark sheet with no gateway, and the same panel shows the
+gateway's answer when the gateway grows the route. The name is still the student's own word, so this is a
+class record, not a transcript: one roll and the room's live quiz, no term of history. Two windows that
+answer the same student's paper still overwrite each other, because the quiz keeps one live paper per room.
+
+**Rejected.** A typed marks book (a second truth). Weighting attendance, because the register holds one
+current roll, not a session history — a percentage over one roll would be arithmetic theatre. Averaging
+`answered` instead of `correct` (participation is not a mark). Deriving the sheet in the browser only (two
+implementations of the same rule that can disagree, and the CSV would then leave the server's audit path).

@@ -213,7 +213,9 @@ Real limits of the code in this repository today, not roadmap wishes.
   `crates/vclass-server/src/local_register.rs` keep the same sheet: the teacher opens the roll, a student
   checks in with a typed name and the room link, the teacher marks a name present or absent, and the CSV is
   the record. Two students who type the same name share one row, a check-in into a closed roll is refused,
-  and the room link is the only credential. A mark sheet with per-subject marks does not exist yet.
+  and the room link is the only credential. The mark sheet (`/api/gateway/marks`) is derived from those three
+  books with a rubric the teacher sets; it keeps one roll and the room's live quiz, not a term of history, and
+  a subject-wide school transcript would need identity the classroom does not have.
 - **Homework is typed text and a tick, not a gradebook.** `services/gateway/assignments.go` and
   `crates/vclass-server/src/local_homework.rs` keep a per-room homework book (title, instructions,
   optional deadline, typed answers). It works through the online gateway and on the LAN server with no

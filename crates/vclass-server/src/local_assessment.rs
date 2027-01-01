@@ -88,7 +88,47 @@ pub struct LocalAssessment {
     path: Option<PathBuf>,
 }
 
+/// What the mark sheet needs from the live quiz: how many questions it has and how many each name
+/// answered correctly. Nothing here leaves the teacher's own server.
+pub struct QuizTally {
+    pub title: String,
+    pub questions: usize,
+    /// `(student, answered, correct)` in name order
+    pub students: Vec<(String, usize, usize)>,
+}
+
 impl LocalAssessment {
+    /// Per-name quiz marks for the room's live paper, or `None` when there is no quiz.
+    /// A student who answered nothing is not listed; the mark sheet decides what that means.
+    pub fn tally(&self, room: &str) -> Option<QuizTally> {
+        let entry = self.rooms.get(room)?;
+        let quiz = entry.quiz.as_ref()?;
+        let mut counts: HashMap<String, (usize, usize)> = HashMap::new();
+        for answer in entry.answers.values() {
+            let ok = quiz
+                .questions
+                .iter()
+                .find(|question| question.id == answer.question)
+                .map(|question| question.answer == answer.choice)
+                .unwrap_or(false);
+            let slot = counts.entry(answer.student.clone()).or_insert((0, 0));
+            slot.0 += 1;
+            if ok {
+                slot.1 += 1;
+            }
+        }
+        let mut students: Vec<(String, usize, usize)> = counts
+            .into_iter()
+            .map(|(name, (answered, correct))| (name, answered, correct))
+            .collect();
+        students.sort_by(|left, right| left.0.cmp(&right.0));
+        Some(QuizTally {
+            title: quiz.title.clone(),
+            questions: quiz.questions.len(),
+            students,
+        })
+    }
+
     pub fn load(path: Option<PathBuf>) -> Self {
         let mut assessment = Self {
             rooms: HashMap::new(),
@@ -345,7 +385,7 @@ pub async fn health(State(_ctx): State<Ctx>) -> Response {
             "ok": true,
             "local": true,
             // what the local server can answer under /api/gateway/, so the panels know before asking
-            "features": ["assessment", "assignments", "feed"],
+            "features": ["assessment", "assignments", "feed", "attendance", "marks"],
         }),
         &cors(),
     )

@@ -8,7 +8,7 @@ import {
   openRegister,
   type RegisterView,
 } from '../attendance';
-import { gatewayAvailable } from '../assessment';
+import { attendanceAvailable } from '../assessment';
 import { onRelayConfigChange, readRelayConfig } from '../relay';
 
 /**
@@ -31,7 +31,7 @@ export function AttendancePanel() {
       return;
     }
     let cancelled = false;
-    void gatewayAvailable().then((ok) => {
+    void attendanceAvailable().then((ok) => {
       if (cancelled) return;
       setGateway(ok);
       if (!ok) setRoll(null);

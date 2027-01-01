@@ -69,6 +69,12 @@ pub struct LocalHomework {
 }
 
 impl LocalHomework {
+    /// The room's assignments, for the mark sheet. A clone, because the marks module must not hold
+    /// this book's lock while it reads the register and the quiz.
+    pub fn assignments(&self, room: &str) -> Vec<Assignment> {
+        self.rooms.get(room).cloned().unwrap_or_default()
+    }
+
     pub fn load(path: Option<PathBuf>) -> Self {
         let mut homework = Self {
             rooms: HashMap::new(),

@@ -1,7 +1,40 @@
 # V-Class — Project Status
 
-Updated: 2027-01-01 (milestone 75: the roll call works with no gateway)
+Updated: 2027-01-01 (milestone 76: one mark sheet derived from the register, the homework book and the quiz)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
+
+## Milestone 76 — one mark sheet, derived from three books (2027-01-01)
+
+- **`crates/vclass-server/src/local_marks.rs`** — `/api/gateway/marks/{room}` (`GET` the sheet, `POST` the
+  rubric) and `/api/gateway/marks/{room}/csv`. It stores only the rubric; the rows are derived per request
+  from the register (`local_register`), the homework book (`local_homework`) and the live quiz
+  (`local_assessment`, which now hands out a per-name `QuizTally`). The three books are locked one at a time
+  and copied out, so no combination of them can deadlock.
+- **The rules, argued in the module and pinned by tests:** a category the room set carries its weight even
+  when a student did nothing — skipping every assignment must cost marks, or the teacher's tick means
+  nothing. A category the room never set (`of == 0`) carries no weight. A name with neither has **no mark**
+  (`total: null`), which is different from a mark of zero. The pass mark is inclusive.
+- **`apps/web/src/marks.ts` + `MarkSheetPanel`** — rubric inputs with a live preview (`weightedTotal` mirrors
+  the server rule so the teacher sees the effect of a weight before saving), the sheet as a table, refresh,
+  and the CSV through `saveBlob` so the APK writes it to `Downloads/V-Class`. The panel says so honestly
+  when the server in front does not answer a mark sheet.
+- **The panel gate was the real defect.** `AttendancePanel` asked `gatewayAvailable()`, which is false on a
+  LAN server, so the register the server *does* answer never appeared. Attendance and the mark sheet now ask
+  `attendanceAvailable()`/`marksAvailable()`, which read the features the local server advertises in
+  `/api/gateway/health` (`assessment, assignments, feed, attendance, marks`). `HandsPanel`/`StudentHand` keep
+  `gatewayAvailable()` because there `false` selects the relay endpoint.
+- **Verified live** on the debug server, one room, two names: published a 4-question quiz (Rahim 4/4, Karim
+  0/2), set two assignments (Rahim handed in both and one was ticked, Karim one), then read
+  `/api/gateway/marks/{room}`: Rahim `100% quiz / 50% homework → 75 ✓`, Karim `0/0 → 0 ✗`, roll states
+  `present`/`absent`; CSV matched. Changed the rubric to 70/30 pass 50 → Rahim 85 ✓, and the rubric survived
+  a server restart (`<data>.marks.json`). A request from the machine's LAN address is 401 for both the roll
+  and the mark sheet, with or without a student ticket — the loopback-only teacher rule holds.
+- **Verified in the browser** (built bundle on the LAN server): the teacher's panel grid shows the roll
+  (`Rahim Uddin ✓`, `Karim ✗`, 1/2 present) and the mark sheet table with the average, both with no gateway
+  at all.
+- **Verified by tests:** 4 Rust cases for the derivation (no work → no mark, weights, an unknown name, a
+  rubric that refuses impossible weights) and 5 web cases for the preview; **1021 web tests in 95 files**,
+  **72 Rust workspace tests** (41 in the server), `tsc` and the build clean.
 
 ## Milestone 75 — the roll call works with no gateway (2027-01-01)
 
@@ -89,7 +122,7 @@ Repository: https://github.com/shahrukh275/V-class · Branch: `main`
   close → 409 on a late answer; a teacher message, a private student message that stayed out of the
   public feed, a PNG upload whose downloaded bytes matched, and a 400 for a bad kind or a
   `javascript:` link. After a restart the assignment, its answer, the posts and the file were all still
-  there. **68 Rust workspace tests** (37 in the server), **1014 web tests in 94 files**, `tsc --noEmit`
+  there. **72 Rust workspace tests** (41 in the server), **1021 web tests in 95 files**, `tsc --noEmit`
   and `vite build` clean.
 
 ## Milestone 71 — polynomial calculus, a full-board student view and PDF pages on Android (2026-12-30)
@@ -140,7 +173,7 @@ Neither is an offline model. Share definitions persist beside the classroom data
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
 Latest local verification (2027-01-01): **1014 web tests in 94 files all green** (including the 9
-server-dependent cases, with the Rust server built), **68 Rust workspace tests** green (37 in
+server-dependent cases, with the Rust server built), **72 Rust workspace tests** green (41 in
 `vclass-server`), `tsc --noEmit` and `vite build` clean. The Go and Python suites were not re-run in this
 pass; their last counts are below.
 **Windows:** `release-windows` run `52891114567` installed the NSIS setup on `windows-latest`, the installed
