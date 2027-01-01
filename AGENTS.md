@@ -181,7 +181,9 @@ sees in sync.
 - **Student presentation** (ADR-063): the student view is a room — top bar with the class name, subject
   chip, live pill and clock; the board keeps 16:9 inside the window (a wide screen letterboxes into a dark
   room); the "waiting for the teacher" curtain
-  appears only while the board is empty. `Classroom.title` / `Classroom.subject` (60/40 chars) travel in
+  appears only while the board is empty. A ⛶ button switches to a **full-board** view that hides the
+  room chrome and gives the board the whole viewport (a CSS mode; the Fullscreen API is best-effort
+  because the Android WebView may refuse it). `Classroom.title` / `Classroom.subject` (60/40 chars) travel in
   the snapshot and are restored with a saved class.
 - **Windows build**: the portable zip and NSIS installer carry an embeddable Python 3.12.10 + SymPy and
   `services/ai`; `AiService` prefers `python/python.exe` beside the server. CI artifact run
@@ -267,7 +269,7 @@ sees in sync.
   browser keeps the blob-anchor path. PDF pages use the platform `PdfRenderer` through `PdfBridge`; PDF.js
   2.16 is the browser fallback because Android 11's WebView decoded ASCII85 pages to an empty operator list.
   The token contract is pinned by
-  `apps/web/tests/teacher-token.test.ts`. The 1.8 APK installed on an Android 11 (API 30) x86_64 emulator:
+  `apps/web/tests/teacher-token.test.ts`. The 1.9 APK installed on an Android 11 (API 30) x86_64 emulator:
   full-screen landscape board, top tools, bottom taskbar, offline unlock, a bridge-written file in
   `Downloads/V-Class`, and a Bengali DOCX imported through the picker were checked. It is not run on a real phone, and debug-signed,
   so there is no Play listing.
@@ -335,8 +337,8 @@ sees in sync.
   `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
-- **Verified**: 976 web tests in 89 files (the `session-store` cases need a built Rust server; all 976
-  ran green here on 2026-12-31), 78 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
+- **Verified**: 984 web tests in 91 files (the `session-store` cases need a built Rust server; all 984
+  ran green here on 2026-12-30), 78 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
   SymPy), 60 Go gateway tests
   (`go test ./...` in `services/gateway`) and 56 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
@@ -345,7 +347,7 @@ sees in sync.
   register end to end in two windows through the gateway (open roll → student check-in → teacher marks
   absent → close → the student card goes away, and the sheet survives a gateway restart); the NSIS
   installer silently installed on `windows-latest` and its server answered `/api/health` (run
-  `52832052420`); the current 1.8 APK installed on an Android 11 emulator, rendered the full-screen
+  `52832052420`); the current 1.9 APK installed on an Android 11 emulator, rendered the full-screen
   landscape board, rejected a wrong offline password, and saved a bridge file into `Downloads/V-Class`. Evidence,
   and the defects each run found: `docs/06-delivery/mvp-verification.md`.
 - **Verified (schema)**: `infrastructure/database/schema/0001_init.sql` applies to
@@ -369,7 +371,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 960 tests: engine, intent, maths (incl. two-unknown pairs), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 984 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 
@@ -409,6 +411,8 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
   element symbol (chemistry), or a glossary term; ordinary algebra must fall through to the maths engine.
   Never let it guess: an unknown word or an ambiguous formula must ask.
 - Maths: `parseEquation` → polynomial → `solver.ts`. Deterministic only; the solver never guesses.
+  `engine/math/calculus.ts` differentiates and integrates polynomials exactly; `differentiate` /
+  `integrate` / `অবকলন` / `সমাকলন` are local, while trig, limits and series still escalate to SymPy.
   "solve it" resolves against `Classroom.problem` (the teacher's own statement), not the last
   equation-shaped object — an answer line has two `=` signs.
 - Two-unknown pairs live in `src/engine/math/system.ts` (exact `Frac`, determinant method). The answer

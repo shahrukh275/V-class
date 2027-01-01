@@ -174,6 +174,8 @@ function bothSidesAction(text: string): Extract<Action, { kind: 'MATH' }> | null
 }
 
 const MATH = {
+  derivative: /(অন্তরীকরণ|অবকলন|differentiate|derivative|d\s*\/\s*dx)/iu,
+  integral: /(সমাকলন|integrate|integral|antiderivative)/iu,
   solve: /(সমাধান|solve)/u,
   simplify: /(সরল|simplify)/u,
   factor: /(উৎপাদক|factorise|factorize|factor)/u,
@@ -188,7 +190,7 @@ const MATH = {
 } as const;
 
 const MATH_NOISE =
-  /(সমাধান|সরল|উৎপাদক|বিস্তার|মান বের|হিসাব|solve|simplify|factorise|factorize|factor|expand|evaluate|calculate|করো|করি|কর|দাও|এবার|এই|টা|টি|সমীকরণ|equation|গড়|mean|average|মধ্যমা|median|প্রচুরক|mode|গসাগু|গ\.সা\.গু|লসাগু|ল\.সা\.গু|gcd|gcf|hcf|lcm|percentage|percent|লিখি|লিখে|নিই|লেখা)/giu;
+  /(অন্তরীকরণ|অবকলন|differentiate|derivative|d\s*\/\s*dx|সমাকলন|integrate|integral|antiderivative|সমাধান|সরল|উৎপাদক|বিস্তার|মান বের|হিসাব|solve|simplify|factorise|factorize|factor|expand|evaluate|calculate|করো|করি|কর|দাও|এবার|এই|টা|টি|সমীকরণ|equation|গড়|mean|average|মধ্যমা|median|প্রচুরক|mode|গসাগু|গ\.সা\.গু|লসাগু|ল\.সা\.গু|gcd|gcf|hcf|lcm|percentage|percent|লিখি|লিখে|নিই|লেখা)/giu;
 
 /** Whole-number list after removing the verb ("১২ আর ১৮-এর গসাগু"). */
 function extractPercent(text: string): string | null {
@@ -199,6 +201,12 @@ function extractPercent(text: string): string | null {
 function extractNumberList(text: string): string | null {
   const stripped = text.replace(MATH_NOISE, ' ').replace(/[^0-9০-৯.,/ ]/g, ' ').replace(/\s+/g, ' ').trim();
   return /[0-9০-৯]/.test(stripped) ? stripped : null;
+}
+
+/** Calculus may be a bare variable ("differentiate x"), which the generic extractor rejects. */
+function extractCalculusExpression(text: string): string | null {
+  const stripped = text.replace(MATH_NOISE, ' ').replace(/\s+/g, ' ').trim();
+  return /[0-9x]/i.test(stripped) ? stripped : null;
 }
 
 /** Pulls an expression out of a sentence like "2x+3=7 সমাধান করি". */
@@ -403,7 +411,14 @@ export function parseUtterance(raw: string, ctx: ParseContext): ParseResult {
   // 7b. mathematics verbs before generic writing verbs ("সমাধান শুরু করি" is a solve)
   for (const op of Object.keys(MATH) as (keyof typeof MATH)[]) {
     if (MATH[op].test(text)) {
-      const input = op === 'gcd' || op === 'lcm' ? extractNumberList(text) : op === 'percent' ? extractPercent(text) : extractExpression(text) ?? null;
+      const input =
+        op === 'gcd' || op === 'lcm'
+          ? extractNumberList(text)
+          : op === 'percent'
+            ? extractPercent(text)
+            : op === 'derivative' || op === 'integral'
+              ? extractCalculusExpression(text)
+              : extractExpression(text) ?? null;
       return done([{ kind: 'MATH', op, input }], input ? 0.95 : 0.85, `math:${op}${input ? '' : ' (uses last equation)'}`, 'action');
     }
   }

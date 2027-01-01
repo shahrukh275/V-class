@@ -223,6 +223,8 @@ export type Action =
         | 'gcd'
         | 'lcm'
         | 'percent'
+        | 'derivative'
+        | 'integral'
         | 'add'
         | 'subtract'
         | 'multiply'

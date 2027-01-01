@@ -56,11 +56,32 @@ export function StudentView() {
   const [expired, setExpired] = useState(false);
   const [source, setSource] = useState<'local' | 'relay' | 'reconnecting'>('local');
   const [clock, setClock] = useState(() => new Date());
+  const [fullBoard, setFullBoard] = useState(false);
 
   useEffect(() => {
     const timer = window.setInterval(() => setClock(new Date()), 20_000);
     return () => window.clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    const onChange = () => {
+      if (!document.fullscreenElement) setFullBoard(false);
+    };
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+
+  const toggleFullBoard = () => {
+    const next = !fullBoard;
+    setFullBoard(next);
+    if (next) {
+      const request = document.documentElement.requestFullscreen;
+      if (request) void request.call(document.documentElement).catch(() => {});
+    } else if (document.fullscreenElement) {
+      const exit = document.exitFullscreen;
+      if (exit) void exit.call(document).catch(() => {});
+    }
+  };
 
   // portable link: what the payload itself can enforce
   useEffect(() => {
@@ -252,7 +273,7 @@ export function StudentView() {
   const time = clock.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
   return (
-    <div className="student-view">
+    <div className={`student-view${fullBoard ? ' full-board' : ''}`}>
       <header className="student-topbar">
         <div className="student-brand">
           <span className="student-logo" aria-hidden="true">V</span>
@@ -279,6 +300,15 @@ export function StudentView() {
             {classroom.teacherHidden ? 'কণ্ঠে শিক্ষক · voice' : 'শ্রেণিকক্ষ · live class'}
           </span>
           <time className="student-clock" aria-label="Class clock">{time}</time>
+          <button
+            type="button"
+            className="student-full"
+            onClick={toggleFullBoard}
+            title="পুরো পর্দায় বোর্ড · full-screen board"
+            aria-label="পুরো পর্দায় বোর্ড · full-screen board"
+          >
+            ⛶
+          </button>
         </div>
       </header>
 
@@ -304,6 +334,18 @@ export function StudentView() {
           </div>
         )}
       </div>
+
+      {fullBoard && (
+        <button
+          type="button"
+          className="student-full-exit"
+          onClick={toggleFullBoard}
+          title="বোর্ড থেকে বের হোন · exit full-screen board"
+          aria-label="বোর্ড থেকে বের হোন · exit full-screen board"
+        >
+          ⤡ <span>বের হোন · exit</span>
+        </button>
+      )}
 
       <footer className="student-statusbar">
         <span className="student-status-text">

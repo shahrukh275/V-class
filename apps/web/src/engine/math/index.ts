@@ -1,4 +1,5 @@
 import { advancedMath } from './advanced';
+import { derivative, integral } from './calculus';
 import { Frac } from './fraction';
 import { normalizeMathInput, variableOf } from './parser';
 import {
@@ -45,6 +46,8 @@ export type MathOp =
   | 'limit'
   | 'series'
   | 'trig'
+  | 'derivative'
+  | 'integral'
   | BothSidesOp;
 
 export type MathResult = { ok: true; outcome: MathOutcome } | { ok: false; error: string };
@@ -95,6 +98,10 @@ export function runMath(op: MathOp, input: string, xValue?: number): MathResult 
         return { ok: true, outcome: lcmOf(parseNumberList(src)) };
       case 'percent':
         return { ok: true, outcome: percentOf(src) };
+      case 'derivative':
+        return { ok: true, outcome: derivative(src) };
+      case 'integral':
+        return { ok: true, outcome: integral(src) };
       case 'det':
       case 'inverse':
       case 'rank':

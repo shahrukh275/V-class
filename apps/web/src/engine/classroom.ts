@@ -94,6 +94,8 @@ const LOCAL_MATH_OPS = new Set<string>([
   'multiply',
   'divide',
   'square',
+  'derivative',
+  'integral',
   'det',
   'inverse',
   'rank',

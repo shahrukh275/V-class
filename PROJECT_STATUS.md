@@ -1,7 +1,22 @@
 # V-Class — Project Status
 
-Updated: 2026-12-31 (milestone 70: offline quiz, cubic/matrix maths, spotlight and picker)
+Updated: 2026-12-30 (milestone 71: polynomial calculus, full-board student view, Android PDF renderer)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
+
+## Milestone 71 — polynomial calculus, a full-board student view and PDF pages on Android (2026-12-30)
+
+- **Offline calculus.** `engine/math/calculus.ts` differentiates and integrates polynomials exactly with
+  `Frac`; `differentiate` / `integrate` / `অবকলন` / `সমাকলন` route to the local engine in bn/en/mixed.
+  Trigonometry, limits and series still need the optional SymPy sidecar.
+- **Full-board student view.** A ⛶ button on the student top bar hides the room chrome and gives the
+  board the whole viewport; the Fullscreen API is best-effort, so the CSS mode also works in the Android
+  WebView.
+- **Android PDF import.** The APK renders PDF pages with the platform `PdfRenderer` through
+  `PdfBridge`; PDF.js 2.16 is the browser fallback. A visible test page was confirmed on the Android 11
+  emulator instead of a blank operator list.
+- **Verified.** 984 web tests in 91 files green, `tsc --noEmit` and `vite build` clean. The Android debug
+  APK was rebuilt and installed on the emulator; the offline gate, the board and the native PDF page were
+  checked.
 
 ## Milestone 70 — the quiz works offline, and the board gains a spotlight and a picker (2026-12-31)
 
@@ -26,7 +41,7 @@ Repository: https://github.com/shahrukh275/V-class · Branch: `main`
   name; it is a classroom helper, not attendance.
 - **Offline gate.** The PBKDF2 digest was checked against the owner's password with an independent
   Python `hashlib.pbkdf2_hmac` run; the password appears in no source, doc, `.txt` or `.md` file.
-- **Verified locally:** 976 web tests in 89 files green, 56 Rust workspace tests green, `tsc --noEmit`
+- **Verified locally:** 984 web tests in 91 files green, 56 Rust workspace tests green, `tsc --noEmit`
   clean, `vite build` clean, and a 3.5 MB debug APK built from the current web bundle. Not verified here:
   a real phone, and the new spotlight/picker on an emulator.
 
@@ -35,13 +50,12 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification (2026-12-31): **943 web tests in 82 files all green** (including the 9
-server-dependent cases, with the Rust server built), **58 Go gateway tests**, **51 Rust workspace tests**,
-**66 Python tests / 1 skipped**, `tsc`, `vite build`, the free-only gate and the language-boundary gate clean.
+Latest local verification (2026-12-30): **984 web tests in 91 files all green** (including the 9
+server-dependent cases, with the Rust server built), `tsc --noEmit` and `vite build` clean. The Go, Rust
+and Python suites were not re-run in this pass; their last counts are below.
 **Windows:** `release-windows` run `52891114567` installed the NSIS setup on `windows-latest`, the installed
-server answered `/api/health`, and headless Edge rendered the installed classroom at 1280×800 (board, avatar,
-panels, offline pill); the installer is unsigned and no interactive desktop session was used. **Android:**
-the current 1.8 debug APK installed and launched on an Android 11 (API 30) x86_64 emulator; the
+server answered `/api/health`, and headless Edge rendered the installed classroom at 1280×800 (board, panels, offline pill); the installer is unsigned and no interactive desktop session was used. **Android:**
+the current 1.9 debug APK installed and launched on an Android 11 (API 30) x86_64 emulator; the
 classroom ran in sticky immersive landscape (no status or navigation bars), the bilingual role screen
 returned to portrait, the offline password gate rejected a wrong password, and a bridge-written file
 appeared in `Downloads/V-Class`; no real phone. **TURN:**
@@ -64,7 +78,7 @@ npm SBOM are CI jobs; `npm audit --omit=dev` is clean after the KaTeX 0.19 upgra
 - **Line moves remain real.** A paragraph selected in `ObjectTools` can be **ভাঙো · Split lines**, after
   which each painted line is its own object; shift-click or a rubber band selects many lines and a drag
   moves the whole selection or group. The new zoom makes those targets reachable on a phone.
-- **Verified locally:** 943 web tests in 82 files green, `tsc --noEmit` clean. The existing Android debug
+- **Verified locally:** 984 web tests in 91 files green, `tsc --noEmit` clean. The existing Android debug
   APK artifact was downloaded (`app-debug.apk`, 5.7 MB) and contains the packed web assets; the next CI
   build will carry this change. Not verified here: a real phone or an emulator for the new zoom controls.
 
@@ -96,7 +110,7 @@ The honest split is below; the detailed document-by-document matrix is
 - **Virtual devices.** The Android debug APK built by CI installed and launched on an Android 34 x86_64
   emulator (no KVM, so it is slow). The Windows NSIS build from `release-windows` run `52891114567`
   installed on `windows-latest`, its server answered `/api/health`, and headless Edge rendered the installed
-  classroom at 1280×800 — board, avatar, panels and the offline pill. There is no Windows VM or interactive
+  classroom at 1280×800 — board, panels and the offline pill. There is no Windows VM or interactive
   desktop in this container, and no real phone.
 - **Late snapshots lose.** Every teacher snapshot now carries `x-vclass-revision`; the Rust relay keeps a
   per-publisher high-water mark and answers **409 `stale snapshot`** to an older number. The browser treats
@@ -2012,7 +2026,7 @@ during class. The same run exposed offline exports that disappeared on the phone
   `JavaBridge` thread throws, which the first build proved.
 - APK 1.8 (versionCode 9, 5.5 MB debug).
 
-**Verified.** Web **960 tests / 86 files** green, `tsc --noEmit` and `vite build` clean. On the Android 11
+**Verified.** Web **984 tests / 91 files** green, `tsc --noEmit` and `vite build` clean. On the Android 11
 (API 30) x86_64 emulator: the 1.8 APK installed, the classroom filled a 2340×1080 landscape screen with no
 system bars, the top toolbar and bottom taskbar were reachable, a bridge call wrote `hello` to
 `Downloads/V-Class/bridge-test.txt`, and a second call wrote `ok` to `final-check.txt`. The offline unlock

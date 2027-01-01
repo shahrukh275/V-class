@@ -24,25 +24,14 @@ Real limits of the code in this repository today, not roadmap wishes.
    microphone/VAD meter itself is not an ASR engine.
 2. **No neural TTS ships; SpeechCard uses the host voice.** The class hears the **real** teacher's
    microphone over the LAN (see item 5). A teacher can type a sentence into `SpeechCard`, which speaks it
-   with the browser/OS voice and drives the avatar mouth from `engine/visemes.ts`. That timeline is a
-   deterministic text estimate, not phoneme alignment; no measured lip-sync offset or Bengali voice quality
-   is claimed. The relayed voice still uses the energy envelope (ADR-042).
-3. **The avatar is a stylised human**, not a photorealistic model (ADR-026). The default is a 2D SVG figure
-   with human proportions, hair, a jacket and a face (ADR-036, redrawn in ADR-063); a low-poly 3D figure
-   (ADR-043, Three.js, lazy chunk) is available behind the teacher's toggle and `?avatar3d=1`, and is not
-   photoreal either. A photoreal talking head is licence-trapped (see the licensing matrix), so neither
-   figure is a scanned teacher or a likeness, and the face is a drawing.
-   A teacher may put their **own photograph** on the board instead (ADR-064): it is downscaled in the
-   browser to a 480 px JPEG, travels in the class snapshot, and stands where the figure stood, drawn as a
-   head-and-shoulders bust with a floor shadow, a rim light and a slow breath (ADR-067). The mouth does not
-   move and the gaze does not follow; no video or talking-head animation is made from the photograph, because
-   lip-sync from a still photo is Wav2Lip/SadTalker, which this project will not license. A student can
-   therefore notice, on a long look, that the figure is still. The only 1:1 presence is the teacher's **live
-   camera** (`teacher-feed`), and putting that feed in the teacher's place on the student stage is the next
-   step, not a shipped feature. Without a photo the drawing stays, so a class needs no camera and no file.
-   The 3D figure has been watched in Chromium here, not on Windows/macOS or student devices. The arm now aims
-   at the last written line or the pointed object (planar two-bone, near-side arm, ADR-044); it aims rather
-   than reaches, and there is no wrist or full-body IK.
+   with the browser/OS voice; its `engine/visemes.ts` timeline is a deterministic text estimate, not phoneme
+   alignment, and the drawn face that used to consume it is gone (ADR-082). No measured lip-sync offset or
+   Bengali voice quality is claimed.
+3. **The drawn teacher is gone from the stage (ADR-082).** `Stage` paints only the board and an optional
+   real camera tile; `AvatarLayer`/`Avatar3D`, the look/photo/3D controls and the avatar move panel are no
+   longer rendered anywhere. Old snapshots may still carry avatar data, but no view paints it. A photoreal
+   talking head remains licence-trapped (Wav2Lip/SadTalker and InsightFace weights are prohibited), so the
+   only 1:1 presence is the teacher's live camera. Without a camera the class is the board and the voice.
 4. **No accounts.** "Teacher only" is enforced by a publish token, the loopback rule and the Go gateway's
    teacher-token mapping, not by a signed-in person. A share link is a capability for a class, not for a
    named student. Quiz answers and the class register are link-scoped and their names are self-declared: two
@@ -57,8 +46,9 @@ Real limits of the code in this repository today, not roadmap wishes.
    camera/voice (ADR-050). The teacher can record their own camera and microphone locally (ADR-052);
    student video is not recorded. LAN peers use host candidates; a non-private gateway adds a free STUN
    server; a public build can add TURN through `VITE_TURN_URL` and the `deploy/media` compose file.
-   coturn was not run here, no browser joined LiveKit, and no 100-student load test exists, so a strict
-   NAT can still fail and 100+ cameras are not proven. Camera and
+   coturn relayed a loopback test here (20/20 packets), but no public NAT or coturn on a public IP was
+   measured; no browser joined LiveKit and no 100-student load test exists, so a strict NAT can still fail
+   and 100+ cameras are not proven. Camera and
    microphone capture need a secure context (localhost or HTTPS). Share definitions persist beside the
    classroom database; a restart ends live streams and invalidates tickets, but the teacher can reopen an
    unexpired share from its existing link (password is still required where configured). The Go gateway
@@ -75,16 +65,17 @@ Real limits of the code in this repository today, not roadmap wishes.
    modified client can still lie; it is a classroom rule, not proctoring. A local-only class now has the
    same quiz card through the Rust server, but that paper is link-scoped and its answers live in one
    `<data>.assessment.json`, not a fleet store or a gradebook.
-7. **Mathematics** covers one unknown, linear/quadratic/cubic with a rational root, two- and
-   three-unknown linear systems, 2×2/3×3 determinant and inverse, factoring, exact both-sides
-   add/subtract/multiply/divide/square, statistics and exact polynomial plots. No trigonometry, vectors,
-   probability, geometric construction or numerical methods. A cubic without a rational root and any
-   calculus need the optional Python service.
+7. **Mathematics** covers one unknown, linear/quadratic/cubic equations with a rational root, two- and
+   three-unknown linear systems, 2×2/3×3 determinant and inverse, vectors, factoring, exact both-sides
+   add/subtract/multiply/divide/square, statistics, exact polynomial plots, the Higher/General calculators
+   (standard angles, exact integer logs, AP/GP, nPr/nCr, probability) and exact polynomial
+   differentiation/integration (`engine/math/calculus.ts`). Arbitrary angles, limits, series,
+   non-polynomial calculus and a cubic without a rational root still need the optional Python sidecar.
 8. **Board editing** covers white/black themes synced to student views, write, erase, label, undo/redo, plot, draw, drag-move, corner-resize, turning
    (±15° / 90°), copy, copy/paste, ink colour, highlight and text size, over one object or a shift-clicked
    selection, one object has a **rotate handle** to drag (ADR-037), and a multi-selection can be **aligned**
    (left / centre / right / top / middle / bottom) or **distributed** with even gaps (ADR-040). What is still
-   present: local PNG/JPEG/WebP image import (2 MB cap, data URL only), PDF import through PDF.js (20 MB input, up to 12 pages, each rendered to a JPEG), SVG and PNG export, and Print / PDF through the browser print dialog. absent: live PDF viewing, tables, matrices, and rotating a multi-selection by handle (buttons only).
+   present: local PNG/JPEG/WebP image import (2 MB cap, data URL only), PDF import through the platform `PdfRenderer` in the APK or PDF.js 2.16 in a browser (20 MB input, up to 12 pages, each rendered to a JPEG), a table object, SVG and PNG export, and Print / PDF through the browser print dialog. absent: live PDF text selection/search, matrix objects, and rotating a multi-selection by handle (buttons only).
    Grouping/ungrouping, locking and front/back are in (ADR-045); a real number line (`shape: numberline`,
    ticks -5..5) is drawn by the default command. Groups do not nest, and a group with a locked member refuses
    to move as a whole. Dragging any member of a selection moves the whole block (ADR-076); a rubber band
@@ -112,8 +103,9 @@ Real limits of the code in this repository today, not roadmap wishes.
    built web app is packed into `assets/web` and served from `https://vclass.local`, so the first button
    opens a **full offline teacher board** with no server and no internet; the same APK can also open a
    school's address with the monthly token, which arrives in the URL fragment. It inherits the device's
-   WebView. It has **not** been run on a physical phone or an emulator here, so echo cancellation, the
-   camera over TURN and behaviour on a low-end device are unmeasured. The APK is signed with the debug
+   WebView. It has been run on an Android 11 (API 30) x86_64 emulator here, not on a physical phone, so echo
+   cancellation, the camera over TURN and behaviour on a low-end device are unmeasured. PDF pages use the
+   platform `PdfRenderer` through `PdfBridge`; PDF.js 2.16 is the browser fallback. The APK is signed with the debug
    key: a school can install it by hand, but Google Play needs an upload keystore, a release build and a
    store listing (a one-off developer account), none of which exist. There is no QR scanner (the share
    link is pasted), no push notification and no per-room offline class list (the offline copy keeps the
