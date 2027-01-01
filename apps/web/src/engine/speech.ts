@@ -1,5 +1,5 @@
 export interface SpeechEngine {
-  speak(text: string, lang: 'bn' | 'en', onEnd?: () => void): boolean;
+  speak(text: string, lang: 'bn' | 'en', onEnd?: () => void, rate?: number): boolean;
   stop(): void;
   available(): boolean;
 }
@@ -33,12 +33,12 @@ export function createSpeechEngine(win: SpeechWindow = window as unknown as Spee
   return {
     available: () => Boolean(utteranceCtor && synthesis),
     stop: () => synthesis?.cancel(),
-    speak: (text, lang, onEnd) => {
+    speak: (text, lang, onEnd, rate = 0.92) => {
       if (!utteranceCtor || !synthesis || !text.trim()) return false;
       synthesis.cancel();
       const utterance = new utteranceCtor(text);
       utterance.lang = lang === 'bn' ? 'bn-BD' : 'en-US';
-      utterance.rate = 0.92;
+      utterance.rate = rate;
       utterance.pitch = 1;
       utterance.volume = 1;
       utterance.onend = onEnd ?? null;

@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import type { Classroom } from '../engine/classroom';
+import { READ_RATES, readObjects } from '../engine/read-aloud';
 
 const INKS = ['#12263a', '#c2261f', '#1d7dfa', '#0a7d43', '#b45309'];
 const HIGHLIGHT = '#fde68a';
@@ -11,6 +13,8 @@ const HIGHLIGHT = '#fde68a';
  */
 export function ObjectTools({ classroom }: { classroom: Classroom }) {
   const selected = classroom.selected;
+  const [rate, setRate] = useState(0.8);
+  const [note, setNote] = useState('');
 
   if (selected.length === 0) {
     return (
@@ -41,6 +45,24 @@ export function ObjectTools({ classroom }: { classroom: Classroom }) {
       <span className="object-tools-count">
         {selected.length > 1 ? `${selected.length} বাছা · selected` : '1 বাছা · selected'}
       </span>
+      {note && <span className="object-tools-hint">{note}</span>}
+      <span className="object-tools-label">পড়ো · read</span>
+      <button
+        onClick={() => {
+          const spoken = readObjects(objects.filter(Boolean) as never, classroom.lang, rate);
+          setNote(spoken ? `পড়া হচ্ছে · reading ${spoken} বস্তু` : 'এই ডিভাইসে কণ্ঠ নেই · no voice on this device');
+        }}
+        title="বাছা অংশ পড়ে শোনাও · read the selection out loud with the host voice"
+      >
+        🔊 পড়ো · Read
+      </button>
+      <select className="chip" value={rate} onChange={(event) => setRate(Number(event.target.value))} title="গতি · speed">
+        {READ_RATES.map((value) => (
+          <option key={value} value={value}>
+            {value}×
+          </option>
+        ))}
+      </select>
       <span className="object-tools-label">সরাও · move</span>
       <button
         className={classroom.placingSelection ? 'active' : ''}

@@ -1,3 +1,12 @@
+## Milestone 73 — a block can be read out loud
+
+Verified locally on 2027-01-01: **1151 web tests in 114 files**, `tsc --noEmit` clean.
+
+- **Read aloud** (`engine/read-aloud.ts`, `ObjectTools`, ADR-111): select a block and press `🔊 পড়ো · Read`; the
+  host voice reads it at 0.65×–1.2×, LaTeX commands are dropped so the digits survive, erased and empty blocks are
+  skipped, and a device with no voice says so. Offline and free, but it is the OS voice — Bengali quality depends
+  on the installed voice pack, and nothing is spoken automatically.
+
 ## Milestone 72 — the lesson has pages
 
 Verified locally on 2027-01-01: **1145 web tests in 113 files**, `tsc --noEmit` clean.

@@ -3077,3 +3077,18 @@ so scrolling, zoom, fit and the book are untouched. A seam past the writing show
 **Rejected alternatives.** A real paged document (a list of boards) — it would break the scroll, fit, spotlight
 and book contracts and every saved class; virtual pages derived from a fixed height — a teacher's page would then
 move whenever a block grew.
+
+## ADR-111 — A block on the board can be read out loud
+**Context.** Every brand board can read its text (EZWrite's Read aloud, SMART's text-to-speech), and a class with
+weak readers benefits most. V-Class removed automatic narration (ADR-041/082) because a voice talking over the
+teacher was wrong, but a **teacher-triggered** read of one block is a different thing.
+**Decision.** `engine/read-aloud.ts` turns the selected objects' `text` into a sentence and hands it to the host
+voice through the existing `engine/speech.ts` engine, now with a rate. LaTeX commands are dropped rather than
+spelled out (`\frac{1}{f}` reads as `1 f`), empty and erased blocks are skipped, `mixed` speaks as Bengali, and
+the speed is clamped to 0.5–1.4 with four presets (0.65 / 0.8 / 1 / 1.2). The control sits in `ObjectTools`, so
+it appears only when something is selected.
+**Consequences.** Offline, free, no model download, but the voice is the OS voice: Bengali quality depends on the
+host's installed voice packs, and a device with none answers "no voice on this device" instead of failing
+silently. Nothing is spoken automatically.
+**Rejected alternatives.** A neural Bengali TTS in the bundle (hundreds of MB, licence review, and the class
+already hears the real teacher); reading the whole board on every write (that was ADR-041, and it was wrong).

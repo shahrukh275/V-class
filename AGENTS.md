@@ -767,6 +767,10 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
   and `drawSmartArt` prints them as a numbered stack. Only the DrawingML runs (`a:t`) are read — a wildcard `t`
   lookup also matches the wrapping `dgm:t` and doubles every line — and a slide with a diagram gives it the body
   area that a chart would take. A real layout engine is out of scope; do not describe this as PowerPoint fidelity.
+- **Read aloud is a teacher action, not narration** (`engine/read-aloud.ts`, `ObjectTools`, ADR-111). It speaks the
+  **selected** blocks with the host voice at a chosen rate; LaTeX commands are stripped so the digits and words are
+  read, not the markup, and `mixed` speaks as Bengali. There is still no automatic narration — do not wire this to
+  a write.
 - **A page is a break line, not a second board** (`engine/pages.ts`, `PageSorterPanel`, ADR-110). The board is
   one tall surface, so `Classroom.pageBreaks` holds y lines and `pagesOf` cuts the writing into pages for the
   sorter; a new page cuts at `nextBottom()` unless the teacher names a line. Moving a page up swaps the two
