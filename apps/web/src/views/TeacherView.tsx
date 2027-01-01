@@ -22,6 +22,7 @@ import { ClassFeed } from '../components/ClassFeed';
 import { HandsPanel } from '../components/HandsPanel';
 import { MarkSheetPanel } from '../components/MarkSheetPanel';
 import { RecordingPanel } from '../components/RecordingPanel';
+import { QuestionBankPanel } from '../components/QuestionBankPanel';
 import { ReplayPanel } from '../components/ReplayPanel';
 import { SystemCard } from '../components/SystemCard';
 import { ModelsCard } from '../components/ModelsCard';
@@ -959,6 +960,7 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
             <ModelsCard />
           <TeacherCamera onPresenting={(on) => classroom.setPresenting(on)} classroom={classroom} />
           <RecordingPanel />
+          <QuestionBankPanel classroom={classroom} />
           <SpeechCard lang={classroom.lang} />
           <div className="panel">
             <h3>Session</h3>

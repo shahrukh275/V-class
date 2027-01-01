@@ -1826,6 +1826,29 @@ export class Classroom {
   }
 
   /**
+   * A prepared sheet — a question paper, an essay scaffold — written below the written page as one text
+   * block in **one** undo step, so a paper the teacher did not want is one tap away from gone.
+   */
+  writeSheet(lines: string[]): BoardObject[] {
+    const clean = lines.filter((line, index) => index < 400 && typeof line === 'string');
+    if (clean.length === 0) return [];
+    if (this.budgetRefusal()) return [];
+    const made = this.board.addMany([
+      {
+        type: 'text',
+        text: clean.join('\n'),
+        label: clean[0].slice(0, 24),
+        style: { ink: this.inkColour(), fontSize: 22 },
+      },
+    ]);
+    if (made.length) {
+      this.selection = [];
+      this.emit();
+    }
+    return made;
+  }
+
+  /**
    * The teacher's Send path: local first, and only a sentence that stalled — not understood, or
    * mathematics the local engine refused — is offered to the AI service. Whatever comes back is
    * validated here: the service proposes, the classroom decides.

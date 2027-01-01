@@ -740,6 +740,14 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
   text. A chart with **no cached numbers is refused** (`parseChart` → null) rather than drawn as an empty box.
   SmartArt, transitions and embedded video are still not reproduced. `tests/chart-import.test.ts` needs
   `// @vitest-environment jsdom` for `DOMParser`.
+- **The question bank is the teacher's own list, and an essay is a scaffold** (`engine/question-bank.ts`,
+  `QuestionBankPanel`, `Classroom.writeSheet`, ADR-106). `parseBank` repairs every field (no prompt → dropped,
+  marks clamped to 1–100), `pickPaper` is **deterministic** — same bank, same target, same paper — and skips a
+  question that would overflow the marks instead of stopping, `essayLines` gives the three NCTB parts
+  (ভূমিকা / মূল অংশ / উপসংহার, or Introduction / Body / Conclusion in an English class), and `bankCsv` escapes
+  quotes for a spreadsheet. The bank lives in `localStorage` under `vclass.bank.v1` and is never uploaded.
+  A paper or a scaffold is written by `Classroom.writeSheet` as **one text block in one undo step**; an empty
+  sheet writes nothing rather than an empty box. There is no score anywhere — a paper is a sheet to read out.
 - **Erased board objects stay in the snapshot as `deleted: true`.** `live()` filters them, so a restore shows
   the same board; do not "clean up" tombstones — ids, undo and redo depend on them.
 - **A prose block is many lines in one object.** Dragging it moves the paragraph; a drag on a painted

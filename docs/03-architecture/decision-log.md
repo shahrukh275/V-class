@@ -2992,3 +2992,22 @@ The chart is a picture of the numbers, not a linked object: editing it on the bo
 
 **Rejected alternatives.** Reading the embedded workbook (`ppt/embeddings/*.xlsx`) — a second ZIP parser for
 numbers the cache already holds; skipping charts and printing "chart here" (a teacher cannot teach from that).
+
+## ADR-106 — A question bank on the teacher's device, and an essay scaffold instead of an essay
+
+**Context.** Teachers asked for two things at once: a paper they can build from questions they already wrote, and
+help for the essay questions the offline engine refuses to invent answers for. Both had to work with no server,
+no account and no model.
+
+**Decision.** `engine/question-bank.ts` holds the bank (`parseBank` repairs every field, `pickPaper` picks
+deterministically up to a marks target and skips a question that would overflow it, `bankCsv` escapes quotes),
+`essayLines` writes the three NCTB parts with the sentence starter for each, and `Classroom.writeSheet` puts a
+paper or a scaffold on the board as **one text block in one undo step**. The panel keeps the bank in
+`localStorage` under `vclass.bank.v1`.
+
+**Consequences.** A paper is reproducible: the same bank and the same target give the same questions. Nothing is
+marked, scored or uploaded. An essay gets a skeleton, not an answer — the plan says literature essays are not
+attempted, and this ADR keeps that promise while making the lesson usable.
+
+**Rejected alternatives.** Generating essay text with the AI sidecar (a fabricated answer a student would copy);
+a server-side bank (an account and a network for a list the teacher already has).
