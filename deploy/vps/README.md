@@ -99,3 +99,18 @@ independently computed `base64(HMAC-SHA1(secret, "<expiry>:vclass"))`.
 **Not measured:** a real Let's Encrypt certificate, a real coturn relay on a public address, LiveKit on
 a public address, and any load test with 100 students. Those need the VPS. Do not promise 100+
 students until that run exists.
+
+## Retention: one cron line per shard
+
+A recording has an age as well as a size. The 4 GB room cap only drops the oldest when a room fills, so a
+school that records every lesson can fill a disk without ever crossing a line. Put the sweep on a daily
+cron, one per shard container, with the shard's teacher token:
+
+```cron
+# 03:20 every night: recordings older than 30 days go, blob and row
+20 3 * * *  docker compose exec -T shard sh -c 'curl -sf -X POST -H "x-vclass-token: $VCLASS_TOKEN" "http://127.0.0.1:7791/api/metrics/sweep?days=30"' >> /var/log/vclass-sweep.log 2>&1
+```
+
+The call answers `{"ok":true,"days":30,"swept":N}`; a window outside 1..3650 days is a 400. Nothing else is
+touched — the board, the quiz, the register and the feed are not housekeeping targets. Watch
+`GET /api/metrics` for `worstRoomPercent` and `bytes` before and after a term.
