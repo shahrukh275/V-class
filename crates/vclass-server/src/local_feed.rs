@@ -102,6 +102,33 @@ pub struct LocalFeed {
     dir: Option<PathBuf>,
 }
 
+/// A count of what the class feed holds, for the operator's metrics page.
+pub struct FeedStats {
+    pub files: usize,
+    pub rooms: usize,
+    pub bytes: usize,
+    pub per_room_limit: usize,
+    pub worst_room_percent: usize,
+}
+
+impl LocalFeed {
+    pub fn stats(&self) -> FeedStats {
+        let files = self.rooms.values().map(|room| room.files.len()).sum();
+        let worst = self
+            .rooms
+            .values()
+            .map(|room| room.bytes.saturating_mul(100) / MAX_ROOM_BYTES)
+            .max()
+            .unwrap_or(0);
+        FeedStats {
+            files,
+            rooms: self.rooms.len(),
+            bytes: self.bytes,
+            per_room_limit: MAX_ROOM_BYTES,
+            worst_room_percent: worst,
+        }
+    }
+
 impl LocalFeed {
     pub fn load(path: Option<PathBuf>) -> Self {
         let mut feed = Self {

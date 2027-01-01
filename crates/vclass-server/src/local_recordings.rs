@@ -111,6 +111,35 @@ fn mime_of(value: &str) -> String {
     }
 }
 
+/// A count of what this server holds, for the operator's metrics page. Counts only, never a name.
+pub struct RecordingStats {
+    pub files: usize,
+    pub rooms: usize,
+    pub bytes: u64,
+    pub per_room_limit: u64,
+    pub worst_room_percent: u64,
+}
+
+impl LocalRecordings {
+    pub fn stats(&self) -> RecordingStats {
+        let mut files = 0;
+        let mut bytes = 0;
+        let mut worst = 0;
+        for list in self.rooms.values() {
+            files += list.len();
+            let room: u64 = list.iter().map(|rec| rec.size).sum();
+            bytes += room;
+            worst = worst.max(room.saturating_mul(100) / MAX_ROOM_BYTES);
+        }
+        RecordingStats {
+            files,
+            rooms: self.rooms.len(),
+            bytes,
+            per_room_limit: MAX_ROOM_BYTES,
+            worst_room_percent: worst,
+        }
+    }
+
 impl LocalRecordings {
     /// `path` is the classroom data file; the blobs live in `<path>.recordings/`.
     pub fn load(path: Option<PathBuf>) -> Self {
@@ -232,7 +261,8 @@ fn error(status: StatusCode, message: &str) -> Response {
     json_response(status, &json!({"error": message}), &[])
 }
 
-fn teacher(ctx: &Ctx, headers: &HeaderMap, addr: std::net::SocketAddr) -> bool {
+/// The teacher check, shared with the metrics page.
+pub fn teacher_ok(ctx: &Ctx, headers: &HeaderMap, addr: std::net::SocketAddr) -> bool {
     may_write(headers, addr, &ctx.0.token)
 }
 
@@ -262,14 +292,14 @@ pub async fn room_root(
     }
     match method {
         Method::GET => {
-            if !teacher(&ctx, &headers, addr) && !viewer(&ctx, &headers, &room) {
+            if !teacher_ok(&ctx, &headers, addr) && !viewer(&ctx, &headers, &room) {
                 return error(StatusCode::UNAUTHORIZED, "share link required");
             }
             let rows = ctx.0.recordings.lock().unwrap().list(&room);
             json_response(StatusCode::OK, &json!({"recordings": rows}), &[])
         }
         Method::POST => {
-            if !teacher(&ctx, &headers, addr) {
+            if !teacher_ok(&ctx, &headers, addr) {
                 return error(StatusCode::UNAUTHORIZED, "teacher token required");
             }
             upload(&ctx, &room, &headers, body).await
@@ -381,7 +411,7 @@ pub async fn item(
     }
     match method {
         Method::GET => {
-            if !teacher(&ctx, &headers, addr) && !viewer(&ctx, &headers, &room) {
+            if !teacher_ok(&ctx, &headers, addr) && !viewer(&ctx, &headers, &room) {
                 return error(StatusCode::UNAUTHORIZED, "share link required");
             }
             let Some(rec) = ctx.0.recordings.lock().unwrap().get(&room, &id) else {
@@ -410,7 +440,7 @@ pub async fn item(
             response
         }
         Method::DELETE => {
-            if !teacher(&ctx, &headers, addr) {
+            if !teacher_ok(&ctx, &headers, addr) {
                 return error(StatusCode::UNAUTHORIZED, "teacher token required");
             }
             if ctx.0.recordings.lock().unwrap().remove(&room, &id) {

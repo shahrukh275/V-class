@@ -10,6 +10,7 @@ mod local_feed;
 mod local_homework;
 mod local_marks;
 mod local_recordings;
+mod metrics;
 mod local_register;
 mod relay;
 mod share;
@@ -208,6 +209,7 @@ async fn run() {
 
     let app = Router::new()
         .route("/api/health", get(health))
+        .route("/api/metrics", get(metrics::metrics))
         .route("/api/gateway/health", get(local_assessment::health))
         .route("/api/gateway/attendance/{room}", any(local_register::room_root))
         .route(
