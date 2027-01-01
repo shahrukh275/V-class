@@ -605,6 +605,11 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
 - **A panel asks for the feature it needs, not for "a gateway".** `/api/gateway/health` carries
   `features`; the local server advertises `assessment`, `assignments` and `feed`. A new gateway-backed
   panel must add its own `*Available()` helper, or it will stay closed on a LAN class.
+- **`GET /api/metrics` is the operator's page, and it carries counts only.** Rooms/viewers and the viewer
+  limit, recording files/bytes and the worst room's percent of its 4 GB, the same for the feed's 64 MB, the
+  store and AI state. It needs the teacher token like every other read. `LocalRecordings::stats` and
+  `LocalFeed::stats` are the only supported way in; do not reach into their maps from a handler, and never
+  add a student name, an answer or a file name to this payload.
 - **The board's fan-out is measured; the camera is not.** `services/gateway/cmd/loadtest` opens N real SSE
   streams with real share tickets and publishes stamped snapshots, so the latency it prints is the whole
   path. Measured here on one shard (loopback, 20 snapshots each): **100 viewers p50 1.06 ms / p99 1.82 ms,
