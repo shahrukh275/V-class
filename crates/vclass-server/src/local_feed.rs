@@ -128,6 +128,7 @@ impl LocalFeed {
             worst_room_percent: worst,
         }
     }
+}
 
 impl LocalFeed {
     pub fn load(path: Option<PathBuf>) -> Self {

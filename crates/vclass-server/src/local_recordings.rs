@@ -139,6 +139,7 @@ impl LocalRecordings {
             worst_room_percent: worst,
         }
     }
+}
 
 impl LocalRecordings {
     /// `path` is the classroom data file; the blobs live in `<path>.recordings/`.
