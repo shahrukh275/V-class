@@ -605,6 +605,11 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
 - **A panel asks for the feature it needs, not for "a gateway".** `/api/gateway/health` carries
   `features`; the local server advertises `assessment`, `assignments` and `feed`. A new gateway-backed
   panel must add its own `*Available()` helper, or it will stay closed on a LAN class.
+- **A recording has an age as well as a size.** The 4 GB room cap only drops the oldest when a room fills,
+  so a class that records every lesson can fill a disk without crossing a line. `POST
+  /api/metrics/sweep?days=30` deletes recordings older than the window (blob and row) and answers
+  `{days, swept}`; a window outside 1..3650 days is a 400. It touches nothing else: the board, the quiz and
+  the register are not housekeeping targets. Verified in the release-unix smoke test.
 - **`GET /api/metrics` is the operator's page, and it carries counts only.** Rooms/viewers and the viewer
   limit, recording files/bytes and the worst room's percent of its 4 GB, the same for the feed's 64 MB, the
   store and AI state. It needs the teacher token like every other read. `LocalRecordings::stats` and
