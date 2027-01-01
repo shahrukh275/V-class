@@ -766,6 +766,11 @@ running the schema check. Go code lives in `services/gateway`; there is no `serv
 
 ## Traps: the licence, the container images, and the phone
 
+- **The billing round is three commands, and none of them needs a restart.** `issue-license.mjs expiring`
+  names every licence that ends within `--within 7` days (expired ones first), `invoice` writes a
+  `name,shard,expiresAt,daysLeft,state` CSV an office can open — with commas and quotes escaped, so a school
+  called `Rajshahi Model, "Govt"` stays one cell — and `remind` prints the reminder in Bangla and English. No
+  command prints a token, only its fingerprint. Verified by hand against a three-licence routes file.
 - **A licence is a row in `routes.json`, and the gateway re-reads it.** `renew` must not need a restart; an
   expired licence must answer 403 `licence_expired` (not 401), because the teacher has to read "your month
   ended" in Bangla. A licence is not an account: the name is the operator's, and anyone with the token is the
