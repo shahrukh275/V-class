@@ -1,0 +1,85 @@
+/**
+ * A book's text, so a teacher can search a PDF during a lesson. A PDF page on the board is a picture —
+ * that is what makes it render exactly like the printed book — so the words have to be read once at
+ * import time and kept beside it. The index stays on this device (`localStorage`, keyed by the book
+ * object id): it is a search aid for the teacher, never board content, and it must not ride the
+ * snapshot to every student.
+ */
+
+const PREFIX = 'vclass.booktext.';
+const MAX_INDEX_BYTES = 512 * 1024;
+
+/** What a page's text is worth keeping: everything, minus the runs of blank space a PDF leaves. */
+export function cleanPageText(raw: string): string {
+  return raw.replace(/\s+/g, ' ').trim();
+}
+
+export interface BookHit {
+  /** zero-based page index, which is what `Classroom.setBookPage` takes */
+  page: number;
+  snippet: string;
+  /** where the match starts inside `snippet`, for highlighting */
+  at: number;
+}
+
+function keyFor(bookId: string): string {
+  return `${PREFIX}${bookId}`;
+}
+
+export function saveBookText(bookId: string, pages: string[]): boolean {
+  if (!bookId || !pages.length) return false;
+  const payload = JSON.stringify(pages.map(cleanPageText));
+  if (payload.length > MAX_INDEX_BYTES) return false;
+  try {
+    localStorage.setItem(keyFor(bookId), payload);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function loadBookText(bookId: string | null): string[] | null {
+  if (!bookId) return null;
+  try {
+    const raw = localStorage.getItem(keyFor(bookId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return null;
+    return parsed.map((page) => (typeof page === 'string' ? page : ''));
+  } catch {
+    return null;
+  }
+}
+
+export function dropBookText(bookId: string | null): void {
+  if (!bookId) return;
+  try {
+    localStorage.removeItem(keyFor(bookId));
+  } catch {
+    // a locked-down browser is not a reason to fail a lesson
+  }
+}
+
+/**
+ * Every page that contains the query, with a short snippet around the first hit. A Bengali or English
+ * query of one character is refused: it would match almost every page and hide the real one.
+ */
+export function searchBookText(pages: string[] | null, query: string, limit = 40): BookHit[] {
+  const needle = cleanPageText(query).toLowerCase();
+  if (!pages || needle.length < 2) return [];
+  const hits: BookHit[] = [];
+  for (let page = 0; page < pages.length; page += 1) {
+    const text = pages[page] ?? '';
+    const at = text.toLowerCase().indexOf(needle);
+    if (at < 0) continue;
+    const from = Math.max(0, at - 40);
+    const to = Math.min(text.length, at + needle.length + 60);
+    hits.push({
+      page,
+      snippet: `${from > 0 ? '…' : ''}${text.slice(from, to).trim()}${to < text.length ? '…' : ''}`,
+      at: at - from,
+    });
+    if (hits.length >= limit) break;
+  }
+  return hits;
+}

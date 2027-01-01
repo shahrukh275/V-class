@@ -223,6 +223,13 @@ sees in sync.
   dictated line, figure, table, plot and glossary card uses it. Dragging a docked book makes it `free`.
   Page turns are presentation state, not undo steps; limits are 24 pages, 3.5 MB/page and 14 MB total
   (DOCX caps at 12 rendered pages).
+- **A book is searchable, and the index stays on the device** (ADR-100): each importer takes an optional
+  `sink?: string[]` and pushes the text of every page it renders (`pdfPageImages` reads `getTextContent()`
+  in the same loop, `docxPageImages` appends each drawn line, `pptxPageImages` pushes the slide outline).
+  `engine/book-text.ts` stores it in `localStorage` under `vclass.booktext.<bookId>` (512 KB cap) and
+  `searchBookText` is pure; `BookSearch` in the Book menu jumps to a hit with `setBookPage`. The index is
+  **not** in `BookSpec` — it must never ride the snapshot to students. A scan has no text layer, so the box
+  says so. `Classroom.removeBook` drops the index; `Classroom.bookId` is the key.
 - **Teacher board shell** (ADR-083): the teacher page is one full-width board with a classified menu
   above it (history/duster/chalk quick keys, **Tools**, **Geometry**, **Writing**, **Write here**,
   **Board**, **Book** when a book is open) and a dock below it (page range, scroll thumb, full screen,
@@ -401,7 +408,7 @@ sees in sync.
   `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
-- **Verified**: 1049 web tests in 97 files (the `session-store` cases need a built Rust server; all 1049
+- **Verified**: 1061 web tests in 100 files (the `session-store` cases need a built Rust server; all 1061
   ran green here on 2027-01-01), 78 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
   SymPy), 60 Go gateway tests
   (`go test ./...` in `services/gateway`) and 68 Rust workspace tests (`cargo test`, core + server); teacher→student

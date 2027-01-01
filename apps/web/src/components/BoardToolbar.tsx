@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { BookSearch } from './BookSearch';
 import type { Classroom } from '../engine/classroom';
 import { TEMPLATES } from '../engine/templates';
 import type { FigureKind, ShapeKind } from '../engine/types';
@@ -263,6 +264,7 @@ export function BoardToolbar({
               {book.auto ? '■ অটো বন্ধ · Stop auto' : '▶ অটো · Auto 5s'}
             </Item>
           </div>
+          <BookSearch classroom={classroom} />
           <span className="board-menu-label">বইয়ের দিক · park the book</span>
           <div className="board-menu-grid">
             {(

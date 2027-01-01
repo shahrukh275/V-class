@@ -1942,6 +1942,14 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194
 .board-menu-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
 .board-menu-sep { height: 1px; background: var(--line); margin: 4px 2px; }
 .board-book-row { display: flex; flex-direction: column; gap: 2px; }
+.board-book-search { display: flex; flex-direction: column; gap: 3px; padding: 4px 2px 2px; }
+.board-book-search input { width: 100%; box-sizing: border-box; padding: 5px 7px; border-radius: 7px; border: 1px solid rgba(148, 163, 184, 0.45); background: rgba(15, 23, 42, 0.55); color: inherit; font: inherit; font-size: 12px; }
+.board-book-search input:focus { outline: 2px solid #38bdf8; outline-offset: 1px; }
+.board-book-hit { display: flex; gap: 6px; align-items: baseline; width: 100%; text-align: left; padding: 4px 6px; border-radius: 7px; border: 0; background: rgba(148, 163, 184, 0.12); color: inherit; font: inherit; font-size: 11px; cursor: pointer; }
+.board-book-hit:hover { background: rgba(56, 189, 248, 0.22); }
+.board-book-hit-page { flex: 0 0 auto; font-weight: 700; color: #38bdf8; }
+.board-book-hit-text { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-menu-note { margin: 2px 4px; color: var(--muted); font-size: 10px; line-height: 1.35; }
 .board-write-here { display: inline-flex; align-items: center; gap: 5px; padding: 7px 11px; border: 1px solid #4c7fae; border-radius: 8px; background: #17324b; color: #d8efff; cursor: pointer; font-size: 12px; white-space: nowrap; }
 .board-write-here small { color: #9fc9ee; font-size: 10px; }
 .board-write-here.on { border-color: #fbbf24; color: #fde68a; }

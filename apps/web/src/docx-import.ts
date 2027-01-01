@@ -111,7 +111,11 @@ function dataUrl(canvas: HTMLCanvasElement): string {
 }
 
 /** Render one DOCX into up to twelve page images, ready for `Classroom.addBook`. */
-export async function docxPageImages(file: File, maxPages = MAX_DOCX_PAGES): Promise<string[]> {
+export async function docxPageImages(
+  file: File,
+  maxPages = MAX_DOCX_PAGES,
+  sink?: string[],
+): Promise<string[]> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const entries = new Map<string, ZipEntry>();
   for (const entry of zipEntries(bytes)) entries.set(entry.name.replace(/^\//, ''), entry);
@@ -147,9 +151,14 @@ export async function docxPageImages(file: File, maxPages = MAX_DOCX_PAGES): Pro
     context.textBaseline = 'top';
     y = MARGIN;
   };
+  let pageText = '';
   const finishPage = () => {
     if (pages.length >= maxPages) return;
-    if (y > MARGIN || pages.length === 0) pages.push(dataUrl(canvas));
+    if (y > MARGIN || pages.length === 0) {
+      pages.push(dataUrl(canvas));
+      if (sink) sink.push(pageText);
+      pageText = '';
+    }
   };
   const ensureRoom = (height: number) => {
     if (y + height > PAGE_H - MARGIN) {
@@ -167,6 +176,7 @@ export async function docxPageImages(file: File, maxPages = MAX_DOCX_PAGES): Pro
       for (const line of wrap(context, block.text)) {
         if (!ensureRoom(LINE_H)) break;
         context.fillText(line, MARGIN, y);
+        pageText += `${line} `;
         y += LINE_H;
       }
       y += PARAGRAPH_GAP;

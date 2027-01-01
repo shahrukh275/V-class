@@ -2207,3 +2207,24 @@ and the bell renders in the student top bar of the built app.
 **Not verified.** A real phone showing a system notification (the emulator and the desktop browser were
 not exercised with a granted permission end to end), an integral outside the table with the sidecar
 running, and any measurement of how often a school actually taps the bell.
+
+## Milestone 85 — A book can be searched while the class waits (2027-01-01)
+
+**Built.** All three importers now hand back the text of every page they render — `pdfPageImages` reads
+PDF.js `getTextContent()` inside the same render loop, `docxPageImages` appends each drawn line to the page
+it lands on, and `pptxPageImages` pushes each slide's title and outline. `engine/book-text.ts` keeps that
+index in `localStorage` under `vclass.booktext.<bookId>` (512 KB cap) with a pure
+`searchBookText(pages, query)`; `BookSearch` in the Book menu is a box over it and a hit calls
+`setBookPage`, so the page turns for the students too. The index is deliberately **not** in `BookSpec`: it
+must never ride the snapshot. A scanned book has no text layer and the box says so. `Classroom.removeBook`
+drops the index.
+
+**Verified.** Web **1061 tests / 100 files** green, `tsc --noEmit` and `vite build` clean. A hand-built
+one-page PDF with a real text object goes through the actual PDF.js path in `tests/pdf-extract.test.ts` and
+returns `Newton second law F = ma`; the search finds `F = ma` on page 2 of a two-page index and reports the
+zero-based page the board uses. The built app was loaded from the release Rust server and rendered the
+full-window board with its top tools and bottom taskbar.
+
+**Not verified.** A real 200-page textbook PDF imported through the file picker in a browser (no file
+upload was available to this session), the DOCX/PPTX page text on a real document, and search on a device
+whose `localStorage` is full.

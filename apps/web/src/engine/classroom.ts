@@ -1,4 +1,5 @@
 import { isPhotoDataUrl } from './avatar-photo';
+import { dropBookText } from './book-text';
 import { Board, type AlignMode, type DistributeAxis, type NewObjectInput } from './board';
 import { commandToAction, matchCommands, type CustomCommand } from './commands';
 import { isCancel, isConfirm, parseUtterance, type ParseResult } from './intent';
@@ -486,6 +487,11 @@ export class Classroom {
     return this.book?.dock ?? 'left';
   }
 
+  /** The id of the open book object, which keys the device-local search index. */
+  get bookId(): string | null {
+    return this.bookObject()?.id ?? null;
+  }
+
   private bookObject(): BoardObject | null {
     return this.board.activeBook();
   }
@@ -595,6 +601,7 @@ export class Classroom {
     if (!obj) return false;
     this.board.eraseIds([obj.id]);
     this.selection = [];
+    dropBookText(obj.id);
     this.emit();
     return true;
   }

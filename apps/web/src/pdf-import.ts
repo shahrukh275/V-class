@@ -29,6 +29,7 @@ export function pdfPageLimit(numPages: number, maxPages = MAX_PDF_PAGES): number
 type PdfPage = {
   getViewport: (options: { scale: number }) => { width: number; height: number };
   render: (options: { canvas: HTMLCanvasElement; canvasContext: CanvasRenderingContext2D; viewport: unknown }) => { promise: Promise<void> };
+  getTextContent: () => Promise<{ items: { str?: string; hasEOL?: boolean }[] }>;
   cleanup: () => void;
 };
 
@@ -47,7 +48,38 @@ async function renderPage(page: PdfPage): Promise<string> {
   throw new Error('a PDF page is too large for the board; use a smaller page or a picture');
 }
 
-export async function pdfPageImages(file: File, maxPages = MAX_PDF_PAGES): Promise<string[]> {
+/**
+ * Renders each page and, when a `sink` is given, hands it the page's text in the same order. The words are
+ * only available here: the board paints a page as a picture, so this is the one moment a book can be
+ * indexed for the teacher's search.
+ */
+/** PDF.js hands back runs of text, not lines; `hasEOL` is the only line signal it gives. */
+export function joinTextItems(items: { str?: string; hasEOL?: boolean }[]): string {
+  let text = '';
+  for (const item of items) {
+    if (typeof item.str !== 'string') continue;
+    text += item.str;
+    if (item.hasEOL) text += ' ';
+  }
+  return text;
+}
+
+async function pageText(page: PdfPage): Promise<string> {
+  try {
+    const content = await page.getTextContent();
+    return joinTextItems(content.items);
+  } catch {
+    // a page without a text layer (a scan) has nothing to search; that is the file, not a failure
+    return '';
+  }
+}
+
+export async function pdfPageImages(
+  file: File,
+  maxPages = MAX_PDF_PAGES,
+  sink?: string[],
+  render: (page: PdfPage) => Promise<string> = renderPage,
+): Promise<string[]> {
   // The legacy build keeps PDF.js working in the older WebView that ships with Android 11 and
   // below; the modern build uses syntax those engines reject, which looked like a broken PDF.
   try {
@@ -74,7 +106,8 @@ export async function pdfPageImages(file: File, maxPages = MAX_PDF_PAGES): Promi
     for (let number = 1; number <= total; number += 1) {
       const page = (await pdf.getPage(number)) as unknown as PdfPage;
       try {
-        pages.push(await renderPage(page));
+        pages.push(await render(page));
+        if (sink) sink.push(await pageText(page));
       } finally {
         page.cleanup();
       }

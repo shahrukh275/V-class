@@ -2805,3 +2805,42 @@ instead of an expression tree (a product would be "integrated" wrongly rather th
 worker push subscription for the alerts (it needs a push server, a VAPID key and a network — the device
 already polls, and the offline copy has no server at all). Polling the three books a second time from a
 separate component (duplicate traffic for a feature that is only a comparison).
+
+## ADR-100 — A book is searchable, and the index stays on the teacher's device
+
+**Context.** A PDF on the board is painted as a picture per page. That is what makes it look exactly like
+the printed book and what lets it travel in the snapshot, but it also means the words are gone: a teacher
+with a 200-page textbook on screen could turn pages and nothing else. "Find the page where Newton's second
+law is stated" needed the paper book. The three importers already had the words in hand — PDF.js exposes
+`getTextContent()` per page, the DOCX renderer draws paragraph text, and the PPTX renderer draws a slide
+outline — and threw them away.
+
+**Decision.** Each importer takes an optional `sink?: string[]` and pushes the text of every page it
+produces, in the same order as the images. `pdfPageImages` reads `getTextContent()` in the same loop that
+renders, so the file is parsed once; `docxPageImages` appends each drawn line to the page it lands on;
+`pptxPageImages` pushes each slide's title and outline lines. `TeacherView.importBook` passes a sink and
+stores the result with `saveBookText(bookId, texts)`.
+
+`engine/book-text.ts` owns the index: `cleanPageText` collapses the runs of whitespace a PDF leaves,
+`saveBookText`/`loadBookText`/`dropBookText` keep it in `localStorage` under `vclass.booktext.<bookId>`
+with a 512 KB cap, and `searchBookText(pages, query, limit)` is a pure function returning
+`{page, snippet, at}` for every page that contains the query (case-insensitive, ≥2 characters, at most 40
+hits). `BookSearch` in the Book menu is a text box over that function; a hit calls
+`classroom.setBookPage(hit.page)`, which is the same page state the page buttons set, so students follow.
+`Classroom.removeBook` drops the index, and `Classroom.bookId` is the key.
+
+**Consequences.**
+
+- The snapshot does not grow: the index is not board content and never rides the relay. A student device
+  does not need it, and a 24-page book would otherwise add tens of kilobytes to every publish.
+- The index is per device and per browser profile. A second teacher device re-imports the file to search
+  it, and clearing site data loses the index but not the book.
+- A scanned PDF has no text layer: the search box is replaced by a line that says so, rather than
+  pretending to search. A page whose text PDF.js cannot read contributes an empty string, not an error.
+- Search is a reading aid, not an answer: it opens the page the words are on and writes nothing.
+
+**Rejected.** Putting the text inside `BookSpec` (it would ride every snapshot to every student, and
+ADR-082 keeps the book a picture). Re-parsing the file on every search (the file is deliberately not
+stored — ADR-082 — so there is nothing to re-parse). An OCR pass for scanned books (a model, a licence
+and a CPU budget this milestone does not own; it is a named future gap). A server-side index (the offline
+copy has no server, and the search must work in an offline class).

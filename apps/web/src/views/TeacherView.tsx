@@ -37,6 +37,7 @@ import { BoardNavigator } from '../components/BoardNavigator';
 import { createTape } from '../replay';
 import { downloadBoardPng, downloadBoardSvg } from '../board-export';
 import { pdfPageImages } from '../pdf-import';
+import { saveBookText } from '../engine/book-text';
 import { pptxPageImages } from '../pptx-import';
 import { docxPageImages } from '../docx-import';
 
@@ -598,11 +599,22 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
     setBookBusy(pdf ? 'PDF খুলছি…' : docx ? 'DOCX খুলছি…' : 'PPTX খুলছি…');
     setSavingState('');
     try {
-      const pages = pdf ? await pdfPageImages(file) : docx ? await docxPageImages(file) : await pptxPageImages(file);
+      const texts: string[] = [];
+      const pages = pdf
+        ? await pdfPageImages(file, undefined, texts)
+        : docx
+          ? await docxPageImages(file, undefined, texts)
+          : await pptxPageImages(file, undefined, texts);
       const title = file.name.replace(/\.(pdf|pptx|docx)$/i, '');
       const result = classroom.addBook(pdf ? 'pdf' : docx ? 'docx' : 'pptx', title, pages, 'center');
       if (result instanceof Error) setSavingState(`বই খোলা যায়নি · could not open the book: ${result.message}`);
-      else setSavingState(`${pages.length}টি পাতা বই হিসেবে যোগ হয়েছে · ${pages.length} page(s) opened as a book`);
+      else {
+        // the search index is a teacher aid on this device; a book without a text layer simply has none
+        const indexed = saveBookText(result.id, texts);
+        setSavingState(
+          `${pages.length}টি পাতা বই হিসেবে যোগ হয়েছে · ${pages.length} page(s) opened as a book${indexed ? ' · বইয়ে খোঁজা যাবে · searchable' : ''}`,
+        );
+      }
     } catch (e) {
       setSavingState(`বই পড়া যায়নি · could not read the book: ${(e as Error).message}`);
     } finally {

@@ -240,7 +240,11 @@ export function pptxPageLimit(count: number, maxPages = MAX_PPTX_PAGES): number 
 }
 
 /** Render a PPTX file to one JPEG data URL per slide. */
-export async function pptxPageImages(file: File, maxPages = MAX_PPTX_PAGES): Promise<string[]> {
+export async function pptxPageImages(
+  file: File,
+  maxPages = MAX_PPTX_PAGES,
+  sink?: string[],
+): Promise<string[]> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const entries = zipEntries(bytes);
   const byName = new Map(entries.map((entry) => [entry.name, entry]));
@@ -279,6 +283,7 @@ export async function pptxPageImages(file: File, maxPages = MAX_PPTX_PAGES): Pro
     sources.push({ ...outline, images });
   }
   if (!sources.length) throw new Error('the PPTX has no readable slide');
+  if (sink) for (const source of sources) sink.push([source.title, ...source.lines].join(' '));
   const pages: string[] = [];
   for (let i = 0; i < sources.length; i += 1) {
     pages.push(await renderSlide(sources[i], i + 1, sources.length));
