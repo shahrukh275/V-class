@@ -216,6 +216,36 @@ export class Board {
   zCounter = 0;
   idCounter = 0;
   groupCounter = 0;
+
+  /**
+   * Groups nest by id: `g3` holds `g3/g7`, which in turn may hold `g3/g7/g9`. Nothing else has to change —
+   * move, clamp, rotate and undo already work per object — so a nested group is only ever a string prefix.
+   */
+  static topGroup(group: string): string {
+    const cut = group.indexOf('/');
+    return cut === -1 ? group : group.slice(0, cut);
+  }
+
+  /**
+   * Every object inside `group`, at any depth. A group id is unique on the board, so matching it as one
+   * segment of the path finds both the outer group (`g2` in `g2/g1`) and the inner one (`g1`).
+   */
+  groupMembers(group: string): BoardObject[] {
+    return this.live().filter((o) => (o.group ?? '').split('/').includes(group));
+  }
+
+  /** The id of a fresh group that cannot collide with a nested one already on the board. */
+  nextGroupId(): string {
+    let highest = this.groupCounter;
+    for (const obj of this.live()) {
+      for (const part of (obj.group ?? '').split('/')) {
+        const number = Number(part.replace(/^g/, ''));
+        if (Number.isFinite(number) && number > highest) highest = number;
+      }
+    }
+    this.groupCounter = highest + 1;
+    return `g${this.groupCounter}`;
+  }
   /** Vertical slide of the writing surface: content moves up when the bottom of the board fills. */
   scroll = 0;
   /** 1 = the whole 1280×720 board; 2 = twice as close. Clamped by `clampView`. */
@@ -410,9 +440,7 @@ export class Board {
   moveBy(id: string, dx: number, dy: number, record = true): BoardObject | null {
     const obj = this.live().find((o) => o.id === id);
     if (!obj || obj.locked) return null;
-    const members = obj.group
-      ? this.live().filter((o) => o.group === obj.group)
-      : [obj];
+    const members = obj.group ? this.groupMembers(Board.topGroup(obj.group)) : [obj];
     const changed = this.moveMany(members.map((o) => o.id), dx, dy, record);
     return changed.find((o) => o.id === id) ?? null;
   }
@@ -801,16 +829,33 @@ export class Board {
     );
   }
 
-  /** Bind two or more objects into one group; one undo takes the grouping back. */
+  /**
+   * Bind two or more objects into one group; one undo takes the grouping back. Selecting objects that are
+   * already grouped nests them: the new group becomes their parent and each member keeps its own group id
+   * underneath it, so grouping twice gives two levels rather than flattening the first one.
+   */
   group(ids: string[]): BoardObject[] {
     const targets = this.live().filter((o) => ids.includes(o.id));
     if (targets.length < 2) return [];
-    const group = `g${++this.groupCounter}`;
-    return this.updateMany(ids, () => ({ group }), 'group');
+    const parent = this.nextGroupId();
+    return this.updateMany(
+      ids,
+      (obj) => ({ group: obj.group ? `${parent}/${obj.group}` : parent }),
+      'group',
+    );
   }
 
+  /** Take one level out: `g3/g7` becomes `g7`, and a one-level group becomes free. */
   ungroup(ids: string[]): BoardObject[] {
-    return this.updateMany(ids, () => ({ group: null }), 'ungroup');
+    return this.updateMany(
+      ids,
+      (obj) => {
+        if (!obj.group) return {};
+        const cut = obj.group.indexOf('/');
+        return { group: cut === -1 ? null : obj.group.slice(cut + 1) };
+      },
+      'ungroup',
+    );
   }
 
   /** Paint the selection above everything else, keeping the selection's own order. */

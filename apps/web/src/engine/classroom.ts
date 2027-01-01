@@ -753,7 +753,7 @@ export class Classroom {
       this.selection.includes(id) && this.selection.length > 1
         ? this.selection
         : obj.group
-          ? this.board.live().filter((o) => o.group === obj.group).map((o) => o.id)
+          ? this.board.groupMembers(this.topGroupOf(obj.group)).map((o) => o.id)
           : [id];
     const changed = this.board.moveMany(ids, dx, dy, record);
     if (changed.length === 0) return false;
@@ -1010,10 +1010,15 @@ export class Classroom {
   }
 
   /** A grouped object is selected with its whole group, so one click means the diagram. */
+  /** A nested group is chosen from the outside in, so a click means the whole diagram. */
+  private topGroupOf(group: string): string {
+    return group.includes('/') ? group.slice(0, group.indexOf('/')) : group;
+  }
+
   private membersOf(id: string): string[] {
     const obj = this.board.live().find((o) => o.id === id);
     if (!obj?.group) return [id];
-    return this.board.live().filter((o) => o.group === obj.group).map((o) => o.id);
+    return this.board.groupMembers(this.topGroupOf(obj.group)).map((o) => o.id);
   }
 
   /** A rotate-handle drag: the first frame records history, the rest ride on it. */

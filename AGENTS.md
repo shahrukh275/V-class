@@ -486,7 +486,12 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
   reach is aimed at, not reached, and there is no wrist IK. Do not "fix" it by rotating the whole body.
 - A number line is a real `shape: 'numberline'` object (ticks -5..5); do not map the command back to a plain line.
 - Grouping, locking and stacking are fields on `BoardObject` (`group`, `locked`, `z`), not a separate group
-  entity. `Board.moveBy` clamps a group by its bounding box; a group with any locked member refuses the move.
+  entity. **Groups nest inside the id string**: `g2/g1` means `g1` sits inside `g2`, so grouping a selection
+  that already contains groups adds a level instead of flattening it, `Board.topGroup` is the first segment,
+  `Board.groupMembers(id)` matches the id as **one path segment** (an inner group is found at any depth),
+  `Board.ungroup` peels exactly one level, and `Board.nextGroupId` scans the paths already on the board so a
+  reloaded class cannot hand out an id that collides with a nested one. A click chooses the outermost group;
+  one undo takes a whole nesting step back. `Board.moveBy` clamps a group by its bounding box; a group with any locked member refuses the move.
   Clicking a grouped object selects the whole group.
 - The drawn avatar is **not rendered** (ADR-082). Old `avatar`/`photo`/`look` fields may still load from a
   saved class, but `Stage` paints only the board and an optional real camera. Do not use the old 80%/45%
