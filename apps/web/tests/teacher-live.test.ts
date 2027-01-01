@@ -63,7 +63,8 @@ describe('a hidden teacher shows no picture at all', () => {
     // the teacher tile is behind the same flag as the figure on the stage
     expect(source).toContain('teacherHidden?: boolean');
     // hidden means no camera tile — unless the teacher is presenting a screen, which is the lesson
-    expect(source).toMatch(/\(!teacherHidden \|\| presenting\) && \(\s*<video/);
+    // the tile is a wrapper that also carries the teacher's ink overlay, so the flag now guards the div
+    expect(source).toMatch(/\(!teacherHidden \|\| presenting\) && \(\s*<div className=/);
     expect(source).toContain('presenting?: boolean');
   });
 

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { normalizePoint, strokePath, type InkPoint } from '../engine/annotate';
+import type { Classroom } from '../engine/classroom';
 import { loadTurnCredentials, newPeerId, TeacherCameraLink } from '../engine/rtc';
 import { openSfu, type CameraLink } from '../engine/sfu';
 import { readRelayConfig } from '../relay';
@@ -62,6 +64,61 @@ function StudentTile({
   );
 }
 
+
+/**
+ * Ink over the presented screen. The teacher points at their own laptop and the class sees the same mark in
+ * the same place: points are stored in the shared 0..1000 square, so the preview here and every student's
+ * stage scale them without agreeing on a pixel size.
+ */
+function PresentInk({ classroom }: { classroom: Classroom }) {
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const [drawing, setDrawing] = useState<InkPoint[]>([]);
+  const here = (event: React.PointerEvent<SVGSVGElement>): InkPoint => {
+    const box = svgRef.current?.getBoundingClientRect();
+    if (!box) return { x: 0, y: 0 };
+    return normalizePoint(event.clientX - box.left, event.clientY - box.top, box);
+  };
+  const finish = () => {
+    if (drawing.length >= 2) classroom.annotate(drawing);
+    setDrawing([]);
+  };
+  return (
+    <svg
+      ref={svgRef}
+      className="present-ink"
+      viewBox="0 0 1000 1000"
+      preserveAspectRatio="none"
+      aria-label="উপস্থাপনার ওপর আঁকা · ink over the presented screen"
+      onPointerDown={(event) => {
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+        setDrawing([here(event)]);
+      }}
+      onPointerMove={(event) => {
+        if (drawing.length === 0) return;
+        setDrawing((current) => [...current, here(event)]);
+      }}
+      onPointerUp={finish}
+      onPointerLeave={() => drawing.length > 0 && finish()}
+    >
+      {classroom.annotations.map((stroke) => (
+        <path
+          key={stroke.id}
+          d={strokePath(stroke.points)}
+          stroke={stroke.ink}
+          strokeWidth={stroke.width}
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      ))}
+      {drawing.length > 1 && (
+        <path d={strokePath(drawing)} stroke="#ef4444" strokeWidth={6} fill="none" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      )}
+    </svg>
+  );
+}
+
 /**
  * The teacher's camera and the students' cameras/microphones.
  *
@@ -69,7 +126,7 @@ function StudentTile({
  * can mute either track. The teacher's own voice still travels on the PCM relay, so the student
  * hears one copy only. A public gateway adds STUN automatically; a LAN classroom stays host-only.
  */
-export function TeacherCamera({ onPresenting }: { onPresenting?: (on: boolean) => void } = {}) {
+export function TeacherCamera({ onPresenting, classroom }: { onPresenting?: (on: boolean) => void; classroom?: Classroom } = {}) {
   const [on, setOn] = useState(false);
   const [muted, setMuted] = useState(false);
   const [presenting, setPresenting] = useState(false);
@@ -264,14 +321,24 @@ export function TeacherCamera({ onPresenting }: { onPresenting?: (on: boolean) =
         )}
       </div>
       {on && (
-        <video
-          ref={videoRef}
-          className={`camera-preview${presenting ? ' presenting' : ''}`}
-          muted
-          playsInline
-          autoPlay
-          aria-label={presenting ? 'Presented screen preview' : 'Teacher camera preview'}
-        />
+        <div className="camera-preview-wrap">
+          <video
+            ref={videoRef}
+            className={`camera-preview${presenting ? ' presenting' : ''}`}
+            muted
+            playsInline
+            autoPlay
+            aria-label={presenting ? 'Presented screen preview' : 'Teacher camera preview'}
+          />
+          {presenting && classroom && <PresentInk classroom={classroom} />}
+        </div>
+      )}
+      {presenting && classroom && classroom.annotations.length > 0 && (
+        <div className="camera-tools">
+          <button type="button" onClick={() => classroom.clearAnnotations()}>
+            🧽 দাগ মুছুন · clear ink
+          </button>
+        </div>
       )}
       {feeds.length > 0 && (
         <div className="student-feeds">

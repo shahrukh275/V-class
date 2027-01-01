@@ -957,7 +957,7 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
 
           <SystemCard />
             <ModelsCard />
-          <TeacherCamera onPresenting={(on) => classroom.setPresenting(on)} />
+          <TeacherCamera onPresenting={(on) => classroom.setPresenting(on)} classroom={classroom} />
           <RecordingPanel />
           <SpeechCard lang={classroom.lang} />
           <div className="panel">

@@ -1,6 +1,7 @@
 /** Shared classroom domain types. No React, no DOM: the engine is portable to the Tauri shell. */
 import type { PlotSpec } from './math/plot';
 
+import type { AnnotationStroke } from './annotate';
 export type Lang = 'bn' | 'en' | 'mixed';
 export type BoardTheme = 'white' | 'black' | 'green' | 'navy';
 
@@ -167,6 +168,8 @@ export interface ClassroomSnapshot {
   wallpaper?: BoardWallpaper;
   /** Hand-drawn shapes are straightened as the pen lifts; absent means yes, like a fresh class. */
   snapShapes?: boolean;
+  /** Ink over the presented screen, in the shared 0..1000 square. */
+  annotations?: AnnotationStroke[];
   /** appearance preset id (engine/look.ts) */
   look?: string;
   /** class name and paper shown on the student screen (ADR-063) */

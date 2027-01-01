@@ -712,6 +712,15 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
   so one undo gives the teacher's own hand back; a squiggle, an open arc or anything under 60 units is
   never guessed. The preference rides in the snapshot (`snapShapes`, absent means on). The highlighter
   never snaps.
+- **The presented screen takes ink** (`engine/annotate.ts`, `PresentInk` in `TeacherCamera`, the overlay in
+  `StudentVideo`, ADR-092). A stroke is stored in a **0..1000 square**, never in pixels, so the teacher's
+  preview and every student's stage scale the same mark without agreeing on a size; `preserveAspectRatio="none"`
+  covers the video box, which means the ink lines up exactly when the two boxes have the same aspect ratio.
+  Annotations live on `Classroom.annotations` and ride in the snapshot, the list keeps the newest
+  `ANNOTATION_LIMIT` (80) strokes, `parseAnnotations` clamps and refuses a malformed entry, and
+  **clear ink** is one tap. Ink is not a board object: it is not in undo, not in the PNG export, and it
+  belongs to the presentation. The student tile is now a wrapper div (`.teacher-feed-wrap`) so the overlay
+  can sit over the feed — `tests/teacher-live.test.ts` pins that the hidden-teacher flag still guards it.
 - **Erased board objects stay in the snapshot as `deleted: true`.** `live()` filters them, so a restore shows
   the same board; do not "clean up" tombstones — ids, undo and redo depend on them.
 - **A prose block is many lines in one object.** Dragging it moves the paragraph; a drag on a painted

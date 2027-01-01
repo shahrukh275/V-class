@@ -1,3 +1,4 @@
+import { addStroke, parseAnnotations, type AnnotationStroke, type InkPoint } from './annotate';
 import { isPhotoDataUrl } from './avatar-photo';
 import { dropBookText } from './book-text';
 import { Board, type AlignMode, type DistributeAxis, type NewObjectInput } from './board';
@@ -122,6 +123,8 @@ export class Classroom {
    * wants every mark to stay exactly as drawn.
    */
   snapShapes = true;
+  /** Ink laid over the presented screen; it belongs to the presentation, not to the board. */
+  annotations: AnnotationStroke[] = [];
   /** what the class is called and which paper it is, shown on the student screen (ADR-063) */
   title = '';
   subject = '';
@@ -283,6 +286,21 @@ export class Classroom {
 
   /** What is printed on the surface, in the order a teacher would cycle it. */
   static readonly WALLPAPERS: BoardWallpaper[] = ['grid', 'ruled', 'dots', 'plain'];
+
+  /** One finished mark over the presented screen, in the shared 0..1000 square. */
+  annotate(points: InkPoint[], ink = '#ef4444'): void {
+    const next = addStroke(this.annotations, points, ink);
+    if (next === this.annotations) return;
+    this.annotations = next;
+    this.emit();
+  }
+
+  /** Ink never outlives the screen it was drawn on. */
+  clearAnnotations(): void {
+    if (this.annotations.length === 0) return;
+    this.annotations = [];
+    this.emit();
+  }
 
   /** Straighten the next hand-drawn shape, or leave every mark exactly as drawn. */
   setSnapShapes(on: boolean): void {
@@ -942,6 +960,7 @@ export class Classroom {
       boardTheme: this.boardTheme,
       wallpaper: this.wallpaper,
       snapShapes: this.snapShapes,
+      annotations: this.annotations,
       look: this.look,
       title: this.title,
       subject: this.subject,
@@ -977,6 +996,7 @@ export class Classroom {
     this.boardTheme = Classroom.THEMES.includes(s.boardTheme as BoardTheme) ? (s.boardTheme as BoardTheme) : 'black';
     this.wallpaper = Classroom.WALLPAPERS.includes(s.wallpaper as BoardWallpaper) ? (s.wallpaper as BoardWallpaper) : 'grid';
     this.snapShapes = s.snapShapes !== false;
+    this.annotations = parseAnnotations(s.annotations);
     this.look = lookById(s.look).id;
     this.pending = null;
     this.emit();

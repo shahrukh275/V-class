@@ -392,6 +392,7 @@ export function StudentView() {
         onTeacherStream={setTeacherLive}
         teacherHidden={classroom.teacherHidden}
         presenting={classroom.presenting}
+        annotations={classroom.annotations}
       />
       <StudentCheckIn hasRelay={hasRelay} />
       <StudentHomework hasRelay={hasRelay} />

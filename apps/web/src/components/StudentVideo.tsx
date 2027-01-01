@@ -1,3 +1,4 @@
+import { strokePath, type AnnotationStroke } from '../engine/annotate';
 import { useEffect, useRef, useState } from 'react';
 import { loadTurnCredentials, newPeerId, StudentCameraLink } from '../engine/rtc';
 import { openSfu, type CameraLink } from '../engine/sfu';
@@ -15,6 +16,7 @@ export function StudentVideo({
   onTeacherStream,
   teacherHidden = false,
   presenting = false,
+  annotations = [],
 }: {
   hasRelay: boolean;
   /** the teacher's video, so the class can show them standing at the board rather than a tile */
@@ -23,6 +25,8 @@ export function StudentVideo({
   teacherHidden?: boolean;
   /** the teacher is showing a screen: that screen is the lesson, so it shows even when the figure is hidden */
   presenting?: boolean;
+  /** the teacher's own ink, in the shared 0..1000 square, drawn over the presented screen */
+  annotations?: AnnotationStroke[];
 }) {
   const [on, setOn] = useState(false);
   const [micOn, setMicOn] = useState(true);
@@ -185,14 +189,37 @@ export function StudentVideo({
       {on && (
         <div className={`student-media-grid${presenting ? ' presenting' : ''}`}>
           {(!teacherHidden || presenting) && (
-            <video
-              ref={remoteVideoRef}
-              className="teacher-feed"
-              playsInline
-              autoPlay
-              muted
-              aria-label={presenting ? 'Teacher screen' : 'Teacher camera'}
-            />
+            <div className={`teacher-feed-wrap${presenting ? ' presenting' : ''}`}>
+              <video
+                ref={remoteVideoRef}
+                className="teacher-feed"
+                playsInline
+                autoPlay
+                muted
+                aria-label={presenting ? 'Teacher screen' : 'Teacher camera'}
+              />
+              {presenting && annotations.length > 0 && (
+                <svg
+                  className="present-ink"
+                  viewBox="0 0 1000 1000"
+                  preserveAspectRatio="none"
+                  aria-label="শিক্ষকের দাগ · the teacher's ink"
+                >
+                  {annotations.map((stroke) => (
+                    <path
+                      key={stroke.id}
+                      d={strokePath(stroke.points)}
+                      stroke={stroke.ink}
+                      strokeWidth={stroke.width}
+                      fill="none"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  ))}
+                </svg>
+              )}
+            </div>
           )}
           <video ref={localVideoRef} className="self-feed" playsInline autoPlay muted aria-label="Your camera" />
         </div>
