@@ -7,7 +7,7 @@ vi.mock('pdfjs-dist/legacy/build/pdf.worker.min.js?url', () => ({
   default: resolve(process.cwd(), 'node_modules/pdfjs-dist/legacy/build/pdf.worker.min.js'),
 }));
 
-import { pdfPageImages } from '../src/pdf-import';
+import { pdfPageImages, type PageBoxes } from '../src/pdf-import';
 
 /** A one-page PDF with a real text object, so PDF.js itself is exercised rather than a stub. */
 function samplePdf(text: string): ArrayBuffer {
@@ -41,5 +41,24 @@ describe('PDF text extraction', () => {
     expect(pages).toHaveLength(1);
     expect(texts).toHaveLength(1);
     expect(texts[0]).toContain('Newton second law F = ma');
+  });
+
+  it('keeps where each printed line sits, so the words can be selected on the page', async () => {
+    const file = new File([samplePdf('Newton second law F = ma')], 'sample.pdf', { type: 'application/pdf' });
+    const texts: string[] = [];
+    const boxes: (PageBoxes | null)[] = [];
+    await pdfPageImages(file, 12, texts, async () => 'data:image/png;base64,AAAA', boxes);
+    expect(boxes).toHaveLength(1);
+    const page = boxes[0];
+    expect(page?.w).toBeCloseTo(612, 0);
+    expect(page?.h).toBeCloseTo(792, 0);
+    const line = page?.lines.find((candidate) => candidate.t.includes('Newton'));
+    expect(line).toBeDefined();
+    // the text was placed at 72,720 in a 612x792 page: left edge 72, top edge near 792-720-size
+    expect(line!.x).toBeGreaterThan(60);
+    expect(line!.x).toBeLessThan(90);
+    expect(line!.y).toBeGreaterThan(50);
+    expect(line!.y).toBeLessThan(90);
+    expect(line!.w).toBeGreaterThan(100);
   });
 });

@@ -36,7 +36,7 @@ import { BoardDock } from '../components/BoardDock';
 import { BoardNavigator } from '../components/BoardNavigator';
 import { createTape } from '../replay';
 import { downloadBoardPng, downloadBoardSvg } from '../board-export';
-import { pdfPageImages } from '../pdf-import';
+import { pdfPageImages, type PageBoxes } from '../pdf-import';
 import { saveBookText } from '../engine/book-text';
 import { pptxPageImages } from '../pptx-import';
 import { docxPageImages } from '../docx-import';
@@ -600,8 +600,9 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
     setSavingState('');
     try {
       const texts: string[] = [];
+      const boxes: (PageBoxes | null)[] = [];
       const pages = pdf
-        ? await pdfPageImages(file, undefined, texts)
+        ? await pdfPageImages(file, undefined, texts, undefined, boxes)
         : docx
           ? await docxPageImages(file, undefined, texts)
           : await pptxPageImages(file, undefined, texts);
@@ -610,7 +611,7 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
       if (result instanceof Error) setSavingState(`বই খোলা যায়নি · could not open the book: ${result.message}`);
       else {
         // the search index is a teacher aid on this device; a book without a text layer simply has none
-        const indexed = saveBookText(result.id, texts);
+        const indexed = saveBookText(result.id, texts, pdf ? boxes : undefined);
         setSavingState(
           `${pages.length}টি পাতা বই হিসেবে যোগ হয়েছে · ${pages.length} page(s) opened as a book${indexed ? ' · বইয়ে খোঁজা যাবে · searchable' : ''}`,
         );

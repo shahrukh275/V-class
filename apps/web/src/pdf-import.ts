@@ -26,12 +26,79 @@ export function pdfPageLimit(numPages: number, maxPages = MAX_PDF_PAGES): number
   return Math.max(1, Math.min(Math.trunc(maxPages), Math.trunc(numPages)));
 }
 
+export interface PageLine {
+  /** the words on one visual line, joined */
+  t: string;
+  /** the line's box in PDF units, measured from the top-left of the page */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface PageBoxes {
+  /** the page in PDF units, so a painter can scale the lines onto the picture */
+  w: number;
+  h: number;
+  lines: PageLine[];
+}
+
+type TextItem = { str?: string; transform?: number[]; width?: number; height?: number; hasEOL?: boolean };
+
 type PdfPage = {
   getViewport: (options: { scale: number }) => { width: number; height: number };
   render: (options: { canvas: HTMLCanvasElement; canvasContext: CanvasRenderingContext2D; viewport: unknown }) => { promise: Promise<void> };
-  getTextContent: () => Promise<{ items: { str?: string; hasEOL?: boolean }[] }>;
+  getTextContent: () => Promise<{ items: TextItem[] }>;
   cleanup: () => void;
 };
+
+/** How close two baselines must be to count as the same printed line, in PDF units. */
+const LINE_TOLERANCE = 3.2;
+
+/**
+ * PDF.js gives runs of text with a matrix, not lines. Grouping the runs by baseline is what makes a page's
+ * words selectable in place: one box per printed line, in page units, so the board can lay them over the
+ * page picture at any zoom. Runs on one line are joined with a space where the gap is wide enough to be a
+ * word break, and the box covers the whole line.
+ */
+export function groupTextLines(items: TextItem[], pageHeight: number): PageLine[] {
+  const rows: { y: number; parts: { x: number; w: number; t: string; h: number }[] }[] = [];
+  for (const item of items) {
+    const text = typeof item.str === 'string' ? item.str : '';
+    if (!text.trim()) continue;
+    const transform = item.transform ?? [];
+    const x = Number(transform[4]);
+    const baseline = Number(transform[5]);
+    if (!Number.isFinite(x) || !Number.isFinite(baseline)) continue;
+    const size = Math.abs(Number(item.height) || Number(transform[3]) || 10);
+    const width = Math.abs(Number(item.width) || 0);
+    const row = rows.find((candidate) => Math.abs(candidate.y - baseline) <= LINE_TOLERANCE);
+    if (row) row.parts.push({ x, w: width, t: text, h: size });
+    else rows.push({ y: baseline, parts: [{ x, w: width, t: text, h: size }] });
+  }
+  const lines: PageLine[] = [];
+  for (const row of rows) {
+    row.parts.sort((a, b) => a.x - b.x);
+    let text = '';
+    let cursor = Number.NEGATIVE_INFINITY;
+    for (const part of row.parts) {
+      if (text && part.x - cursor > part.h * 0.2) text += ' ';
+      text += part.t;
+      cursor = part.x + part.w;
+    }
+    const left = row.parts[0].x;
+    const right = Math.max(...row.parts.map((part) => part.x + part.w));
+    const height = Math.max(...row.parts.map((part) => part.h));
+    lines.push({
+      t: text.replace(/\s+/g, ' ').trim(),
+      x: left,
+      y: pageHeight - row.y - height,
+      w: Math.max(right - left, 1),
+      h: height,
+    });
+  }
+  return lines.filter((line) => line.t.length > 0);
+}
 
 async function renderPage(page: PdfPage): Promise<string> {
   const viewport = page.getViewport({ scale: 1.5 });
@@ -74,11 +141,24 @@ async function pageText(page: PdfPage): Promise<string> {
   }
 }
 
+async function pageBoxes(page: PdfPage): Promise<PageBoxes | null> {
+  try {
+    const content = await page.getTextContent();
+    const viewport = page.getViewport({ scale: 1 });
+    const lines = groupTextLines(content.items, viewport.height);
+    if (!lines.length) return null;
+    return { w: viewport.width, h: viewport.height, lines };
+  } catch {
+    return null;
+  }
+}
+
 export async function pdfPageImages(
   file: File,
   maxPages = MAX_PDF_PAGES,
   sink?: string[],
   render: (page: PdfPage) => Promise<string> = renderPage,
+  geometry?: (PageBoxes | null)[],
 ): Promise<string[]> {
   // The legacy build keeps PDF.js working in the older WebView that ships with Android 11 and
   // below; the modern build uses syntax those engines reject, which looked like a broken PDF.
@@ -108,6 +188,7 @@ export async function pdfPageImages(
       try {
         pages.push(await render(page));
         if (sink) sink.push(await pageText(page));
+        if (geometry) geometry.push(await pageBoxes(page));
       } finally {
         page.cleanup();
       }

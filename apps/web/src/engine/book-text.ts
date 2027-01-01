@@ -6,8 +6,18 @@
  * snapshot to every student.
  */
 
+import type { PageBoxes } from '../pdf-import';
+
 const PREFIX = 'vclass.booktext.';
-const MAX_INDEX_BYTES = 512 * 1024;
+const MAX_INDEX_BYTES = 900 * 1024;
+/** Line boxes are for selecting words on a page; past this the text is still searchable, without boxes. */
+const MAX_BOXES_BYTES = 700 * 1024;
+
+export interface BookIndex {
+  pages: string[];
+  /** per page, where each printed line sits on the picture; null for a page with no text layer */
+  boxes: (PageBoxes | null)[];
+}
 
 /** What a page's text is worth keeping: everything, minus the runs of blank space a PDF leaves. */
 export function cleanPageText(raw: string): string {
@@ -26,9 +36,12 @@ function keyFor(bookId: string): string {
   return `${PREFIX}${bookId}`;
 }
 
-export function saveBookText(bookId: string, pages: string[]): boolean {
+export function saveBookText(bookId: string, pages: string[], boxes?: (PageBoxes | null)[]): boolean {
   if (!bookId || !pages.length) return false;
-  const payload = JSON.stringify(pages.map(cleanPageText));
+  const text = pages.map(cleanPageText);
+  let keep = boxes && boxes.length ? boxes : null;
+  if (keep && JSON.stringify(keep).length > MAX_BOXES_BYTES) keep = null;
+  const payload = JSON.stringify(keep ? { v: 2, pages: text, boxes: keep } : text);
   if (payload.length > MAX_INDEX_BYTES) return false;
   try {
     localStorage.setItem(keyFor(bookId), payload);
@@ -38,17 +51,32 @@ export function saveBookText(bookId: string, pages: string[]): boolean {
   }
 }
 
-export function loadBookText(bookId: string | null): string[] | null {
+/** The line boxes for a book, when the import kept them. A version-1 index (a plain list) has none. */
+export function loadBookBoxes(bookId: string | null): (PageBoxes | null)[] | null {
+  const boxes = loadBookIndex(bookId)?.boxes ?? null;
+  return boxes && boxes.length ? boxes : null;
+}
+
+function loadBookIndex(bookId: string | null): BookIndex | null {
   if (!bookId) return null;
   try {
     const raw = localStorage.getItem(keyFor(bookId));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return null;
-    return parsed.map((page) => (typeof page === 'string' ? page : ''));
+    if (Array.isArray(parsed)) {
+      return { pages: parsed.map((page) => (typeof page === 'string' ? page : '')), boxes: [] };
+    }
+    const record = parsed as { pages?: unknown; boxes?: unknown };
+    if (!Array.isArray(record.pages)) return null;
+    const boxes = Array.isArray(record.boxes) ? (record.boxes as (PageBoxes | null)[]) : [];
+    return { pages: record.pages.map((page) => (typeof page === 'string' ? page : '')), boxes };
   } catch {
     return null;
   }
+}
+
+export function loadBookText(bookId: string | null): string[] | null {
+  return loadBookIndex(bookId)?.pages ?? null;
 }
 
 export function dropBookText(bookId: string | null): void {

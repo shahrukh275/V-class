@@ -2899,3 +2899,23 @@ share ticket that the shard checks. A gateway test pins both halves.
 snapshot). Base64 in JSON (a third more bytes, and the whole file in memory twice). A gateway-side store
 (the file belongs beside the shard that owns the room, and the shard already knows the ticket). An HLS/segmented
 archive (a transcoder and a licence decision this milestone does not own).
+
+### ADR-100 amendment — the words on a page can also be selected
+
+The search index stored a page's words as one string. That made a page findable but not selectable: a teacher
+who wanted to copy a formula out of the book had to retype it. `pdf-import.ts` now also reads the **geometry**
+of each printed line (`groupTextLines`: PDF.js gives runs with a matrix, the runs are grouped by baseline with
+a small tolerance, sorted by x, and joined with a space where the gap is wider than a fifth of the line
+height). The index stores `{v: 2, pages, boxes}` — a version-1 plain list still loads and simply has no boxes
+— capped at 700 KB for the boxes and 900 KB for the whole index; past the box budget the words stay
+searchable and the boxes are dropped.
+
+`BookBody` paints those boxes as transparent `<text>` over the page picture, scaled with the same
+`xMidYMid meet` fit the image uses, in page units. Selection therefore survives zoom and pan without any
+coordinate maths in the view, and copying a line gives the words. Two limits are deliberate: only a PDF is
+indexed this way (a DOCX or PPTX page is laid out by us, not by a PDF text layer), and the words still never
+ride the snapshot — a student's page remains a picture.
+
+The painted text is interactive (`pointer-events` on the text), which is why a press on a line selects words
+instead of starting a chalk stroke. That is safe because the book body itself is not draggable — a book is
+moved from its frame and the dock — and the board's surface check is untouched.

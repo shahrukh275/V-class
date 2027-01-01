@@ -6,6 +6,8 @@ import { angleTo, boardView, lineOffset, lineStep, normaliseRect, objectsInView,
 import { formatTick, ticks, type PlotSpec } from '../engine/math/plot';
 import type { BoardObject, BoardTheme, BoardTool, BoardWallpaper, Lang } from '../engine/types';
 import { BOARD_HEIGHT, BOARD_WIDTH } from '../engine/types';
+import { loadBookBoxes } from '../engine/book-text';
+import type { PageBoxes } from '../pdf-import';
 
 interface Props {
   objects: BoardObject[];
@@ -801,7 +803,7 @@ export function BoardLayer({ objects, scroll = 0, view: propView, selected, inte
             )}
 
             {obj.type === 'book' && obj.book && (
-              <BookBody book={obj.book} x={x} y={y} w={w} h={h} />
+              <BookBody book={obj.book} bookId={obj.id} x={x} y={y} w={w} h={h} />
             )}
 
             {obj.type === 'shape' && obj.shape && (
@@ -1031,15 +1033,35 @@ function ShapeBody({ shape, x, y, w, h, ink, width, lang }: { shape: string; x: 
   }
 }
 
-/** A PDF or PPTX page. The frame and page turn are here; the document was rendered before it arrived. */
+/**
+ * Line boxes are read once per book from the local index. They are not board state: a student's page is a
+ * picture, and only the teacher's device holds the words (ADR-100).
+ */
+const boxCache = new Map<string, (PageBoxes | null)[] | null>();
+
+function bookBoxes(bookId: string): (PageBoxes | null)[] | null {
+  if (boxCache.has(bookId)) return boxCache.get(bookId) ?? null;
+  const boxes = loadBookBoxes(bookId);
+  boxCache.set(bookId, boxes);
+  return boxes;
+}
+
+/**
+ * A PDF page. The frame and page turn are here; the document was rendered before it arrived. When the
+ * import kept the page's line boxes, the words are painted over the picture as transparent text: a teacher
+ * can then select and copy a line of the book, and the selection follows the page at any zoom because the
+ * boxes are in page units.
+ */
 function BookBody({
   book,
+  bookId,
   x,
   y,
   w,
   h,
 }: {
   book: { kind: 'pdf' | 'pptx' | 'docx'; title: string; pages: string[]; page: number };
+  bookId: string;
   x: number;
   y: number;
   w: number;
@@ -1049,6 +1071,13 @@ function BookBody({
   const page = Math.max(0, Math.min(total - 1, Math.round(book.page)));
   const header = 34;
   const footer = 24;
+  const boxes = book.kind === 'pdf' ? bookBoxes(bookId)?.[page] ?? null : null;
+  const imageW = w - 16;
+  const imageH = Math.max(20, h - header - footer - 4);
+  // the picture is fitted with `xMidYMid meet`, so the text layer must use the same scale and offsets
+  const scale = boxes ? Math.min(imageW / boxes.w, imageH / boxes.h) : 1;
+  const originX = x + 8 + (imageW - (boxes?.w ?? 0) * scale) / 2;
+  const originY = y + header + 4 + (imageH - (boxes?.h ?? 0) * scale) / 2;
   return (
     <g data-book={`${book.kind}-${page + 1}`} style={{ pointerEvents: 'none' }}>
       <rect x={x} y={y} width={w} height={h} fill="#ffffff" stroke="rgba(18,38,58,0.35)" strokeWidth={2} rx={8} />
@@ -1068,6 +1097,24 @@ function BookBody({
           style={{ pointerEvents: 'none' }}
         />
       </g>
+      {boxes && (
+        <g className="book-text-layer" data-book-text={page + 1}>
+          {boxes.lines.map((line, index) => (
+            <text
+              key={index}
+              x={originX + line.x * scale}
+              y={originY + (line.y + line.h * 0.8) * scale}
+              fontSize={Math.max(1, line.h * scale)}
+              fontFamily='"VClass Bengali", "Noto Sans Bengali", Inter, system-ui, sans-serif'
+              fill="transparent"
+              xmlSpace="preserve"
+              style={{ userSelect: 'text', WebkitUserSelect: 'text', cursor: 'text' }}
+            >
+              {line.t}
+            </text>
+          ))}
+        </g>
+      )}
       <text x={x + w - 14} y={y + h - 8} textAnchor="end" fill="#5b6b7d" fontSize={13} fontFamily='"VClass Bengali", "Noto Sans Bengali", Inter, system-ui, sans-serif'>
         {page + 1} / {total}
       </text>

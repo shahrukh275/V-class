@@ -45,6 +45,7 @@ Status words: **full** = works and is tested here; **partial** = works with a do
 | Raise-hand queue (student asks to speak, teacher lowers) | — | **done** | **partial** | `services/gateway/hands.go`, `crates/vclass-server/src/relay.rs`, `src/hands.ts` | LAN relay and gateway; names self-declared; no push or turn order |
 | Student camera/mic back to teacher | — | **full** | **partial** | `engine/rtc.ts` | mesh + host candidates on LAN; C needs TURN/SFU |
 | Recording (teacher camera+mic) | **full** | **full** | **full** | `TeacherCamera` | no student recording |
+| PDF words: search, select, copy | **full** | **full** | **full** | `book-text.ts`, `BookBody` | the index is local to the teacher's device; a scan has no words (ADR-100) |
 | Recording store, students watch a past class | **full** | **full** | **download only** | `local_recordings.rs`, `src/recordings.ts` | link-scoped, not a private archive; 512 MB/file, 40/room, no fleet store, WebM not remuxed (ADR-101) |
 | TURN / SFU media tier | — | not needed | **partial** | `deploy/media`, `engine/sfu.ts` | coturn loopback relay and HMAC credential verified (20/20 packets, 0 lost); public coturn, LiveKit join and load test still missing |
 | Accounts / MFA / RBAC / audit | **missing** | **missing** | **missing** | schema only | deliberately token-scoped in the MVP; ids live in unused SQL |
