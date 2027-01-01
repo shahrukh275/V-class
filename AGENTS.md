@@ -754,6 +754,14 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
   room from `readRelayConfig`, so a phone that opened the classroom link sees the same shelf. `recordedAtLabel`
   in `recordings.ts` is the one date format (bn + en) and returns `সময় অজানা` for a missing timestamp. The
   recording panel links to it.
+- **One tab can hold several rooms** (`engine/rooms.ts`, `Classroom.switchRoom`, `RoomSwitcher`, ADR-108).
+  `vclass.rooms.v1` keeps **one saved class per room** in this browser (12 rooms, newest first, a broken book
+  reads as empty); `RoomSwitcher` in the header saves the board under its room, loads the target room's class
+  (an untouched room starts on an empty board, reset through `board.load`, never a new `Board`), and points the
+  relay at the new room with `saveRelayConfig({...relay, room})` so the class that is open is the class that is
+  shared. `useClassroom` seeds `classroom.room` from `readRelayConfig`. This is per-room board persistence in
+  one window, not several live classrooms at once: one tab still publishes one room, and the quiz/register/feed
+  panels follow the relay room they were given.
 - **Erased board objects stay in the snapshot as `deleted: true`.** `live()` filters them, so a restore shows
   the same board; do not "clean up" tombstones — ids, undo and redo depend on them.
 - **A prose block is many lines in one object.** Dragging it moves the paragraph; a drag on a painted

@@ -1,4 +1,5 @@
 import { addStroke, parseAnnotations, type AnnotationStroke, type InkPoint } from './annotate';
+import { readRoom, saveRoom } from './rooms';
 import { isPhotoDataUrl } from './avatar-photo';
 import { dropBookText } from './book-text';
 import { Board, type AlignMode, type DistributeAxis, type NewObjectInput } from './board';
@@ -125,6 +126,8 @@ export class Classroom {
   snapShapes = true;
   /** Ink laid over the presented screen; it belongs to the presentation, not to the board. */
   annotations: AnnotationStroke[] = [];
+  /** The room this class belongs to; several rooms can live in one tab. */
+  room = 'classroom';
   /** what the class is called and which paper it is, shown on the student screen (ADR-063) */
   title = '';
   subject = '';
@@ -1823,6 +1826,33 @@ export class Classroom {
     if (!outcome) return local;
     this.mathEngineUsed = 'sympy';
     return this.writeOutcome(outcome, action);
+  }
+
+  /**
+   * One tab, several rooms. The class in front of the teacher is saved under its own room, the target room's
+   * class is loaded if this browser has one, and an untouched room starts on an empty board. The relay room is
+   * the caller's business (`saveRelayConfig`), because the engine never talks to the network.
+   */
+  switchRoom(room: string): boolean {
+    const name = room.trim();
+    if (!name || name === this.room) return false;
+    saveRoom(this.room, this.snapshot());
+    this.room = name;
+    const saved = readRoom(name);
+    if (saved) {
+      this.load(saved as ClassroomSnapshot);
+    } else {
+      this.board.load({ objects: [], zCounter: 0, idCounter: 0, scroll: 0, zoom: 1, panX: 0 });
+      this.annotations = [];
+      this.selection = [];
+      this.pendingLines = [];
+      this.problem = null;
+      this.title = '';
+      this.subject = '';
+      this.log = [];
+      this.emit();
+    }
+    return true;
   }
 
   /**

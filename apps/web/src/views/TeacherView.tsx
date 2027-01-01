@@ -23,6 +23,7 @@ import { HandsPanel } from '../components/HandsPanel';
 import { MarkSheetPanel } from '../components/MarkSheetPanel';
 import { RecordingPanel } from '../components/RecordingPanel';
 import { QuestionBankPanel } from '../components/QuestionBankPanel';
+import { RoomSwitcher } from '../components/RoomSwitcher';
 import { ReplayPanel } from '../components/ReplayPanel';
 import { SystemCard } from '../components/SystemCard';
 import { ModelsCard } from '../components/ModelsCard';
@@ -897,6 +898,7 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
             )}
           </div>
 
+          <RoomSwitcher classroom={classroom} />
           <SharePanel />
           <AttendancePanel />
           <MarkSheetPanel />

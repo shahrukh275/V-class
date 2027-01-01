@@ -3028,3 +3028,23 @@ there is no copy of the video on the device other than the one the teacher alrea
 
 **Rejected alternatives.** A modal inside the classroom (the board's keyboard and pointer handlers keep stealing
 focus); a separate player application (a second runtime for one `<video>` tag).
+
+## ADR-108 — One window, several rooms
+
+**Context.** A teacher with a timetable takes more than one class in a day, and the roster of rooms was one room
+per window: opening a second room meant a second window, and the first board was lost when the tab was reused.
+
+**Decision.** `engine/rooms.ts` keeps one saved class per room in this browser (`vclass.rooms.v1`, 12 rooms, a
+broken book reads as empty), `Classroom.switchRoom(room)` saves the open board under its room, loads the target
+room's class, and starts an untouched room on an empty board; `RoomSwitcher` in the header does the same and
+calls `saveRelayConfig({ ...relay, room })` so the publisher follows. `useClassroom` seeds `classroom.room` from
+`readRelayConfig()`.
+
+**Consequences.** One window can move between classes without losing a board. It is **not** several live
+classrooms at once: a tab still publishes one room, the quiz/register/feed panels answer for the room the relay
+config names, and a switch is a save + load, so an in-flight recording or a live share belongs to the room that
+was open.
+
+**Rejected alternatives.** Several `Classroom` instances rendered side by side (every panel, publisher and voice
+hook would need a room key, and the teacher would still only look at one); a server-side room list (an account
+and a network for a drawer of names).
