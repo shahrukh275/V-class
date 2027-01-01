@@ -4,7 +4,7 @@
 //!
 //! The figures are counts, never contents: no student name, answer or file name leaves this endpoint.
 
-use axum::extract::{ConnectInfo, State};
+use axum::extract::{ConnectInfo, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use serde_json::json;
@@ -54,4 +54,35 @@ pub async fn metrics(
         }),
         &[],
     )
+}
+
+/// `POST /api/metrics/sweep?days=30` — the retention the operator sets once and forgets: recordings older
+/// than the window go, blob and row. It answers how many went, so a scheduled call can log it.
+pub async fn sweep(
+    State(ctx): State<Ctx>,
+    ConnectInfo(addr): ConnectInfo<std::net::SocketAddr>,
+    Query(query): Query<std::collections::HashMap<String, String>>,
+    headers: HeaderMap,
+) -> Response {
+    if !local_recordings::teacher_ok(&ctx, &headers, addr) {
+        return json_response(
+            StatusCode::UNAUTHORIZED,
+            &json!({ "error": "teacher token required" }),
+            &[],
+        );
+    }
+    let days: i64 = query.get("days").and_then(|raw| raw.parse().ok()).unwrap_or(30);
+    if !(1..=3650).contains(&days) {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            &json!({ "error": "days must be between 1 and 3650" }),
+            &[],
+        );
+    }
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_secs() as i64)
+        .unwrap_or(0);
+    let swept = ctx.0.recordings.lock().unwrap().sweep(days, now);
+    json_response(StatusCode::OK, &json!({ "ok": true, "days": days, "swept": swept }), &[])
 }

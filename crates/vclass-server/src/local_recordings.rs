@@ -240,6 +240,32 @@ impl LocalRecordings {
         true
     }
 
+    /// Drops every recording older than `days`, blob included, and answers how many went. A sweep is
+    /// housekeeping: the board, the quiz and the register are untouched, and a recording is the only thing
+    /// a school keeps by age rather than by size.
+    pub fn sweep(&mut self, days: i64, now: i64) -> usize {
+        let cutoff = now.saturating_sub(days.max(1).saturating_mul(86_400));
+        let mut gone = 0;
+        let mut emptied = Vec::new();
+        for (room, rows) in self.rooms.iter_mut() {
+            for row in rows.iter().filter(|row| row.at < cutoff) {
+                let _ = std::fs::remove_file(self.dir.join(room).join(format!("{}.webm", row.id)));
+                gone += 1;
+            }
+            rows.retain(|row| row.at >= cutoff);
+            if rows.is_empty() {
+                emptied.push(room.clone());
+            }
+        }
+        for room in emptied {
+            self.rooms.remove(&room);
+        }
+        if gone > 0 {
+            let _ = self.save();
+        }
+        gone
+    }
+
     fn save(&self) -> Result<(), String> {
         let disk = Disk {
             schema: 1,

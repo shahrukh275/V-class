@@ -90,6 +90,13 @@ jobs:
           grep -q '"ok":true' /tmp/metrics.json
           grep -q '"recordings"' /tmp/metrics.json
           grep -q '"viewerLimit"' /tmp/metrics.json
+          # retention: a 30-day sweep on an empty classroom answers zero, and a silly window is refused
+          curl -sf -X POST -H "x-vclass-token: $TOKEN" 'http://127.0.0.1:7791/api/metrics/sweep?days=30' | tee /tmp/sweep.json
+          grep -q '"swept":0' /tmp/sweep.json
+          if curl -sf -X POST 'http://127.0.0.1:7791/api/metrics/sweep?days=0' > /dev/null; then
+            echo "a zero-day sweep must be refused" >&2
+            exit 1
+          fi
 
       - name: Pack the Linux tarball
         if: matrix.os == 'ubuntu-latest'

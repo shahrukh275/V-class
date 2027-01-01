@@ -26,7 +26,7 @@ use axum::extract::{DefaultBodyLimit, State};
 use axum::http::HeaderMap;
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{any, get};
+use axum::routing::{any, get, post};
 use axum::Router;
 use serde_json::json;
 use subtle::ConstantTimeEq;
@@ -210,6 +210,7 @@ async fn run() {
     let app = Router::new()
         .route("/api/health", get(health))
         .route("/api/metrics", get(metrics::metrics))
+        .route("/api/metrics/sweep", post(metrics::sweep))
         .route("/api/gateway/health", get(local_assessment::health))
         .route("/api/gateway/attendance/{room}", any(local_register::room_root))
         .route(
