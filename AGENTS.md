@@ -704,7 +704,7 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
   window — and every new room — opens the same restored class. A "clean" measurement needs a fresh `--data`
   file, not just a new room name.
 - **A hand-drawn shape is straightened as the pen lifts** (`engine/shape-recognize.ts`, `Board.addStroke`'s
-  fourth `snap` argument, `Classroom.snapShapes`, the **◻ Shape** quick button). A straight run becomes a
+  fourth `snap` argument, `Classroom.snapShapes`, the **◻ Shape** quick button, ADR-102). A straight run becomes a
   line, a closed ring a circle, a closed box a rectangle (a square when it is square), and three corners
   that hold the stroke a triangle. Box and ring are told apart by the **enclosed area** (79% of the box
   for a ring, ~100% for a box, 50% for a triangle) — not by distance to the bounds, which marks every
@@ -713,7 +713,7 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
   never guessed. The preference rides in the snapshot (`snapShapes`, absent means on). The highlighter
   never snaps.
 - **The presented screen takes ink** (`engine/annotate.ts`, `PresentInk` in `TeacherCamera`, the overlay in
-  `StudentVideo`, ADR-092). A stroke is stored in a **0..1000 square**, never in pixels, so the teacher's
+  `StudentVideo`, ADR-103). A stroke is stored in a **0..1000 square**, never in pixels, so the teacher's
   preview and every student's stage scale the same mark without agreeing on a size; `preserveAspectRatio="none"`
   covers the video box, which means the ink lines up exactly when the two boxes have the same aspect ratio.
   Annotations live on `Classroom.annotations` and ride in the snapshot, the list keeps the newest
@@ -722,14 +722,14 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
   belongs to the presentation. The student tile is now a wrapper div (`.teacher-feed-wrap`) so the overlay
   can sit over the feed — `tests/teacher-live.test.ts` pins that the hidden-teacher flag still guards it.
 - **A student can cast their screen** (`StudentCameraLink.replaceVideo`, `shareScreen` in `StudentVideo`,
-  ADR-093). The outgoing **video sender** is swapped in place, so the lesson and the audio keep running and no
+  ADR-104). The outgoing **video sender** is swapped in place, so the lesson and the audio keep running and no
   renegotiation happens; the screen track's `ended` event gives the camera back. When the link never sent a
   picture (`getSenders` has no video sender) the call answers **false**, the display track is stopped and the
   student is told `এই সংযোগে স্ক্রিন যায় না` — the camera stays, the picture never goes black. The SFU path
   is best-effort: a LiveKit local track with `replaceTrack` is used, otherwise it answers false too. Screen
   capture needs a secure context; the Android WebView has no `getDisplayMedia`, so a phone student cannot cast.
 - **A PPTX chart is drawn from its own numbers** (`src/chart-import.ts`, `parseChart` + `drawChart`, wired in
-  `renderSlide`). `c:barChart`/`c:lineChart`/`c:pieChart` (and the 3-D/doughnut variants) are read through the
+  `renderSlide`, ADR-105). `c:barChart`/`c:lineChart`/`c:pieChart` (and the 3-D/doughnut variants) are read through the
   cached `c:val/c:numCache` values every authoring tool writes, with categories from `c:cat` and the title from
   `c:title`; bars, a polyline or slices are then painted into the lower half of the slide, under the bullet
   text. A chart with **no cached numbers is refused** (`parseChart` → null) rather than drawn as an empty box.

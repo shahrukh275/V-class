@@ -2919,3 +2919,76 @@ ride the snapshot — a student's page remains a picture.
 The painted text is interactive (`pointer-events` on the text), which is why a press on a line selects words
 instead of starting a chalk stroke. That is safe because the book body itself is not draggable — a book is
 moved from its frame and the dock — and the board's surface check is untouched.
+
+## ADR-102 — A hand-drawn shape is straightened as the pen lifts
+
+**Context.** A teacher with a finger or a stylus on a panel draws a circle that is almost a circle. Every other
+classroom panel tidies that up, and on a board that is read by a camera at the back of the room the tidying is
+worth more than the freedom of a wobbly line. A full handwriting recogniser (a model download) is out of scope
+for an offline build.
+
+**Decision.** `engine/shape-recognize.ts` classifies one finished stroke as a line, a circle, a rectangle (a
+square when it is square) or a triangle, using geometry only: deviation from the chord (6%), whether the ends
+meet (30% of the diagonal), the **enclosed area as a fraction of the bounding box** (79% ring, ~100% box, 50%
+triangle) and the fit of three equally-spaced corners. `Board.addStroke` takes a fourth `snap` argument; the
+chalk is added first and the shape replaces it in a second history entry, so **one undo gives the teacher's own
+hand back**. `Classroom.snapShapes` (snapshot-saved, default on) drives it and the top strip carries a **◻
+Shape** toggle. The highlighter never snaps, and anything under 60 units or ambiguous stays free-hand ink.
+
+**Consequences.** A guessed shape can cost one undo, never a lost lesson; a squiggle is never "corrected". The
+recognition is deliberately narrow — ellipses, arcs and arrows are not recognised and remain ink.
+
+**Rejected alternatives.** A neural sketch model (a download, a runtime, no offline story); snapping on
+pointer-up without a second history entry (one undo would erase the whole mark instead of restoring it); testing
+the box by distance to the bounds, which marks every circle as a rectangle because `|cos|² + |sin|² = 1`.
+
+## ADR-103 — The presented screen takes ink
+
+**Context.** `present screen` shows the teacher's own laptop to the class, but a teacher who wants to point at a
+line in a PDF had to stop presenting and go back to the board. Every classroom panel lets the pointer draw on
+the shared screen.
+
+**Decision.** An annotation is **not** a board object. `engine/annotate.ts` stores strokes in a **0..1000
+square** (`normalizePoint`, `strokePath`, `parseAnnotations`), `Classroom.annotations` carries them in the
+snapshot, `PresentInk` inside `TeacherCamera` draws them on the teacher's preview, and `StudentVideo` paints the
+same strokes over the presented feed. The list keeps the newest 80 strokes, a malformed saved entry is clamped
+or dropped, and **clear ink** is one tap. Ink is not in undo and not in the PNG export: it belongs to the
+presentation, not the lesson.
+
+**Consequences.** Both overlays use `preserveAspectRatio="none"` over the video box, so the ink lines up exactly
+when the teacher's preview and the student's stage have the same aspect ratio, and proportionally otherwise. The
+student tile became a wrapper div (`.teacher-feed-wrap`) so the overlay can sit over the feed.
+
+**Rejected alternatives.** Board objects for the ink (they would land in undo, export, replay and the saved
+lesson); pixel coordinates (a phone and a projector would disagree).
+
+## ADR-104 — A student can cast their screen
+
+**Context.** A student answering at the board had only their camera. Panels let a participant share a screen.
+
+**Decision.** `StudentCameraLink.replaceVideo(track)` swaps the **outgoing video sender** in place, so the lesson
+and the audio keep running and no renegotiation happens; the display track's `ended` event gives the camera back.
+When the link never sent a picture the call answers `false`, the display track is stopped and the student reads
+`এই সংযোগে স্ক্রিন যায় না`. The SFU path is best-effort through a LiveKit local track's own `replaceTrack`.
+
+**Consequences.** Screen capture needs a secure context and `getDisplayMedia`; the Android WebView has neither,
+so a phone student cannot cast and is told so. A cast screen replaces the camera rather than adding a tile.
+
+**Rejected alternatives.** A second transceiver per screen (a renegotiation mid-lesson, and the mesh path would
+need a second offer); publishing from the SFU only (the LAN class would lose the feature).
+
+## ADR-105 — A PPTX chart is drawn from its own numbers
+
+**Context.** Slides imported through `pptx-import.ts` showed text and pictures only, so a lesson built around a
+bar chart arrived as a blank half-slide.
+
+**Decision.** `src/chart-import.ts` reads `c:barChart`/`c:lineChart`/`c:pieChart` (with the 3-D and doughnut
+variants) through the **cached** `c:val/c:numCache` values, categories from `c:cat` and the title from `c:title`,
+and `drawChart` paints bars, a polyline or slices into the lower half of the slide under the bullet text. A chart
+whose numbers were never cached is refused (`parseChart` → `null`) rather than drawn as an empty box.
+
+**Consequences.** Most real decks now render their chart; SmartArt, transitions and embedded video still do not.
+The chart is a picture of the numbers, not a linked object: editing it on the board is not offered.
+
+**Rejected alternatives.** Reading the embedded workbook (`ppt/embeddings/*.xlsx`) — a second ZIP parser for
+numbers the cache already holds; skipping charts and printing "chart here" (a teacher cannot teach from that).
