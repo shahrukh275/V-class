@@ -4,12 +4,15 @@
  * A PPTX is a ZIP of XML and media. This reader opens the ZIP with the browser's own
  * `DecompressionStream`, takes the slide order from `presentation.xml`, and paints each slide's title,
  * text and pictures onto a canvas. It is deliberately a faithful outline, not a pixel-perfect
- * PowerPoint renderer: no SmartArt, charts, transitions or embedded video.
+ * PowerPoint renderer: charts are drawn from their cached numbers (bar, line, pie); SmartArt, transitions
+ * and embedded video are not reproduced.
  */
 
 const MAX_PPTX_PAGES = 12;
 const SLIDE_W = 960;
 const SLIDE_H = 540;
+
+import { drawChart, parseChart, type ChartSpec } from './chart-import';
 
 export interface ZipEntry {
   name: string;
@@ -107,6 +110,7 @@ interface SlideSource {
   title: string;
   lines: string[];
   images: string[];
+  charts: ChartSpec[];
 }
 
 function relationshipTargets(xml: string, basePart: string): Map<string, string> {
@@ -201,7 +205,8 @@ async function renderSlide(source: SlideSource, number: number, total: number): 
   y += 8;
 
   const pictures = (await Promise.all(source.images.slice(0, 4).map(loadImage))).filter((image): image is HTMLImageElement => Boolean(image));
-  const bodyBottom = pictures.length ? 330 : 500;
+  const chart = source.charts[0] ?? null;
+  const bodyBottom = pictures.length || chart ? 330 : 500;
   ctx.font = '400 22px "VClass Bengali", "Noto Sans Bengali", Inter, system-ui, sans-serif';
   ctx.fillStyle = '#26384d';
   const body = source.lines.flatMap((line) => wrap(ctx, line, 880, 18));
@@ -211,7 +216,11 @@ async function renderSlide(source: SlideSource, number: number, total: number): 
     y += 30;
   }
 
-  if (pictures.length) {
+  if (chart) {
+    // a chart is the point of the slide: it takes the lower half, under the bullet text
+    const top = Math.min(Math.max(y + 8, 180), 300);
+    drawChart(ctx, chart, { x: 40, y: top, w: 880, h: SLIDE_H - top - 34 });
+  } else if (pictures.length) {
     const top = Math.min(Math.max(y + 8, 180), 300);
     const areaH = SLIDE_H - top - 36;
     const cellW = 880 / pictures.length;
@@ -280,7 +289,15 @@ export async function pptxPageImages(
       if (!target || !mime || !entry) continue;
       images.push(`data:${mime};base64,${bytesToBase64(await readEntry(bytes, entry))}`);
     }
-    sources.push({ ...outline, images });
+    const charts: ChartSpec[] = [];
+    for (const reference of elements(doc, 'chart')) {
+      const target = targets.get(relId(reference));
+      if (!target) continue;
+      const chartXml = await read(target);
+      const parsed = chartXml ? parseChart(chartXml) : null;
+      if (parsed) charts.push(parsed);
+    }
+    sources.push({ ...outline, images, charts });
   }
   if (!sources.length) throw new Error('the PPTX has no readable slide');
   if (sink) for (const source of sources) sink.push([source.title, ...source.lines].join(' '));

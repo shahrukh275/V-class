@@ -728,6 +728,13 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
   student is told `এই সংযোগে স্ক্রিন যায় না` — the camera stays, the picture never goes black. The SFU path
   is best-effort: a LiveKit local track with `replaceTrack` is used, otherwise it answers false too. Screen
   capture needs a secure context; the Android WebView has no `getDisplayMedia`, so a phone student cannot cast.
+- **A PPTX chart is drawn from its own numbers** (`src/chart-import.ts`, `parseChart` + `drawChart`, wired in
+  `renderSlide`). `c:barChart`/`c:lineChart`/`c:pieChart` (and the 3-D/doughnut variants) are read through the
+  cached `c:val/c:numCache` values every authoring tool writes, with categories from `c:cat` and the title from
+  `c:title`; bars, a polyline or slices are then painted into the lower half of the slide, under the bullet
+  text. A chart with **no cached numbers is refused** (`parseChart` → null) rather than drawn as an empty box.
+  SmartArt, transitions and embedded video are still not reproduced. `tests/chart-import.test.ts` needs
+  `// @vitest-environment jsdom` for `DOMParser`.
 - **Erased board objects stay in the snapshot as `deleted: true`.** `live()` filters them, so a restore shows
   the same board; do not "clean up" tombstones — ids, undo and redo depend on them.
 - **A prose block is many lines in one object.** Dragging it moves the paragraph; a drag on a painted
