@@ -3,6 +3,7 @@ import {
   claimIdentity,
   loadIdentity,
   loadRoster,
+  joinViaGateway,
   saveIdentity,
   clearIdentity,
   type StudentIdentity,
@@ -17,7 +18,17 @@ export function JoinCard({ room, onJoined }: { room: string; onJoined?: (identit
   const [code, setCode] = useState('');
   const [note, setNote] = useState('');
 
-  const join = () => {
+  const join = async () => {
+    // the gateway answers the name and a token when the class runs on a server roll (ADR-117)
+    const claimedOnServer = await joinViaGateway(code);
+    if (claimedOnServer) {
+      saveIdentity(room, claimedOnServer);
+      setIdentity(claimedOnServer);
+      setCode('');
+      setNote(`স্বাগতম · welcome, ${claimedOnServer.name}`);
+      onJoined?.(claimedOnServer);
+      return;
+    }
     const roster = loadRoster(room);
     if (!roster) {
       setNote('শিক্ষক এখনো রোল বানাননি · the teacher has not made the roll yet');

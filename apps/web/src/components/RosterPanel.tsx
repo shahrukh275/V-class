@@ -1,6 +1,14 @@
 import { useState } from 'react';
 import type { Classroom } from '../engine/classroom';
-import { buildRoster, loadRoster, parseNameList, rosterCsv, saveRoster, type Roster } from '../roster';
+import {
+  buildRoster,
+  loadRoster,
+  parseNameList,
+  publishRosterToGateway,
+  rosterCsv,
+  saveRoster,
+  type Roster,
+} from '../roster';
 import { saveBlob } from '../save-file';
 
 /**
@@ -12,8 +20,22 @@ export function RosterPanel({ classroom, room }: { classroom?: Classroom; room: 
   const [roster, setRoster] = useState<Roster | null>(() => loadRoster(room));
   const [note, setNote] = useState('');
 
-  const make = () => {
-    const result = buildRoster(room, parseNameList(names));
+  const make = async () => {
+    const parsed = parseNameList(names);
+    // with a gateway the roll lives on the server, so a student's token can name them for every write (ADR-117)
+    try {
+      const published = await publishRosterToGateway(parsed);
+      if (published) {
+        setRoster(published);
+        setNames('');
+        setNote(`${published.entries.length} জনের রোল সার্ভারে · roll is on the gateway`);
+        return;
+      }
+    } catch (error) {
+      setNote(`রোল হয়নি · ${error instanceof Error ? error.message : 'the roll was refused'}`);
+      return;
+    }
+    const result = buildRoster(room, parsed);
     if (result.refused) {
       setNote(`একই নাম দুইবার · the same name twice: ${result.duplicates.join(', ')} — যোগ করে আলাদা করুন`);
       return;

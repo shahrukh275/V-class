@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CODE_LENGTH,
   buildRoster,
@@ -148,4 +148,77 @@ describe('the roster is mounted in the teacher panel and the student card', () =
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
+});
+
+describe('the gateway roll (ADR-117)', () => {
+  it('publishes the roll with the teacher token and stores the codes the gateway minted', async () => {
+    const rosterModule = await import('../src/roster');
+    const calls: { url: string; body: unknown; headers: Record<string, string> }[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo, init?: RequestInit) => {
+      calls.push({ url: String(input), body: init?.body, headers: (init?.headers ?? {}) as Record<string, string> });
+      return new Response(
+        JSON.stringify({ ok: true, entries: [{ id: 'st_1', name: 'রফিক', code: 'ABC234', roll: 1 }] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    sessionStorage.setItem('vclass-token', 'teacher-a');
+    localStorage.setItem('vclass.relay', JSON.stringify({ base: 'https://school.example', room: 's_a_room1' }));
+
+    const published = await rosterModule.publishRosterToGateway(['রফিক']);
+    expect(calls[0].url).toBe('https://school.example/api/gateway/roster/s_a_room1');
+    expect(calls[0].headers['x-vclass-token']).toBe('teacher-a');
+    expect(published?.entries[0].code).toBe('ABC234');
+    expect(rosterModule.loadRoster('s_a_room1')?.entries[0].name).toBe('রফিক');
+    vi.unstubAllGlobals();
+  });
+
+  it('a refused roll reports the duplicate name', async () => {
+    const rosterModule = await import('../src/roster');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(JSON.stringify({ error: 'the same name is on the roll twice', duplicates: ['রফিক'] }), {
+          status: 409,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ),
+    );
+    localStorage.setItem('vclass.relay', JSON.stringify({ base: 'https://school.example', room: 's_a_room2' }));
+    await expect(rosterModule.publishRosterToGateway(['রফিক', 'রফিক'])).rejects.toThrow(/রফিক/);
+    vi.unstubAllGlobals();
+  });
+
+  it('a join answers the name and the token, and the check-in carries that token', async () => {
+    const rosterModule = await import('../src/roster');
+    const attendance = await import('../src/attendance');
+    const seen: Record<string, string>[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo, init?: RequestInit) => {
+        seen.push((init?.headers ?? {}) as Record<string, string>);
+        if (String(input).endsWith('/join')) {
+          return new Response(JSON.stringify({ studentId: 'st_1', name: 'রফিক', token: 'tok-1' }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        return new Response(JSON.stringify({ ok: true, name: 'রফিক', present: 1, seen: false }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }),
+    );
+    localStorage.setItem('vclass.relay', JSON.stringify({ base: 'https://school.example', room: 's_a_room3' }));
+
+    const identity = await rosterModule.joinViaGateway('abc-234');
+    expect(identity).toMatchObject({ id: 'st_1', name: 'রফিক', token: 'tok-1' });
+    rosterModule.saveIdentity('s_a_room3', identity!);
+    expect(rosterModule.studentToken('s_a_room3')).toBe('tok-1');
+
+    await attendance.checkIn('রফিক');
+    expect(seen[1]['x-vclass-student']).toBe('tok-1');
+    vi.unstubAllGlobals();
+  });
 });

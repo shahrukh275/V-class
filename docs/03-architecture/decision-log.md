@@ -3175,3 +3175,28 @@ code, a roster on the gateway) is the next step and needs its own ADR.
 **Rejected alternatives.** Email/password accounts (a class of 40 children with no email); a shared class code
 (no per-student identity at all); matching on name plus roll number typed by the student (still self-declared, and
 one typo loses the mark).
+
+## ADR-117 — The roll lives on the gateway, and a student token names every write
+**Context.** ADR-116 put the roll in the teacher's browser, which fixed the same-name bug for anything that carried
+an id but left the server still trusting a typed name: a student could still check in, answer a quiz or hand in
+homework as anybody. Identity that only the browser believes is not identity.
+**Decision.** `services/gateway/roster.go` keeps the roll **per room on the gateway**:
+`POST /api/gateway/roster/{room}` (teacher token) takes the names and mints the codes server-side, refusing a
+repeated name with 409 and the duplicate list; `GET .../{room}` returns the roll to the teacher;
+`POST .../{room}/join` takes a code and answers **only** `{studentId, name, token}` — never the roll, never another
+name. The token is `HMAC-SHA256(secret, room ‖ id)` truncated to 16 bytes, so the gateway verifies it without
+storing sessions; the secret is per process (a restart re-issues tokens, and a student re-joins with their code).
+`Roster.nameFor` is the single rule the three student writes now share — the register check-in, the quiz answer and
+the homework submission: a room **with** a roll takes the name from the token and refuses a tokenless write with
+**401**, and a room **without** a roll keeps the old typed-name behaviour, so an existing class is not locked out.
+The roll snapshots to `<data>/roster.json` with `--data`. The web side (`src/roster.ts`) publishes the roll and joins
+through the gateway when a room is configured, keeps the token in `vclass.identity.<room>`, and sends it as
+`x-vclass-student`; the browser-only roll remains the offline path.
+**Consequences.** A mark, a check-in and a paper now land on the child the teacher enrolled, and a self-declared name
+cannot create a row in a class that runs on the roll. What this is **not**: the code is a bearer secret (whoever holds
+it is that student for that room), the teacher's own token is still the only operator authority, there is no
+password reset beyond re-issuing the roll, and the gateway's roll is one directory per gateway, not a fleet store.
+The gradebook stays a bookkeeping aid, not a gradebook of record.
+**Rejected alternatives.** Storing a session per student (a restart or a second gateway loses it); signing the name
+in a cookie (no binding to the roll); deriving the token from the code (a code is short and guessable, so the token
+must be independent of it).

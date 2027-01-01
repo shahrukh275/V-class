@@ -1,3 +1,20 @@
+## Milestone 76 — the roll on the gateway, and a student token
+
+Verified locally on 2027-01-01: **1188 web tests in 117 files**, `tsc --noEmit` clean, `go test ./...` in
+`services/gateway` green (including 7 new roll cases), `go vet` clean.
+
+- **Gateway roll** (`services/gateway/roster.go`, ADR-117): the teacher publishes the names once and the gateway
+  mints the codes, refuses a repeated name with 409, and answers a join with `{studentId, name, token}` and nothing
+  else. The token is an HMAC of room and student id, so no session store is needed.
+- **One rule for every student write** (`Roster.nameFor`): with a roll, the register check-in, the quiz answer and
+  the homework submission take the name from the token and answer **401** without one; without a roll they keep the
+  old typed-name path, so an existing class is not locked out.
+- **The web app uses it** (`publishRosterToGateway`, `joinViaGateway`, `studentToken`): the panel publishes when a
+  room is configured, the join card asks the gateway first, and the check-in carries `x-vclass-student`.
+
+Not claimed: a code is a bearer secret and the roll is per gateway, so this is a classroom identity, not an account
+or a gradebook of record.
+
 ## Milestone 75 — a class roll, join codes and a gradebook
 
 Verified locally on 2027-01-01: **1185 web tests in 117 files**, `tsc --noEmit` clean.

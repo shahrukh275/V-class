@@ -49,11 +49,21 @@ type Submission struct {
 // Homework keeps the assignments of every room. With a data directory it survives a restart; the
 // snapshot is one file per gateway, not a shared fleet store.
 type Homework struct {
-	mu    sync.Mutex
-	rooms map[string][]*Assignment
-	dir   string
-	now   func() time.Time
-	seq   int
+	mu     sync.Mutex
+	rooms  map[string][]*Assignment
+	dir    string
+	now    func() time.Time
+	seq    int
+	roster *Roster
+}
+
+// nameFor is the roll's answer when the room has one, the typed name otherwise (ADR-117).
+func (h *Homework) nameFor(room, token, declared string) (string, bool, error) {
+	if h.roster == nil {
+		name, ok := normaliseStudentName(declared)
+		return name, ok, nil
+	}
+	return h.roster.nameFor(room, token, declared)
 }
 
 // assignments is the room's book as the mark sheet reads it: copied under the lock, so the derivation can
@@ -394,7 +404,11 @@ func (h *Homework) submit(w http.ResponseWriter, req *http.Request, room, id str
 		http.Error(w, `an answer must be JSON like {"name":"Rahim","text":"..."}`, http.StatusBadRequest)
 		return
 	}
-	name, ok := normaliseStudentName(incoming.Name)
+	name, ok, nameErr := h.nameFor(room, req.Header.Get(studentHeader), incoming.Name)
+	if nameErr != nil {
+		http.Error(w, nameErr.Error(), http.StatusUnauthorized)
+		return
+	}
 	if !ok {
 		http.Error(w, "your name is needed for the answer", http.StatusBadRequest)
 		return

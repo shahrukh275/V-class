@@ -1,4 +1,6 @@
 import { normaliseStudentName } from './attendance';
+import { readRelayConfig } from './relay';
+import { teacherToken } from './session-store';
 
 /**
  * A class roll with a join code per student (ADR-116). There are no accounts: the teacher types the roll, each
@@ -24,6 +26,8 @@ export interface StudentIdentity {
   name: string;
   code: string;
   joinedAt: number;
+  /** the gateway's signed token for this student, present only when the class runs on a gateway roll (ADR-117) */
+  token?: string;
 }
 
 /** No 0/O/1/I/L: a code is read aloud and copied off a phone screen. */
@@ -157,6 +161,63 @@ export function loadIdentity(room: string): StudentIdentity | null {
 export function clearIdentity(room: string): void {
   if (typeof localStorage === 'undefined') return;
   localStorage.removeItem(identityKey(room));
+}
+
+/** The gateway base and room the page is talking to, or null when there is no gateway room. */
+function gateway(): { base: string; room: string } | null {
+  if (typeof window === 'undefined') return null;
+  const relay = readRelayConfig();
+  const room = relay?.room ?? new URLSearchParams(window.location.search).get('room') ?? '';
+  if (!room) return null;
+  return { base: relay?.base ?? window.location.origin, room };
+}
+
+function teacherHeaders(): Record<string, string> {
+  const token = teacherToken();
+  return { 'Content-Type': 'application/json', ...(token ? { 'x-vclass-token': token } : {}) };
+}
+
+/**
+ * Publish the roll to the gateway (ADR-117). The gateway mints the codes and keeps the roll, so a student's token
+ * can name them for a check-in, a quiz and a homework paper. Without a gateway this returns null and the browser's
+ * own roll is used.
+ */
+export async function publishRosterToGateway(names: string[]): Promise<Roster | null> {
+  const target = gateway();
+  if (!target) return null;
+  const response = await fetch(`${target.base}/api/gateway/roster/${encodeURIComponent(target.room)}`, {
+    method: 'POST',
+    headers: teacherHeaders(),
+    body: JSON.stringify({ names }),
+  });
+  const body = (await response.json().catch(() => ({}))) as { entries?: RosterEntry[]; error?: string; duplicates?: string[] };
+  if (!response.ok) {
+    throw new Error(body.duplicates?.length ? `duplicate: ${body.duplicates.join(', ')}` : body.error ?? `roll failed (${response.status})`);
+  }
+  if (!body.entries?.length) return null;
+  const roster: Roster = { room: target.room, entries: body.entries, createdAt: Date.now() };
+  saveRoster(roster);
+  return roster;
+}
+
+/** Claim a code on the gateway: it answers this student's name and a token, and nothing else about the class. */
+export async function joinViaGateway(rawCode: string): Promise<StudentIdentity | null> {
+  const target = gateway();
+  if (!target) return null;
+  const response = await fetch(`${target.base}/api/gateway/roster/${encodeURIComponent(target.room)}/join`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: normaliseCode(rawCode) }),
+  });
+  if (!response.ok) return null;
+  const body = (await response.json().catch(() => ({}))) as { studentId?: string; name?: string; token?: string };
+  if (!body.studentId || !body.name || !body.token) return null;
+  return { id: body.studentId, name: body.name, code: normaliseCode(rawCode), joinedAt: Date.now(), token: body.token };
+}
+
+/** The token a student write carries, when this device has claimed a code. */
+export function studentToken(room: string): string {
+  return loadIdentity(room)?.token ?? '';
 }
 
 /** The roll as a printable sheet: roll number, name, join code. */

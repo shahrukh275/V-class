@@ -56,6 +56,7 @@ type gateway struct {
 	feed          *Feed
 	hands         *Hands
 	homework      *Homework
+	roster        *Roster
 	marks         *Marks
 	sfu           *SFU
 	turn          *TURN
@@ -153,7 +154,11 @@ func New(cfg Config) (*gateway, error) {
 	// The mark sheet is derived, so it holds no rows of its own: it reads the register, the homework book
 	// and the live quiz through these three pointers.
 	marks.Attach(register, homework, assessment)
-	g := &gateway{shards: map[string]*shard{}, teacherShards: map[string]string{}, assessment: assessment, register: register, feed: feed, hands: hands, homework: homework, marks: marks, sfu: NewSFUFromEnv(), turn: NewTURNFromEnv(), licences: newLicenceBook(cfg.RoutesFile)}
+	g := &gateway{shards: map[string]*shard{}, teacherShards: map[string]string{}, assessment: assessment, register: register, feed: feed, hands: hands, homework: homework, roster: NewRosterAt(cfg.DataDir), marks: marks, sfu: NewSFUFromEnv(), turn: NewTURNFromEnv(), licences: newLicenceBook(cfg.RoutesFile)}
+	// the roll decides whether a room's student writes need a token (ADR-117)
+	register.roster = g.roster
+	assessment.roster = g.roster
+	homework.roster = g.roster
 	for _, config := range shardConfigs {
 		if err := validShard(config); err != nil {
 			return nil, err
@@ -258,6 +263,13 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if strings.HasPrefix(r.URL.Path, "/api/gateway/marks/") {
 		g.marks.ServeHTTP(w, r, func(req *http.Request) bool {
+			_, ok := g.authorizedShard(req)
+			return ok
+		})
+		return
+	}
+	if strings.HasPrefix(r.URL.Path, "/api/gateway/roster/") {
+		g.roster.ServeHTTP(w, r, func(req *http.Request) bool {
 			_, ok := g.authorizedShard(req)
 			return ok
 		})

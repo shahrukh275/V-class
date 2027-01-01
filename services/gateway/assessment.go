@@ -58,11 +58,12 @@ type roomAssessment struct {
 // With a data directory it writes a snapshot after every publish/answer/close, so a gateway restart
 // does not lose the paper or the answers.
 type Assessment struct {
-	mu    sync.Mutex
-	rooms map[string]*roomAssessment
-	dir   string
-	now   func() time.Time
-	audit *auditLog
+	mu     sync.Mutex
+	rooms  map[string]*roomAssessment
+	dir    string
+	now    func() time.Time
+	audit  *auditLog
+	roster *Roster
 }
 
 // tally is the live quiz as the mark sheet reads it: its title, how many questions it has, and per name how
@@ -418,7 +419,22 @@ func (a *Assessment) answer(w http.ResponseWriter, r *http.Request, room string)
 		return
 	}
 	incoming.Student = strings.TrimSpace(incoming.Student)
-	if incoming.Student == "" || len(incoming.Student) > 64 || len(incoming.Question) == 0 {
+	if len(incoming.Question) == 0 {
+		http.Error(w, "answer needs a student and a question", http.StatusBadRequest)
+		return
+	}
+	if a.roster != nil {
+		name, ok, err := a.roster.nameFor(room, r.Header.Get(studentHeader), incoming.Student)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusUnauthorized)
+			return
+		}
+		if !ok {
+			http.Error(w, "answer needs a student and a question", http.StatusBadRequest)
+			return
+		}
+		incoming.Student = name
+	} else if len(incoming.Student) > 64 {
 		http.Error(w, "answer needs a student and a question", http.StatusBadRequest)
 		return
 	}

@@ -44,10 +44,11 @@ type roomRegister struct {
 // classroom has no accounts: a student checks in with a name, the teacher marks the roll, and the
 // sheet exports as CSV. With a data directory it survives a restart; it is not a gradebook.
 type Register struct {
-	mu    sync.Mutex
-	rooms map[string]*roomRegister
-	dir   string
-	now   func() time.Time
+	mu     sync.Mutex
+	rooms  map[string]*roomRegister
+	dir    string
+	now    func() time.Time
+	roster *Roster
 }
 
 // rollCopy is the register as the mark sheet reads it: a copied, sorted list, so the derivation never holds the
@@ -152,6 +153,16 @@ func (r *Register) saveLocked() error {
 		return err
 	}
 	return writeFileAtomic(filepath.Join(r.dir, "attendance.json"), data, 0o600)
+}
+
+// nameFor is the one place a student write learns its name: the roll's answer when the room has a roll, the typed
+// name otherwise, so a class without a roll keeps working.
+func (r *Register) nameFor(room, token, declared string) (string, bool, error) {
+	if r.roster == nil {
+		name, ok := normaliseStudentName(declared)
+		return name, ok, nil
+	}
+	return r.roster.nameFor(room, token, declared)
 }
 
 // normaliseStudentName trims, collapses inner whitespace and caps the length. It returns false for
@@ -309,7 +320,12 @@ func (r *Register) checkIn(w http.ResponseWriter, req *http.Request, room string
 		http.Error(w, "check-in must be JSON with a name", http.StatusBadRequest)
 		return
 	}
-	name, ok := normaliseStudentName(incoming.Name)
+	// a room with a roll takes the name from the student's token, so a typed name cannot invent a row (ADR-117)
+	name, ok, nameErr := r.nameFor(room, req.Header.Get(studentHeader), incoming.Name)
+	if nameErr != nil {
+		http.Error(w, nameErr.Error(), http.StatusUnauthorized)
+		return
+	}
 	if !ok {
 		http.Error(w, "your name is needed for the attendance sheet", http.StatusBadRequest)
 		return

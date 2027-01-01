@@ -1,6 +1,7 @@
 import { readRelayConfig } from './relay';
 import { saveBlob } from './save-file';
 import { teacherToken } from './session-store';
+import { studentToken } from './roster';
 
 /** The gateway's class attendance sheet (services/gateway/attendance.go). */
 export interface Attendee {
@@ -66,8 +67,14 @@ export async function checkIn(rawName: string): Promise<{ name: string; present:
   } catch {
     // a browser with storage blocked still checks in; only the memory of the name is lost
   }
+  // a class that runs on the gateway roll names the student from this token, so a typed name cannot invent a row
+  const token = studentToken(room());
   return parse<{ name: string; present: number; seen: boolean }>(
-    await fetch(target, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) }),
+    await fetch(target, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(token ? { 'x-vclass-student': token } : {}) },
+      body: JSON.stringify({ name }),
+    }),
   );
 }
 
