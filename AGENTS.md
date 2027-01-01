@@ -748,6 +748,12 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
   quotes for a spreadsheet. The bank lives in `localStorage` under `vclass.bank.v1` and is never uploaded.
   A paper or a scaffold is written by `Classroom.writeSheet` as **one text block in one undo step**; an empty
   sheet writes nothing rather than an empty box. There is no score anywhere — a paper is a sheet to read out.
+- **A recording has a shelf of its own** (`views/RecordingsView.tsx`, route `?view=recordings`, ADR-107). The
+  page lists every recording the room's server still holds, plays one in a `<video>`, downloads it through
+  **`saveBlob`** (a bare anchor silently does nothing in the APK) and deletes it behind a confirm. It reads the
+  room from `readRelayConfig`, so a phone that opened the classroom link sees the same shelf. `recordedAtLabel`
+  in `recordings.ts` is the one date format (bn + en) and returns `সময় অজানা` for a missing timestamp. The
+  recording panel links to it.
 - **Erased board objects stay in the snapshot as `deleted: true`.** `live()` filters them, so a restore shows
   the same board; do not "clean up" tombstones — ids, undo and redo depend on them.
 - **A prose block is many lines in one object.** Dragging it moves the paragraph; a drag on a painted

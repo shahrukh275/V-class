@@ -35,6 +35,14 @@ function authHeaders(token?: string): Record<string, string> {
 }
 
 /** A size a teacher can read at a glance: 3.4 MB, 812 KB. */
+/** A recording's date, in the classroom's own Bengali/English pair. */
+export function recordedAtLabel(at: number, lang: 'bn' | 'en' = 'bn'): string {
+  if (!Number.isFinite(at) || at <= 0) return lang === 'bn' ? 'সময় অজানা' : 'time unknown';
+  const when = new Date(at);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${when.getFullYear()}-${pad(when.getMonth() + 1)}-${pad(when.getDate())} ${pad(when.getHours())}:${pad(when.getMinutes())}`;
+}
+
 export function sizeLabel(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 KB';
   if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;

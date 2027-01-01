@@ -187,6 +187,9 @@ export function RecordingPanel() {
   return (
     <section className="card recording-card">
       <h3>ক্লাস রেকর্ডিং · class recording</h3>
+      <a className="recording-shelf-link" href="?view=recordings">
+        📼 রেকর্ডিং পাতা · recording shelf
+      </a>
       <small>
         রেকর্ডিং এই ব্রাউজারেই থাকে; ফাইলটি আপনার ডিভাইসে নামে। স্ক্রিন রেকর্ডে যা দেখা যাচ্ছে (বোর্ড/নিজের
         ক্যামেরা) থাকে, কিন্তু শিক্ষার্থীদের ক্যামেরা আলাদা করে রেকর্ড হয় না। · Recording stays in this

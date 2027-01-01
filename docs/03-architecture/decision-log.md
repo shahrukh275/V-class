@@ -3011,3 +3011,20 @@ attempted, and this ADR keeps that promise while making the lesson usable.
 
 **Rejected alternatives.** Generating essay text with the AI sidecar (a fabricated answer a student would copy);
 a server-side bank (an account and a network for a list the teacher already has).
+
+## ADR-107 — A recording gets a shelf page, not a corner of the classroom
+
+**Context.** A finished recording was listed inside the teacher's recording panel, among the recorder controls,
+where a teacher watching back after school had to scroll past buttons that were no longer relevant — and on a
+phone the classroom board made the panel hard to reach at all.
+
+**Decision.** `?view=recordings` is a page of its own (`views/RecordingsView.tsx`): the room comes from
+`readRelayConfig`, the list from `listRecordings`, the player is one `<video>`, and download goes through
+`saveBlob` because the APK has no download shelf. Delete asks first. `recordedAtLabel` is the single date format
+for a recording. The recording panel carries one link to the page.
+
+**Consequences.** The shelf works on a phone and needs no board. It still needs a reachable classroom server:
+there is no copy of the video on the device other than the one the teacher already downloaded.
+
+**Rejected alternatives.** A modal inside the classroom (the board's keyboard and pointer handlers keep stealing
+focus); a separate player application (a second runtime for one `<video>` tag).
