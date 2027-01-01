@@ -300,6 +300,10 @@ export function SharePanel() {
                       ? 'password protected · portable link'
                       : 'public link · portable'}
               </small>
+              <small>
+                ফোনে স্ক্যান করে ঢুকতে চাইলে শিক্ষার্থীরা এই পেজ খুলবে · a phone can open{' '}
+                <code>{`${new URL(link.url).origin}/?view=join`}</code> and scan the QR instead of pasting.
+              </small>
               <div className="row">
                 <button onClick={() => void copy()}>Copy link</button>
                 <button onClick={() => window.open(link.url, 'vclass-student', 'width=1280,height=800')}>Open student view</button>

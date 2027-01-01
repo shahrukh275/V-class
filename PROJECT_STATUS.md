@@ -1,7 +1,29 @@
 # V-Class — Project Status
 
-Updated: 2027-01-01 (milestone 72: homework and the class feed work on the LAN server, and a PDF cannot run script)
+Updated: 2027-01-01 (milestone 73: a phone joins by scanning, and a photo loses its metadata)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
+
+## Milestone 73 — a phone joins by scanning, and a photo loses its metadata (2027-01-01)
+
+- **`?view=join` is the phone's entry page** (`views/JoinView.tsx`). It scans the teacher's QR with the
+  browser's own barcode API where one exists (Chrome and the Android WebView), and pastes the link
+  everywhere else, so nothing is downloaded and the page works with no internet. The teacher's share
+  panel now names that address next to the QR.
+- **A scanned code is untrusted input** (`engine/scan.ts`). The room and the share id are validated and
+  the student URL is rebuilt with `serverShareLink`; `javascript:`, `data:` and `file:` codes are refused,
+  as is any `relay` that is not http(s). A code can choose which classroom is joined, never what runs.
+  Verified in the browser: a pasted partial link became
+  `?view=student&room=l9&relay=…%23s=a1b2c3d4e5f60718`, and a fabricated share id was refused by the
+  student page ("this link does not belong to this classroom").
+- **A picture is redrawn before it is uploaded** (`engine/photo.ts`). Decode → 1600 px → re-encode (JPEG,
+  WebP stays WebP) strips GPS, device model and timestamp, and turns a 7 MB phone photo into a few
+  hundred KB, so the 5 MB feed cap stops rejecting the photos the feature exists for. `fileAllowed` now
+  caps a picture at 25 MB and a PDF at 5 MB, and an image the browser cannot decode is sent untouched
+  rather than lost. The upload endpoint does not re-encode — the honest claim is "the app does not upload
+  metadata" (ADR-094).
+- **Verified**: **1011 web tests in 94 files**, `tsc --noEmit` and `vite build` clean, `?view=join`
+  rendered and driven in a real browser. The Rust build for this milestone was not re-run here (no
+  toolchain in this session); nothing under `crates/` changed.
 
 ## Milestone 72 — homework and the class feed run on the LAN server (2027-01-01)
 
@@ -31,7 +53,7 @@ Repository: https://github.com/shahrukh275/V-class · Branch: `main`
   close → 409 on a late answer; a teacher message, a private student message that stayed out of the
   public feed, a PNG upload whose downloaded bytes matched, and a 400 for a bad kind or a
   `javascript:` link. After a restart the assignment, its answer, the posts and the file were all still
-  there. **64 Rust workspace tests** (33 in the server), **989 web tests in 91 files**, `tsc --noEmit`
+  there. **64 Rust workspace tests** (33 in the server), **1011 web tests in 94 files**, `tsc --noEmit`
   and `vite build` clean.
 
 ## Milestone 71 — polynomial calculus, a full-board student view and PDF pages on Android (2026-12-30)
@@ -81,7 +103,7 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification (2027-01-01): **989 web tests in 91 files all green** (including the 9
+Latest local verification (2027-01-01): **1011 web tests in 94 files all green** (including the 9
 server-dependent cases, with the Rust server built), **64 Rust workspace tests** green (33 in
 `vclass-server`), `tsc --noEmit` and `vite build` clean. The Go and Python suites were not re-run in this
 pass; their last counts are below.

@@ -118,6 +118,16 @@ sees in sync.
   past-due assignment is not offered and a submit answers 409; a second answer from one name replaces the first.
   There is no score anywhere — `check` is "the teacher read this paper", and the CSV is the record. Do not add
   marks without an identity and a rubric.
+- **A phone joins by scanning, and a photo leaves its metadata at home** (ADR-094): `?view=join` is a
+  student's entry page (`views/JoinView.tsx`) — it scans the teacher's QR with the browser's own barcode
+  API where one exists and pastes the link everywhere else, so it needs no internet. `engine/scan.ts`
+  treats the code as untrusted input: it validates the room and share id and **rebuilds** the student URL
+  with `serverShareLink`, refusing `javascript:`/`data:`/`file:` and any non-http(s) `relay`, so a code
+  chooses which classroom is joined, never what code runs. `engine/photo.ts` decodes every image about to
+  be uploaded, redraws it at 1600 px and re-encodes it (JPEG, or WebP for WebP), so a student's photo
+  arrives without GPS, device model or timestamp and a 7 MB phone photo fits the 5 MB feed cap. A file the
+  browser cannot decode is sent untouched rather than lost. The server does not re-encode: the guarantee is
+  "the app does not upload metadata", not "the server strips it".
 - **Raise-hand queue** (`services/gateway/hands.go`, `crates/vclass-server/src/relay.rs` + `apps/web/src/hands.ts`): a student taps once, the
   teacher sees the self-declared name and lowers one or all; the waiting list needs the teacher token, the
   student write needs only the room link, and `hands.json` survives a gateway restart with `--data`. The
@@ -348,7 +358,7 @@ sees in sync.
   `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
-- **Verified**: 989 web tests in 91 files (the `session-store` cases need a built Rust server; all 989
+- **Verified**: 1011 web tests in 94 files (the `session-store` cases need a built Rust server; all 1011
   ran green here on 2026-12-30), 78 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
   SymPy), 60 Go gateway tests
   (`go test ./...` in `services/gateway`) and 56 Rust workspace tests (`cargo test`, core + server); teacher→student
@@ -382,7 +392,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 989 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 1011 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 
@@ -516,6 +526,13 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
   roll is a 409 so a student who reloads cannot believe they were recorded; a teacher-added absent row is
   written with `firstAt = 0` so the sheet never claims a check-in that did not happen. The register is a roll
   call: the room link is the only credential, so do not describe it as attendance evidence or a gradebook.
+- **A scanned code is untrusted input.** `parseShareTarget` validates the room and share id and rebuilds
+  the student URL; never `location.assign(code.rawValue)` — a QR sticker on a desk would then be script
+  execution in the student's page. `tests/scan.test.ts` pins the `javascript:`/`data:`/`file:` refusals.
+- **A picture is redrawn before it is uploaded.** `cleanPhoto` decodes, scales to 1600 px and re-encodes,
+  which is what strips GPS/EXIF and what lets a real phone photo fit the 5 MB cap; `fileAllowed` therefore
+  caps a picture at 25 MB and a PDF at 5 MB. Do not "optimise" this by sending the original file, and do
+  not claim server-side stripping — the upload endpoint does not re-encode.
 - **The quiz answer endpoint is link-scoped.** Anyone who knows the room can submit; names are self-declared.
   Do not present it as proctoring or as a gradebook. Quiz, homework and feed state is in memory unless
   `--data` is set; with `--data` it survives a restart, but the snapshot is one directory per gateway or per

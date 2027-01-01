@@ -107,9 +107,11 @@ Real limits of the code in this repository today, not roadmap wishes.
    cancellation, the camera over TURN and behaviour on a low-end device are unmeasured. PDF pages use the
    platform `PdfRenderer` through `PdfBridge`; PDF.js 2.16 is the browser fallback. The APK is signed with the debug
    key: a school can install it by hand, but Google Play needs an upload keystore, a release build and a
-   store listing (a one-off developer account), none of which exist. There is no QR scanner (the share
-   link is pasted), no push notification and no per-room offline class list (the offline copy keeps the
-   lesson that is on the board, and a lesson can be saved and reopened as a `.vclass.json` file).
+   store listing (a one-off developer account), none of which exist. A phone can join by scanning the
+   teacher's QR at `?view=join` where the browser ships the barcode API (Chrome and the Android WebView),
+   and by pasting the link everywhere else; the APK's own paste screen has no camera button yet. There is
+   no push notification and no per-room offline class list (the offline copy keeps the lesson that is on
+   the board, and a lesson can be saved and reopened as a `.vclass.json` file).
 
 ## The Class 9 science pack
 
@@ -201,8 +203,11 @@ Real limits of the code in this repository today, not roadmap wishes.
   A student name is self-declared; the room id plus the share ticket is the capability, not a named
   account. The feed is not a gradebook or an evidence store, and the two servers keep separate books.
 - **Uploads have a baseline, not a full scanner.** PDF/PNG/JPEG/WebP are checked by magic bytes, capped at
-  5 MB per file, 100 files / 64 MB per room and 256 MB across the gateway, and served with `nosniff` and a no-script CSP. There is no
-  virus scan, image re-encode, EXIF strip, separate origin or malware sandbox yet.
+  5 MB per file, 100 files / 64 MB per room and 256 MB across the gateway, and served with `nosniff` and a no-script CSP.
+  The browser redraws every picture at 1600 px before sending it (`engine/photo.ts`), so GPS and device
+  metadata never leave the student's own device and a normal 7 MB phone photo fits. The server does not
+  re-encode, though: a client that posts a JPEG directly to the endpoint can still carry EXIF, so there is
+  no virus scan, no server-side re-encode, no separate origin and no malware sandbox yet.
 - **Homework is typed text and a tick, not a gradebook.** `services/gateway/assignments.go` and
   `crates/vclass-server/src/local_homework.rs` keep a per-room homework book (title, instructions,
   optional deadline, typed answers). It works through the online gateway and on the LAN server with no

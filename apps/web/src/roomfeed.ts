@@ -1,3 +1,4 @@
+import { cleanPhoto, PHOTO_HARD_CAP } from './engine/photo';
 import { readRelayConfig } from './relay';
 import { saveBlob } from './save-file';
 import { teacherToken } from './session-store';
@@ -97,11 +98,19 @@ export async function postStudentPost(input: NewRoomPost & { name: string }): Pr
   return body.post;
 }
 
+/**
+ * The type gate. A photo is not refused for being big: `cleanPhoto` redraws it at 1600 px first, so a
+ * normal phone photo fits the cap. A PDF is sent as it is, so it must fit already.
+ */
 export function fileAllowed(file: File): string | null {
-  if (file.size > MAX_FEED_FILE) return 'ফাইল ৫ MB-এর বেশি · file is larger than 5 MB';
   const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
   const type = file.type || BY_EXTENSION[extension] || '';
   if (!ALLOWED.has(type)) return 'PDF, PNG, JPEG বা WebP দিন · use PDF, PNG, JPEG or WebP';
+  const photo = type !== 'application/pdf';
+  if (photo && file.size > PHOTO_HARD_CAP) {
+    return 'ছবিটি ২৫ MB-এর বেশি · the picture is larger than 25 MB';
+  }
+  if (!photo && file.size > MAX_FEED_FILE) return 'ফাইল ৫ MB-এর বেশি · file is larger than 5 MB';
   return null;
 }
 
@@ -115,8 +124,11 @@ export async function uploadRoomFile(input: {
   if (problem) throw new Error(problem);
   const url = endpoint('upload');
   if (!url) throw new Error('no classroom relay');
+  // GPS and device metadata never leave the device: the picture is redrawn before it is sent.
+  const { file } = await cleanPhoto(input.file);
+  if (file.size > MAX_FEED_FILE) throw new Error('ফাইল ৫ MB-এর বেশি · file is larger than 5 MB');
   const form = new FormData();
-  form.append('file', input.file);
+  form.append('file', file);
   if (input.caption?.trim()) form.append('caption', input.caption.trim());
   if (input.name?.trim()) form.append('name', input.name.trim());
   const body = await parse<{ post: RoomPost }>(

@@ -631,6 +631,9 @@ html[data-profile='low'] .board-object { transition: none; }
 }
 .gate-card h2 { margin: 0 0 8px; font-size: 18px; }
 .gate-card input { flex: 1; }
+/* The join card stacks a scanner, a paste row and two notes; without this they run together. */
+.gate-card small { display: block; margin-top: 10px; line-height: 1.5; color: #9db0c4; }
+.gate-card video { margin-top: 10px; background: #000; }
 .student-share-tag {
   position: absolute;
   bottom: 12px;

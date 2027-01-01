@@ -2596,3 +2596,36 @@ moves past PDF.js 4.2, the upgrade removes the entry.
 **Rejected.** Upgrading to PDF.js 6 (the fallback stops rendering on the phones the APK targets).
 Ignoring the advisory in prose (a comment cannot fail the build). Lowering the gate to `critical`
 (it would hide the next high finding).
+
+## ADR-094 — A phone joins by scanning, and a photo leaves its metadata at home
+
+**Context.** Two named gaps sat next to each other. A student on a phone had to type or paste a long
+share link, and the class feed accepted a phone photo as it came off the camera. The second one is the
+serious one: a JPEG from a phone carries GPS coordinates, the device model and the exact time in EXIF, so
+"send a photo of your homework" handed the student's home location to every device holding the room
+link. The 5 MB feed cap also rejected an ordinary 7 MB phone photo outright, which is why the feature
+looked broken on the device it exists for.
+
+**Decision.** (1) `?view=join` is the phone's entry page (`views/JoinView.tsx`). It scans the teacher's
+QR with the browser's own barcode API where one exists and pastes the link everywhere else — nothing is
+downloaded, so it works with no internet. (2) `engine/scan.ts` treats a scanned code as untrusted input:
+it validates the room and the share id and then **rebuilds** the student URL with `serverShareLink`, so a
+code can choose *which classroom* a student joins but can never choose *what code runs* —
+`javascript:`, `data:` and `file:` codes are refused, and so is any `relay` that is not http(s).
+(3) `engine/photo.ts` decodes every image that is about to be uploaded, redraws it at 1600 px on the long
+side and re-encodes it as JPEG (WebP stays WebP), then `uploadRoomFile` sends those bytes. The pixels
+survive; the metadata cannot. A file the browser cannot decode is sent untouched rather than lost, and
+the type gate now refuses only what is really unbounded (25 MB per picture, 5 MB per PDF).
+
+**Consequences.** A student's photo arrives without GPS and fits the cap; the teacher's QR is now a
+usable way into a class on a phone. It is a browser-side guarantee, not a server one: a client that posts
+a JPEG straight to the upload endpoint can still carry EXIF, so the honest claim is "the app does not
+upload metadata", not "the server strips it". A server-side re-encode needs an image crate (free licence,
+but a real dependency and a real decode surface) and is left for when the feed grows a moderation queue.
+The APK's own paste screen still has no camera button — that is Java work in `apps/android`, not a web
+change.
+
+**Rejected.** Sending the original file and trusting the size cap (it refused the photos the feature
+exists for, and leaked the metadata it promised not to). A cloud QR service (needs an internet
+dependency for a local classroom). Navigating to the scanned URL as given (a QR sticker on a desk becomes
+script execution).

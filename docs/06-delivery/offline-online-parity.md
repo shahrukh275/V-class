@@ -32,6 +32,8 @@ Status words: **full** = works and is tested here; **partial** = works with a do
 | Virtual teacher speaks | **missing** | **missing** | **missing** | none | no TTS model ships; the figure is silent and mimes the teacher (ADR-041/042) |
 | Avatar (2D + 3D) and lip-sync by energy | **removed** | **removed** | **removed** | ADR-082 | the drawn figure is no longer painted anywhere; the stage shows the board and an optional real camera |
 | Share link / QR / password / expiry | **full** | **full** | **partial** | `share.rs`, `share.ts` | C needs a public-TLs listener (gateway) and a reachable host |
+| A phone joins by scanning the QR (`?view=join`) | **full** | **full** | **partial** | `views/JoinView.tsx`, `engine/scan.ts` | needs the browser's barcode API; the code is validated and the URL rebuilt, never followed (ADR-094) |
+| A photo uploaded to the feed loses its GPS/EXIF | **full** | **full** | **full** | `engine/photo.ts` | the browser redraws it at 1600 px; the server does not re-encode (ADR-094) |
 | Student view live over LAN | **full** | **full** | **full** | SSE relay | — |
 | Student view over internet | — | — | **partial** | Go gateway | needs a host with a public address; the gateway itself is free software |
 | Quiz / exam | — | **done** | **partial** | `services/gateway/assessment.go`, `crates/vclass-server/src/local_assessment.rs` | LAN card is link-scoped with self-declared names (ADR-090); C needs a public host |
