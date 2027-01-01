@@ -732,6 +732,13 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
 - **The Rust server is the only desktop runtime.** Do not add a second HTTP server or a Node shim:
   the relay, share tickets, store and AI proxy share one `AppState` and one token. A new transport
   that serves board content must pass `ShareStore::authorize_viewer` too.
+- **Linux and macOS ship as a tarball and a dmg, unsigned.** `release-unix.yml` stages the same layout the
+  server expects (binary beside `web/` beside `services/ai`), starts it, checks `/api/health` and
+  `/api/metrics`, then packs `V-Class-linux-x64.tar.gz` or `V-Class-macos-arm64.dmg`; a `v*` tag attaches
+  them to the release. Both runs are green (2027-01-01). There is no Apple Developer account, no notarisation
+  and no Linux repository, so a school installs by hand and Gatekeeper needs the usual "open anyway".
+  **A loopback request is the teacher**, so a smoke test on 127.0.0.1 cannot prove the token is enforced —
+  assert the answer and its counts instead, as the workflow does.
 - **Tauri is not built.** The Windows workflow publishes a per-user NSIS `V-Class-Setup-x64.exe` and
   `V-Class-windows-x64.zip`; there is no Tauri bundle or macOS/Linux installer. CI silently installs and
   starts the server on `windows-latest` (run `52832052420`), but no GUI browser window is opened and the

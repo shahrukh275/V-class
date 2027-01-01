@@ -100,7 +100,10 @@ Real limits of the code in this repository today, not roadmap wishes.
    public IP, LiveKit on a public address, and any media load test. The board fan-out itself is measured
    (services/gateway/cmd/loadtest: 1000 viewers, p99 8.3 ms, nothing dropped, CI job load); camera and
    microphone traffic is the part with no run, so do not tell a school that 100 students on video work.
-3. **The Android app carries the classroom, and it is debug-signed.** `apps/android` builds
+3. **Linux and macOS are built and unsigned.** `release-unix.yml` produces a tarball and a dmg that were
+   built and smoke-tested in CI; neither is notarised or signed, and there is no Linux package repository,
+   so the school installs by hand.
+4. **The Android app carries the classroom, and it is debug-signed.** `apps/android` builds
    `app-debug.apk` (package `dev.vclass.app`, minSdk 24, targetSdk 34) with one `Activity` in Java. The
    built web app is packed into `assets/web` and served from `https://vclass.local`, so the first button
    opens a **full offline teacher board** with no server and no internet; the same APK can also open a
