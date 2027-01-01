@@ -147,4 +147,24 @@ describe('smart-board additions', () => {
     expect(box.querySelector('[data-laser]')).toBeTruthy();
     expect(classroom.board.live()).toHaveLength(0);
   });
+
+  it('a chosen block gets one rotate handle and a dashed box around it', () => {
+    const c = new Classroom();
+    const one = c.board.add({ type: 'text', text: 'first line' });
+    const two = c.board.add({ type: 'text', text: 'second line' });
+    const only = render(createElement(BoardLayer, { objects: c.board.live(), selected: [one.id], interactive: true }));
+    expect(only.querySelectorAll('.rotate-handle')).toHaveLength(1);
+    expect(only.querySelector('.rotate-handle circle')).not.toBeNull();
+
+    const block = render(
+      createElement(BoardLayer, { objects: c.board.live(), selected: [one.id, two.id], interactive: true }),
+    );
+    const handle = block.querySelector('.rotate-handle');
+    expect(handle).not.toBeNull();
+    // the group handle also draws the bounding box, so a teacher sees what will turn
+    expect(handle?.querySelectorAll('rect')).toHaveLength(1);
+
+    const none = render(createElement(BoardLayer, { objects: c.board.live(), selected: [], interactive: true }));
+    expect(none.querySelector('.rotate-handle')).toBeNull();
+  });
 });

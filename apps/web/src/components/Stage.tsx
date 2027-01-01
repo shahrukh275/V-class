@@ -8,11 +8,12 @@ interface Props {
   classroom: Classroom;
   interactive: boolean;
   onSelectObject?: (id: string | null, additive?: boolean) => void;
-  onSelectRect?: (rect: { x: number; y: number; w: number; h: number }) => void;
+  onSelectRect?: (rect: { x: number; y: number; w: number; h: number }, additive?: boolean) => void;
   /** a drag began on one line of a prose block: detach that line and return its new id */
   onSelectLine?: (id: string, lineIndex: number) => string | null;
   onRotateStart?: () => void;
   onRotate?: (degrees: number) => void;
+  onRotateBy?: (degrees: number) => void;
   onRotateEnd?: () => void;
   /** a click on empty board while the note tool is active */
   onBoardClick?: (point: { x: number; y: number }) => void;
@@ -27,7 +28,7 @@ interface Props {
 }
 
 /** Shared presentation stage: the board, the optional live teacher camera and the book overlay. */
-export function Stage({ classroom, interactive, onSelectObject, onSelectRect, onSelectLine, onRotateStart, onRotate, onRotateEnd, onBoardClick, placing, writeCursor, teacherLive, children }: Props) {
+export function Stage({ classroom, interactive, onSelectObject, onSelectRect, onSelectLine, onRotateStart, onRotate, onRotateBy, onRotateEnd, onBoardClick, placing, writeCursor, teacherLive, children }: Props) {
   const objects = classroom.board.live();
   const avatar = classroom.avatarView();
   const stage = useRef<HTMLDivElement | null>(null);
@@ -86,6 +87,7 @@ export function Stage({ classroom, interactive, onSelectObject, onSelectRect, on
         onSelectLine={onSelectLine}
         onRotateStart={onRotateStart}
         onRotate={onRotate}
+        onRotateBy={onRotateBy}
         onRotateEnd={onRotateEnd}
         onMoveObject={(id, dx, dy) => classroom.dragObject(id, dx, dy)}
         onMoveStart={() => classroom.beginMove()}

@@ -332,6 +332,13 @@ sees in sync.
   SVG mark and is never written to the board or the lesson. On a phone the header is one row (class/state
   chips hidden, the offline chip becomes `🔒 অফলাইন`) and the toolbar wraps to two rows; the header must
   stay `overflow: visible`, because `overflow-x: auto` clips the Lesson flyout.
+- **A band can add, and a block can turn** (ADR-095): a rubber band replaces the selection, or **adds** to it
+  when Shift is held as the band starts (`Classroom.selectInRect(rect, additive)`; `BoardLayer` reads
+  `e.shiftKey` at the press, because the release path has no event). The rotate handle now paints for the
+  whole selection, draws the bounding box, and turns a block by the **delta** from the grab angle
+  (`Classroom.rotateSelectionBy`), so a line already tilted keeps its tilt; one drag is one undo step. A
+  single object still turns to the absolute pointer angle (`setRotation`), which is what keeps its top
+  under the finger.
 - **A block of lines moves as one, and one line comes out of a paragraph** (ADR-076): a rubber band
   selects every object it touches; dragging any member moves the whole selection (bounding box clamped, a
   locked member refuses), the arrow keys or the ObjectTools arrows nudge it, and one drag is one undo
@@ -358,7 +365,7 @@ sees in sync.
   `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
-- **Verified**: 1011 web tests in 94 files (the `session-store` cases need a built Rust server; all 1011
+- **Verified**: 1014 web tests in 94 files (the `session-store` cases need a built Rust server; all 1014
   ran green here on 2026-12-30), 78 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
   SymPy), 60 Go gateway tests
   (`go test ./...` in `services/gateway`) and 56 Rust workspace tests (`cargo test`, core + server); teacher→student
@@ -392,7 +399,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 1011 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 1014 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 

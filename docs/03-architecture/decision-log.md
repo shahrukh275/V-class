@@ -2629,3 +2629,31 @@ change.
 exists for, and leaked the metadata it promised not to). A cloud QR service (needs an internet
 dependency for a local classroom). Navigating to the scanned URL as given (a QR sticker on a desk becomes
 script execution).
+
+## ADR-095 — A band can add to a selection, and a block turns by its handle
+
+**Context.** Two board behaviours annoyed a teacher in a real class. A rubber band always replaced the
+selection, so choosing three lines and then a fourth meant one band around all four. And the rotate handle
+painted only for a single object, so a multi-selection could only be turned with the ±15°/90° buttons —
+one of the few places where a smart board expectation was missing from a board that otherwise has
+everything.
+
+**Decision.** `BoardLayer` records `e.shiftKey` when the band gesture starts (the release path carries no
+event, and a band is a press-to-release gesture) and reports `onSelectRect(rect, additive)`.
+`Classroom.selectInRect(rect, additive)` unions the hit list with the existing selection; without Shift it
+replaces, and a partially covered paragraph is still split so single lines can be taken. The rotate handle
+now paints whenever anything is selected, draws a dashed bounding box for a group, and for a group reports
+the **delta** between the last pointer angle and the current one (`onRotateBy` →
+`Classroom.rotateSelectionBy`), so each object keeps its own angle. The single-object path is unchanged: it
+still reports the absolute angle, because that is what keeps the object's top under the finger for a small
+figure. The 0/360 seam is folded into [-180, 180) and one drag is one undo entry.
+
+**Consequences.** Those two expectations now behave the way every other board does. The additive band has
+one caller-visible rule to remember: Shift must be held as the band *starts*, not when it is released.
+The group turn is a delta, so a rotated line inside a block stays rotated — spreading an absolute angle
+across a selection would silently straighten it.
+
+**Rejected.** Testing Shift at release (the pointer-up path has no event to read, and a window-level key
+listener would be a second source of truth). A separate handle per object when several are chosen (a
+five-line block would paint five knobs over the writing). Making the group turn absolute (it destroys each
+object's own angle).

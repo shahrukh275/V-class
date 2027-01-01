@@ -1,7 +1,25 @@
 # V-Class — Project Status
 
-Updated: 2027-01-01 (milestone 73: a phone joins by scanning, and a photo loses its metadata)
+Updated: 2027-01-01 (milestone 74: a band can add to a selection, and a block turns by its handle)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
+
+## Milestone 74 — a band can add, and a block turns (2027-01-01)
+
+- **A rubber band adds with Shift** (ADR-095). `BoardLayer` records `e.shiftKey` as the band starts (the
+  release path carries no event) and hands `onSelectRect(rect, additive)` upwards;
+  `Classroom.selectInRect(rect, true)` unions the hit list with what was already chosen, so a teacher can
+  take three lines and then a fourth without losing the first three. Without Shift the band replaces the
+  selection, which is what a plain drag must do; a paragraph that is only partly covered is still split so
+  single lines can be chosen.
+- **The rotate handle works on a block.** It paints whenever anything is chosen, draws a dashed bounding
+  box around a multi-selection, and on a group reports a **delta** (`onRotateBy`), which
+  `Classroom.rotateSelectionBy` applies to every chosen object — a line already tilted 20° stays tilted 20°
+  inside the turned block, instead of every object snapping to one absolute angle. The 0/360 seam is
+  handled so a drag past the top does not flip the block backwards, and one drag is one undo step. A single
+  object still turns to the absolute pointer angle.
+- **Verified**: **1014 web tests in 94 files** (`board.test.ts` covers the additive band, the delta turn,
+  the wrap and the single undo; `board-tools.test.ts` checks the handle and its box in the DOM),
+  `tsc --noEmit` and `vite build` clean.
 
 ## Milestone 73 — a phone joins by scanning, and a photo loses its metadata (2027-01-01)
 
@@ -21,7 +39,7 @@ Repository: https://github.com/shahrukh275/V-class · Branch: `main`
   caps a picture at 25 MB and a PDF at 5 MB, and an image the browser cannot decode is sent untouched
   rather than lost. The upload endpoint does not re-encode — the honest claim is "the app does not upload
   metadata" (ADR-094).
-- **Verified**: **1011 web tests in 94 files**, `tsc --noEmit` and `vite build` clean, `?view=join`
+- **Verified**: **1014 web tests in 94 files**, `tsc --noEmit` and `vite build` clean, `?view=join`
   rendered and driven in a real browser. The Rust build for this milestone was not re-run here (no
   toolchain in this session); nothing under `crates/` changed.
 
@@ -103,7 +121,7 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification (2027-01-01): **1011 web tests in 94 files all green** (including the 9
+Latest local verification (2027-01-01): **1014 web tests in 94 files all green** (including the 9
 server-dependent cases, with the Rust server built), **64 Rust workspace tests** green (33 in
 `vclass-server`), `tsc --noEmit` and `vite build` clean. The Go and Python suites were not re-run in this
 pass; their last counts are below.

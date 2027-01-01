@@ -73,14 +73,15 @@ Real limits of the code in this repository today, not roadmap wishes.
    non-polynomial calculus and a cubic without a rational root still need the optional Python sidecar.
 8. **Board editing** covers white/black themes synced to student views, write, erase, label, undo/redo, plot, draw, drag-move, corner-resize, turning
    (±15° / 90°), copy, copy/paste, ink colour, highlight and text size, over one object or a shift-clicked
-   selection, one object has a **rotate handle** to drag (ADR-037), and a multi-selection can be **aligned**
+   selection, one object **and a whole multi-selection** has a **rotate handle** to drag (ADR-037, ADR-095 —
+   a group turns by a delta, so a line already tilted keeps its angle), and a multi-selection can be **aligned**
    (left / centre / right / top / middle / bottom) or **distributed** with even gaps (ADR-040). What is still
-   present: local PNG/JPEG/WebP image import (2 MB cap, data URL only), PDF import through the platform `PdfRenderer` in the APK or PDF.js 2.16 in a browser (20 MB input, up to 12 pages, each rendered to a JPEG), a table object, SVG and PNG export, and Print / PDF through the browser print dialog. absent: live PDF text selection/search, matrix objects, and rotating a multi-selection by handle (buttons only).
+   present: local PNG/JPEG/WebP image import (2 MB cap, data URL only), PDF import through the platform `PdfRenderer` in the APK or PDF.js 2.16 in a browser (20 MB input, up to 12 pages, each rendered to a JPEG), a table object, SVG and PNG export, and Print / PDF through the browser print dialog. absent: live PDF text selection/search and matrix objects.
    Grouping/ungrouping, locking and front/back are in (ADR-045); a real number line (`shape: numberline`,
    ticks -5..5) is drawn by the default command. Groups do not nest, and a group with a locked member refuses
    to move as a whole. Dragging any member of a selection moves the whole block (ADR-076); a rubber band
-   cannot add to an existing selection, and tapping a selected member does not collapse the selection to
-   that one object (that is the trade-off that keeps a drag from dropping the rest).
+   replaces the selection unless Shift is held as it starts, and tapping a selected member does not collapse
+   the selection to that one object (that is the trade-off that keeps a drag from dropping the rest).
 9. **Deletions of custom commands do not replicate** between devices (no tombstones).
 
 ## Money, hosting and the phone

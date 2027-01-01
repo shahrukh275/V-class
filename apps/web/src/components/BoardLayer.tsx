@@ -45,10 +45,15 @@ interface Props {
   onSelectLine?: (id: string, lineIndex: number) => string | null;
   /** a corner drag on the selection: the new width and height, in board units */
   onResizeObject?: (id: string, w: number, h: number) => void;
-  /** A rubber band was released: the caller decides what the rectangle means. */
-  onSelectRect?: (rect: { x: number; y: number; w: number; h: number }) => void;
+  /**
+   * A rubber band was released: the caller decides what the rectangle means. `additive` is true when
+   * Shift was held as the band started, which means "add these to what is already chosen".
+   */
+  onSelectRect?: (rect: { x: number; y: number; w: number; h: number }, additive?: boolean) => void;
   /** A rotate-handle drag: begin once, then absolute degrees, then end. */
   onRotateStart?: () => void;
+  /** A group turn is a delta: every chosen object keeps its own angle and moves by this much. */
+  onRotateBy?: (degrees: number) => void;
   onRotate?: (degrees: number) => void;
   onRotateEnd?: () => void;
 }
@@ -115,7 +120,7 @@ function lineUnder(
   return { id: obj.id, index };
 }
 
-export function BoardLayer({ objects, scroll = 0, view: propView, selected, interactive, theme = 'white', wallpaper = 'grid', tool = 'select', placing = false, writeCursor = null, lang = 'bn', onBoardClick, onSelect, onPan, onMoveObject, onMoveStart, onMoveEnd, onSelectLine, onResizeObject, onSelectRect, onErase, onStroke, onRotateStart, onRotate, onRotateEnd }: Props) {
+export function BoardLayer({ objects, scroll = 0, view: propView, selected, interactive, theme = 'white', wallpaper = 'grid', tool = 'select', placing = false, writeCursor = null, lang = 'bn', onBoardClick, onSelect, onPan, onMoveObject, onMoveStart, onMoveEnd, onSelectLine, onResizeObject, onSelectRect, onErase, onStroke, onRotateStart, onRotate, onRotateBy, onRotateEnd }: Props) {
   const view = propView ?? boardView(scroll);
   /** Where the pointer started, in screen pixels, and what is being dragged. */
   const drag = useRef<{ id: string; x: number; y: number; w: number; h: number; mode: 'move' | 'resize' } | null>(null);
@@ -128,7 +133,9 @@ export function BoardLayer({ objects, scroll = 0, view: propView, selected, inte
   // not a ref, because the dashed rectangle has to follow the pointer on screen.
   const [band, setBand] = useState<{ from: { x: number; y: number }; to: { x: number; y: number } } | null>(null);
   // A rotation drag needs the object's centre, captured when the handle is grabbed.
-  const turning = useRef<{ center: { x: number; y: number } } | null>(null);
+  const turning = useRef<{ center: { x: number; y: number }; last: number; relative: boolean } | null>(null);
+  // Shift was held when the band started, so the band adds to the selection instead of replacing it.
+  const bandAdditive = useRef(false);
   // Duster and chalk drags: a ref for the gesture, state only for what the screen must redraw.
   const erasing = useRef<{ x: number; y: number } | null>(null);
   const chalking = useRef<{ x: number; y: number }[] | null>(null);
@@ -207,7 +214,17 @@ export function BoardLayer({ objects, scroll = 0, view: propView, selected, inte
     }
     if (turning.current) {
       const at = viewPoint(box, x, y, box.left, box.top, view);
-      onRotate?.(angleTo(turning.current.center, at));
+      const turn = turning.current;
+      const angle = angleTo(turn.center, at);
+      if (turn.relative) {
+        // a group keeps each object's own angle and turns by the difference; the 0/360 seam must not
+        // turn the block backwards
+        const delta = ((angle - turn.last + 540) % 360) - 180;
+        turn.last = angle;
+        onRotateBy?.(delta);
+      } else {
+        onRotate?.(angle);
+      }
       return;
     }
     if (band) {
@@ -284,9 +301,11 @@ export function BoardLayer({ objects, scroll = 0, view: propView, selected, inte
     setBand(null);
     if (!finished) return;
     const rect = normaliseRect(finished.from, finished.to);
+    const additive = bandAdditive.current;
+    bandAdditive.current = false;
     // a click, not a drag: nothing was being chosen
     if (rect.w < 6 && rect.h < 6) return;
-    onSelectRect?.(rect);
+    onSelectRect?.(rect, additive);
   };
 
   const startAt = (x: number, y: number, id: number, target: Element, svg: SVGSVGElement) => {
@@ -339,6 +358,7 @@ export function BoardLayer({ objects, scroll = 0, view: propView, selected, inte
     // a palm that lands after the stylus must not draw its own line
     if (e.pointerType === 'pen') lastPenAt.current = Date.now();
     if (e.pointerType === 'touch' && Date.now() - lastPenAt.current < 1500) return;
+    bandAdditive.current = e.shiftKey;
     startAt(e.clientX, e.clientY, pointerIdOf(e), e.target as Element, e.currentTarget);
   };
 
@@ -380,6 +400,7 @@ export function BoardLayer({ objects, scroll = 0, view: propView, selected, inte
         beginObjectDrag(obj, touch.clientX, touch.clientY, touch.identifier, 'move', group);
         return;
       }
+      bandAdditive.current = false;
       startAt(touch.clientX, touch.clientY, touch.identifier, target, svg);
     };
     const moving = (e: TouchEvent) => {
@@ -437,6 +458,7 @@ export function BoardLayer({ objects, scroll = 0, view: propView, selected, inte
         if (!svg || owner.current !== null) return;
         const box = svg.getBoundingClientRect();
         if (start.x < box.left || start.x > box.right || start.y < box.top || start.y > box.bottom) return;
+        bandAdditive.current = false;
         startAt(start.x, start.y, start.id, svg, svg);
         if (owner.current === start.id) rescue.current = { id: start.id, byTouch };
       }, 60);
@@ -593,13 +615,27 @@ export function BoardLayer({ objects, scroll = 0, view: propView, selected, inte
       />
 
       {(() => {
-        if (!interactive || selected.length !== 1) return null;
-        const obj = objectsInView(objects, view).find((o) => o.id === selected[0]);
-        if (!obj) return null;
-        const { x, y, w } = obj.geometry;
+        if (!interactive || selected.length === 0) return null;
+        const chosen = objectsInView(objects, view).filter((o) => selected.includes(o.id));
+        if (chosen.length === 0) return null;
+        // one object turns to the pointer's angle; a block turns by the difference, so a line already
+        // tilted 20° stays tilted 20° inside the turned block
+        const left = Math.min(...chosen.map((o) => o.geometry.x));
+        const top = Math.min(...chosen.map((o) => o.geometry.y));
+        const right = Math.max(...chosen.map((o) => o.geometry.x + o.geometry.w));
+        const bottom = Math.max(...chosen.map((o) => o.geometry.y + o.geometry.h));
+        const single = chosen.length === 1 ? chosen[0] : null;
+        const x = single ? single.geometry.x : left;
+        const y = single ? single.geometry.y : top;
+        const w = single ? single.geometry.w : right - left;
+        const h = single ? single.geometry.h : bottom - top;
         const knob = { x: x + w / 2, y: y - 34 };
+        const centre = { x: x + w / 2, y: y + h / 2 };
         return (
           <g className="rotate-handle">
+            {!single && (
+              <rect x={left - 4} y={top - 4} width={right - left + 8} height={bottom - top + 8} fill="none" stroke="#1d7dfa" strokeWidth={1.5} strokeDasharray="6 4" pointerEvents="none" />
+            )}
             <line x1={x + w / 2} y1={y} x2={knob.x} y2={knob.y + 10} stroke="#1d7dfa" strokeWidth={2} strokeDasharray="4 3" />
             <circle
               cx={knob.x}
@@ -615,7 +651,9 @@ export function BoardLayer({ objects, scroll = 0, view: propView, selected, inte
                 if (owner.current !== null) return;
                 owner.current = id;
                 capture(root.current ?? (e.currentTarget as Element), id);
-                turning.current = { center: { x: x + w / 2, y: y + obj.geometry.h / 2 } };
+                const box = root.current?.getBoundingClientRect();
+                const grab = box ? angleTo(centre, viewPoint(box, e.clientX, e.clientY, box.left, box.top, view)) : 0;
+                turning.current = { center: centre, last: grab, relative: !single };
                 onRotateStart?.();
               }}
             />

@@ -528,6 +528,28 @@ describe('rubber-band selection (ADR-035)', () => {
     expect(c.selected).toEqual([]);
   });
 
+  test('Shift keeps what was chosen, so a band adds instead of starting over', () => {
+    const c = new Classroom();
+    const first = c.board.add({ type: 'text', text: 'first line' });
+    const second = c.board.add({ type: 'text', text: 'second line' });
+    const geometry = (id: string) => c.board.live().find((o) => o.id === id)!.geometry;
+    const around = (id: string) => {
+      const g = geometry(id);
+      return { x: g.x - 5, y: g.y - 5, w: g.w + 10, h: g.h + 10 };
+    };
+
+    expect(c.selectInRect(around(first.id))).toBe(1);
+    expect(c.selectInRect(around(second.id), true)).toBe(2);
+    expect(new Set(c.selected)).toEqual(new Set([first.id, second.id]));
+
+    // the same band without Shift replaces the selection, which is what a plain drag must do
+    expect(c.selectInRect(around(second.id))).toBe(1);
+    expect(c.selected).toEqual([second.id]);
+
+    // and Shift over the object that is already chosen does not double it
+    expect(c.selectInRect(around(second.id), true)).toBe(1);
+  });
+
   test('touching an edge counts: a teacher dragging around a block expects its first line', () => {
     expect(rectsTouch({ x: 0, y: 0, w: 10, h: 10 }, { x: 10, y: 10, w: 5, h: 5 })).toBe(true);
     expect(rectsTouch({ x: 0, y: 0, w: 10, h: 10 }, { x: 11, y: 11, w: 5, h: 5 })).toBe(false);
@@ -536,6 +558,29 @@ describe('rubber-band selection (ADR-035)', () => {
 });
 
 describe('the rotate handle (ADR-037)', () => {
+  test('a group turn moves every chosen object by the same delta, keeping each own angle', () => {
+    const c = new Classroom();
+    const a = c.board.add({ type: 'text', text: 'alpha' });
+    const b = c.board.add({ type: 'text', text: 'beta' });
+    c.board.update(a.id, { geometry: { ...c.board.live().find((o) => o.id === a.id)!.geometry, rotation: 20 } });
+    c.select([a.id, b.id]);
+    expect(c.rotateSelectionBy(30)).toBe(2);
+    const rotation = (id: string) => c.board.live().find((o) => o.id === id)!.geometry.rotation;
+    expect(rotation(a.id)).toBe(50);
+    expect(rotation(b.id)).toBe(30);
+    // a whole turn comes back to where it started rather than going negative
+    c.rotateSelectionBy(330);
+    expect(rotation(a.id)).toBe(20);
+    expect(rotation(b.id)).toBe(0);
+    // and one drag is one undo step, so one undo returns both angles
+    c.endRotate();
+    c.board.undo();
+    expect(rotation(a.id)).toBe(20);
+    expect(rotation(b.id)).toBe(0);
+    expect(c.rotateSelectionBy(0)).toBe(0);
+    expect(c.rotateSelectionBy(Number.NaN)).toBe(0);
+  });
+
   test('a point above the centre is 0°, a point to the right is 90°', () => {
     const centre = { x: 100, y: 100 };
     expect(angleTo(centre, { x: 100, y: 40 })).toBe(0);

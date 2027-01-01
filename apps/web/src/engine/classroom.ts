@@ -998,6 +998,30 @@ export class Classroom {
     return changed.length;
   }
 
+  /**
+   * A group turn: every chosen object keeps its own angle and moves by `degrees`, so a line already
+   * tilted inside a block stays tilted the same way. One drag is one undo step.
+   */
+  rotateSelectionBy(degrees: number): number {
+    if (!Number.isFinite(degrees) || degrees === 0) return 0;
+    const changed = this.board.updateMany(
+      this.selection,
+      (obj) => ({
+        geometry: {
+          ...obj.geometry,
+          rotation: ((Math.round(obj.geometry.rotation + degrees) % 360) + 360) % 360,
+        },
+      }),
+      'rotate',
+      !this.rotating,
+    );
+    if (changed.length) {
+      this.rotating = true;
+      this.emit();
+    }
+    return changed.length;
+  }
+
   endRotate() {
     this.rotating = false;
   }
@@ -1047,7 +1071,13 @@ export class Classroom {
    * paragraph first splits it into lines (one undo step), so a teacher can pick a few lines out of a
    * long block; a band that covers the whole block keeps it as one object.
    */
-  selectInRect(rect: { x: number; y: number; w: number; h: number }): number {
+  /**
+   * A rubber band. `additive` keeps whatever was already chosen, so a teacher can take three lines and
+   * then a fourth without losing the first three; without it the band replaces the selection, which is
+   * what a plain drag across the board should do.
+   */
+  selectInRect(rect: { x: number; y: number; w: number; h: number }, additive = false): number {
+    const before = additive ? [...this.selection] : [];
     const all = this.board.objectsInRect(rect);
     let record = true;
     for (const obj of all) {
@@ -1060,7 +1090,8 @@ export class Classroom {
       if (covers) continue;
       if (this.board.splitText(obj.id, record).length) record = false;
     }
-    this.selection = this.board.objectsInRect(rect).map((obj) => obj.id);
+    const hits = this.board.objectsInRect(rect).map((obj) => obj.id);
+    this.selection = [...new Set([...before, ...hits])];
     this.emit();
     return this.selection.length;
   }

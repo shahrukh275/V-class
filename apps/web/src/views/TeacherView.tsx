@@ -766,10 +766,11 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
               if (additive && id) classroom.toggleSelection(id);
               else classroom.select(id ? [id] : []);
             }}
-            onSelectRect={(rect) => classroom.selectInRect(rect)}
+            onSelectRect={(rect, additive) => classroom.selectInRect(rect, additive)}
             onSelectLine={(id, lineIndex) => classroom.selectLine(id, lineIndex)}
             onRotateStart={() => classroom.beginRotate()}
             onRotate={(deg) => classroom.setRotation(deg)}
+            onRotateBy={(deg) => classroom.rotateSelectionBy(deg)}
             onRotateEnd={() => classroom.endRotate()}
             placing={classroom.placingSelection || classroom.placingWriteAt}
             writeCursor={classroom.writeAt}
