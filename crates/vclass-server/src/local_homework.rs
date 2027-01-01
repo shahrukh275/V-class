@@ -593,7 +593,7 @@ fn sheet(ctx: &Ctx, room: &str, id: &str) -> Response {
         .into_response()
 }
 
-fn csv_field(value: String) -> String {
+pub(crate) fn csv_field(value: String) -> String {
     if value.contains([',', '"', '\n', '\r']) {
         format!("\"{}\"", value.replace('"', "\"\""))
     } else {
@@ -602,7 +602,7 @@ fn csv_field(value: String) -> String {
 }
 
 /// RFC 3339 in UTC, without pulling a date library in: the CSV is read by a teacher, not parsed.
-fn iso_stamp(ms: i64) -> String {
+pub(crate) fn iso_stamp(ms: i64) -> String {
     if ms <= 0 {
         return String::new();
     }

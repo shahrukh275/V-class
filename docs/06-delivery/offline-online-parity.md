@@ -39,6 +39,7 @@ Status words: **full** = works and is tested here; **partial** = works with a do
 | Quiz / exam | — | **done** | **partial** | `services/gateway/assessment.go`, `crates/vclass-server/src/local_assessment.rs` | LAN card is link-scoped with self-declared names (ADR-090); C needs a public host |
 | Homework book (set, hand in, tick, CSV) | — | **done** | **partial** | `services/gateway/assignments.go`, `crates/vclass-server/src/local_homework.rs` | LAN and gateway both answer; typed text only, no score, no identity (ADR-092) |
 | Class messages / links / PDFs, private student uploads | — | **done** | **partial** | `services/gateway/feed.go`, `crates/vclass-server/src/local_feed.rs` | LAN and gateway both answer; 5 MB/file, magic-byte check, no virus scan; separate book per server (ADR-092) |
+| Class register (roll call, check-in, CSV) | — | **done** | **partial** | `services/gateway/attendance.go`, `crates/vclass-server/src/local_register.rs` | LAN and gateway both answer; the name is self-declared, so it is a roll call, not identity (ADR-096) |
 | Raise-hand queue (student asks to speak, teacher lowers) | — | **done** | **partial** | `services/gateway/hands.go`, `crates/vclass-server/src/relay.rs`, `src/hands.ts` | LAN relay and gateway; names self-declared; no push or turn order |
 | Student camera/mic back to teacher | — | **full** | **partial** | `engine/rtc.ts` | mesh + host candidates on LAN; C needs TURN/SFU |
 | Recording (teacher camera+mic) | **full** | **full** | **full** | `TeacherCamera` | local file only; no student recording |

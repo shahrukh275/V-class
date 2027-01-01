@@ -2657,3 +2657,32 @@ across a selection would silently straighten it.
 listener would be a second source of truth). A separate handle per object when several are chosen (a
 five-line block would paint five knobs over the writing). Making the group turn absolute (it destroys each
 object's own angle).
+
+## ADR-096 — The roll call lives beside the board, not only in the gateway
+
+**Context.** Attendance was the one classroom routine that needed the internet: `services/gateway/attendance.go`
+kept the register, so a school with a LAN class and no gateway had a quiz book, a homework book and a class
+feed on the local server, but no way to take the roll. The teacher's panel answered "no register" and the
+student's check-in card never appeared. The gateway contract already existed, so the question was shape,
+not design.
+
+**Decision.** `crates/vclass-server/src/local_register.rs` answers the gateway's contract verbatim:
+`GET /api/gateway/attendance/{room}` (teacher), `POST` opens the roll, `DELETE` closes it, `POST /present`
+is the student check-in behind the room's share ticket, `POST /mark` is the teacher's correction,
+`GET /status` is `{open, openedAt, present}` with no names, and `GET /csv` is the sheet. The rules are the
+gateway's: names are collapsed and capped at 64 characters, 200 names per room, a check-in into a closed
+roll is 409, a teacher-typed absent name is stored with `firstAt = 0`, present names sort first. With
+`--data` the sheet snapshots to `<data>.register.json`. `csv_field`/`iso_stamp` moved to `pub(crate)` in
+`local_homework` so both modules write CSV the same way.
+
+**Consequences.** A school with no internet takes the roll. Because the client was already written against
+the gateway contract, `attendance.ts` and `AttendancePanel` gained offline support without a line of change —
+which is the strongest argument for mirroring a contract instead of inventing a local one. `/status` is
+still counts-only and still needs the share ticket, so a student cannot enumerate the class. The register is
+per server process, like the other offline books: two gateways do not merge sheets, and the CSV is the
+record a teacher keeps.
+
+**Rejected.** A separate `/api/local/attendance` shape (two clients, two bugs). Storing the roll in the
+classroom SQLite file (the store holds board snapshots and sessions; the small JSON books are already the
+offline convention, and a corrupt register must never cost a lesson). Letting `/status` answer without a
+share ticket (it would leak class size to anyone who guessed a room name).

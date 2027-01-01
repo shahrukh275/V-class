@@ -209,6 +209,11 @@ Real limits of the code in this repository today, not roadmap wishes.
   metadata never leave the student's own device and a normal 7 MB phone photo fits. The server does not
   re-encode, though: a client that posts a JPEG directly to the endpoint can still carry EXIF, so there is
   no virus scan, no server-side re-encode, no separate origin and no malware sandbox yet.
+- **The register is a roll call on both servers, not identity.** `services/gateway/attendance.go` and
+  `crates/vclass-server/src/local_register.rs` keep the same sheet: the teacher opens the roll, a student
+  checks in with a typed name and the room link, the teacher marks a name present or absent, and the CSV is
+  the record. Two students who type the same name share one row, a check-in into a closed roll is refused,
+  and the room link is the only credential. A mark sheet with per-subject marks does not exist yet.
 - **Homework is typed text and a tick, not a gradebook.** `services/gateway/assignments.go` and
   `crates/vclass-server/src/local_homework.rs` keep a per-room homework book (title, instructions,
   optional deadline, typed answers). It works through the online gateway and on the LAN server with no

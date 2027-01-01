@@ -8,6 +8,7 @@ mod audio_codec;
 mod local_assessment;
 mod local_feed;
 mod local_homework;
+mod local_register;
 mod relay;
 mod share;
 mod static_files;
@@ -33,6 +34,7 @@ use ai::AiService;
 use local_assessment::LocalAssessment;
 use local_feed::LocalFeed;
 use local_homework::LocalHomework;
+use local_register::LocalRegister;
 use relay::Relay;
 use share::ShareStore;
 
@@ -46,6 +48,7 @@ pub struct AppState {
     pub assessment: Mutex<LocalAssessment>,
     pub homework: Mutex<LocalHomework>,
     pub feed: Mutex<LocalFeed>,
+    pub register: Mutex<LocalRegister>,
     pub http: reqwest::Client,
 }
 
@@ -160,6 +163,10 @@ async fn run() {
         "{}.homework.json",
         data.display()
     ))));
+    let register = LocalRegister::load(Some(PathBuf::from(format!(
+        "{}.register.json",
+        data.display()
+    ))));
     let feed = LocalFeed::load(Some(PathBuf::from(format!("{}.feed", data.display()))));
     let ai = if flag(&args, "--no-ai") {
         None
@@ -177,6 +184,7 @@ async fn run() {
         assessment: Mutex::new(assessment),
         homework: Mutex::new(homework),
         feed: Mutex::new(feed),
+        register: Mutex::new(register),
         http: reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(5))
             .build()
@@ -186,6 +194,11 @@ async fn run() {
     let app = Router::new()
         .route("/api/health", get(health))
         .route("/api/gateway/health", get(local_assessment::health))
+        .route("/api/gateway/attendance/{room}", any(local_register::room_root))
+        .route(
+            "/api/gateway/attendance/{room}/{action}",
+            any(local_register::room_action),
+        )
         .route("/api/gateway/assessment/{room}", any(local_assessment::root))
         .route("/api/gateway/assessment/{room}/{action}", any(local_assessment::action))
         .route("/api/gateway/assignments/{room}", any(local_homework::room_root))
@@ -237,7 +250,8 @@ async fn run() {
     }
     println!("Share sessions are stored in {}.shares.json", data.display());
     println!(
-        "Homework and the class feed are stored in {}.homework.json and {}.feed/",
+        "Homework, the register and the class feed are stored in {}.homework.json, {}.register.json and {}.feed/",
+        data.display(),
         data.display(),
         data.display()
     );

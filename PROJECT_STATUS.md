@@ -1,7 +1,25 @@
 # V-Class — Project Status
 
-Updated: 2027-01-01 (milestone 74: a band can add to a selection, and a block turns by its handle)
+Updated: 2027-01-01 (milestone 75: the roll call works with no gateway)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
+
+## Milestone 75 — the roll call works with no gateway (2027-01-01)
+
+- **`crates/vclass-server/src/local_register.rs`** answers the gateway's whole attendance contract on the
+  LAN server: `GET` the roll, `POST` opens it, `DELETE` closes it, a student posts `/present` with the room's
+  share ticket, the teacher posts `/mark`, `GET /status` is counts only (no names, share ticket required),
+  and `GET /csv` is the sheet. Because the shape is the gateway's, `attendance.ts`, `AttendancePanel` and
+  `StudentCheckIn` work offline with no client change — the panel simply stops finding nothing.
+- **Rules kept from the gateway:** a check-in into a closed roll is 409 (a reload cannot make a student
+  believe they were recorded), a name the teacher types that never checked in is written with `firstAt = 0`,
+  names are collapsed and capped at 64 characters, 200 names per room, and `--data` snapshots to
+  `<data>.register.json`.
+- **Verified live** on the debug server: opened the roll with the teacher token, took a share ticket, checked
+  in `  Rahim   Uddin ` (stored as `Rahim Uddin`) and `Karim`, marked Karim absent, read the CSV, killed and
+  restarted the server on the same `--data` file and read the same roll back (`checked` flags intact).
+  The roll itself is 401 without the teacher token; `/status` is 401 without a share ticket.
+- **Verified by tests:** 4 new cases in `local_register` (name rule, present-first order, unknown room,
+  a saved file with an invalid room and a blank name) — **68 Rust workspace tests** (37 in the server).
 
 ## Milestone 74 — a band can add, and a block turns (2027-01-01)
 
@@ -71,7 +89,7 @@ Repository: https://github.com/shahrukh275/V-class · Branch: `main`
   close → 409 on a late answer; a teacher message, a private student message that stayed out of the
   public feed, a PNG upload whose downloaded bytes matched, and a 400 for a bad kind or a
   `javascript:` link. After a restart the assignment, its answer, the posts and the file were all still
-  there. **64 Rust workspace tests** (33 in the server), **1011 web tests in 94 files**, `tsc --noEmit`
+  there. **68 Rust workspace tests** (37 in the server), **1014 web tests in 94 files**, `tsc --noEmit`
   and `vite build` clean.
 
 ## Milestone 71 — polynomial calculus, a full-board student view and PDF pages on Android (2026-12-30)
@@ -122,7 +140,7 @@ Neither is an offline model. Share definitions persist beside the classroom data
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
 Latest local verification (2027-01-01): **1014 web tests in 94 files all green** (including the 9
-server-dependent cases, with the Rust server built), **64 Rust workspace tests** green (33 in
+server-dependent cases, with the Rust server built), **68 Rust workspace tests** green (37 in
 `vclass-server`), `tsc --noEmit` and `vite build` clean. The Go and Python suites were not re-run in this
 pass; their last counts are below.
 **Windows:** `release-windows` run `52891114567` installed the NSIS setup on `windows-latest`, the installed

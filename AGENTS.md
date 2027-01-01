@@ -128,6 +128,12 @@ sees in sync.
   arrives without GPS, device model or timestamp and a 7 MB phone photo fits the 5 MB feed cap. A file the
   browser cannot decode is sent untouched rather than lost. The server does not re-encode: the guarantee is
   "the app does not upload metadata", not "the server strips it".
+- **The roll call works offline too** (ADR-096): `crates/vclass-server/src/local_register.rs` answers
+  `/api/gateway/attendance/{room}` (teacher `GET`, `POST` opens, `DELETE` closes), `/present` (student, share
+  ticket), `/mark` (teacher), `/status` (student, counts only) and `/csv` (teacher). It is the same contract
+  the gateway answers, so `attendance.ts` and `AttendancePanel` needed no change to work on the LAN server.
+  A name the teacher types that never checked in is written with `firstAt = 0`, a check-in into a closed
+  roll is a 409, and with `--data` the sheet snapshots to `<data>.register.json` and survives a restart.
 - **Raise-hand queue** (`services/gateway/hands.go`, `crates/vclass-server/src/relay.rs` + `apps/web/src/hands.ts`): a student taps once, the
   teacher sees the self-declared name and lowers one or all; the waiting list needs the teacher token, the
   student write needs only the room link, and `hands.json` survives a gateway restart with `--data`. The
@@ -368,7 +374,7 @@ sees in sync.
 - **Verified**: 1014 web tests in 94 files (the `session-store` cases need a built Rust server; all 1014
   ran green here on 2026-12-30), 78 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
   SymPy), 60 Go gateway tests
-  (`go test ./...` in `services/gateway`) and 56 Rust workspace tests (`cargo test`, core + server); teacher→student
+  (`go test ./...` in `services/gateway`) and 68 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
   narration writing nothing while dictation writes; Bengali → English switch inside one lesson; the class
