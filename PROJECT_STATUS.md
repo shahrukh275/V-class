@@ -1,3 +1,24 @@
+## Milestone 71 — nested groups, several rooms, a question bank and a recording shelf
+
+Verified locally on 2027-01-01 and in CI (`verify`, `android`, `security`, `release-unix` green on `f087c2bd`):
+**1133 web tests in 112 files**, `tsc --noEmit` clean, `vite build` clean.
+
+- **Groups nest** (`Board.topGroup`, `Board.groupMembers`, `Board.ungroup`): grouping a selection that already
+  holds groups adds a level (`g2/g1`) instead of flattening it, a click chooses the outermost group, one ungroup
+  peels one level, and `Board.nextGroupId` scans the paths so a reloaded class cannot reuse an id. A lasso
+  selection turns as one block through the existing rotate handle.
+- **One window, several rooms** (`engine/rooms.ts`, `Classroom.switchRoom`, `RoomSwitcher`): each room's class is
+  kept in this browser; switching saves the open board, loads the target room and points the relay at it.
+- **Question bank and essay scaffold** (`engine/question-bank.ts`, `QuestionBankPanel`, `Classroom.writeSheet`): a
+  deterministic paper up to a marks target, the three NCTB essay parts, a CSV export, and one undo per sheet.
+- **Recording shelf** (`?view=recordings`): every recording the room's server holds, with a player, a
+  `saveBlob` download and a confirm-guarded delete.
+- **PPTX SmartArt** (`src/smartart-import.ts`): a diagram's points are read in document order and drawn as a
+  numbered stack; shape fidelity is explicitly not claimed.
+
+Known limits that remain: a SmartArt layout is not reproduced, the recording shelf needs a reachable classroom
+server, and a tab still publishes one room at a time.
+
 # V-Class — Project Status
 
 Updated: 2027-01-01 (milestone 87: the board fan-out is measured, 1000 viewers p99 8.3 ms, nothing dropped)

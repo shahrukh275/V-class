@@ -213,10 +213,15 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-1073 tests in 102 files (1073 green here; the 9 `session-store` cases are skipped without a built Rust server):
+1133 tests in 112 files (1133 green here; the 9 `session-store` cases are skipped without a built Rust server):
 
 | File | Tests | Covers |
 |---|---|---|
+| `group-nesting.test.ts` | 7 | a group inside a group, one level of ungroup per tap, lasso turn as one block |
+| `question-bank.test.ts` | 13 | bank repair, deterministic paper, essay scaffold, CSV, one-undo sheet |
+| `room-switcher.test.ts` | 5 | per-room saved class in one window, empty room, blank-room refusal |
+| `recordings-page.test.ts` | 4 | the ?view=recordings shelf, saveBlob download, bn/en date |
+| `smartart-import.test.ts` | 4 | SmartArt points in document order, no doubled lines |
 | `intent.test.ts` | 29 | Bengali/English/mixed utterances, ambiguity guards, mode separation |
 | `speech-control.test.ts` | 53 | the speech-control matrix: start/pause/resume/finish, teacher-vs-explanation |
 | `writing-machine.test.ts` | 34 | the five writing states and every transition |
