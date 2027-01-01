@@ -99,6 +99,7 @@ export function rtcConfiguration(host = globalThis.location?.hostname ?? ''): RT
 export interface PeerLike {
   addTrack(track: MediaStreamTrack, stream: MediaStream): void;
   addTransceiver?(kind: 'audio' | 'video', init: { direction: 'recvonly' | 'sendrecv' }): void;
+  getSenders?(): Array<{ track: MediaStreamTrack | null; replaceTrack(track: MediaStreamTrack | null): Promise<void> }>;
   setRemoteDescription(description: RTCSessionDescriptionInit): Promise<void>;
   createAnswer(): Promise<RTCSessionDescriptionInit>;
   createOffer(): Promise<RTCSessionDescriptionInit>;
@@ -335,6 +336,19 @@ export class StudentCameraLink {
       this.applyControl(message.control);
       this.options.onControl?.(message.control);
     }
+  }
+
+  /**
+   * Swap what the teacher sees without a new negotiation: the camera becomes the student's screen, and
+   * `null` turns the picture off. A student who never sent video has no sender to swap, so this answers
+   * false and the caller keeps the camera.
+   */
+  async replaceVideo(track: MediaStreamTrack | null): Promise<boolean> {
+    if (this.stopped || !this.pc) return false;
+    const sender = this.pc.getSenders?.().find((candidate) => candidate.track?.kind === 'video');
+    if (!sender) return false;
+    await sender.replaceTrack(track).catch(() => {});
+    return true;
   }
 
   /** Local self-mute; the teacher's control uses the same track switches. */

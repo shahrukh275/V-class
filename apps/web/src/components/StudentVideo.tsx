@@ -30,6 +30,8 @@ export function StudentVideo({
 }) {
   const [on, setOn] = useState(false);
   const [micOn, setMicOn] = useState(true);
+  const [sharing, setSharing] = useState(false);
+  const screenRef = useRef<MediaStream | null>(null);
   const [camOn, setCamOn] = useState(true);
   const [state, setState] = useState('');
   const [note, setNote] = useState('');
@@ -176,6 +178,44 @@ export function StudentVideo({
     linkRef.current?.setMuted?.('audio', !next);
   };
 
+  /**
+   * Cast the student's screen to the teacher. The outgoing picture is swapped in place, so the lesson and
+   * the audio keep running; if the transport cannot swap, the camera stays and the student is told why.
+   */
+  const shareScreen = async () => {
+    if (sharing) {
+      stopSharing();
+      return;
+    }
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      setNote('এই ব্রাউজারে স্ক্রিন শেয়ার নেই · this browser cannot share a screen');
+      return;
+    }
+    try {
+      const display = await navigator.mediaDevices.getDisplayMedia({ video: true });
+      const track = display.getVideoTracks()[0];
+      const swapped = (await linkRef.current?.replaceVideo?.(track)) ?? false;
+      if (!swapped || !track) {
+        display.getTracks().forEach((item) => item.stop());
+        setNote('এই সংযোগে স্ক্রিন যায় না · this link cannot carry a screen');
+        return;
+      }
+      screenRef.current = display;
+      setSharing(true);
+      setNote('');
+      track.onended = () => stopSharing();
+    } catch {
+      setNote('স্ক্রিন শেয়ার বাতিল · screen share cancelled');
+    }
+  };
+
+  const stopSharing = () => {
+    screenRef.current?.getTracks().forEach((item) => item.stop());
+    screenRef.current = null;
+    setSharing(false);
+    void linkRef.current?.replaceVideo?.(localRef.current?.getVideoTracks()[0] ?? null);
+  };
+
   const toggleCam = () => {
     const next = !camOn;
     setCamOn(next);
@@ -240,6 +280,9 @@ export function StudentVideo({
             </button>
             <button type="button" className={camOn ? 'on' : ''} onClick={toggleCam} aria-pressed={camOn}>
               {camOn ? '📷 ক্যামেরা চালু · camera on' : '🚫 ক্যামেরা বন্ধ · camera off'}
+            </button>
+            <button type="button" className={sharing ? 'on' : ''} onClick={shareScreen} aria-pressed={sharing}>
+              {sharing ? '🛑 স্ক্রিন শেষ · stop screen' : '🖥 স্ক্রিন দেখান · share my screen'}
             </button>
           </>
         )}

@@ -69,6 +69,8 @@ export interface CameraLink {
   stop(): void;
   control?(peer: string, control: { audio?: boolean; video?: boolean }): void;
   setMuted?(kind: 'audio' | 'video', muted: boolean): void;
+  /** Swap the outgoing picture (camera ↔ screen). Answers false when the transport cannot. */
+  replaceVideo?(track: MediaStreamTrack | null): Promise<boolean>;
 }
 
 /** A LiveKit room with one MediaStream per remote participant. */
@@ -138,6 +140,21 @@ export class SfuLink implements CameraLink {
 
   start() {
     void this.connect();
+  }
+
+  /**
+   * Best effort: a LiveKit local track may offer its own `replaceTrack`. When it does not, the screen
+   * cannot be swapped in without renegotiating, and the caller keeps the camera instead of going black.
+   */
+  async replaceVideo(track: MediaStreamTrack | null): Promise<boolean> {
+    for (const publication of this.room?.localParticipant.trackPublications.values() ?? []) {
+      if (publication.source !== 'camera' || !publication.track) continue;
+      const local = publication.track as unknown as { replaceTrack?(next: MediaStreamTrack | null): Promise<void> };
+      if (!local.replaceTrack) return false;
+      await local.replaceTrack(track).catch(() => {});
+      return true;
+    }
+    return false;
   }
 
   setMuted(kind: 'audio' | 'video', muted: boolean) {

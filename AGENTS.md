@@ -721,6 +721,13 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
   **clear ink** is one tap. Ink is not a board object: it is not in undo, not in the PNG export, and it
   belongs to the presentation. The student tile is now a wrapper div (`.teacher-feed-wrap`) so the overlay
   can sit over the feed — `tests/teacher-live.test.ts` pins that the hidden-teacher flag still guards it.
+- **A student can cast their screen** (`StudentCameraLink.replaceVideo`, `shareScreen` in `StudentVideo`,
+  ADR-093). The outgoing **video sender** is swapped in place, so the lesson and the audio keep running and no
+  renegotiation happens; the screen track's `ended` event gives the camera back. When the link never sent a
+  picture (`getSenders` has no video sender) the call answers **false**, the display track is stopped and the
+  student is told `এই সংযোগে স্ক্রিন যায় না` — the camera stays, the picture never goes black. The SFU path
+  is best-effort: a LiveKit local track with `replaceTrack` is used, otherwise it answers false too. Screen
+  capture needs a secure context; the Android WebView has no `getDisplayMedia`, so a phone student cannot cast.
 - **Erased board objects stay in the snapshot as `deleted: true`.** `live()` filters them, so a restore shows
   the same board; do not "clean up" tombstones — ids, undo and redo depend on them.
 - **A prose block is many lines in one object.** Dragging it moves the paragraph; a drag on a painted
