@@ -771,6 +771,17 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
   **selected** blocks with the host voice at a chosen rate; LaTeX commands are stripped so the digits and words are
   read, not the markup, and `mixed` speaks as Bengali. There is still no automatic narration — do not wire this to
   a write.
+- **A connector is an arrow with two owners** (`engine/connectors.ts`, `Board.connectObjects`, ADR-112). It is a
+  normal `arrow` object with `connector: {from, to}`; its box is the segment between the two boxes' edges and its
+  turn is the segment's angle. `Board.refreshConnectors()` re-aims it after every `moveMany` and `eraseIds` **without
+  recording history** (the move already did), and an erased end turns it back into a plain arrow. Do not add a
+  routing/graph layer without a new ADR.
+- **Manipulatives are just objects** (`engine/manipulatives.ts`, `ManipulativesPanel`, ADR-113): dice, spinner,
+  fraction bar and clock are built as text/rect/circle/line objects in **one** `addMany`, so one undo removes the
+  whole thing. Randomness is injected for tests. There is no `dice` object type — do not add one.
+- **Bengali WER is one command** (`services/ai/vclass_ai/report.py`, ADR-114): `--audio-dir` of `lesson.wav` +
+  `lesson.txt` pairs → length-weighted WER/CER, the <15/15–30/>30 gate, a Markdown report and `--json`. It refuses
+  to publish under `--min-hours`. No corpus or weights ship; no WER is claimed until a real run exists.
 - **A page is a break line, not a second board** (`engine/pages.ts`, `PageSorterPanel`, ADR-110). The board is
   one tall surface, so `Classroom.pageBreaks` holds y lines and `pagesOf` cuts the writing into pages for the
   sorter; a new page cuts at `nextBottom()` unless the teacher names a line. Moving a page up swaps the two

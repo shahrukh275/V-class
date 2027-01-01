@@ -101,6 +101,8 @@ export interface BoardObject {
   table?: TableSpec | null;
   /** a PDF or PPTX book, one page at a time */
   book?: BookSpec | null;
+  /** this arrow keeps its ends on two objects and follows them (ADR-112) */
+  connector?: { from: string; to: string } | null;
   /** plain text (text objects) or the original expression (equation objects) */
   text: string;
   /** KaTeX source for equation objects */

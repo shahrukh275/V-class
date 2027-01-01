@@ -1,6 +1,7 @@
 import type { PlotSpec } from './math/plot';
 import { nounOf } from './nouns';
 import { recognizeStroke } from './shape-recognize';
+import { connectorBox, type Rect } from './connectors';
 import { BOARD_HEIGHT, BOARD_WIDTH, type BoardObject, type BoardStyle, type BoardObjectType, type BookSpec, type FigureSpec, type Geometry, type ShapeKind, type StrokeSpec, type TableSpec } from './types';
 
 /** Which edge or centre of the selection's bounding box the chosen objects line up on. */
@@ -425,12 +426,14 @@ export class Board {
     // the page may be taller than one screen; a block can move into the space below the window
     const ay = clamp(dy, -top, this.pageBottom() - bottom);
     if (ax === 0 && ay === 0) return [];
-    return this.updateMany(
+    const moved = this.updateMany(
       targets.map((o) => o.id),
       (o) => ({ geometry: { ...o.geometry, x: o.geometry.x + ax, y: o.geometry.y + ay } as Geometry }),
       'move',
       record,
     );
+    this.refreshConnectors();
+    return moved;
   }
 
   /**
@@ -695,6 +698,43 @@ export class Board {
     return created;
   }
 
+
+  /**
+   * An arrow that stays on two objects (ADR-112). It is a normal `arrow`: its box is the segment between the
+   * two boxes' facing edges, and its turn is the segment's angle, so move, erase, undo and export all apply.
+   */
+  connectObjects(fromId: string, toId: string, label = 'সংযোগ'): BoardObject | null {
+    const from = this.live().find((object) => object.id === fromId);
+    const to = this.live().find((object) => object.id === toId);
+    if (!from || !to || fromId === toId) return null;
+    const box = connectorBox(from.geometry as Rect, to.geometry as Rect);
+    const arrow = this.add({ type: 'shape', shape: 'arrow', label, x: box.x, y: box.y, w: box.w, h: box.h });
+    arrow.geometry.rotation = box.rotation;
+    arrow.connector = { from: fromId, to: toId };
+    return arrow;
+  }
+
+  /** Re-aim every connector at the boxes its ends live on now. Never records history: it follows a move. */
+  refreshConnectors(): number {
+    let aimed = 0;
+    for (const object of this.live()) {
+      const link = object.connector;
+      if (!link) continue;
+      const from = this.live().find((candidate) => candidate.id === link.from);
+      const to = this.live().find((candidate) => candidate.id === link.to);
+      if (!from || !to) {
+        // an end was erased: the arrow stays where it was drawn, as a plain arrow
+        object.connector = null;
+        aimed += 1;
+        continue;
+      }
+      const box = connectorBox(from.geometry as Rect, to.geometry as Rect);
+      object.geometry = { ...object.geometry, ...box };
+      aimed += 1;
+    }
+    return aimed;
+  }
+
   /** The bottom of everything written, so a new block can start below it instead of on top. */
   nextBottom(gap = 12): number {
     const bottom = this.live().reduce((max, obj) => Math.max(max, obj.geometry.y + obj.geometry.h), 0);
@@ -883,6 +923,7 @@ export class Board {
       t.deleted = true;
       t.version += 1;
     }
+    this.refreshConnectors();
     return targets;
   }
 

@@ -2452,3 +2452,7 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194
 .page-sorter .page-label { position: absolute; left: 4px; bottom: 2px; font-size: 11px; padding: 0 5px; border-radius: 6px; background: rgba(0, 0, 0, 0.55); color: #fff; }
 .page-sorter .page-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .page-sorter .page-count { font-size: 12px; opacity: 0.75; }
+
+/* Manipulatives (ADR-113): one row per tool, so the panel never grows a horizontal strip. */
+.manipulatives .manip-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+.manipulatives .manip-row .chip { min-width: 34px; }

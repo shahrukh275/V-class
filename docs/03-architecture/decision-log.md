@@ -3092,3 +3092,49 @@ host's installed voice packs, and a device with none answers "no voice on this d
 silently. Nothing is spoken automatically.
 **Rejected alternatives.** A neural Bengali TTS in the bundle (hundreds of MB, licence review, and the class
 already hears the real teacher); reading the whole board on every write (that was ADR-041, and it was wrong).
+
+## ADR-112 — A connector is an arrow whose ends live on two objects
+**Context.** Every diagram in a maths or science lesson is boxes and arrows, and in a fixed whiteboard an arrow is
+a dead line: move a box and the arrow points at nothing. Brand boards keep the arrow attached. Ours had arrows
+(spoken and toolbar) but no attachment.
+**Decision.** `BoardObject.connector = {from, to}` marks an arrow as attached. `engine/connectors.ts` computes the
+box and the turn from the two boxes: the arrow leaves each **edge** (never a centre), the box is the segment
+between the anchors, and the turn is the segment's angle — the board already rotates about a box's centre, so a
+normal `arrow` renders it with no renderer change. `Board.connectObjects` creates it, `Board.refreshConnectors`
+re-aims every attached arrow after a move and after an erase (an erased end leaves the arrow where it was drawn, as
+a plain arrow), and `Classroom.connectSelection` exposes it for exactly two selected objects.
+**Consequences.** Move, erase, undo, save, replay and PNG/SVG export work because a connector is an ordinary
+object; the re-aim is part of the move's single history entry, so one undo puts both the box and the arrow back.
+An arrow with a delete end is not re-attached later — honest, and no hidden constraint solver.
+**Rejected alternatives.** A graph model with ports and routing (Anchors, elbow routing) — too much for the first
+version; SVG markers attached in the renderer only — the saved board would disagree with the screen.
+
+## ADR-113 — Manipulatives are ordinary board objects
+**Context.** Young classes need dice, a spinner, a fraction bar and a clock. A separate "widget" layer would need
+its own move/erase/save/replay/export paths.
+**Decision.** `engine/manipulatives.ts` is a pure builder: `buildManipulative('dice' | 'spinner' | 'fraction' |
+'clock', x, y, options)` returns ordinary `NewObjectInput`s (text, rects, a circle, two lines with a turn).
+`Classroom.addManipulative` adds them through `Board.addMany`, so they are **one undo step**. Randomness is an
+injected function, so a test pins a roll. Dice and spinner write their result as a text line; the fraction bar is
+`parts` rectangles plus its label; the clock is a circle plus two hands turned by `clockHands`, labelled in Bengali
+numerals.
+**Consequences.** Everything that already works on a block works here. Nothing is animated — the roll is instant,
+which is honest for a text result and avoids a second animation contract. A real spinning wheel would be a new
+object type and needs its own ADR.
+**Rejected alternatives.** A `dice` object type with a face count (a new type to move, save, export and replay);
+an animated spinner (a frame loop in the engine for a feature nobody asked to watch).
+
+## ADR-114 — The speech number comes from one command
+**Context.** The roadmap's first decision gate is Bengali WER, and `benchmark.py` scored files a human had to build
+by hand. Nobody was going to do that.
+**Decision.** `services/ai/vclass_ai/report.py` goes from a folder of `lesson.wav` + `lesson.txt` pairs to a
+Markdown report: `pair_folder` pairs by stem, `transcribe_folder` runs whichever offline backend the model
+directory holds, `score_pairs` scores line by line, `summarise` returns a **length-weighted** WER/CER (a mean of
+per-line rates is not a corpus WER), `verdict` applies the published gate (<15 % usable, 15–30 % repair, >30 %
+change the model), and `markdown_report` writes the table plus two honest paragraphs about what the number is not.
+`--min-hours` refuses to publish a report under a stated amount of audio, `--hypotheses` scores an existing run
+without a model, and `--json` writes the machine-readable form.
+**Consequences.** Measuring is one command once audio exists; the harness still ships no corpus and no weights, so
+no WER is claimed yet.
+**Rejected alternatives.** Averaging per-line rates (over-weights short lines); reporting without the hours
+(a number with no denominator is not evidence).

@@ -46,6 +46,17 @@ export function ObjectTools({ classroom }: { classroom: Classroom }) {
         {selected.length > 1 ? `${selected.length} বাছা · selected` : '1 বাছা · selected'}
       </span>
       {note && <span className="object-tools-hint">{note}</span>}
+      {selected.length === 2 && (
+        <button
+          onClick={() => {
+            const result = classroom.connectSelection();
+            setNote(result.message);
+          }}
+          title="এই দুটি বস্তুকে তীর দিয়ে জোড়ো · join the two objects with an arrow that follows them"
+        >
+          ⟶ জোড়ো · Connect
+        </button>
+      )}
       <span className="object-tools-label">পড়ো · read</span>
       <button
         onClick={() => {

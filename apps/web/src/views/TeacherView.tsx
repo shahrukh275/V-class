@@ -24,6 +24,7 @@ import { MarkSheetPanel } from '../components/MarkSheetPanel';
 import { RecordingPanel } from '../components/RecordingPanel';
 import { QuestionBankPanel } from '../components/QuestionBankPanel';
 import { PageSorterPanel } from '../components/PageSorterPanel';
+import { ManipulativesPanel } from '../components/ManipulativesPanel';
 import { RoomSwitcher } from '../components/RoomSwitcher';
 import { ReplayPanel } from '../components/ReplayPanel';
 import { SystemCard } from '../components/SystemCard';
@@ -964,6 +965,7 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
           <TeacherCamera onPresenting={(on) => classroom.setPresenting(on)} classroom={classroom} />
           <RecordingPanel />
           <PageSorterPanel classroom={classroom} />
+          <ManipulativesPanel classroom={classroom} />
           <QuestionBankPanel classroom={classroom} />
           <SpeechCard lang={classroom.lang} />
           <div className="panel">

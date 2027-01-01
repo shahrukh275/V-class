@@ -1,3 +1,19 @@
+## Milestone 74 — connectors, manipulatives and a speech-report command
+
+Verified locally on 2027-01-01: **1169 web tests in 116 files**, `tsc --noEmit` clean, **40 Python tests / 1
+skipped** in the offline subset (`report`, `benchmark`, `corpus`, `asr`, `science`; the SymPy/FastAPI modules need
+`sympy`/`fastapi` installed), `scripts/check-languages.mjs` and `scripts/check-free.mjs` both pass.
+
+- **Connectors** (ADR-112): select exactly two blocks, press `⟶ জোড়ো · Connect`, and the arrow keeps its ends on
+  them. Move a box and the arrow re-aims inside the same undo step; erase an end and it stays as a plain arrow.
+- **Manipulatives** (ADR-113): `🎲 উপকরণ · Manipulatives` panel — dice (1–6, shows faces + total), a spinner with
+  editable faces, a fraction bar (2–12 parts) and a clock at any time with Bengali numerals. Each is ordinary
+  objects in one undo step.
+- **Bengali speech report** (ADR-114): `python -m vclass_ai.report --audio-dir lessons/ --model models/asr-bn
+  --min-hours 0.25 --out report.md` pairs each `lesson.wav` with its `lesson.txt`, transcribes, scores a
+  length-weighted WER/CER, applies the published gate and writes the report. Still **no measured WER**: no audio
+  exists in the repository.
+
 ## Milestone 73 — a block can be read out loud
 
 Verified locally on 2027-01-01: **1151 web tests in 114 files**, `tsc --noEmit` clean.

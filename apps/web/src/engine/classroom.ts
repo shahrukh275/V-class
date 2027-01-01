@@ -1,6 +1,7 @@
 import { addStroke, parseAnnotations, type AnnotationStroke, type InkPoint } from './annotate';
 import { readRoom, saveRoom } from './rooms';
 import { addBreak, cleanBreaks, pagesOf, removeBreak, swapPages, type BoardPage } from './pages';
+import { buildManipulative, rotationsOf, type Manipulative, type ManipulativeOptions } from './manipulatives';
 import { isPhotoDataUrl } from './avatar-photo';
 import { dropBookText } from './book-text';
 import { Board, type AlignMode, type DistributeAxis, type NewObjectInput } from './board';
@@ -1858,6 +1859,39 @@ export class Classroom {
       this.emit();
     }
     return true;
+  }
+
+  /**
+   * Put a classroom manipulative on the board — dice, a spinner, a fraction bar, a clock (ADR-113). The pieces
+   * are ordinary objects, added in one history entry, so one undo takes the whole thing away.
+   */
+  addManipulative(kind: Manipulative, options: ManipulativeOptions = {}): BoardObject[] {
+    const top = Math.max(this.board.scroll + 40, this.board.nextBottom(36));
+    const built = buildManipulative(kind, 60, top, options);
+    if (built.length === 0) return [];
+    const made = this.board.addMany(built.map(({ rotationHint, ...input }) => input));
+    const turns = rotationsOf(built);
+    made.forEach((object, index) => {
+      if (turns[index]) object.geometry = { ...object.geometry, rotation: turns[index] };
+    });
+    this.selection = [];
+    this.emit();
+    return made;
+  }
+
+  /**
+   * Join two selected objects with an arrow that follows them (ADR-112). Needs exactly two: anything else is
+   * refused out loud rather than guessed.
+   */
+  connectSelection(): { ok: boolean; message: string } {
+    if (this.selection.length !== 2) {
+      return { ok: false, message: 'দুটি বস্তু বাছো · select exactly two objects' };
+    }
+    const arrow = this.board.connectObjects(this.selection[0], this.selection[1]);
+    if (!arrow) return { ok: false, message: 'সংযোগ করা গেল না · could not connect' };
+    this.selection = [arrow.id];
+    this.emit();
+    return { ok: true, message: 'সংযোগ হয়েছে · connected' };
   }
 
   /** The pages the current board has, for the sorter. */
