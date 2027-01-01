@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { assessmentAvailable, fetchActiveQuiz, gatewayAvailable, publishQuiz, submitAnswer } from '../src/assessment';
+import { assessmentAvailable, feedAvailable, fetchActiveQuiz, gatewayAvailable, homeworkAvailable, publishQuiz, submitAnswer } from '../src/assessment';
 
 const originalWindow = (globalThis as { window?: unknown }).window;
 const originalLocation = (globalThis as { location?: unknown }).location;
@@ -86,6 +86,39 @@ describe('gateway and local assessment availability', () => {
     })) as unknown as typeof fetch;
     expect(await assessmentAvailable()).toBe(true);
     expect(await gatewayAvailable()).toBe(true);
+  });
+
+  it('opens the homework book and the class feed on the local server that advertises them', async () => {
+    onlineWindow();
+    globalThis.fetch = (async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ ok: true, local: true, features: ['assessment', 'assignments', 'feed'] }),
+    })) as unknown as typeof fetch;
+    expect(await homeworkAvailable()).toBe(true);
+    expect(await feedAvailable()).toBe(true);
+    // the LAN server is still not the multi-shard gateway
+    expect(await gatewayAvailable()).toBe(false);
+  });
+
+  it('keeps a panel closed when the local server does not advertise that feature', async () => {
+    onlineWindow();
+    globalThis.fetch = (async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ ok: true, local: true, features: ['assessment'] }),
+    })) as unknown as typeof fetch;
+    expect(await homeworkAvailable()).toBe(false);
+    expect(await feedAvailable()).toBe(false);
+  });
+
+  it('says no when no server answers at all', async () => {
+    onlineWindow();
+    globalThis.fetch = (async () => {
+      throw new Error('offline');
+    }) as unknown as typeof fetch;
+    expect(await homeworkAvailable()).toBe(false);
+    expect(await feedAvailable()).toBe(false);
   });
 });
 

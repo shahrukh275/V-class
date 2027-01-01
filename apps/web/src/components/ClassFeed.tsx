@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { gatewayAvailable } from '../assessment';
+import { feedAvailable } from '../assessment';
 import { onRelayConfigChange, readRelayConfig } from '../relay';
 import {
   downloadRoomFile,
@@ -62,7 +62,7 @@ export function ClassFeed() {
   useEffect(() => {
     if (!online) return;
     let cancelled = false;
-    void gatewayAvailable().then((ok) => {
+    void feedAvailable().then((ok) => {
       if (!cancelled) setGateway(ok);
     });
     return () => {
@@ -141,8 +141,8 @@ export function ClassFeed() {
       <section className="card class-feed">
         <h3>শ্রেণিকক্ষের বার্তা · class messages</h3>
         <small>
-          অনলাইন gateway চালু করলে শিক্ষার্থীদের সঙ্গে বার্তা, লিংক ও PDF পাঠানো যাবে। · Start the online gateway to
-          send messages, links and PDFs to students.
+          ক্লাসরুম সার্ভার চালু করলে শিক্ষার্থীদের সঙ্গে বার্তা, লিংক ও PDF পাঠানো যাবে। · Start the classroom server
+          (LAN) or the online gateway to send messages, links and PDFs to students.
         </small>
       </section>
     );
@@ -152,7 +152,7 @@ export function ClassFeed() {
     <section className="card class-feed">
       <h3>শ্রেণিকক্ষের বার্তা · class messages</h3>
       {!gateway ? (
-        <small>gateway পাওয়া যায়নি · the online gateway is not answering.</small>
+        <small>সার্ভার উত্তর দিচ্ছে না · the classroom server is not answering.</small>
       ) : (
         <>
           <div className="feed-compose">

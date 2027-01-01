@@ -1,7 +1,33 @@
 # V-Class — Project Status
 
-Updated: 2026-12-30 (milestone 71: polynomial calculus, full-board student view, Android PDF renderer)
+Updated: 2027-01-01 (milestone 72: homework and the class feed work on the LAN server)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
+
+## Milestone 72 — homework and the class feed run on the LAN server (2027-01-01)
+
+- **Offline homework.** `crates/vclass-server/src/local_homework.rs` answers the gateway's
+  `/api/gateway/assignments/{room}` contract on the local server: the teacher sets, lists and closes an
+  assignment, the room's share ticket reads the open sheet and hands one in, and the teacher ticks a
+  paper as read and downloads the CSV. A second answer from one name replaces the first, a closed or
+  past-due assignment is not offered (409 on a late answer), and no score is stored. With `--data` the
+  book snapshots to `<data>.homework.json`.
+- **Offline class feed.** `local_feed.rs` answers `/api/gateway/room/{room}/{feed,inbox,upload,file}`:
+  teacher messages/links/PDF/images to the room, private student messages and paper photos, and a
+  teacher-only inbox. Uploads are decided by magic bytes (`%PDF-`, PNG, JPEG, WebP) and capped at 5 MB
+  per file, 100 files / 64 MB per room and 256 MB per classroom. With `--data` the feed snapshots to
+  `<data>.feed/feed.json` + `<data>.feed/feed-files/{room}/`.
+- **Capability, not guesswork.** `/api/gateway/health` now advertises `assessment`, `assignments` and
+  `feed`; `assessment.ts` gained `homeworkAvailable()`/`feedAvailable()` and the four panels ask for the
+  feature they need, so a LAN class sees them and an older server keeps them closed.
+- **The local teacher check follows the store.** `local_assessment.rs` now accepts `may_write` (token,
+  or loopback peer from the same origin), so publishing a quiz from the app window the server opens no
+  longer needs the printed token pasted into the URL; a LAN peer still does.
+- **Verified against the real Rust server:** create → list → open → submit → replacement → check → CSV →
+  close → 409 on a late answer; a teacher message, a private student message that stayed out of the
+  public feed, a PNG upload whose downloaded bytes matched, and a 400 for a bad kind or a
+  `javascript:` link. After a restart the assignment, its answer, the posts and the file were all still
+  there. **64 Rust workspace tests** (33 in the server), **988 web tests in 91 files**, `tsc --noEmit`
+  and `vite build` clean.
 
 ## Milestone 71 — polynomial calculus, a full-board student view and PDF pages on Android (2026-12-30)
 
@@ -50,9 +76,10 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification (2026-12-30): **984 web tests in 91 files all green** (including the 9
-server-dependent cases, with the Rust server built), `tsc --noEmit` and `vite build` clean. The Go, Rust
-and Python suites were not re-run in this pass; their last counts are below.
+Latest local verification (2027-01-01): **988 web tests in 91 files all green** (including the 9
+server-dependent cases, with the Rust server built), **64 Rust workspace tests** green (33 in
+`vclass-server`), `tsc --noEmit` and `vite build` clean. The Go and Python suites were not re-run in this
+pass; their last counts are below.
 **Windows:** `release-windows` run `52891114567` installed the NSIS setup on `windows-latest`, the installed
 server answered `/api/health`, and headless Edge rendered the installed classroom at 1280×800 (board, panels, offline pill); the installer is unsigned and no interactive desktop session was used. **Android:**
 the current 1.9 debug APK installed and launched on an Android 11 (API 30) x86_64 emulator; the

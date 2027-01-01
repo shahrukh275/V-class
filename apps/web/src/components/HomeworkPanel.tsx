@@ -7,7 +7,7 @@ import {
   fetchAssignments,
   type Assignment,
 } from '../homework';
-import { gatewayAvailable } from '../assessment';
+import { homeworkAvailable } from '../assessment';
 import { onRelayConfigChange, readRelayConfig } from '../relay';
 
 /**
@@ -34,7 +34,7 @@ export function HomeworkPanel() {
       return;
     }
     let cancelled = false;
-    void gatewayAvailable().then((ok) => {
+    void homeworkAvailable().then((ok) => {
       if (cancelled) return;
       setGateway(ok);
       if (!ok) setList([]);
@@ -78,8 +78,8 @@ export function HomeworkPanel() {
       <section className="card homework-card">
         <h3>বাড়ির কাজ · homework</h3>
         <small>
-          অনলাইন gateway চালু করলে ছাত্ররা লিংক থেকেই উত্তর জমা দিতে পারবে। · Start the online gateway so students
-          can hand in answers from the class link.
+          ক্লাসরুম সার্ভার চালু করলে ছাত্ররা লিংক থেকেই উত্তর জমা দিতে পারবে। · Start the classroom server (LAN)
+          or the online gateway so students can hand in answers from the class link.
         </small>
       </section>
     );
@@ -91,7 +91,7 @@ export function HomeworkPanel() {
     <section className="card homework-card">
       <h3>বাড়ির কাজ · homework</h3>
       {!gateway ? (
-        <small>gateway পাওয়া যাচ্ছে না · the gateway is not answering</small>
+        <small>সার্ভার উত্তর দিচ্ছে না · the classroom server is not answering</small>
       ) : (
         <>
           <form

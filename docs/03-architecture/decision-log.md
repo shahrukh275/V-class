@@ -2536,3 +2536,38 @@ attendance record; it stores names only on that device.
 they exist). A floating-point matrix inverse (it would print rounded answers). A server-side picker
 (the class list is local and no account exists). A second "spotlight" object type (the mask is a view of
 the board, not board content; undo and export must not treat it as ink).
+
+## ADR-092 — Homework and the class feed work on the LAN classroom server
+
+**Context.** Homework (`services/gateway/assignments.go`) and the class notice board with its private
+student inbox (`services/gateway/feed.go`) only existed in the Go online gateway. The normal offline
+installation is one Rust server on the school LAN with no gateway in front of it, so the two panels
+disappeared exactly where most classes run: a teacher could not set homework, post a message or a PDF,
+or read a student's private question without an internet host. The panel code already spoke
+`/api/gateway/...`, and `/api/gateway/health` already distinguished the local server with a `local` flag
+and a `features` list.
+
+**Decision.** Two modules in `crates/vclass-server` answer the gateway's contract on the local server.
+`local_homework.rs` owns `/api/gateway/assignments/{room}` (create, list, `open`, `submit`, `check`,
+`csv`, `DELETE` to close) and `local_feed.rs` owns `/api/gateway/room/{room}/{feed,inbox,upload,file}`.
+Teacher calls use `may_write` — the token, or a loopback peer from the same origin, exactly like the
+store and the share panel — so the teacher's own app window needs no pasted token while a LAN peer
+still does. A student read, an answer and an upload need the room's share ticket, like the board stream
+and the local quiz. Uploads are decided by magic bytes (`%PDF-`, PNG, JPEG, WebP) and capped at 5 MB per
+file, 100 files and 64 MB per room, 256 MB per classroom. With `--data` the book snapshots to
+`<data>.homework.json` and the feed to `<data>.feed/feed.json` + `<data>.feed/feed-files/{room}/`, so a
+restart keeps the class. `/api/gateway/health` now advertises `assessment`, `assignments` and `feed`;
+`apps/web/src/assessment.ts` gained `homeworkAvailable()` and `feedAvailable()`, and the four panels ask
+for the feature they need instead of asking whether a full gateway exists.
+
+**Consequences.** A LAN-only class now has homework, a notice board, private student messages and
+paper photos, with no gateway and no internet. The local copy is one directory per classroom file, not a
+shared fleet store, and the answers are still link-scoped with self-declared names: it is a homework
+book and a message board, not a gradebook, proctoring or an identity system. The local quiz also
+accepts the loopback same-origin rule now, which fixes publishing from the app window that the server
+opens without a token. A corrupt or oversized snapshot is skipped, not fatal.
+
+**Rejected.** Proxying to the Go gateway (it is not there offline). A second database for homework and
+feed (a classroom file already owns the state). Trusting the browser's `Content-Type` on upload (a
+renamed file would be stored and served as something it is not). A blanket `features: ["all"]` (a
+panel must stay closed when the server cannot actually answer it).

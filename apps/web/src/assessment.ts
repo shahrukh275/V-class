@@ -198,3 +198,25 @@ export async function assessmentAvailable(fetchImpl: typeof fetch = fetch): Prom
   if (health.local) return health.features?.includes('assessment') ?? false;
   return true;
 }
+
+/**
+ * True when one of the gateway's features can be answered: the Go gateway serves them all, and the
+ * local Rust server serves the ones it advertises in `/api/gateway/health`. A panel therefore works
+ * on a LAN class with no gateway, and still says so honestly when the server cannot help.
+ */
+async function featureAvailable(name: string, fetchImpl: typeof fetch): Promise<boolean> {
+  const health = await gatewayHealth(fetchImpl);
+  if (!health) return false;
+  if (health.local) return health.features?.includes(name) ?? false;
+  return true;
+}
+
+/** The homework book: `/api/gateway/assignments`. */
+export async function homeworkAvailable(fetchImpl: typeof fetch = fetch): Promise<boolean> {
+  return featureAvailable('assignments', fetchImpl);
+}
+
+/** The class notice board and private inbox: `/api/gateway/room`. */
+export async function feedAvailable(fetchImpl: typeof fetch = fetch): Promise<boolean> {
+  return featureAvailable('feed', fetchImpl);
+}

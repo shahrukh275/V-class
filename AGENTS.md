@@ -121,6 +121,15 @@ sees in sync.
   student write needs only the room link, and `hands.json` survives a gateway restart with `--data`. The
   Rust LAN relay has the same `/api/classroom/{room}/hand` endpoint with the share ticket, so a LAN-only
   class has the card too; the LAN list is in memory. It is a classroom cue, not identity.
+- **Homework and the class feed work offline too** (ADR-092): `crates/vclass-server/src/local_homework.rs`
+  and `local_feed.rs` answer the gateway's `/api/gateway/assignments/{room}` and
+  `/api/gateway/room/{room}/{feed,inbox,upload,file}` contract on the LAN server. Teacher calls use
+  `may_write` (token, or loopback + same origin), a student read/answer/upload needs the room's share
+  ticket, uploads are decided by magic bytes and capped at 5 MB per file, and `--data` snapshots the book
+  to `<data>.homework.json` and the feed to `<data>.feed/`. `/api/gateway/health` advertises
+  `assessment`, `assignments` and `feed`; `homeworkAvailable()`/`feedAvailable()` in `assessment.ts` keep
+  each panel closed when the server cannot answer it. The local quiz teacher check now accepts the same
+  loopback rule, so the app window the server opens needs no pasted token.
 - **Online gateway** (`services/gateway`, Go): public TLS listener in front of one or more loopback Rust
   shards, gateway teacher tokens mapped to a shard, HTTP+SSE proxy, `/api/gateway/health`, a quiz/exam
   API (`/api/gateway/assessment/*`) and a class feed that are in memory by default and snapshot to
@@ -337,7 +346,7 @@ sees in sync.
   `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
-- **Verified**: 984 web tests in 91 files (the `session-store` cases need a built Rust server; all 984
+- **Verified**: 988 web tests in 91 files (the `session-store` cases need a built Rust server; all 988
   ran green here on 2026-12-30), 78 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
   SymPy), 60 Go gateway tests
   (`go test ./...` in `services/gateway`) and 56 Rust workspace tests (`cargo test`, core + server); teacher→student
@@ -359,7 +368,7 @@ sees in sync.
   the microphone uses the browser Speech API (not self-hosted), the virtual teacher stays silent and lip-syncs
   only by energy envelope, the 3D figure is a low-poly beta, internet media still needs TURN/SFU on strict NATs,
   the gateway shards rooms across Rust processes but its quiz/register/feed snapshot is one directory per
-  gateway, not a shared fleet store; the register and the quiz answers are link-scoped with self-declared
+  gateway, not a shared fleet store (a LAN class keeps its own book and feed beside its classroom file); the register and the quiz answers are link-scoped with self-declared
   names, so neither is identity, proctoring or a subject gradebook; the offline maths engine stops at polynomials, linear/quadratic equations and pairs of linear
   equations (calculus, cubics, matrices, vectors, limits, series and trig need `services/ai` running), there are no graphs, and Tauri is not built
   (ADR-019). The exam camera gate and local teacher recording are UI/device features, not proctoring or a
@@ -371,7 +380,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 984 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 988 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 
@@ -506,9 +515,12 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
   written with `firstAt = 0` so the sheet never claims a check-in that did not happen. The register is a roll
   call: the room link is the only credential, so do not describe it as attendance evidence or a gradebook.
 - **The quiz answer endpoint is link-scoped.** Anyone who knows the room can submit; names are self-declared.
-  Do not present it as proctoring or as a gradebook. Quiz and feed state is in gateway memory unless
-  `--data` is set; with `--data` it survives a restart, but the snapshot is one directory per gateway, not
-  a shared store. Feed files are local blobs, not object storage or a virus scanner.
+  Do not present it as proctoring or as a gradebook. Quiz, homework and feed state is in memory unless
+  `--data` is set; with `--data` it survives a restart, but the snapshot is one directory per gateway or per
+  classroom file, not a shared store. Feed files are local blobs, not object storage or a virus scanner.
+- **A panel asks for the feature it needs, not for "a gateway".** `/api/gateway/health` carries
+  `features`; the local server advertises `assessment`, `assignments` and `feed`. A new gateway-backed
+  panel must add its own `*Available()` helper, or it will stay closed on a LAN class.
 - **Internet WebRTC needs TURN/SFU on strict NATs.** The free STUN URL only discovers addresses. Do not claim
   a public-internet camera/microphone path works until a TURN or SFU run is measured.
 

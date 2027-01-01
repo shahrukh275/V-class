@@ -12,7 +12,7 @@ device joins over the LAN; with the Go gateway, a class can run across the inter
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 984 unit tests, 91 files (engine, intent, maths, science, board, smart-board tools, selection, offline gate, sync, replay, relay revision, lipsync, visemes, rig3d, rtc, assessment, room feed)
+npm test         # 988 unit tests, 91 files (engine, intent, maths, science, board, smart-board tools, selection, offline gate, sync, replay, relay revision, lipsync, visemes, rig3d, rtc, assessment, room feed)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -58,11 +58,12 @@ npm run preview    # serve the build
 | Online quiz/exam: teacher publishes, student answers, teacher sees a live report | works through the Go gateway **and the local Rust server**; optional server-enforced timer with student countdown; link-scoped, in-memory by default, opt-in snapshots with `--data` (`assessment.json` on the gateway, `<data>.assessment.json` locally) | `src/assessment.ts`, `AssessmentPanel`, `StudentQuiz`, `services/gateway/assessment.go`, `crates/vclass-server/src/local_assessment.rs` |
 | Spotlight one part of the board | `Classroom.spotlight` `{x,y,r}` rides in the snapshot; `Stage` paints a dimming mask and a lit circle, so the teacher and every student see the same area; the dock has On/Off and X/Y/R sliders | `Classroom.setSpotlight`, `Stage`, `BoardDock` |
 | Pick a student at random | the dock's **বাছাই · Pick** menu stores a name list in `localStorage` and draws one name; nothing is uploaded | `BoardDock` |
+| Homework: teacher sets work, students hand in typed answers, teacher ticks a paper, CSV download | works through the Go gateway **and the local Rust server** (no gateway on a LAN); typed text only, a second answer from one name replaces the first, a closed or past-due assignment is not offered, and no score is stored | `src/homework.ts`, `HomeworkPanel`, `StudentHomework`, `services/gateway/assignments.go`, `crates/vclass-server/src/local_homework.rs` |
 | Class register: teacher opens the roll, students check in by name, teacher corrects it, CSV download | works on loopback; a name is self-declared and the room link is the only credential, so it is a roll call, not identity; the public `/status` read carries counts, never names | `src/attendance.ts`, `AttendancePanel`, `StudentCheckIn`, `services/gateway/attendance.go` |
 | Mark sheet for a quiz: one row per student, best first, CSV export | works from the results the quiz API already returns; `answered` is counted because a paper can be partial | `scoreSheet`/`scoreSheetCsv` in `src/assessment.ts`, `AssessmentPanel` |
-| Class messages, links and PDF/image delivery | works on loopback; teacher posts public to the room | `src/roomfeed.ts`, `ClassFeed`, `StudentFeed`, `services/gateway/feed.go` |
+| Class messages, links and PDF/image delivery | works through the Go gateway **and the local Rust server** (no gateway needed on a LAN); teacher posts public to the room, uploads are magic-byte checked at 5 MB/file, and `--data` snapshots the local copy to `<data>.feed/` | `src/roomfeed.ts`, `ClassFeed`, `StudentFeed`, `services/gateway/feed.go`, `crates/vclass-server/src/local_feed.rs` |
 | Raise-hand queue: a student taps once, the teacher sees who is waiting and lowers one or all | works through the online gateway and the Rust LAN relay; a name is self-declared and the room link is the only student credential, so it is a classroom cue, not identity; the waiting list needs the teacher token; `hands.json` survives a gateway restart with `--data`, while the LAN list is in memory | `src/hands.ts`, `StudentHand`, `HandsPanel`, `services/gateway/hands.go`, `crates/vclass-server/src/relay.rs` |
-| Private student messages/links and exam-paper photos | works on loopback; teacher token required to read | `StudentFeed`, `services/gateway/feed.go` |
+| Private student messages/links and exam-paper photos | works on loopback; teacher token required to read; on the LAN server the student write needs the room's share ticket | `StudentFeed`, `services/gateway/feed.go`, `crates/vclass-server/src/local_feed.rs` |
 | Exam camera gate | UI gate plus `camera: true`; submit stays disabled until a video track is active; the classroom media link auto-joins so the teacher can see it; the local server refuses an exam answer without the flag | `StudentQuiz`, `StudentVideo`, `services/gateway/assessment.go`, `crates/vclass-server/src/local_assessment.rs` |
 | Teacher local recording (camera+mic or screen+mic) | works where `MediaRecorder` exists; downloads a WebM; student video is not recorded separately | `RecordingPanel` |
 | Virtual teacher voice | browser/OS speech synthesis through `SpeechCard`; the mouth follows an approximate text viseme timeline; no bundled neural voice and no measured lip-sync | `SpeechCard`, `engine/speech.ts`, `engine/visemes.ts` |
@@ -145,9 +146,11 @@ Read this before trusting a demo.
    quiz and feed in one tab belong to one room; separate rooms with different content need separate
    teacher windows/browser profiles. The resume slot is per classroom file, not per room.
 9. **The class feed is link-scoped, with opt-in local snapshots.** Teacher messages/links/PDFs and private
-   student messages/photos live in the Go gateway (not the LAN relay). With `--data` they survive a restart;
-   without it they clear. The snapshot is one directory per gateway, not a shared store. Student names are self-declared; the room
-   id is a capability, not an account. Uploads are allow-listed and capped (5 MB/file, 64 MB/room, 256 MB total) but not virus-scanned or
+   student messages/photos live in the Go gateway and in the Rust LAN server (ADR-092), so a LAN class has
+   them with no gateway. With `--data` they survive a restart (`feed.json` + `feed-files/` on the gateway,
+   `<data>.feed/` locally); without it they clear. The snapshot is one directory per gateway or per
+   classroom file, not a shared store. Student names are self-declared; the room id plus the share ticket
+   is a capability, not an account. Uploads are allow-listed and capped (5 MB/file, 64 MB/room, 256 MB total) but not virus-scanned or
    re-encoded. The exam camera gate (including its `camera: true` assertion) and local teacher recording are
    UI/device features, not proctoring or a cloud recording store.
 10. **The Class 9 science pack is a curated table, not every NCTB problem.** `src/engine/science.ts`
@@ -209,7 +212,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-984 tests in 91 files (984 green here; the 9 `session-store` cases are skipped without a built Rust server):
+988 tests in 91 files (988 green here; the 9 `session-store` cases are skipped without a built Rust server):
 
 | File | Tests | Covers |
 |---|---|---|

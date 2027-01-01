@@ -194,19 +194,21 @@ Real limits of the code in this repository today, not roadmap wishes.
   gateway shards them, but the board, quiz and feed in one browser tab belong to one room. Separate rooms
   with different content need separate teacher windows/browser profiles; the resume slot is per classroom
   file, not per room.
-- **The class feed is online-gateway only.** Teacher messages/links/files and the private student inbox
-  live in the Go gateway (`services/gateway/feed.go`), not in the LAN relay. With `--data` they are
-  snapshotted to `feed.json` + `feed-files/`; without it they are cleared on restart. A student name is
-  self-declared; the room id is a capability, not a named account. The feed is not a gradebook or an
-  evidence store.
+- **The class feed runs on the LAN server as well as the gateway.** Teacher messages/links/files and the
+  private student inbox live in the Go gateway (`services/gateway/feed.go`) and in the Rust LAN server
+  (`crates/vclass-server/src/local_feed.rs`, ADR-092). With `--data` the local copy snapshots to
+  `<data>.feed/feed.json` + `<data>.feed/feed-files/{room}/`; without `--data` it is cleared on restart.
+  A student name is self-declared; the room id plus the share ticket is the capability, not a named
+  account. The feed is not a gradebook or an evidence store, and the two servers keep separate books.
 - **Uploads have a baseline, not a full scanner.** PDF/PNG/JPEG/WebP are checked by magic bytes, capped at
   5 MB per file, 100 files / 64 MB per room and 256 MB across the gateway, and served with `nosniff` and a no-script CSP. There is no
   virus scan, image re-encode, EXIF strip, separate origin or malware sandbox yet.
-- **Homework is typed text and a tick, not a gradebook.** `services/gateway/assignments.go` keeps a
-  per-room homework book (title, instructions, optional deadline, typed answers). It is online-gateway only,
-  answers are text rather than files, the "read" mark is a tick and no score is stored anywhere, because
-  the gateway knows no identity and no rubric. With `--data` it snapshots to `assignments.json`; without it
-  a restart clears it, and the snapshot is one directory per gateway.
+- **Homework is typed text and a tick, not a gradebook.** `services/gateway/assignments.go` and
+  `crates/vclass-server/src/local_homework.rs` keep a per-room homework book (title, instructions,
+  optional deadline, typed answers). It works through the online gateway and on the LAN server with no
+  gateway; answers are text rather than files, the "read" mark is a tick and no score is stored anywhere,
+  because neither server knows an identity or a rubric. With `--data` it snapshots to `assignments.json`
+  (gateway) or `<data>.homework.json` (LAN); without it a restart clears it.
 - **Recording is teacher-side and local.** `RecordingPanel` records the teacher's camera and microphone, or
   the screen/board with the microphone, using the browser `MediaRecorder` and downloads a WebM. Student
   cameras are not recorded separately, nothing is uploaded, and there is no retention policy or

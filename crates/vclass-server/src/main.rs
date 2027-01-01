@@ -6,6 +6,8 @@
 mod ai;
 mod audio_codec;
 mod local_assessment;
+mod local_feed;
+mod local_homework;
 mod relay;
 mod share;
 mod static_files;
@@ -29,6 +31,8 @@ use vclass_core::Store;
 
 use ai::AiService;
 use local_assessment::LocalAssessment;
+use local_feed::LocalFeed;
+use local_homework::LocalHomework;
 use relay::Relay;
 use share::ShareStore;
 
@@ -40,6 +44,8 @@ pub struct AppState {
     pub shares: Arc<Mutex<ShareStore>>,
     pub ai: Option<AiService>,
     pub assessment: Mutex<LocalAssessment>,
+    pub homework: Mutex<LocalHomework>,
+    pub feed: Mutex<LocalFeed>,
     pub http: reqwest::Client,
 }
 
@@ -150,6 +156,11 @@ async fn run() {
         "{}.assessment.json",
         data.display()
     ))));
+    let homework = LocalHomework::load(Some(PathBuf::from(format!(
+        "{}.homework.json",
+        data.display()
+    ))));
+    let feed = LocalFeed::load(Some(PathBuf::from(format!("{}.feed", data.display()))));
     let ai = if flag(&args, "--no-ai") {
         None
     } else {
@@ -164,6 +175,8 @@ async fn run() {
         shares: Arc::new(Mutex::new(shares)),
         ai,
         assessment: Mutex::new(assessment),
+        homework: Mutex::new(homework),
+        feed: Mutex::new(feed),
         http: reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(5))
             .build()
@@ -175,6 +188,15 @@ async fn run() {
         .route("/api/gateway/health", get(local_assessment::health))
         .route("/api/gateway/assessment/{room}", any(local_assessment::root))
         .route("/api/gateway/assessment/{room}/{action}", any(local_assessment::action))
+        .route("/api/gateway/assignments/{room}", any(local_homework::room_root))
+        .route("/api/gateway/assignments/{room}/{id}", any(local_homework::room_item))
+        .route(
+            "/api/gateway/assignments/{room}/{id}/{action}",
+            any(local_homework::room_action),
+        )
+        .route("/api/gateway/room/{room}/{action}", any(local_feed::action))
+        .route("/api/gateway/room/{room}/upload", any(local_feed::upload))
+        .route("/api/gateway/room/{room}/file/{id}", get(local_feed::file))
         .route("/api/system", get(system::system_handler))
         .route("/api/ai/{*path}", any(ai::ai_handler))
         .route("/api/classroom/{room}/{action}", any(relay::relay_handler))
@@ -214,6 +236,11 @@ async fn run() {
         println!("No classroom store: classes stay in the browser.");
     }
     println!("Share sessions are stored in {}.shares.json", data.display());
+    println!(
+        "Homework and the class feed are stored in {}.homework.json and {}.feed/",
+        data.display(),
+        data.display()
+    );
     if state.has_ai() {
         println!("AI service: SymPy at http://127.0.0.1:{ai_port} (mathematics, unclear speech)");
     } else {
@@ -308,6 +335,22 @@ pub fn token_matches(headers: &HeaderMap, expected: &str) -> bool {
     !expected.is_empty()
         && presented.len() == expected.len()
         && presented.as_bytes().ct_eq(expected.as_bytes()).into()
+}
+
+/// A classroom name is a routing key: letters, digits, `_` and `-`, capped at 64 characters.
+pub fn valid_room(room: &str) -> bool {
+    !room.is_empty()
+        && room.len() <= 64
+        && room
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+}
+
+pub fn now_millis() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_millis() as i64)
+        .unwrap_or(0)
 }
 
 pub fn is_loopback(addr: SocketAddr) -> bool {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { gatewayAvailable } from '../assessment';
+import { feedAvailable } from '../assessment';
 import { onRelayConfigChange, readRelayConfig } from '../relay';
 import {
   downloadRoomFile,
@@ -36,7 +36,7 @@ export function StudentFeed({ hasRelay }: { hasRelay: boolean }) {
   useEffect(() => {
     if (!hasRelay || !online) return;
     let cancelled = false;
-    void gatewayAvailable().then((ok) => {
+    void feedAvailable().then((ok) => {
       if (!cancelled) setGateway(ok);
     });
     return () => {

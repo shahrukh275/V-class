@@ -7,17 +7,15 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::Mutex;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::body::Bytes;
-use axum::extract::{Path as AxumPath, State};
+use axum::extract::{ConnectInfo, Path as AxumPath, State};
 use axum::http::{HeaderMap, Method, StatusCode};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::{json_response, Ctx};
+use crate::{json_response, may_write, now_millis, valid_room, Ctx};
 
 const MAX_BODY: usize = 64_000;
 const MAX_QUESTIONS: usize = 20;
@@ -180,21 +178,6 @@ impl LocalAssessment {
     }
 }
 
-fn now_millis() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_millis() as i64)
-        .unwrap_or(0)
-}
-
-fn valid_room(room: &str) -> bool {
-    !room.is_empty()
-        && room.len() <= 64
-        && room
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
-}
-
 fn valid_quiz(quiz: &Quiz) -> bool {
     if quiz.id.is_empty()
         || quiz.title.is_empty()
@@ -276,8 +259,10 @@ fn cors() -> Vec<(&'static str, String)> {
     ]
 }
 
-fn teacher(ctx: &Ctx, headers: &HeaderMap) -> bool {
-    crate::token_matches(headers, &ctx.0.token)
+/// A teacher call carries the token; the teacher's own machine may also write from the same origin,
+/// exactly as the store and the share panel already allow.
+fn teacher(ctx: &Ctx, headers: &HeaderMap, addr: std::net::SocketAddr) -> bool {
+    may_write(headers, addr, &ctx.0.token)
 }
 
 fn viewer(ctx: &Ctx, headers: &HeaderMap, room: &str) -> bool {
@@ -359,7 +344,8 @@ pub async fn health(State(_ctx): State<Ctx>) -> Response {
         &json!({
             "ok": true,
             "local": true,
-            "features": ["assessment"],
+            // what the local server can answer under /api/gateway/, so the panels know before asking
+            "features": ["assessment", "assignments", "feed"],
         }),
         &cors(),
     )
@@ -367,26 +353,29 @@ pub async fn health(State(_ctx): State<Ctx>) -> Response {
 
 pub async fn root(
     State(ctx): State<Ctx>,
+    ConnectInfo(addr): ConnectInfo<std::net::SocketAddr>,
     AxumPath(room): AxumPath<String>,
     method: Method,
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    handle(ctx, room, String::new(), method, headers, body)
+    handle(ctx, addr, room, String::new(), method, headers, body)
 }
 
 pub async fn action(
     State(ctx): State<Ctx>,
+    ConnectInfo(addr): ConnectInfo<std::net::SocketAddr>,
     AxumPath((room, action)): AxumPath<(String, String)>,
     method: Method,
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    handle(ctx, room, action, method, headers, body)
+    handle(ctx, addr, room, action, method, headers, body)
 }
 
 fn handle(
     ctx: Ctx,
+    addr: std::net::SocketAddr,
     room: String,
     action: String,
     method: Method,
@@ -399,7 +388,7 @@ fn handle(
     match action.as_str() {
         "" => match method {
             Method::GET => {
-                if !teacher(&ctx, &headers) && !viewer(&ctx, &headers, &room) {
+                if !teacher(&ctx, &headers, addr) && !viewer(&ctx, &headers, &room) {
                     return error(StatusCode::UNAUTHORIZED, "teacher token or share link required");
                 }
                 let assessment = ctx.0.assessment.lock().unwrap();
@@ -412,7 +401,7 @@ fn handle(
                 json_response(StatusCode::OK, &json!({"quiz": public_quiz(quiz)}), &cors())
             }
             Method::POST => {
-                if !teacher(&ctx, &headers) {
+                if !teacher(&ctx, &headers, addr) {
                     return error(StatusCode::UNAUTHORIZED, "teacher token required");
                 }
                 if body.len() > MAX_BODY {
@@ -448,7 +437,7 @@ fn handle(
                 json_response(StatusCode::OK, &json!({"ok": true, "quiz": public}), &cors())
             }
             Method::DELETE => {
-                if !teacher(&ctx, &headers) {
+                if !teacher(&ctx, &headers, addr) {
                     return error(StatusCode::UNAUTHORIZED, "teacher token required");
                 }
                 let mut assessment = ctx.0.assessment.lock().unwrap();
@@ -463,7 +452,7 @@ fn handle(
             if method != Method::POST {
                 return error(StatusCode::METHOD_NOT_ALLOWED, "method not allowed");
             }
-            if !teacher(&ctx, &headers) && !viewer(&ctx, &headers, &room) {
+            if !teacher(&ctx, &headers, addr) && !viewer(&ctx, &headers, &room) {
                 return error(StatusCode::UNAUTHORIZED, "share link required");
             }
             if body.len() > 4_000 {
@@ -533,7 +522,7 @@ fn handle(
             if method != Method::GET {
                 return error(StatusCode::METHOD_NOT_ALLOWED, "method not allowed");
             }
-            if !teacher(&ctx, &headers) {
+            if !teacher(&ctx, &headers, addr) {
                 return error(StatusCode::UNAUTHORIZED, "teacher token required");
             }
             let assessment = ctx.0.assessment.lock().unwrap();

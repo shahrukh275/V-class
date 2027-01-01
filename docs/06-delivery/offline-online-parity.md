@@ -30,12 +30,13 @@ Status words: **full** = works and is tested here; **partial** = works with a do
 | Typing → command (offline fallback) | **full** | **full** | **full** | `engine/intent.ts` | — |
 | Teacher voice **out** to students | **full** | **full** | **partial** | PCM16/ADPCM over SSE (`relay.rs`) | C needs TURN/SFU for strict NAT |
 | Virtual teacher speaks | **missing** | **missing** | **missing** | none | no TTS model ships; the figure is silent and mimes the teacher (ADR-041/042) |
-| Avatar (2D + 3D) and lip-sync by energy | **full** | **full** | **full** | `avatar3d/scene3d.ts`, `rig3d.ts` | lip-sync is an energy envelope, not phonemes |
+| Avatar (2D + 3D) and lip-sync by energy | **removed** | **removed** | **removed** | ADR-082 | the drawn figure is no longer painted anywhere; the stage shows the board and an optional real camera |
 | Share link / QR / password / expiry | **full** | **full** | **partial** | `share.rs`, `share.ts` | C needs a public-TLs listener (gateway) and a reachable host |
 | Student view live over LAN | **full** | **full** | **full** | SSE relay | — |
 | Student view over internet | — | — | **partial** | Go gateway | needs a host with a public address; the gateway itself is free software |
-| Quiz / exam | — | **missing** | **partial** | `services/gateway/assessment.go` | lives in the gateway; a LAN-only class still has no quiz card |
-| Class messages / links / PDFs, private student uploads | — | **missing** | **partial** | `services/gateway/feed.go` | gateway only; snapshot is one directory per gateway |
+| Quiz / exam | — | **done** | **partial** | `services/gateway/assessment.go`, `crates/vclass-server/src/local_assessment.rs` | LAN card is link-scoped with self-declared names (ADR-090); C needs a public host |
+| Homework book (set, hand in, tick, CSV) | — | **done** | **partial** | `services/gateway/assignments.go`, `crates/vclass-server/src/local_homework.rs` | LAN and gateway both answer; typed text only, no score, no identity (ADR-092) |
+| Class messages / links / PDFs, private student uploads | — | **done** | **partial** | `services/gateway/feed.go`, `crates/vclass-server/src/local_feed.rs` | LAN and gateway both answer; 5 MB/file, magic-byte check, no virus scan; separate book per server (ADR-092) |
 | Raise-hand queue (student asks to speak, teacher lowers) | — | **done** | **partial** | `services/gateway/hands.go`, `crates/vclass-server/src/relay.rs`, `src/hands.ts` | LAN relay and gateway; names self-declared; no push or turn order |
 | Student camera/mic back to teacher | — | **full** | **partial** | `engine/rtc.ts` | mesh + host candidates on LAN; C needs TURN/SFU |
 | Recording (teacher camera+mic) | **full** | **full** | **full** | `TeacherCamera` | local file only; no student recording |
@@ -53,7 +54,7 @@ The licence column matches `docs/01-discovery/licensing-matrix.md`.
 | Bengali ASR offline | `whisper.cpp` + a small model, or `sherpa-onnx`; benchmark `IndicConformer-600m` | MIT / Apache-2.0 / MIT-gated | code + weights downloaded on the teacher's machine; nothing metered | M–L: WER benchmark first (8/16/32 GB), then bundle |
 | Bengali TTS | `ai4bharat/IndicF5` (MIT, gated) via ONNX; `Piper` only after a Bengali voice check | MIT / MIT | self-hosted inference | M |
 | Strict NAT / 100+ cameras | self-hosted **LiveKit** SFU + **coturn** | Apache-2.0 / BSD-3 | software free; needs *a* machine with a public IP |
-| LAN quiz without a gateway | move paper + answers into the Rust store (`vclass-core`) and serve them on the relay | MIT | free | M: duplicates gateway logic, so it must be one code path |
+| LAN quiz, homework and class feed without a gateway | **done** — `local_assessment.rs`, `local_homework.rs`, `local_feed.rs` answer the same `/api/gateway/...` contract on the Rust server (ADR-090/092) | MIT | free | done; the snapshot is one directory per classroom file |
 | Sharded/replicated store | **Valkey** + **PostgreSQL** + **SeaweedFS** | BSD-3 / PostgreSQL / Apache-2.0 | self-hosted | L |
 | Password hashing to Argon2id (§21) | **done** — `argon2` 0.5 for new password shares; old scrypt hashes still verify | MIT/Apache-2.0 | free | done |
 | Accounts / RBAC | build on the existing `0001_init.sql`; no vendor | — | free | L |

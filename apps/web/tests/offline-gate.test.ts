@@ -88,6 +88,20 @@ describe('the offline class opens only with the password', () => {
     expect(offlineUnlocked()).toBe(true);
   });
 
+  it('never shows the password that is being typed', () => {
+    const box = render(createElement(OfflineLock, { onUnlock: () => {}, verify: () => false }));
+    const fields = [...box.querySelectorAll('input')];
+    expect(fields).toHaveLength(1);
+    expect(fields[0].type).toBe('password');
+    expect(fields[0].getAttribute('type')).toBe('password');
+    // no reveal control: the only button is the submit button
+    const buttons = [...box.querySelectorAll('button')];
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0].type).toBe('submit');
+    // a screen reader reads the label, never the value
+    expect(fields[0].getAttribute('aria-label')).toBeTruthy();
+  });
+
   it('keeps the unlock button disabled while the field is empty', () => {
     const box = render(createElement(OfflineLock, { onUnlock: () => {}, verify: (value) => value === PASSWORD }));
     const button = box.querySelector('button[type="submit"]') as HTMLButtonElement;
