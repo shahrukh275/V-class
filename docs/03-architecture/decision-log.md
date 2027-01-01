@@ -3048,3 +3048,15 @@ was open.
 **Rejected alternatives.** Several `Classroom` instances rendered side by side (every panel, publisher and voice
 hook would need a room key, and the teacher would still only look at one); a server-side room list (an account
 and a network for a drawer of names).
+
+## ADR-109 — SmartArt is read as text, because a layout engine is not a lesson
+**Context.** ADR-105 gave PPTX slides their charts. SmartArt was still missing, and a slide that is one SmartArt
+diagram rendered as a title and nothing else.
+**Decision.** `src/smartart-import.ts` reads the diagram data part a slide's `relIds` points at and returns the
+text of every point in document order; `drawSmartArt` prints them as a numbered stack in the body area, and
+`pptx-import.ts` collects a diagram per slide beside its charts. Only DrawingML runs are read, because a
+wildcard `t` lookup matches both `a:t` and the wrapping `dgm:t` and every line would appear twice.
+**Consequences.** The content and the order survive; the drawing does not match PowerPoint's shapes and arrows.
+That is stated in the panel and the docs — a SmartArt-heavy deck is readable, not faithful.
+**Rejected alternatives.** A layout engine for `dgm:layoutDef` (weeks of work for one file type); rendering the
+diagram as a picture (no such part exists in a PPTX — only the drawing instructions do).

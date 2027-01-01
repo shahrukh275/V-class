@@ -13,6 +13,7 @@ const SLIDE_W = 960;
 const SLIDE_H = 540;
 
 import { drawChart, parseChart, type ChartSpec } from './chart-import';
+import { drawSmartArt, parseSmartArt, type SmartArtSpec } from './smartart-import';
 
 export interface ZipEntry {
   name: string;
@@ -111,6 +112,7 @@ interface SlideSource {
   lines: string[];
   images: string[];
   charts: ChartSpec[];
+  diagrams: SmartArtSpec[];
 }
 
 function relationshipTargets(xml: string, basePart: string): Map<string, string> {
@@ -206,7 +208,8 @@ async function renderSlide(source: SlideSource, number: number, total: number): 
 
   const pictures = (await Promise.all(source.images.slice(0, 4).map(loadImage))).filter((image): image is HTMLImageElement => Boolean(image));
   const chart = source.charts[0] ?? null;
-  const bodyBottom = pictures.length || chart ? 330 : 500;
+  const diagram = source.diagrams[0] ?? null;
+  const bodyBottom = pictures.length || chart || diagram ? 330 : 500;
   ctx.font = '400 22px "VClass Bengali", "Noto Sans Bengali", Inter, system-ui, sans-serif';
   ctx.fillStyle = '#26384d';
   const body = source.lines.flatMap((line) => wrap(ctx, line, 880, 18));
@@ -216,7 +219,10 @@ async function renderSlide(source: SlideSource, number: number, total: number): 
     y += 30;
   }
 
-  if (chart) {
+  if (diagram) {
+    const top = Math.min(Math.max(y + 8, 180), 300);
+    drawSmartArt(ctx, diagram, { x: 40, y: top, w: 880, h: SLIDE_H - top - 34 });
+  } else if (chart) {
     // a chart is the point of the slide: it takes the lower half, under the bullet text
     const top = Math.min(Math.max(y + 8, 180), 300);
     drawChart(ctx, chart, { x: 40, y: top, w: 880, h: SLIDE_H - top - 34 });
@@ -297,7 +303,15 @@ export async function pptxPageImages(
       const parsed = chartXml ? parseChart(chartXml) : null;
       if (parsed) charts.push(parsed);
     }
-    sources.push({ ...outline, images, charts });
+    const diagrams: SmartArtSpec[] = [];
+    for (const reference of elements(doc, 'relIds')) {
+      const target = targets.get(relId(reference));
+      if (!target) continue;
+      const diagramXml = await read(target);
+      const parsed = diagramXml ? parseSmartArt(diagramXml) : null;
+      if (parsed) diagrams.push(parsed);
+    }
+    sources.push({ ...outline, images, charts, diagrams });
   }
   if (!sources.length) throw new Error('the PPTX has no readable slide');
   if (sink) for (const source of sources) sink.push([source.title, ...source.lines].join(' '));

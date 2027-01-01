@@ -762,6 +762,11 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
   shared. `useClassroom` seeds `classroom.room` from `readRelayConfig`. This is per-room board persistence in
   one window, not several live classrooms at once: one tab still publishes one room, and the quiz/register/feed
   panels follow the relay room they were given.
+- **SmartArt arrives as its points, not its layout** (`src/smartart-import.ts`, wired through `pptx-import.ts`,
+  ADR-109). A slide's `relIds` point at a diagram data part; `parseSmartArt` reads every point in document order
+  and `drawSmartArt` prints them as a numbered stack. Only the DrawingML runs (`a:t`) are read — a wildcard `t`
+  lookup also matches the wrapping `dgm:t` and doubles every line — and a slide with a diagram gives it the body
+  area that a chart would take. A real layout engine is out of scope; do not describe this as PowerPoint fidelity.
 - **Erased board objects stay in the snapshot as `deleted: true`.** `live()` filters them, so a restore shows
   the same board; do not "clean up" tombstones — ids, undo and redo depend on them.
 - **A prose block is many lines in one object.** Dragging it moves the paragraph; a drag on a painted
