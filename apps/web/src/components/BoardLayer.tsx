@@ -820,6 +820,30 @@ export function BoardLayer({ objects, scroll = 0, view: propView, selected, inte
               />
             )}
 
+            {obj.type === 'shape' && obj.fill && (
+              <g style={{ pointerEvents: 'none' }}>
+                <title>{obj.fill.alt}</title>
+                <clipPath id={`clip-${obj.id}`}>
+                  {obj.shape === 'circle' ? (
+                    <ellipse cx={x + w / 2} cy={y + h / 2} rx={w / 2} ry={h / 2} />
+                  ) : obj.shape === 'triangle' ? (
+                    <polygon points={`${x + w / 2},${y} ${x + w},${y + h} ${x},${y + h}`} />
+                  ) : (
+                    <rect x={x} y={y} width={w} height={h} rx={4} />
+                  )}
+                </clipPath>
+                <image
+                  href={obj.fill.src}
+                  x={x}
+                  y={y}
+                  width={w}
+                  height={h}
+                  preserveAspectRatio="xMidYMid slice"
+                  clipPath={`url(#clip-${obj.id})`}
+                />
+              </g>
+            )}
+
             {obj.type === 'figure' && obj.figure && (
               <FigureBody figure={obj.figure} x={x} y={y} ink={resolveInk(obj.style.ink)} />
             )}

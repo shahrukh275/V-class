@@ -101,3 +101,33 @@ describe('connectors on the board', () => {
     expect(tools).toContain('জোড়ো · Connect');
   });
 });
+
+describe('a shape can hold a picture (ADR-115)', () => {
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8AAAwAB/AF+3Z0AAAAASUVORK5CYII=';
+
+  it('fills a shape with a local picture and records it on the object', () => {
+    const classroom = new Classroom();
+    const circle = classroom.board.add({ type: 'shape', shape: 'circle', label: 'বৃত্ত', x: 60, y: 60, w: 200, h: 200 });
+    expect(classroom.fillShape(circle.id, png, 'ছবি')).toBe(true);
+    const filled = classroom.board.live().find((object) => object.id === circle.id)!;
+    expect(filled.fill).toEqual({ src: png, alt: 'ছবি' });
+  });
+
+  it('refuses a remote url, an oversized picture and anything that is not a shape', () => {
+    const classroom = new Classroom();
+    const rect = classroom.board.add({ type: 'shape', shape: 'rect', label: 'আয়ত', x: 40, y: 40, w: 200, h: 120 });
+    const text = classroom.board.add({ type: 'text', text: 'লেখা', x: 40, y: 300 });
+    expect(classroom.fillShape(rect.id, 'https://example.com/a.png')).toBe(false);
+    expect(classroom.fillShape(rect.id, `data:image/png;base64,${'A'.repeat(3_000_001)}`)).toBe(false);
+    expect(classroom.fillShape(text.id, png)).toBe(false);
+  });
+
+  it('the picture is clipped to the shape outline in the renderer', () => {
+    const fs = require('node:fs') as typeof import('node:fs');
+    const layer = fs.readFileSync('src/components/BoardLayer.tsx', 'utf8');
+    expect(layer).toContain("obj.type === 'shape' && obj.fill");
+    expect(layer).toContain('clipPath={`url(#clip-${obj.id})`}');
+    const tools = fs.readFileSync('src/components/ObjectTools.tsx', 'utf8');
+    expect(tools).toContain('ছবি ভরো · Fill');
+  });
+});

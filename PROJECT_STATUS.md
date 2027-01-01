@@ -1,6 +1,6 @@
-## Milestone 74 — connectors, manipulatives and a speech-report command
+## Milestone 74 — connectors, shape fill, manipulatives and a speech-report command
 
-Verified locally on 2027-01-01: **1169 web tests in 116 files**, `tsc --noEmit` clean, **40 Python tests / 1
+Verified locally on 2027-01-01: **1172 web tests in 116 files**, `tsc --noEmit` clean, **40 Python tests / 1
 skipped** in the offline subset (`report`, `benchmark`, `corpus`, `asr`, `science`; the SymPy/FastAPI modules need
 `sympy`/`fastapi` installed), `scripts/check-languages.mjs` and `scripts/check-free.mjs` both pass.
 
@@ -9,6 +9,8 @@ skipped** in the offline subset (`report`, `benchmark`, `corpus`, `asr`, `scienc
 - **Manipulatives** (ADR-113): `🎲 উপকরণ · Manipulatives` panel — dice (1–6, shows faces + total), a spinner with
   editable faces, a fraction bar (2–12 parts) and a clock at any time with Bengali numerals. Each is ordinary
   objects in one undo step.
+- **Shape image fill** (ADR-115): select a shape, press `🖼 ছবি ভরো · Fill`, and a local picture is clipped to the
+  outline (ellipse / triangle / rounded rect). Same validation as any image: local PNG/JPEG/WebP, under 3 MB.
 - **Bengali speech report** (ADR-114): `python -m vclass_ai.report --audio-dir lessons/ --model models/asr-bn
   --min-hours 0.25 --out report.md` pairs each `lesson.wav` with its `lesson.txt`, transcribes, scores a
   length-weighted WER/CER, applies the published gate and writes the report. Still **no measured WER**: no audio

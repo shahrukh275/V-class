@@ -894,6 +894,30 @@ export class Classroom {
     return obj;
   }
 
+  /**
+   * Fill a shape with a local picture (ADR-115): the picture is clipped to the outline, so a labelled diagram
+   * can hold a real photo. Same rules as any image — a local PNG/JPEG/WebP data URL, never a remote URL.
+   */
+  fillShape(id: string, src: string, alt = 'ছবি'): boolean {
+    if (!/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(src)) {
+      this.note('ছবি হিসেবে PNG, JPEG বা WebP দিন · image must be a local PNG, JPEG or WebP', 'error');
+      return false;
+    }
+    if (src.length > 3_000_000) {
+      this.note('ছবিটি খুব বড় · image is too large (max about 2 MB)', 'error');
+      return false;
+    }
+    const object = this.board.live().find((candidate) => candidate.id === id);
+    if (!object || object.type !== 'shape') {
+      this.note('আকৃতি বাছো · select a shape to fill', 'error');
+      return false;
+    }
+    this.board.update(id, { fill: { src, alt } });
+    this.note('আকৃতিতে ছবি বসেছে · the picture fills the shape');
+    this.emit();
+    return true;
+  }
+
   /** Copy and paste are the same gesture with different offsets, so the pasted copy keeps moving. */
   private pasteCount = 0;
 

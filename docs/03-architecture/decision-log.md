@@ -3138,3 +3138,19 @@ without a model, and `--json` writes the machine-readable form.
 no WER is claimed yet.
 **Rejected alternatives.** Averaging per-line rates (over-weights short lines); reporting without the hours
 (a number with no denominator is not evidence).
+
+## ADR-115 — A shape can hold a picture
+**Context.** A labelled diagram is often a real photo inside a labelled outline: a leaf inside a circle, a cell
+inside a rectangle. V-Class could import a picture as its own object and could draw a shape, but not the two
+together, so a teacher covered the picture with a shape by hand.
+**Decision.** `BoardObject.fill = {src, alt}` on a `shape`. `BoardLayer` clips the image with a `clipPath`
+matching the outline (ellipse for a circle, polygon for a triangle, rounded rect otherwise) and paints it
+`preserveAspectRatio="xMidYMid slice"`, so the picture fills the box without distortion. `Classroom.fillShape`
+applies the same validation as `addImage` — a local PNG/JPEG/WebP data URL under 3 MB, never a remote URL — and
+refuses anything that is not a shape. The control is `🖼 ছবি ভরো · Fill` in `ObjectTools`, visible only when a
+shape is selected.
+**Consequences.** The image lives in the saved class like any other, and move, turn, erase, undo, replay and
+export work because the fill rides on the shape. An exported PNG/SVG keeps the picture only if the export path
+inlines data URLs, which it already does for image objects.
+**Rejected alternatives.** A separate `image` object plus a mask object (two things to keep aligned); CSS
+`background-image` (it does not survive the SVG export).

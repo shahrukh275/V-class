@@ -46,6 +46,29 @@ export function ObjectTools({ classroom }: { classroom: Classroom }) {
         {selected.length > 1 ? `${selected.length} বাছা · selected` : '1 বাছা · selected'}
       </span>
       {note && <span className="object-tools-hint">{note}</span>}
+      {objects.some((object) => object?.type === 'shape') && (
+        <label className="chip" title="আকৃতিতে ছবি বসাও · fill the selected shape with a local picture">
+          🖼 ছবি ভরো · Fill
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            hidden
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              const shape = objects.find((object) => object?.type === 'shape');
+              if (!file || !shape) return;
+              const reader = new FileReader();
+              reader.onload = () => {
+                const src = String(reader.result ?? '');
+                const ok = classroom.fillShape(shape.id, src, file.name || 'ছবি');
+                setNote(ok ? 'ছবি বসেছে · filled' : 'ছবি বসানো গেল না · could not fill');
+              };
+              reader.readAsDataURL(file);
+            }}
+          />
+        </label>
+      )}
       {selected.length === 2 && (
         <button
           onClick={() => {

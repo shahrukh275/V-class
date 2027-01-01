@@ -103,6 +103,8 @@ export interface BoardObject {
   book?: BookSpec | null;
   /** this arrow keeps its ends on two objects and follows them (ADR-112) */
   connector?: { from: string; to: string } | null;
+  /** a picture clipped to this shape's outline, so a diagram can hold a real photo (ADR-115) */
+  fill?: { src: string; alt: string } | null;
   /** plain text (text objects) or the original expression (equation objects) */
   text: string;
   /** KaTeX source for equation objects */
