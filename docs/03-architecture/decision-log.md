@@ -2571,3 +2571,28 @@ opens without a token. A corrupt or oversized snapshot is skipped, not fatal.
 feed (a classroom file already owns the state). Trusting the browser's `Content-Type` on upload (a
 renamed file would be stored and served as something it is not). A blanket `features: ["all"]` (a
 panel must stay closed when the server cannot actually answer it).
+
+## ADR-093 — A malicious PDF cannot run script, and the audit gate carries one dated exception
+
+**Context.** `security.yml` failed on the shipped bundle: `pdfjs-dist` 2.16.105 carries
+GHSA-wgrm-67xf-hhpq (high) — PDF.js evaluated the font matrix of a crafted PDF, so opening a file from
+a student or the class feed could run script in the teacher's page. The patched builds start at 4.2.67,
+but 2.16 is pinned on purpose: a newer PDF.js uses syntax the Android 11 WebView rejects, and the PDF
+fallback would then render nothing. Upgrading was therefore not free, and leaving the advisory
+unmentioned was worse.
+
+**Decision.** Two halves. (1) `pdfPageImages` loads every document with `isEvalSupported: false`, the
+vendor's mitigation for that range, and `tests/pdf-import.test.ts` fails if the option disappears or is
+turned on. (2) `scripts/check-npm-audit.mjs` replaces the raw `npm audit --audit-level=high` step. It
+fails on any unexplained high/critical runtime advisory, and it accepts an exception only when the entry
+names the advisory and the package, gives a reason, points at the mitigation text in the source, and
+carries an expiry date; a stale entry (an advisory npm no longer reports) fails the build as well.
+
+**Consequences.** The teacher can open an untrusted PDF without handing it script execution, and CI is
+green for a reason it can explain. The exception list is four lines in one file and cannot quietly grow:
+every entry is re-checked against both npm and the source on every run. When the Android WebView floor
+moves past PDF.js 4.2, the upgrade removes the entry.
+
+**Rejected.** Upgrading to PDF.js 6 (the fallback stops rendering on the phones the APK targets).
+Ignoring the advisory in prose (a comment cannot fail the build). Lowering the gate to `critical`
+(it would hide the next high finding).

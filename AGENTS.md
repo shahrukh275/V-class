@@ -85,9 +85,11 @@ sees in sync.
 - **Language ownership and security scans are gates.** `scripts/check-languages.mjs` fails CI for a `.cpp`
   outside `crates/vclass-server/cpp`, a `.rs` outside `crates`, a `.go` outside `services/gateway`, a `.py`
   outside `services/ai`/`scripts`, or a `.java` outside `apps/android`. `security.yml` runs CodeQL (TS+Go),
-  gitleaks, `npm audit`, `pip-audit`, `govulncheck` and publishes a CycloneDX npm SBOM; Dependabot watches
-  npm/Cargo/Go/pip/Actions (ADR-080). RustSec advisories run through `rustsec/audit-check`; container image
-  scanning (Trivy) is not wired.
+  gitleaks, `scripts/check-npm-audit.mjs`, `pip-audit`, `govulncheck` and publishes a CycloneDX npm SBOM;
+  Dependabot watches npm/Cargo/Go/pip/Actions (ADR-080). RustSec advisories run through
+  `rustsec/audit-check`; container image scanning (Trivy) is not wired. The npm gate allows an advisory
+  only with a reason, a mitigation in the source and an expiry (`pdfjs-dist` 2.16 for the Android WebView,
+  mitigated by `isEvalSupported: false`, ADR-093); a stale exception fails the build too.
 - **Free-only gate** (`scripts/check-free.mjs`, CI job `free`): runtime/dev/Python/Rust dependencies must be on
   a reviewed free list, and shipped code must not mention a paid service host or provider credential. Adding a
   dependency without updating the list fails the build.
@@ -346,7 +348,7 @@ sees in sync.
   `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
-- **Verified**: 988 web tests in 91 files (the `session-store` cases need a built Rust server; all 988
+- **Verified**: 989 web tests in 91 files (the `session-store` cases need a built Rust server; all 989
   ran green here on 2026-12-30), 78 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
   SymPy), 60 Go gateway tests
   (`go test ./...` in `services/gateway`) and 56 Rust workspace tests (`cargo test`, core + server); teacher→student
@@ -380,7 +382,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 988 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 989 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 

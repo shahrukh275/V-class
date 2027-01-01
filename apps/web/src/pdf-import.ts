@@ -60,7 +60,13 @@ export async function pdfPageImages(file: File, maxPages = MAX_PDF_PAGES): Promi
   const pdfjs = (loaded as unknown as { default?: typeof loaded }).default ?? loaded;
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
-  const loadingTask = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
+  const loadingTask = pdfjs.getDocument({
+    data: new Uint8Array(await file.arrayBuffer()),
+    // PDF.js 2.16 is pinned for the Android 11 WebView, and its font-matrix eval is the
+    // GHSA-wgrm-67xf-hhpq hole: a crafted PDF could run script in the teacher's page. The
+    // option is the vendor's mitigation for that range, so it must not be removed.
+    isEvalSupported: false,
+  });
   try {
     const pdf = await loadingTask.promise;
     const total = pdfPageLimit(pdf.numPages, maxPages);

@@ -1,6 +1,6 @@
 # V-Class — Project Status
 
-Updated: 2027-01-01 (milestone 72: homework and the class feed work on the LAN server)
+Updated: 2027-01-01 (milestone 72: homework and the class feed work on the LAN server, and a PDF cannot run script)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 ## Milestone 72 — homework and the class feed run on the LAN server (2027-01-01)
@@ -22,11 +22,16 @@ Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 - **The local teacher check follows the store.** `local_assessment.rs` now accepts `may_write` (token,
   or loopback peer from the same origin), so publishing a quiz from the app window the server opens no
   longer needs the printed token pasted into the URL; a LAN peer still does.
+- **A malicious PDF cannot run script** (ADR-093). `security.yml` was red on GHSA-wgrm-67xf-hhpq in the
+  pinned `pdfjs-dist` 2.16 (high: a crafted PDF's font matrix was evaluated). `pdfPageImages` now loads
+  every document with `isEvalSupported: false`, a test fails if that option disappears, and
+  `scripts/check-npm-audit.mjs` replaces the raw `npm audit` step: an exception needs a reason, the
+  mitigation text in the source and an expiry, and a stale exception fails the build too.
 - **Verified against the real Rust server:** create → list → open → submit → replacement → check → CSV →
   close → 409 on a late answer; a teacher message, a private student message that stayed out of the
   public feed, a PNG upload whose downloaded bytes matched, and a 400 for a bad kind or a
   `javascript:` link. After a restart the assignment, its answer, the posts and the file were all still
-  there. **64 Rust workspace tests** (33 in the server), **988 web tests in 91 files**, `tsc --noEmit`
+  there. **64 Rust workspace tests** (33 in the server), **989 web tests in 91 files**, `tsc --noEmit`
   and `vite build` clean.
 
 ## Milestone 71 — polynomial calculus, a full-board student view and PDF pages on Android (2026-12-30)
@@ -76,7 +81,7 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification (2027-01-01): **988 web tests in 91 files all green** (including the 9
+Latest local verification (2027-01-01): **989 web tests in 91 files all green** (including the 9
 server-dependent cases, with the Rust server built), **64 Rust workspace tests** green (33 in
 `vclass-server`), `tsc --noEmit` and `vite build` clean. The Go and Python suites were not re-run in this
 pass; their last counts are below.

@@ -72,9 +72,9 @@ jobs:
           cache-dependency-path: apps/web/package-lock.json
       - name: npm runtime advisories (high and above)
         working-directory: apps/web
-        run: |
-          npm ci --silent
-          npm audit --omit=dev --audit-level=high
+        run: npm ci --silent
+      - name: npm audit gate
+        run: node scripts/check-npm-audit.mjs
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
