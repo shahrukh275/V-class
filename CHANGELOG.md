@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.31
+
+- **Measured**: a Go load tool (`services/gateway/cmd/loadtest`) opens real student streams and times every
+  published snapshot: 100 viewers p50 1.06 ms, 1000 viewers p50 5.42 ms / p99 8.28 ms, 0 dropped. CI job
+  `load` fails if a 100-viewer run drops one, and the docs stop implying a media load test exists.
+- **A PDF page's words are selectable**, not only searchable: the import keeps each printed line's box and
+  the board paints it as transparent text over the page picture (ADR-100 amendment).
+
+
 ## 0.1.30 — 2027-01-01
 ### Added
 - **A book can be searched (ADR-100).** `pdfPageImages`, `docxPageImages` and `pptxPageImages` now hand back

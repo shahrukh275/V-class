@@ -1,7 +1,23 @@
 # V-Class — Project Status
 
-Updated: 2027-01-01 (milestone 86: a recorded class stays with the class; a book is searchable, ADR-100/101)
+Updated: 2027-01-01 (milestone 87: the board fan-out is measured, 1000 viewers p99 8.3 ms, nothing dropped)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
+
+## Milestone 87 — the board's fan-out is measured, not assumed (2027-01-01)
+
+- **`services/gateway/cmd/loadtest`** — a Go tool that creates a real share, opens N real SSE streams with
+  the ticket cookie, publishes stamped snapshots through the real teacher token and prints the percentile
+  latency of the whole path (publish, fan out, parse). It is the first answer to "can 100 students follow
+  one board?" that is a measurement rather than a target.
+- **Measured here on one shard, loopback, 20 snapshots per size:** 100 viewers **p50 1.06 ms / p99 1.82 ms**,
+  300 gives 2.14 / 5.22, 500 gives 3.06 / 5.76, 1000 gives **5.42 / 8.28 ms**, and **0 dropped snapshots at
+  every size**. 1000 streams opened in 1.1 s.
+- **The claim is scoped on purpose.** This is the board, the quiz, the register and the feed: the SSE path.
+  WebRTC camera/microphone traffic is a different path and still has no load test, so the docs no longer say
+  "100 students on video"; they say the board scales and the media tier is unmeasured.
+- **CI job `load`** builds the release server, starts a real classroom and fails the build if a 100-viewer
+  run drops a snapshot, so the number cannot rot silently.
+- Verified: `gofmt`/`go vet`/`go build`/`go test ./...` clean (61 gateway tests) and the four runs above.
 
 ## Milestone 77 — the online gateway derives the same mark sheet (2027-01-01)
 

@@ -94,6 +94,36 @@ jobs:
       - run: go test ./...
       - run: go build ./...
 
+  load:
+    name: board fan-out load (100 students, no dropped snapshot)
+    runs-on: ubuntu-latest
+    needs: [server]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm --prefix apps/web ci
+      - run: npm --prefix apps/web run build
+      - run: cargo build --release -p vclass-server
+      # one real classroom, one real share ticket per stream: the tool measures the whole fan-out path
+      - name: measure the fan-out
+        run: |
+          set -euo pipefail
+          ./target/release/vclass-server --root apps/web/dist --port 12000 --data "$RUNNER_TEMP/load/class.sqlite" --no-ai > "$RUNNER_TEMP/load.log" 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:12000/api/health > /dev/null; then break; fi
+            sleep 1
+          done
+          TOKEN=$(grep -o 'Teacher publish token: .*' "$RUNNER_TEMP/load.log" | awk '{print $4}')
+          cd services/gateway
+          go build -o "$RUNNER_TEMP/loadtest" ./cmd/loadtest
+          "$RUNNER_TEMP/loadtest" -base http://127.0.0.1:12000 -token "$TOKEN" -viewers 100 -rounds 20 | tee "$RUNNER_TEMP/result.txt"
+          grep -q 'dropped 0' "$RUNNER_TEMP/result.txt"
+
   ai:
     name: ai service (SymPy checks)
     runs-on: ubuntu-latest

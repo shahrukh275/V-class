@@ -605,6 +605,13 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
 - **A panel asks for the feature it needs, not for "a gateway".** `/api/gateway/health` carries
   `features`; the local server advertises `assessment`, `assignments` and `feed`. A new gateway-backed
   panel must add its own `*Available()` helper, or it will stay closed on a LAN class.
+- **The board's fan-out is measured; the camera is not.** `services/gateway/cmd/loadtest` opens N real SSE
+  streams with real share tickets and publishes stamped snapshots, so the latency it prints is the whole
+  path. Measured here on one shard (loopback, 20 snapshots each): **100 viewers p50 1.06 ms / p99 1.82 ms,
+  300 p50 2.14 / p99 5.22, 500 p50 3.06 / p99 5.76, 1000 p50 5.42 / p99 8.28 — 0 dropped at every size**.
+  That is the board, the quiz and the feed. It is **not** a media test: WebRTC camera/mic traffic is a
+  different path and still has no load test, so never quote these numbers as "100 students on video".
+  CI job `load` fails if a 100-viewer run drops a snapshot.
 - **Internet WebRTC needs TURN/SFU on strict NATs.** The free STUN URL only discovers addresses. Do not claim
   a public-internet camera/microphone path works until a TURN or SFU run is measured.
 

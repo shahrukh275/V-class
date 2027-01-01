@@ -630,3 +630,20 @@ Run `52877380568` rendered the installed page with headless Edge at 1280×800 (2
 `{"ai":"offline engine","ok":true,"rooms":0,"share":"ticket","store":"unavailable","viewers":0}` and
 a 1280×800, 270,710-byte UI render. A missing asset or CSP break therefore cannot pass silently. The
 installer is still unsigned and this is not a GUI click-through.
+
+## 2027-01-01 — the board's fan-out, measured
+
+`services/gateway/cmd/loadtest` creates a share on a real classroom server, opens N real student streams with
+the ticket cookie, publishes 20 stamped snapshots through the real teacher token, and reports the percentile
+latency of the whole path (publish → fan out → parse). One shard, loopback, release build:
+
+| viewers | streams opened | snapshots received | dropped | p50 | p95 | p99 | max |
+|---|---|---|---|---|---|---|---|
+| 100 | 9 ms | 2000 | 0 | 1.06 ms | 1.62 ms | 1.82 ms | 1.91 ms |
+| 300 | 30 ms | 6000 | 0 | 2.14 ms | 4.02 ms | 5.22 ms | 5.38 ms |
+| 500 | 54 ms | 10000 | 0 | 3.06 ms | 3.98 ms | 5.76 ms | 5.99 ms |
+| 1000 | 1.14 s | 10000 | 0 | 5.42 ms | 7.54 ms | 8.28 ms | 8.90 ms |
+
+This is the **board, the quiz, the register and the feed** — the SSE path. It is not a media test: WebRTC
+camera and microphone traffic has its own path and still no load run, so "100 students on video" remains
+unproven. CI job `load` re-runs the 100-viewer case and fails on a dropped snapshot.

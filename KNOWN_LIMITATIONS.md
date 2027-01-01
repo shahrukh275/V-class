@@ -47,7 +47,7 @@ Real limits of the code in this repository today, not roadmap wishes.
    student video is not recorded. LAN peers use host candidates; a non-private gateway adds a free STUN
    server; a public build can add TURN through `VITE_TURN_URL` and the `deploy/media` compose file.
    coturn relayed a loopback test here (20/20 packets), but no public NAT or coturn on a public IP was
-   measured; no browser joined LiveKit and no 100-student load test exists, so a strict NAT can still fail
+   measured; no browser joined LiveKit and no media load test exists, so a strict NAT can still fail
    and 100+ cameras are not proven. Camera and
    microphone capture need a secure context (localhost or HTTPS). Share definitions persist beside the
    classroom database; a restart ends live streams and invalidates tickets, but the teacher can reopen an
@@ -97,8 +97,9 @@ Real limits of the code in this repository today, not roadmap wishes.
    coturn, optional LiveKit) builds and runs here: the images build, the shard serves the bundle and starts
    SymPy, the gateway enforces the licence and mints a TURN credential whose HMAC matches an independent
    calculation. **Not measured:** a real Let's Encrypt certificate for a real domain, a coturn relay on a
-   public IP, LiveKit on a public address, and any load test. Do not tell a school that 100 students work
-   until that run exists on that machine.
+   public IP, LiveKit on a public address, and any media load test. The board fan-out itself is measured
+   (services/gateway/cmd/loadtest: 1000 viewers, p99 8.3 ms, nothing dropped, CI job load); camera and
+   microphone traffic is the part with no run, so do not tell a school that 100 students on video work.
 3. **The Android app carries the classroom, and it is debug-signed.** `apps/android` builds
    `app-debug.apk` (package `dev.vclass.app`, minSdk 24, targetSdk 34) with one `Activity` in Java. The
    built web app is packed into `assets/web` and served from `https://vclass.local`, so the first button
