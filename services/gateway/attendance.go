@@ -50,6 +50,27 @@ type Register struct {
 	now   func() time.Time
 }
 
+// rollCopy is the register as the mark sheet reads it: a copied, sorted list, so the derivation never holds the
+// register's lock while it also reads the homework book and the quiz.
+func (r *Register) rollCopy(room string) []Attendee {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	entry := r.rooms[room]
+	if entry == nil {
+		return nil
+	}
+	names := make([]string, 0, len(entry.names))
+	for name := range entry.names {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	roll := make([]Attendee, 0, len(names))
+	for _, name := range names {
+		roll = append(roll, *entry.names[name])
+	}
+	return roll
+}
+
 func NewRegister() *Register {
 	return &Register{rooms: map[string]*roomRegister{}, now: time.Now}
 }

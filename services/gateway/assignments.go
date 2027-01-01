@@ -56,6 +56,21 @@ type Homework struct {
 	seq   int
 }
 
+// assignments is the room's book as the mark sheet reads it: copied under the lock, so the derivation can
+// then look at the register and the quiz without holding two books at once.
+func (h *Homework) assignments(room string) []Assignment {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	entries := h.rooms[room]
+	copied := make([]Assignment, 0, len(entries))
+	for _, entry := range entries {
+		value := *entry
+		value.Submissions = append([]Submission(nil), entry.Submissions...)
+		copied = append(copied, value)
+	}
+	return copied
+}
+
 func NewHomework() *Homework {
 	return &Homework{rooms: map[string][]*Assignment{}, now: time.Now}
 }

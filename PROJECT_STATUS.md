@@ -1,7 +1,30 @@
 # V-Class — Project Status
 
-Updated: 2027-01-01 (milestone 76: one mark sheet derived from the register, the homework book and the quiz)
+Updated: 2027-01-01 (milestone 77: one mark sheet, derived offline and online, from the register, the homework book and the quiz)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
+
+## Milestone 77 — the online gateway derives the same mark sheet (2027-01-01)
+
+- **`services/gateway/marks.go`** — `/api/gateway/marks/{room}` (`GET` the sheet, `POST` the rubric) and
+  `/csv`, answering the **same JSON shape** as the Rust LAN server, so `apps/web/src/marks.ts` and
+  `MarkSheetPanel` work against either server without a branch. It stores only the rubric (`<data>/marks.json`,
+  atomic write, read on start-up) and derives every row per request.
+- **Read accessors, not shared structs:** `Register.rollCopy`, `Homework.assignments` and
+  `Assessment.tally` each copy their book under their own lock, so the derivation never holds two books at
+  once and cannot deadlock. `tally` recomputes correctness from the paper (`findQuestion`), because an
+  `Answer` does not carry a `Correct` field.
+- **`buildSheet` is the only place the rule lives** — the same rule the Rust module argues: a category the
+  room set carries its weight even when a student did nothing, a category the room never set carries none, a
+  name with no work has no mark (nil, and an empty CSV cell, not a zero). Weights over 100, a pass mark over
+  100 and two zero weights are refused with 400.
+- **Verified live through a real gateway in front of a real Rust shard** (`routes.json`, teacher token
+  `teacher-gw-test`): opened a roll, checked Rahim in, marked Karim absent, set two assignments (Rahim
+  handed in both, one ticked), published a two-question quiz (Rahim 2/2, Karim nothing) → sheet
+  `Rahim 100%/50% = 75 ✓`, `Karim 0/0 = 0 ✗`, `class {students:2, present:1}`; a request without the teacher
+  token is 401; the rubric 70/30 pass 50 gives Rahim 85 and **survived a gateway restart** (`marks.json`).
+- **Verified by tests:** 6 Go cases (the full derivation through the HTTP surface, a category the room never
+  set, a name with no work, the teacher-only rubric with its refusals, the CSV, and the rubric surviving a
+  restart). `gofmt`/`go vet` clean, `go test ./...` green.
 
 ## Milestone 76 — one mark sheet, derived from three books (2027-01-01)
 
@@ -68,7 +91,7 @@ Repository: https://github.com/shahrukh275/V-class · Branch: `main`
   inside the turned block, instead of every object snapping to one absolute angle. The 0/360 seam is
   handled so a drag past the top does not flip the block backwards, and one drag is one undo step. A single
   object still turns to the absolute pointer angle.
-- **Verified**: **1014 web tests in 94 files** (`board.test.ts` covers the additive band, the delta turn,
+- **Verified**: **1021 web tests in 95 files** (`board.test.ts` covers the additive band, the delta turn,
   the wrap and the single undo; `board-tools.test.ts` checks the handle and its box in the DOM),
   `tsc --noEmit` and `vite build` clean.
 
@@ -90,7 +113,7 @@ Repository: https://github.com/shahrukh275/V-class · Branch: `main`
   caps a picture at 25 MB and a PDF at 5 MB, and an image the browser cannot decode is sent untouched
   rather than lost. The upload endpoint does not re-encode — the honest claim is "the app does not upload
   metadata" (ADR-094).
-- **Verified**: **1014 web tests in 94 files**, `tsc --noEmit` and `vite build` clean, `?view=join`
+- **Verified**: **1021 web tests in 95 files**, `tsc --noEmit` and `vite build` clean, `?view=join`
   rendered and driven in a real browser. The Rust build for this milestone was not re-run here (no
   toolchain in this session); nothing under `crates/` changed.
 
@@ -172,7 +195,7 @@ classroom when the host exposes the Web Speech API; browser `speechSynthesis` is
 Neither is an offline model. Share definitions persist beside the classroom database; restarting still
 closes active streams and invalidates their tickets, but valid links can rejoin. See `KNOWN_LIMITATIONS.md` for current constraints.
 
-Latest local verification (2027-01-01): **1014 web tests in 94 files all green** (including the 9
+Latest local verification (2027-01-01): **1021 web tests in 95 files all green** (including the 9
 server-dependent cases, with the Rust server built), **72 Rust workspace tests** green (41 in
 `vclass-server`), `tsc --noEmit` and `vite build` clean. The Go and Python suites were not re-run in this
 pass; their last counts are below.

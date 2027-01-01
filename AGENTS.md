@@ -128,6 +128,12 @@ sees in sync.
   arrives without GPS, device model or timestamp and a 7 MB phone photo fits the 5 MB feed cap. A file the
   browser cannot decode is sent untouched rather than lost. The server does not re-encode: the guarantee is
   "the app does not upload metadata", not "the server strips it".
+- **The online gateway derives the same mark sheet** (ADR-098): `services/gateway/marks.go` answers
+  `/api/gateway/marks/{room}` (`GET`, `POST` the rubric) and `/csv` with the **same JSON shape** as the Rust
+  LAN server, so one browser panel serves both. It stores only the rubric (`<data>/marks.json`) and reads
+  the register, the homework book and the live quiz through `Register.rollCopy`, `Homework.assignments` and
+  `Assessment.tally` — each copies its book under its own lock, so the derivation never holds two books at
+  once. `buildSheet` is the only place the rule lives; do not re-implement the weighting in a handler.
 - **A mark sheet is derived, never typed** (ADR-097): `crates/vclass-server/src/local_marks.rs` answers
   `/api/gateway/marks/{room}` (`GET` the sheet, `POST` the rubric) and `/csv`. It adds no new record — it
   joins the register, the homework book and the live quiz into one row per name, weighed by a rubric the

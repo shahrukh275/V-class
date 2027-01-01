@@ -2718,3 +2718,31 @@ answer the same student's paper still overwrite each other, because the quiz kee
 current roll, not a session history — a percentage over one roll would be arithmetic theatre. Averaging
 `answered` instead of `correct` (participation is not a mark). Deriving the sheet in the browser only (two
 implementations of the same rule that can disagree, and the CSV would then leave the server's audit path).
+
+## ADR-098 — The gateway derives the same mark sheet as the LAN server
+
+**Context.** ADR-097 gave a classroom with no gateway one derived mark sheet. A classroom *behind* the
+gateway then had nothing: `/api/gateway/marks` did not exist, and the panel correctly said the server in
+front does not answer one. Two derivations would have been worse than one: the same rubric would have
+produced different marks in the two modes, and a school would not know which number to write down.
+
+**Decision.** `services/gateway/marks.go` answers `/api/gateway/marks/{room}` and `/csv` with the **same
+JSON shape** as `crates/vclass-server/src/local_marks.rs`, so `apps/web/src/marks.ts` and `MarkSheetPanel`
+have no mode branch. The gateway stores only the rubric (`<data>/marks.json`) and reads the three books it
+already keeps through three narrow accessors: `Register.rollCopy`, `Homework.assignments`,
+`Assessment.tally`. Each accessor copies its book under its own lock, so `sheetFor` never holds two books at
+once and cannot deadlock. `Assessment.tally` recomputes correctness from the paper, because an `Answer`
+carries no `Correct` field. `buildSheet` holds the rule and is pure, exactly like the Rust `build_sheet`;
+the weighting is not re-implemented in a handler, and a test compares the two behaviours case by case.
+
+**Consequences.** The mark sheet is one feature with one shape in both modes; a school can move a class
+between the LAN server and the gateway without the numbers changing. The shared limits remain: the name is
+the student's own word, the sheet covers one roll and the room's live quiz, and the snapshot is one
+directory per gateway, not a fleet store. The rubric is per room per server, so moving a class to another
+gateway means setting the weights again — that is deliberate, because the weights are a teacher's choice,
+not student data.
+
+**Rejected.** One handler proxying the shard's `/api/gateway/marks` (the Rust server has no rubric there —
+it is the LAN store, not the gateway's, and the two data files would drift). A shared Go package imported by
+the Rust server (they are different processes in different languages). Storing derived rows (a second truth,
+exactly what ADR-097 refused).

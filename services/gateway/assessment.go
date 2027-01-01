@@ -65,6 +65,28 @@ type Assessment struct {
 	audit *auditLog
 }
 
+// tally is the live quiz as the mark sheet reads it: its title, how many questions it has, and per name how
+// many were answered and how many were right. A room with no paper reports ok == false, so the sheet can say
+// "no quiz" instead of scoring everyone zero.
+func (a *Assessment) tally(room string) (title string, questions int, answered, correct map[string]int, ok bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	entry := a.rooms[room]
+	if entry == nil || entry.quiz == nil {
+		return "", 0, nil, nil, false
+	}
+	answered = map[string]int{}
+	correct = map[string]int{}
+	for _, answer := range entry.answers {
+		answered[answer.Student]++
+		question := findQuestion(entry.quiz, answer.Question)
+		if question != nil && question.Answer == answer.Choice {
+			correct[answer.Student]++
+		}
+	}
+	return entry.quiz.Title, len(entry.quiz.Questions), answered, correct, true
+}
+
 func NewAssessment() *Assessment {
 	audit, _ := newAuditLog("")
 	return &Assessment{rooms: map[string]*roomAssessment{}, now: time.Now, audit: audit}
