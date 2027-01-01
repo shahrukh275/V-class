@@ -1,6 +1,6 @@
 # V-Class — Project Status
 
-Updated: 2027-01-01 (milestone 77: one mark sheet, derived offline and online, from the register, the homework book and the quiz)
+Updated: 2027-01-01 (milestone 86: a recorded class stays with the class; a book is searchable, ADR-100/101)
 Repository: https://github.com/shahrukh275/V-class · Branch: `main`
 
 ## Milestone 77 — the online gateway derives the same mark sheet (2027-01-01)

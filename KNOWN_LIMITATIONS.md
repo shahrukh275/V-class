@@ -111,8 +111,10 @@ Real limits of the code in this repository today, not roadmap wishes.
    store listing (a one-off developer account), none of which exist. A phone can join by scanning the
    teacher's QR at `?view=join` where the browser ships the barcode API (Chrome and the Android WebView),
    and by pasting the link everywhere else; the APK's own paste screen has no camera button yet. There is
-   no push notification and no per-room offline class list (the offline copy keeps the lesson that is on
-   the board, and a lesson can be saved and reopened as a `.vclass.json` file).
+   no push notification. The offline copy keeps the lesson that is on the board, lists every saved lesson
+   with a search box, and can save or reopen one as a `.vclass.json` file — but that list is flat, not
+   grouped by room, and a recording is downloaded as a file rather than streamed from a server that is not
+   there.
 
 ## The Class 9 science pack
 
