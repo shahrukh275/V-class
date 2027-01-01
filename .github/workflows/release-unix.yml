@@ -1,0 +1,118 @@
+name: release-unix
+
+# The classroom on Linux and macOS. Windows has its NSIS installer in release-windows.yml; these are the
+# same product in a tarball (Linux) and a drag-to-Applications disk image (macOS). Both are unsigned: there
+# is no Apple Developer account and no Linux package repository, so a school installs them by hand.
+#
+# The layout is the "shipped" one the server expects (AGENTS.md): the binary sits beside web/ and
+# services/ai, because that is where it looks for the SymPy sidecar and the app bundle.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['main']
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+env:
+  GIT_CONFIG_COUNT: '1'
+  GIT_CONFIG_KEY_0: init.defaultObjectFormat
+  GIT_CONFIG_VALUE_0: sha256
+
+jobs:
+  unix:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            name: linux-x64
+            archive: V-Class-linux-x64.tar.gz
+          - os: macos-latest
+            name: macos-arm64
+            archive: V-Class-macos-arm64.dmg
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build the classroom
+        working-directory: apps/web
+        run: |
+          npm ci --silent
+          npm run build
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build the Rust server and classroom store
+        run: cargo build --release -p vclass-server
+
+      - name: Stage the shipped layout
+        run: |
+          set -euo pipefail
+          OUT="dist/V-Class"
+          rm -rf "$OUT"
+          mkdir -p "$OUT/web" "$OUT/services"
+          cp target/release/vclass-server "$OUT/"
+          cp -r apps/web/dist/. "$OUT/web/"
+          cp -r services/ai "$OUT/services/ai"
+          cp apps/desktop/README.md "$OUT/README.md"
+          cat > "$OUT/start.sh" <<'SH'
+          #!/bin/sh
+          # Opens the classroom in a browser window; --app is the browser's own app mode, not a flag the OS honours.
+          cd "$(dirname "$0")" || exit 1
+          exec ./vclass-server --root web --app
+          SH
+          chmod +x "$OUT/start.sh" "$OUT/vclass-server"
+          ls -la "$OUT"
+
+      - name: Smoke-test the staged server
+        run: |
+          set -euo pipefail
+          ./dist/V-Class/vclass-server --root dist/V-Class/web --port 7791 --no-open --no-ai --no-store > /tmp/vclass.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:7791/api/health > /tmp/health.json; then break; fi
+            sleep 1
+          done
+          cat /tmp/health.json
+          grep -q '"ok":true' /tmp/health.json
+          TOKEN=$(grep -o 'Teacher publish token: .*' /tmp/vclass.log | awk '{print $4}')
+          curl -sf -H "x-vclass-token: $TOKEN" http://127.0.0.1:7791/api/metrics | tee /tmp/metrics.json
+          grep -q '"ok":true' /tmp/metrics.json
+          if curl -sf http://127.0.0.1:7791/api/metrics > /dev/null; then
+            echo "metrics answered without the teacher token" >&2
+            exit 1
+          fi
+
+      - name: Pack the Linux tarball
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          set -euo pipefail
+          tar -C dist -czf "dist/${{ matrix.archive }}" V-Class
+          ls -la "dist/${{ matrix.archive }}"
+
+      - name: Build the macOS disk image
+        if: matrix.os == 'macos-latest'
+        run: |
+          set -euo pipefail
+          hdiutil create -volname "V-Class" -srcfolder dist/V-Class -ov -format UDZO "dist/${{ matrix.archive }}"
+          ls -la "dist/${{ matrix.archive }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.archive }}
+          path: dist/${{ matrix.archive }}
+          if-no-files-found: error
+
+      - name: Attach it to a tagged release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/${{ matrix.archive }}
