@@ -44,7 +44,7 @@ describe('integration by parts, on the school table (ADR-145)', () => {
   it('refuses what parts cannot reach, and a ln with a shift', () => {
     expect(refused('x*ln(2x+1)')).toBe(true);
     expect(refused('x^2*sin(x)*cos(x)')).toBe(true);
-    expect(refused('x/(1+x^3)')).toBe(true);
+    expect(refused('1/(x^2+1)^2')).toBe(true);
     expect(refused('e^(x^2)')).toBe(true);
   });
 

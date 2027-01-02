@@ -36,7 +36,7 @@ describe('the offline engine differentiates beyond polynomials', () => {
     expect(d('ln(x^2+1)')).toBe('\\frac{2\\,x}{x^{2} + 1}');
     expect(d('exp(3x)')).toBe('3\\,e^{3\\,x}');
     expect(d('e^(2x)')).toBe('2\\,e^{2\\,x}');
-    expect(d('sqrt(x)')).toBe('\\frac{1}{2\\,x^{\\frac{1}{2}}}');
+    expect(d('sqrt(x)')).toBe('\\frac{1}{2\\,\\sqrt{x}}');
   });
 
   it('combines like terms so the answer reads like the book', () => {
@@ -71,8 +71,8 @@ describe('the offline engine integrates beyond polynomials', () => {
   it('refuses an integral outside its table so the maths service can answer', () => {
     // `x*sin(x)` used to be the example here; integration by parts now answers it (ADR-145), so the example is
     // one the table genuinely does not own
-    expect(() => D('x/(1+x^3)')).toThrow(/maths service/);
-    const result = runMath('integral', 'x/(1+x^3)');
+    expect(() => D('1/(x^2+1)^2')).toThrow(/maths service/);
+    const result = runMath('integral', '1/(x^2+1)^2');
     expect(result.ok).toBe(false);
     expect(() => D('e^(x^2)')).toThrow(/maths service/);
   });

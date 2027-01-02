@@ -3952,3 +3952,39 @@ comes from `lastShareLink()` (`localStorage`), which is not a trust boundary the
 refuses a base that is not `http:`/`https:`, and `rosterCardLink` returns null in that case — the card prints the code
 without a QR instead of handing out a script URL. The round trip is now also pinned: card link → `parseShareTarget` →
 same room, same share id, same code, with the share id still in the fragment and the code in the query.
+
+### ADR-147 — Partial fractions, so a rational integrand is an HSC answer
+
+**Context.** `∫x/(1+x³)dx` is a textbook exercise, and the offline engine refused it: the table owns `1/(u²±a²)`,
+`1/√(a²−u²)` and the by-parts products (ADR-145), but nothing that needs a denominator split into denominators. A class
+saying that line waited for the SymPy sidecar, which is optional and often not running.
+
+**Decision.** `engine/math/partial.ts` decomposes a rational integrand exactly, on coefficient arrays of `Frac`:
+
+1. `rationalOf` reads a product of factors into `top/bottom` polynomials (a negative power is the denominator);
+2. an improper fraction is divided first, and the polynomial part is integrated term by term;
+3. the denominator is factored by the rational root theorem — **repeated on what is left after every division**, because
+   a zero root (`x³−x`) hides the rest, and a linear tail is taken rather than dropped;
+4. the remainder after the rational roots must be a constant or an **irreducible** quadratic (negative discriminant).
+   A positive discriminant means irrational roots and a repeated quadratic means a form this engine cannot print — both
+   refuse;
+5. the unknown coefficients come from one exact Gaussian elimination over `Frac` (`solve`), never a numeric fit;
+6. each term is integrated: `A/(x−r)` → `A ln(x−r)`, `A/(x−r)^k` → a power, `(Bx+C)/(x²+px+q)` → a log plus an
+   `arctan`. The discriminant is split into `k√b` (`surdOf`), so the board prints `√3·arctan((2x−1)√3/3)/3` and
+   `√2·arctan(x√2/2)/2` — never `8^{1/2}` and never a decimal.
+
+`integrate` keeps the table first and falls back to this decomposition, so a shape the table already prints in textbook
+form (`1/(x²−a²)` → `(1/2a)ln((x−a)/(x+a))`) keeps that form; only a refusal becomes a decomposition. A square-root
+power now prints as `\sqrt{…}` in LaTeX, which the surd needs.
+
+**Consequences.** Offline answers for `x/(1+x³)`, `(x+1)/(x²−3x+2)`, `1/(x²+4x+13)`, `(2x+3)/(x²+x+1)`, `1/(x³−x)`,
+`1/(x(x+1)²)`, `1/(x²+2)` (with a surd) and improper fractions such as `(x²+1)/(x−1)`. Still refused, and honestly so:
+a repeated irreducible quadratic (`1/(x²+1)²`), an irrational root (`1/(x²−2)`), a cubic with no rational root
+(`1/(x³+x+1)`) and anything that is not rational (`√(1+x³)`). Every answer is differentiated back by SymPy in
+`services/ai/tests/test_integral_parity.py` — sixteen rational rows, including the zero-root cases that a first draft got
+wrong — and `apps/web/tests/partial-fractions.test.ts` pins the exact LaTeX a student sees.
+
+**Rejected alternatives.** Keeping the table and refusing (`x/(1+x³)` was refused, and a real class says that line);
+solving the coefficients numerically (a decimal constant on the board is a wrong answer in an exam class); handling the
+repeated quadratic as well (needs a rational-term-plus-arctan form this engine has no printer for — a task for the
+sidecar).

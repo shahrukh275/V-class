@@ -25,9 +25,11 @@ describe('the integral table reaches past the plain school forms', () => {
     expect(tex('1/(9+4x^2)')).toBe('\\frac{\\arctan\\left(\\frac{2\\,x}{3}\\right)}{6}');
   });
 
-  it('refuses a constant that has no exact root, instead of approximating it', () => {
-    expect(() => integrate(parse('1/(2+x^2)').expr, 'x')).toThrow();
-    expect(() => integrate(parse('1/(x^2+2)').expr, 'x')).toThrow();
+  it('prints an irrational coefficient as a surd, never as a decimal (ADR-147)', () => {
+    // ∫dx/(x²+2) = arctan(x/√2)/√2: the root is irrational, but the surd is exact, so partial fractions now answer it
+    // (1/√2) arctan(x/√2), rationalised the way a board writes it, and with √8 reduced to 2√2 on the way
+    expect(tex('1/(2+x^2)')).toBe('\\frac{\\sqrt{2}\\,\\arctan\\left(\\frac{x\\,\\sqrt{2}}{2}\\right)}{2}');
+    expect(tex('1/(x^2+2)')).toBe('\\frac{\\sqrt{2}\\,\\arctan\\left(\\frac{x\\,\\sqrt{2}}{2}\\right)}{2}');
   });
 });
 
@@ -51,11 +53,11 @@ describe('the integral table at the HSC edge (ADR-143)', () => {
 
   it('the semicircle integral keeps its radius and absorbs its coefficient', () => {
     expect(tex('sqrt(9-x^2)')).toBe(
-      '\\frac{x\\,\\left(-x^{2} + 9\\right)^{\\frac{1}{2}}}{2} + \\frac{9\\,\\arcsin\\left(\\frac{x}{3}\\right)}{2}',
+      '\\frac{x\\,\\sqrt{-x^{2} + 9}}{2} + \\frac{9\\,\\arcsin\\left(\\frac{x}{3}\\right)}{2}',
     );
     // 9 − 4x² is a² − (2x)², so the arcsin takes 2x/3 and the radicand keeps its 4
     expect(tex('sqrt(9-4x^2)')).toBe(
-      '\\frac{x\\,\\left(-4\\,x^{2} + 9\\right)^{\\frac{1}{2}} + \\frac{9\\,\\arcsin\\left(\\frac{2\\,x}{3}\\right)}{2}}{2}',
+      '\\frac{x\\,\\sqrt{-4\\,x^{2} + 9} + \\frac{9\\,\\arcsin\\left(\\frac{2\\,x}{3}\\right)}{2}}{2}',
     );
   });
 
@@ -69,7 +71,8 @@ describe('the integral table at the HSC edge (ADR-143)', () => {
 
   it('refuses the shapes it does not own, so the maths service answers them', () => {
     expect(() => integrate(parse('sqrt(9+x^2)').expr, 'x')).toThrow();
-    expect(() => integrate(parse('1/(-9-x^2)').expr, 'x')).toThrow();
     expect(() => integrate(parse('e^(x^2)').expr, 'x')).toThrow();
+    // a repeated irreducible quadratic is outside partial fractions (ADR-147)
+    expect(() => integrate(parse('1/(x^2+1)^2').expr, 'x')).toThrow();
   });
 });

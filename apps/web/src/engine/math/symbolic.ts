@@ -9,6 +9,7 @@
  */
 
 import { Frac } from './fraction';
+import { integrateRational } from './partial';
 
 export type FnName =
   | 'sin'
@@ -695,7 +696,21 @@ function byParts(expr: Expr, v: string): Expr | null {
  * ∫ f dv for the table a school actually writes on the board. Anything else throws, so the caller can
  * say "this needs the maths service" instead of printing a wrong antiderivative.
  */
+/**
+ * ∫ f dv. The table answers first, because it prints the form a textbook shows (`(1/2a) ln((u−a)/(u+a))` rather than two
+ * logs); a rational function the table cannot take is then decomposed into partial fractions (ADR-147).
+ */
 export function integrate(expr: Expr, v: string): Expr {
+  try {
+    return integrateTable(expr, v);
+  } catch (error) {
+    const rational = integrateRational(expr, v);
+    if (rational) return rational;
+    throw error;
+  }
+}
+
+function integrateTable(expr: Expr, v: string): Expr {
   const constant = constantValue(expr);
   if (constant !== null) return mul(num(constant), variable(v));
   if (expr.k === 'add') return add(...expr.terms.map((term) => integrate(term, v)));
@@ -954,6 +969,8 @@ export function latex(expr: Expr): string {
       if (exponent !== null && exponent.isNegative()) {
         return `\\frac{1}{${wrap(power(expr.base, num(exponent.neg())))}}`;
       }
+      // a square root is written as one: `√3`, not `3^{1/2}` (ADR-147, where a surd reaches the board from arctan)
+      if (exponent !== null && exponent.equals(new Frac(1, 2))) return `\\sqrt{${latex(expr.base)}}`;
       return `${wrap(expr.base)}^{${latex(expr.exp)}}`;
     }
     case 'fn':

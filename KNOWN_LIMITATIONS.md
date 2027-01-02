@@ -194,9 +194,14 @@ Real limits of the code in this repository today, not roadmap wishes.
   button, link and field in 21 panels has an accessible name and that no picture lacks an `alt` (ADR-146). Colour
   contrast beyond the board palette, focus order, live-region behaviour, keyboard traps and a real screen-reader
   walkthrough are **not** measured, and no school should be told otherwise.
+- **Partial fractions cover the textbook cases, not every rational function.** Two or three linear factors, a repeated
+  linear factor inside a product, one irreducible quadratic and an improper fraction are answered exactly, with surds
+  printed as surds (ADR-147). A **repeated** irreducible quadratic (`1/(x²+1)²`), an **irrational** root (`1/(x²−2)`), a
+  cubic with no rational root (`1/(x³+x+1)`) and a non-rational integrand are refused. The factor search stops at
+  constants up to 600 and leading coefficients up to 60, so `1/(x²−601)`-style shapes can still refuse.
 - **Integration by parts is a small table, not an engine.** `x^n e^{au}`, `x^n sin/cos au` (`n ≤ 4`), `x^n ln(ax)`,
-  `e^{au} sin/cos au` and `sin u cos u` are answered offline with exact rationals (ADR-145). `∫x/(1+x³)`,
-  `∫√(1+x³)`, `∫e^{x²}`, `∫ln(2x+1)` and a repeated-parts product need the SymPy sidecar.
+  `e^{au} sin/cos au` and `sin u cos u` are answered offline with exact rationals (ADR-145). `∫√(1+x³)`, `∫e^{x²}`, `∫ln(2x+1)` and a repeated-parts product need the SymPy sidecar
+  (`∫x/(1+x³)` no longer does — ADR-147).
 - **A spoken maths line keeps its brackets only for the ops that read the raw sentence.** `sin(x)^2 + cos(x)^2` is
   read correctly; a phrase the extractor cannot parse still refuses rather than guessing (ADR-145).
 - **A graph is a polynomial, and an inequality shades one half-plane.** The plot engine samples a polynomial of degree

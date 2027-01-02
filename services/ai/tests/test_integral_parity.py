@@ -37,6 +37,26 @@ TABLE = [
     ("exp(x)*sin(x)", sp.exp(x) * (sp.sin(x) - sp.cos(x)) / 2),
     ("exp(x)*cos(x)", sp.exp(x) * (sp.sin(x) + sp.cos(x)) / 2),
     ("sin(x)*cos(x)", -sp.cos(2 * x) / 4),
+    # partial fractions (ADR-147). The offline engine writes these in the rationalised surd form, so the entries below
+    # are that answer, and `d/dx` of each must give the integrand back.
+    ("1/(x**2-1)", sp.log((x - 1) / (x + 1)) / 2),
+    ("1/((x+1)*(x+2))", sp.log(x + 1) - sp.log(x + 2)),
+    ("3/(x+1)", 3 * sp.log(x + 1)),
+    ("1/x**2", -1 / x),
+    ("5/(x-2)**2", -5 / (x - 2)),
+    ("(x+1)/(x**2-3*x+2)", -2 * sp.log(x - 1) + 3 * sp.log(x - 2)),
+    ("(x**3+1)/(x+1)", x - x**2 / 2 + x**3 / 3),
+    ("(x**2+1)/(x-1)", x + x**2 / 2 + 2 * sp.log(x - 1)),
+    ("x/(1+x**3)", -sp.log(x + 1) / 3 + sp.log(x**2 - x + 1) / 6 + sp.sqrt(3) * sp.atan((2 * x - 1) * sp.sqrt(3) / 3) / 3),
+    ("1/(x**2+4*x+13)", sp.atan((2 * x + 4) / 6) / 3),
+    ("(2*x+3)/(x**2+x+1)", sp.log(x**2 + x + 1) + 4 * sp.sqrt(3) * sp.atan((2 * x + 1) * sp.sqrt(3) / 3) / 3),
+    ("1/(x**2+2)", sp.sqrt(2) * sp.atan(x * sp.sqrt(2) / 2) / 2),
+    # a zero root hides the rest of the factorisation, which is where the first draft of the decomposition went wrong
+    ("1/(x**3-x)", -sp.log(x) + sp.log(x - 1) / 2 + sp.log(x + 1) / 2),
+    ("1/(x**3-2*x**2)", -sp.log(x) / 4 + 1 / (2 * x) + sp.log(x - 2) / 4),
+    ("1/(x*(x+1)**2)", sp.log(x) - sp.log(x + 1) + 1 / (x + 1)),
+    ("1/(x**3+2*x**2+x)", sp.log(x) - sp.log(x + 1) + 1 / (x + 1)),
+    ("1/(x**2+2*x+1)", -1 / (x + 1)),
 ]
 
 

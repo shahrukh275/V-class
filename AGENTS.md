@@ -338,6 +338,13 @@ sees in sync.
 - **A dictated maths line is written as mathematics.** `math/dictate.ts` renders fractions, products and
   leading `=` lines (`1/f = 1/v + 1/c`, `f = v*c/(v+c)`, `= 2*3/(2+3)`) as LaTeX; prose stays text and
   prose lines still merge into one text block (acceptance tests pin both).
+- **A rational integrand is split into partial fractions** (ADR-147, `engine/math/partial.ts`): the denominator is
+  factored by the rational root theorem (repeated on what is left, because a zero root hides the rest), the tail must
+  be a constant or an **irreducible** quadratic, and the coefficients come from one exact Gaussian elimination over
+  `Frac`. `integrate` keeps the table first and only decomposes a refusal, so `1/(x²−a²)` keeps its textbook log
+  form. A discriminant is split into `k√b`, and a `½` power now prints as `\sqrt{…}`, so the board shows
+  `√3·arctan((2x−1)√3/3)/3` rather than `8^{1/2}`. Refused, deliberately: a repeated irreducible quadratic, an
+  irrational root, a cubic with no rational root, a non-rational integrand.
 - **The accessibility audit is a test** (ADR-146): `apps/web/tests/a11y.test.ts` renders 21 panels with a real
   `Classroom` and fails on an unnamed `button`/`a`, an unlabelled `input`/`select`/`textarea`, an `<img>` without
   `alt`, or a positive `tabindex`; it carries a canary so a green run means the checker saw something, and a source
@@ -555,7 +562,7 @@ sees in sync.
   `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
-- **Verified**: 1427 web tests in 135 files, 93 Python tests (1 skipped), 91 Go tests, 65 Rust tests (all green here on 2027-01-02), 84 Pytest cases / 1 skipped (`services/ai`, with `sympy` installed), 89 Go gateway tests
+- **Verified**: 1437 web tests in 136 files, 93 Python tests (1 skipped), 91 Go tests, 65 Rust tests (all green here on 2027-01-02), 84 Pytest cases / 1 skipped (`services/ai`, with `sympy` installed), 89 Go gateway tests
   (`go test ./...` in `services/gateway`) and 88 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
@@ -578,7 +585,7 @@ sees in sync.
   gateway, not a shared fleet store (a LAN class keeps its own book and feed beside its classroom file); the register and the quiz answers are link-scoped with self-declared
   names, so neither is identity, proctoring or a subject gradebook; the offline maths engine covers polynomials, linear/quadratic equations, pairs of linear equations and
   exact calculus through its own table including by parts (cubics, matrices, vectors, limits, series and general
-  trig identities are offline too; `x/(1+x^3)`, `e^{x^2}` and a shifted `ln` still need `services/ai` running), graphs are polynomials only (an inequality shades a half-plane, but a vertical boundary and a two-line region are refused), the offline integral table now covers by parts but still not `x/(1+x^3)` or a shifted `ln`, and Tauri is not built
+  trig identities are offline too; `x/(1+x^3)`, `e^{x^2}` and a shifted `ln` still need `services/ai` running), graphs are polynomials only (an inequality shades a half-plane, but a vertical boundary and a two-line region are refused), the offline integral table now covers by parts and partial fractions but still not a repeated irreducible quadratic, an irrational root or a shifted `ln`, and Tauri is not built
   (ADR-019). The exam camera gate and local teacher recording are UI/device features, not proctoring or a
   cloud recording store. Keep this list in `apps/web/README.md` current whenever a gap closes.
 
@@ -588,7 +595,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 1427 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 1437 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 

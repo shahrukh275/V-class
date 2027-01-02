@@ -1,3 +1,18 @@
+## Milestone 99 — A rational integrand is an HSC answer
+
+Verified on 2027-01-02: **1437 web tests in 136 files** (tsc clean), 93 Python tests (1 skipped), all green.
+
+- **ADR-147.** `engine/math/partial.ts` decomposes a rational integrand with exact `Frac` arithmetic: rational-root
+  factorisation that repeats after every division (a zero root hides the rest), an irreducible-quadratic tail, one
+  Gaussian elimination for the coefficients, and each term integrated to a log, a power or an arctan.
+- `∫x/(1+x³)`, `∫(x+1)/(x²−3x+2)`, `∫1/(x²+4x+13)`, `∫(2x+3)/(x²+x+1)`, `∫1/(x³−x)`, `∫1/(x(x+1)²)`,
+  `∫1/(x²+2)` and improper fractions like `∫(x²+1)/(x−1)` are answered offline. Refused: `1/(x²+1)²`, `1/(x²−2)`,
+  `1/(x³+x+1)`, `√(1+x³)`.
+- Surds are reduced and printed as surds (`√3·arctan((2x−1)√3/3)/3`, `√2·arctan(x√2/2)/2`), never as `8^{1/2}` or a
+  decimal; a `½` power now prints as `\sqrt{…}`.
+- Tests: `apps/web/tests/partial-fractions.test.ts` (10), and sixteen rational rows in
+  `services/ai/tests/test_integral_parity.py`, each differentiated back by SymPy.
+
 ## Milestone 98 — The accessibility audit, and a card link that cannot be a script
 
 Verified on 2027-01-02: **1427 web tests in 135 files** (tsc clean), 93 Python tests (1 skipped), all green.
