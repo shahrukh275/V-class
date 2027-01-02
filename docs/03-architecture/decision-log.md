@@ -4122,3 +4122,35 @@ assertion that pinned `x*ln(2x+1)` as refused was updated in `tests/by-parts.tes
 **Rejected alternatives.** Implementing the general `x^n ln(ax+b)` sum (correct, but it prints a four-term sum for `n = 2`
 and six for `n = 3` — the board stops being readable); leaving the gap and calling it a SymPy case (it is a one-line
 substitution, and the pattern `x·ln(ax+b)` is exactly what a Class 9–10 paper asks).
+
+### ADR-153 — A chemistry number without a unit is refused, and a composition is a composition
+
+**Context.** Probing the science pack for wrong answers (not just refusals) found two, both in chemistry:
+
+1. **`gas law P=1 V=2 T=27` answered `n = 0.0089 mol`.** A missing unit was silently read as SI, so the teacher's
+   "1 atmosphere, 2 litre, 27 degrees" became 1 Pa, 2 m³ and 27 K. The true answer for the intended problem is
+   `0.0812 mol` — a factor of nine, printed in the same confident script as a correct answer. A class copies that.
+2. **`percentage composition of water` fell through to the maths percentage verb** and answered *"write a percentage
+   like 25% of 80"*, because the chemistry detector only knew "percentage of H in H2O". `V=2m3` was also unusable: the
+   field parser's unit class did not allow a digit, so a cubic metre was dropped and the question was refused as
+   "give exactly three of P, V, n and T".
+
+**Decision.** Three rules, all in `science.ts`:
+
+- `P`, `V` and `T` **must carry a unit**. A bare number is refused with a bilingual question that names the missing
+  field and shows the shape of a good question (`P=1atm V=2L T=27°C`). `n` keeps its `mol` default, because a mole is
+  the only unit a class uses for it.
+- The grammar accepts `m3`/`m^3`/`m³` for a volume, since `toSI` always did.
+- Percentage composition reports **every element** of a formula when none is named, and reads a chemical name
+  (`water`/`জল`/`পানি` → `H2O`, plus ten more) through `chemFormula`. The Bengali genitive ("H2O এর শতকরা সংযুক্তি",
+  "জলের শতকরা গঠন") is matched, and a lone `H` before `এর` still means one element, not the whole formula.
+
+**Consequences.** `gas law P=1 V=2 T=27` now refuses and names the fields; `P=1atm V=2L T=27°C` and
+`P=101325Pa V=0.002m3 T=300.15K` both answer `0.0812 mol`. `percentage composition of water` answers
+`H = 11.19%, O = 88.81%`. A limit at infinity with a denominator of 1 no longer prints `\frac{3}{1}`; it prints `3`.
+`tests/science-units.test.ts` (8) and `tests/chem-numeric.test.ts` (the gas-law cases now carry units) pin all of it.
+
+**Rejected alternatives.** Defaulting a bare `P=1` to 1 atm (a guess that is right for one class and wrong for the
+next — and the engine cannot tell which); keeping SI defaults but printing a warning line (a warning under a wrong
+number is still a wrong number on a board a child copies); mapping every chemical name a syllabus could mention
+(ten names cover what appears in a Class 9–10 paper; anything else is refused with the formula it needs).

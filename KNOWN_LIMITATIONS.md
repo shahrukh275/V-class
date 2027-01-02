@@ -202,6 +202,10 @@ Real limits of the code in this repository today, not roadmap wishes.
 - **A fractional power is answered, but not every fractional-power shape.** `∫x^(p/q)`, `∫(ax+b)^(p/q)` and
   `d/dx x^(p/q)` are exact and reduced (ADR-149). `∫x^(1/2)·e^x dx`-style products, a fractional power of a
   **non-linear** base (`(x²+1)^(1/2)`) and an irrational exponent still refuse.
+- **A gas-law value needs its unit.** `P`, `V` and `T` are never defaulted to SI: `P=1 V=2 T=27` is refused (a bare
+  `1` was read as 1 Pa, which answered 0.0089 mol for 0.0812 mol). Write `P=1atm V=2L T=27°C`. A percentage
+  composition reports every element, and ten common chemical names (bn + en) are mapped to formulas; any other name
+  is refused with the formula it needs.
 - **A shifted log answers the first power only.** `∫x·ln(ax+b)` is exact; `∫x²·ln(ax+b)` still refuses (the honest
   answer is a long sum), and `∫√x·eˣ` refuses because it has **no elementary antiderivative** (SymPy returns a
   complex `erf`) — that refusal is correct, not a gap.

@@ -27,23 +27,29 @@ function valueOf(latex: string): number {
 
 describe('gas law', () => {
   it('T = PV/nR', () => {
-    expect(valueOf(outcome('gas:P=101325,V=0.0249,n=1').resultLatex)).toBeCloseTo(303.46, 1);
+    expect(valueOf(outcome('gas:P=101325Pa,V=0.0249m3,n=1').resultLatex)).toBeCloseTo(303.46, 1);
   });
 
   it('P = nRT/V', () => {
-    expect(valueOf(outcome('gas:V=0.0249,n=1,T=300').resultLatex)).toBeCloseTo(100168.67, 0);
+    expect(valueOf(outcome('gas:V=0.0249m3,n=1,T=300K').resultLatex)).toBeCloseTo(100168.67, 0);
   });
 
   it('a Bengali keyword reaches the same solver', () => {
-    expect(first('গ্যাস সমীকরণ P=101325 V=0.0249 n=1')).toMatchObject({ kind: 'SCIENCE', op: 'chem' });
+    expect(first('গ্যাস সমীকরণ P=101325Pa V=0.0249m3 n=1')).toMatchObject({ kind: 'SCIENCE', op: 'chem' });
+  });
+
+  it('a value with no unit is refused, not assumed to be SI', () => {
+    // 1 used to become 1 Pa, 2 became 2 m³ and 27 became 27 K, which answered 0.0089 mol for 0.0812 mol
+    expect(chemNumeric('gas:P=1,V=2,T=27').ok).toBe(false);
+    expect(chemNumeric('gas:P=1atm,V=2L,T=27').ok).toBe(false);
   });
 
   it('two values are not enough', () => {
-    expect(chemNumeric('gas:P=101325,V=0.0249').ok).toBe(false);
+    expect(chemNumeric('gas:P=101325Pa,V=0.0249m3').ok).toBe(false);
   });
 
   it('four values leave nothing to find', () => {
-    expect(chemNumeric('gas:P=101325,V=0.0249,n=1,T=300').ok).toBe(false);
+    expect(chemNumeric('gas:P=101325Pa,V=0.0249m3,n=1,T=300K').ok).toBe(false);
   });
 });
 
@@ -61,7 +67,7 @@ describe('gas law units', () => {
   });
 
   it('a mixed-unit problem solves for moles', () => {
-    expect(valueOf(outcome('gas:P=1atm,V=24.9L,T=300').resultLatex)).toBeCloseTo(1.0116, 3);
+    expect(valueOf(outcome('gas:P=1atm,V=24.9L,T=300K').resultLatex)).toBeCloseTo(1.0116, 3);
   });
 
   it('an unknown unit is refused', () => {

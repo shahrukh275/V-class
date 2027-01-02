@@ -484,10 +484,12 @@ export function limit(src: string): MathOutcome {
   }
   if (shape.top.deg === shape.bottom.deg) {
     const value = shape.top.lead.div(shape.bottom.lead);
-    steps.push({
-      latex: `\\frac{${shape.top.lead.toString()}}{${shape.bottom.lead.toString()}}`,
-      note: 'শীর্ষ সহগের অনুপাত',
-    });
+    // a denominator of 1 is not written as a fraction: the board used to show `\frac{3}{1}` for a limit that is 3
+    const ratio =
+      shape.bottom.lead.toString() === '1'
+        ? shape.top.lead.toString()
+        : `\\frac{${shape.top.lead.toString()}}{${shape.bottom.lead.toString()}}`;
+    steps.push({ latex: ratio, note: 'শীর্ষ সহগের অনুপাত' });
     steps.push({ latex: value.toString(), note: 'limit' });
     return { op: 'limit', title: `সীমা · limit (${v} → ∞)`, steps, resultLatex: value.toString() };
   }

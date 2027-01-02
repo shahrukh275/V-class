@@ -1,3 +1,17 @@
+## Milestone 105 — Chemistry stops guessing a unit
+
+Verified on 2027-01-02: **1473 web tests in 142 files** (tsc clean), **93 Python tests** (1 skipped), **91 Go test
+functions**, **96 Rust workspace tests**.
+
+- **ADR-153.** `gas law P=1 V=2 T=27` used to answer `0.0089 mol` — a missing unit was read as SI, so 1 atm became
+  1 Pa and 27 °C became 27 K. `P`, `V` and `T` now require a unit and a refusal names the missing field; the same
+  problem with units answers `0.0812 mol` in both SI and school units. `V=2m3` is read (the field parser dropped it).
+- `percentage composition of water` fell through to the maths percentage verb ("write a percentage like 25% of 80");
+  it is now a chemistry question that reports **every element**, with ten chemical names mapped in bn + en and the
+  Bengali genitive form matched.
+- A limit at infinity whose denominator is 1 printed `\frac{3}{1}`; it prints `3`.
+- `tests/science-units.test.ts` (8) is new; `tests/chem-numeric.test.ts` gas-law cases now carry units.
+
 ## Milestone 104 — A shifted log in a product, and a refusal that was right
 
 Verified on 2027-01-02: **1463 web tests in 141 files** (tsc clean), **93 Python tests** (1 skipped), **91 Go test

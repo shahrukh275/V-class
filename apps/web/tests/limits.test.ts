@@ -189,3 +189,14 @@ describe('a 0/0 form is cancelled, not refused', () => {
     expect(refusal('(x+1)/(x^2-1) @ 1')).toContain('SymPy');
   });
 });
+
+describe('a limit at infinity prints a reduced ratio (ADR-153)', () => {
+  it('does not write a fraction over 1', () => {
+    const result = runMath('limit', '(3x^2+2x)/(x^2-1) @ inf');
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const steps = (result.outcome.steps ?? []).map((step) => step.latex).join(' | ');
+    expect(steps).not.toContain('\\frac{3}{1}');
+    expect(steps).toContain('3');
+  });
+});

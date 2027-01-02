@@ -1348,21 +1348,23 @@ const SI_UNIT: Record<string, string> = { P: 'Pa', V: 'm^3', n: 'mol', T: 'K' };
 
 function toSI(key: string, field: { value: number; unit: string }): number | null {
   const { value, unit } = field;
+  // A missing unit is never guessed for P, V or T: "P=1 V=2 T=27" read as pascal and cubic metres answered
+  // 0.0089 mol instead of refusing, which is a wrong number a class would copy (ADR-153).
   if (key === 'P') {
-    if (!unit || unit === 'pa') return value;
+    if (unit === 'pa') return value;
     if (unit === 'kpa') return value * 1000;
     if (unit === 'atm') return value * 101325;
     if (unit === 'mmhg') return value * 133.322;
     return null;
   }
   if (key === 'V') {
-    if (!unit || unit === 'm3' || unit === 'm^3' || unit === 'm³') return value;
+    if (unit === 'm3' || unit === 'm^3' || unit === 'm³') return value;
     if (unit === 'l') return value / 1000;
     if (unit === 'ml') return value / 1e6;
     return null;
   }
   if (key === 'T') {
-    if (!unit || unit === 'k') return value;
+    if (unit === 'k') return value;
     if (unit === 'c' || unit === '°c') return value + 273.15;
     return null;
   }
@@ -1373,7 +1375,7 @@ function toSI(key: string, field: { value: number; unit: string }): number | nul
 function gasLaw(rest: string): ScienceResult {
   const raw: Record<string, { value: number; unit: string }> = {};
   for (const part of rest.split(',')) {
-    const m = /^([PVnT])\s*=\s*(-?\d+(?:\.\d+)?)\s*([A-Za-z°³^]+)?$/.exec(part.trim());
+    const m = /^([PVnT])\s*=\s*(-?\d+(?:\.\d+)?)\s*([A-Za-z°³^0-9]+)?$/.exec(part.trim());
     if (m) raw[m[1]] = { value: Number(m[2]), unit: (m[3] ?? '').toLowerCase() };
   }
   const keys = ['P', 'V', 'n', 'T'];
@@ -1388,6 +1390,20 @@ function gasLaw(rest: string): ScienceResult {
   }
   const values: Record<string, number> = {};
   const conversionSteps: MathStep[] = [];
+  const unitless = Object.entries(raw)
+    .filter(([k, f]) => k !== 'n' && !f.unit)
+    .map(([k]) => k);
+  if (unitless.length > 0) {
+    // refusing is the answer: Pa, m³ and K are not what a class means by a bare "P=1"
+    return {
+      ok: false,
+      error: `give a unit for ${unitless.join(', ')} — e.g. P=1atm V=2L T=27°C`,
+      needsConfirmation: true,
+      question:
+        `${unitless.join(', ')}-এর একক দিন (atm/Pa, L/m³, °C/K) — একক ছাড়া মান ধরে নেওয়া হয় না / ` +
+        `give a unit for ${unitless.join(', ')}; a bare number is not guessed`,
+    };
+  }
   for (const [k, f] of Object.entries(raw)) {
     const si = toSI(k, f);
     if (si === null) return { ok: false, error: `unknown unit "${f.unit}" for ${k}` };
@@ -1448,35 +1464,64 @@ function gasLaw(rest: string): ScienceResult {
   };
 }
 
+/** A formula a class names in words. Ordered longest-first so `কার্বন ডাই অক্সাইড` is not read as carbon. */
+const CHEM_NAMES: Array<[RegExp, string]> = [
+  [/(?:carbon\s+dioxide|কার্বন\s*ডাই\s*অক্সাইড)/iu, 'CO2'],
+  [/(?:sulphuric\s+acid|sulfuric\s+acid|সালফিউরিক\s*অ্যাসিড)/iu, 'H2SO4'],
+  [/(?:calcium\s+carbonate|ক্যালসিয়াম\s*কার্বনেট)/iu, 'CaCO3'],
+  [/(?:sodium\s+chloride|সোডিয়াম\s*ক্লোরাইড|খাবার\s*লবণ)/iu, 'NaCl'],
+  [/(?:glucose|গ্লুকোজ)/iu, 'C6H12O6'],
+  [/(?:ammonia|অ্যামোনিয়া)/iu, 'NH3'],
+  [/(?:methane|মিথেন)/iu, 'CH4'],
+  [/(?:oxygen|অক্সিজেন)/iu, 'O2'],
+  [/(?:nitrogen|নাইট্রোজেন)/iu, 'N2'],
+  [/(?:hydrogen|হাইড্রোজেন)/iu, 'H2'],
+  [/(?:water|জল|পানি)/iu, 'H2O'],
+];
+
+/** `water` → `H2O`, so "percentage composition of water" is a chemistry question and not a ratio of nothing. */
+export function chemFormula(raw: string): string {
+  for (const [pattern, formula] of CHEM_NAMES) if (pattern.test(raw)) return formula;
+  return raw.trim();
+}
+
 function percentComposition(rest: string): ScienceResult {
   const [formulaRaw, elementRaw] = rest.split(':');
-  const formula = (formulaRaw ?? '').trim();
+  const formula = chemFormula(formulaRaw ?? '');
   const element = (elementRaw ?? '').trim();
-  if (!formula || !element) return { ok: false, error: 'give a formula and an element, e.g. H2O:H' };
+  if (!formula) return { ok: false, error: 'give a formula, e.g. H2O' };
   const counts = parseFormula(formula);
   if (!counts) return { ok: false, error: `"${formula}" is not a chemical formula` };
-  const count = counts.get(element);
-  if (!count) return { ok: false, error: `${element} is not in ${formula}` };
   let total = 0;
   for (const [el, c] of counts) {
     const weight = ATOMIC_MASS[el];
     if (weight === undefined) return { ok: false, error: `unknown element "${el}"` };
     total += weight * c;
   }
-  const weight = ATOMIC_MASS[element];
-  if (weight === undefined) return { ok: false, error: `unknown element "${element}"` };
-  const part = weight * count;
-  const percent = Math.round((part / total) * 10000) / 100;
+  // no element named: the question is the composition, so every element is reported in formula order
+  const elements = element ? [element] : [...counts.keys()];
+  const parts: Array<{ element: string; count: number; part: number; percent: number }> = [];
+  for (const el of elements) {
+    const count = counts.get(el);
+    const weight = ATOMIC_MASS[el];
+    if (!count) return { ok: false, error: `${el} is not in ${formula}` };
+    if (weight === undefined) return { ok: false, error: `unknown element "${el}"` };
+    const part = weight * count;
+    parts.push({ element: el, count, part, percent: Math.round((part / total) * 10000) / 100 });
+  }
   return {
     ok: true,
     outcome: {
       op: 'chem',
-      title: `Percentage of ${element} in ${formula}`,
+      title: element ? `Percentage of ${element} in ${formula}` : `Percentage composition of ${formula}`,
       steps: [
         { latex: `M = ${fmt(total)}\\;\\text{g/mol}`, note: 'molar mass' },
-        { latex: `${element}: ${count} \\times ${fmt(weight)} = ${fmt(part)}`, note: `${element} contribution` },
+        ...parts.map((row) => ({
+          latex: `${row.element}: ${row.count} \\times ${fmt(ATOMIC_MASS[row.element] as number)} = ${fmt(row.part)}`,
+          note: `${row.element} contribution`,
+        })),
       ],
-      resultLatex: `\\text{${element}} = ${fmt(percent)}\\%`,
+      resultLatex: parts.map((row) => `\\text{${row.element}} = ${fmt(row.percent)}\\%`).join(',\\quad '),
     },
   };
 }
@@ -1495,8 +1540,16 @@ export function chemNumeric(spec: string): ScienceResult {
 function detectChemNumeric(text: string, raw: string): ScienceIntent | null {
   let m = /percentage\s+of\s+([A-Z][a-z]?)\s+in\s+([A-Z][A-Za-z0-9()]*)/i.exec(raw);
   if (m) return { op: 'chem', input: `percent:${m[2]}:${m[1]}` };
+  // "percentage composition of water" names no element: the whole composition is the answer (ADR-153)
+  m = /(?:percentage\s+composition\s+of|percent\s+composition\s+of|composition\s+of)\s+([A-Za-z\u0980-\u09FF][A-Za-z0-9()\u0980-\u09FF]*)/iu.exec(raw);
+  if (m) return { op: 'chem', input: `percent:${m[1]}:` };
   m = /([A-Z][A-Za-z0-9()]*)\s*(?:তে|এ|ে)\s*([A-Z][a-z]?)\s*এর\s*(?:শতকরা|শতাংশ)/u.exec(raw);
   if (m) return { op: 'chem', input: `percent:${m[1]}:${m[2]}` };
+  // Bengali genitive: "H2O এর শতকরা সংযুক্তি", "জলের শতকরা গঠন". A Latin name needs two characters, so a lone `H`
+  // before `এর` stays a one-element question for the pattern above, and the Bengali part needs two letters so `এর`
+  // itself is never read as a formula
+  m = /([A-Za-z][A-Za-z0-9()]+|[\u0980-\u09FF]{2,})\s*(?:এর|ের|র)\s*(?:শতকরা|শতাংশ)/u.exec(raw);
+  if (m) return { op: 'chem', input: `percent:${m[1]}:` };
   if (/(gas\s*law|গ্যাস\s*সমীকরণ|pv\s*=\s*nrt)/i.test(text)) {
     const fields: string[] = [];
     const re = /([PVnT])\s*=\s*(-?\d+(?:\.\d+)?)\s*(kpa|mmhg|atm|m\^3|m³|m3|ml|l|pa|k|°c|c)?/gi;
