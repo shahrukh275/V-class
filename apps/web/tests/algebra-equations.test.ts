@@ -24,7 +24,7 @@ describe('a rational equation is cross-multiplied (ADR-158)', () => {
 
   it('keeps the brackets the teacher wrote', () => {
     // the extractor used to flatten `1/(x-2) = 3` into `1/ x-2 = 3`, which answered 1/5
-    const ctx = { lang: 'bn' as const, hasBoardContent: false, lastEquation: null, hasSelection: false };
+    const ctx = { lang: 'bn' as const, hasBoardContent: false, lastEquation: null, hasSelection: false, writingState: 'idle' as const };
     const intent = parseUtterance('সমাধান করো 1/(x-2) = 3', ctx);
     expect(intent.actions[0]).toMatchObject({ kind: 'MATH', op: 'solve', input: '1/(x-2) = 3' });
     expect(lines('সমাধান করো 1/(x-2) = 3').some((line) => line.includes('\\frac{7}{3}'))).toBe(true);

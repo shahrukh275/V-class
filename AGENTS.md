@@ -384,6 +384,15 @@ sees in sync.
   no brackets left: `1/(x-2) = 3` became `1/ x-2 = 3` and the engine answered `x = 1/5` — a wrong green number. The solve
   op now tries `extractSystem(raw) ?? extractCalculusExpression(raw) ?? …`. `rationalRoots` lives in `poly.ts`, not
   `solver.ts`, so `algebra.ts` does not import in a circle.
+- **A sum of logarithms is one logarithm** (ADR-159). `solveLogEquation` in `engine/math/algebra.ts` combines
+  `c·log(arg)` terms (a coefficient becomes a power, a sum a product, a difference a quotient) and answers
+  `log x + log(x−3) = 1` as `x = 5`; a root is kept only when every log argument is **positive** at it and the combined
+  argument is exactly `10^k`, and both rejections are printed. The offline `log` is base 10 — sympify in the Python parity
+  test maps it explicitly, because SymPy's bare `log` is natural. Only an integer right-hand side is answered
+  (`log(x+1) = 1/2` escalates) and `ln` beyond `ln x = 0` is refused. The single-log form is still the radix reader's job.
+- **Every offline equation answer is checked by SymPy** (ADR-158/159). `services/ai/tests/test_equation_parity.py` asks
+  SymPy to confirm each printed root really solves the line *and* each rejected root really does not; add a row there
+  when a new equation shape is answered offline.
 - **A function written without a bracket is a function** (ADR-157). `symbolic.ts` `tokenize` splits a run of letters only
   when it *contains* a function name, so `xlnx` is `x·ln x` and `sinx` is `sin x`, while `foo` and `xy` still refuse as
   `unknown name`; `Reader.parseLooseArgument` reads the argument as the product of atoms after the name, stops at the next

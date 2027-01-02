@@ -4393,3 +4393,39 @@ the polynomial's roots without substitution (that is exactly how `x = 1` would h
 answering a biquadratic numerically when `u` is not a perfect square (ADR-125 already refused to print an unverified
 number); changing `normaliseUtterance` to keep brackets (it also feeds prose matching, where a bracket is noise — the
 extractor is the place that needs the raw text).
+
+## ADR-159 — A sum of logarithms is one logarithm
+
+**Context.** `solveEquation` could read a *single* logarithm (`log(x) = 3` → `x = 1000`), because `radix.ts` matches
+`log_a(linear) = k`. It could not read the form a Class 9/10 textbook actually sets: `log x + log(x−3) = 1`, which printed
+the letter list of `log` as unknown variables and left the class with nothing. `ln` is deliberately absent from the
+offline table (its answers need `e`, and ADR-139 refused to print an approximation in green).
+
+**Decision.** `engine/math/algebra.ts` gains `solveLogEquation`, tried in `solveEquation` after the radix reader and before
+the rational/radical/biquadratic shapes:
+- **A side is a sum of `c·log(argument)` terms** (`logParts`): an `add` of logs, a `log`, or a number times one log. A
+  product of two logs, a log of a log, and `ln` are all refused (null → the next reader, then escalation).
+- **The terms are combined exactly**: a coefficient becomes a power, a sum becomes a product and a difference a quotient,
+  so `log x + log(x−3) = 1` is `log(x²−3x) = 1`, then `x²−3x = 10`.
+- **Only an integer right-hand side is used**, because `10^(1/2)` is not a number this engine prints; `log(x+1) = 1/2`
+  escalates.
+- **A root is kept only when every log argument is positive at it** — the domain, which is what throws away `x = −2` here
+  — **and** when the combined argument is exactly `10^k`. Both checks are printed as steps, so the class reads why a root
+  was dropped rather than seeing it vanish.
+- **An irrational root escalates**: `log x + log(x+1) = 0` has `(−1 ± √5)/2` and throws, so the sidecar answers.
+
+**Consequences.** `log x + log(x−3) = 1` → `x = 5` (with `x = −2` printed as outside the domain), `log x − log(x−5) = 1` →
+`x = 50/9`, `2 log x = 2` → `x = 10` (with `x = −10` dropped: `2 log x` needs `x > 0`, while `log x² = 2` legitimately
+keeps both signs), and the single-log answers are unchanged because the radix reader still runs first. The "given" line is
+printed with the tree's own `latex()`, so a log side reads `\log(x) + \log(x − 3) = 1` instead of `\text{?}`.
+`apps/web/tests/log-equations.test.ts` (7) pins the answers, the domain rejection and the board lines.
+
+**Truth.** `services/ai/tests/test_equation_parity.py` asks SymPy to confirm **both halves** of every equation answer added
+in ADR-158 and this one: each printed root really solves the line (with the app's `log` read as base 10, not SymPy's
+natural log) and each rejected root really does not — the extraneous `x = 1` of `√(x+3) = x−3`, the excluded `x = 2` of
+`(x²−4)/(x−2)`, the `x = −2` behind `log x + log(x−3) = 1`. It also re-derives the one wrong answer this work began
+with, proving `1/(x−2) = 3` is `7/3` and that `1/5` belongs to the bracket-dropped reading `1/x − 2 = 3`.
+
+**Not claimed.** Logs of a variable base (`log_2 x = 3` is read by the radix reader only when the base is a literal),
+`ln` equations beyond `ln x = 0`, a log inside a product or on both sides, and any equation whose root is irrational are
+still outside the offline engine.

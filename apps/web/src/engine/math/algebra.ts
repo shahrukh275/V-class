@@ -13,7 +13,7 @@ import {
 } from './poly';
 import { MathError, parseEquationWithVar } from './parser';
 import type { MathOutcome, MathStep } from './solver';
-import { parse, type Expr } from './symbolic';
+import { latex, parse, type Expr } from './symbolic';
 
 /**
  * Three shapes a Class 9 equation takes that the polynomial path cannot read, answered exactly (ADR-158):
@@ -368,7 +368,7 @@ function collectSqrt(expr: Expr): Expr[] {
   return out;
 }
 
-/** `√(x+3)` printed from its own radicand, so the step shows the equation the teacher said. */
+/** A side printed as the teacher said it: a polynomial, a root, or (for a log) the tree's own printer. */
 function sourceLine(expr: Expr, v: string): string {
   const poly = asRational(expr);
   if (poly && isConstant(poly.den)) return polyToLatex(poly.num, v);
@@ -377,7 +377,7 @@ function sourceLine(expr: Expr, v: string): string {
     const part = asRational(radicand);
     if (part && isConstant(part.den)) return `\\sqrt{${polyToLatex(part.num, v)}}`;
   }
-  return '\\text{?}';
+  return latex(expr);
 }
 
 /** `x⁴ − 5x² + 4 = 0` — substitute `u = x²`, solve in `u`, then take both signs back. */
@@ -433,4 +433,138 @@ export function solveBiquadratic(src: string): MathOutcome | null {
   const result = rootList(unique, v);
   steps.push({ latex: result, note: 'মূল · roots' });
   return { op: 'solve', title: 'দ্বিচক্র সমীকরণ · biquadratic', steps, resultLatex: result };
+}
+
+/**
+ * A **logarithmic equation** — `log(x) + log(x−3) = 1` — in base 10, answered exactly (ADR-159). The logs are combined
+ * into one (`log A + log B = log(AB)`, a coefficient becomes a power), the equation becomes `P = 10^k`, and only an
+ * integer `k` is used because `10^(1/2)` is not a number this engine prints. A root is kept only when every log argument
+ * is positive at it — that is the domain, and it is what throws away `x = −2` here. `ln` escalates: its solutions need
+ * `e` and this engine will not print an approximation in green.
+ */
+export function solveLogEquation(src: string): MathOutcome | null {
+  const read = sides(src);
+  if (!read) return null;
+  const { v } = read;
+  const leftParts = logParts(read.lhs);
+  const rightParts = logParts(read.rhs);
+  const leftHasLog = leftParts !== null && leftParts.length > 0;
+  const rightHasLog = rightParts !== null && rightParts.length > 0;
+  if (leftHasLog === rightHasLog) return null;
+  const parts = (leftHasLog ? leftParts : rightParts) as LogPart[];
+  const other = leftHasLog ? read.rhs : read.lhs;
+  if (containsLog(other)) return null;
+  const constant = asRational(other);
+  if (!constant || !isConstant(constant.den)) return null;
+  const k = constant.num[0] ?? null;
+  if (!k) return null;
+  // log(P) = k needs 10^k to be exact: an integer exponent only
+  if (!k.isInteger()) {
+    throw new MathError('this logarithmic equation needs the maths service');
+  }
+  let num: Poly = polyFrom([Frac.ONE]);
+  let den: Poly = polyFrom([Frac.ONE]);
+  for (const part of parts) {
+    const argument = asRational(part.arg);
+    if (!argument) return null;
+    if (!part.coeff.isInteger() || Math.abs(Number(part.coeff.toNumber())) > 6) {
+      throw new MathError('this logarithmic equation needs the maths service');
+    }
+    const power = Number(part.coeff.toNumber());
+    if (power >= 0) {
+      num = mul(num, pow(argument.num, power));
+      den = mul(den, pow(argument.den, power));
+    } else {
+      num = mul(num, pow(argument.den, -power));
+      den = mul(den, pow(argument.num, -power));
+    }
+  }
+  const ten = new Frac(10).pow(Number(k.toNumber()));
+  const polynomial = sub(num, mul(polyFrom([ten]), den));
+  if (deg(polynomial) > 3) return null;
+  const solved = exactRoots(polynomial, v);
+  if (!solved) throw new MathError('a root of this logarithmic equation is not rational');
+  const steps: MathStep[] = [
+    { latex: `${sourceLine(read.lhs, v)} = ${sourceLine(read.rhs, v)}`, note: 'প্রদত্ত সমীকরণ · given equation' },
+    { latex: `\\log\\left(${polyToLatex(num, v)}\\right) = ${k.toLatex()}`, note: 'লগ একত্র করা হলো · the logs are combined' },
+    { latex: `${polyToLatex(num, v)} = 10^{${k.toLatex()}}`, note: 'লগের সংজ্ঞা · definition of a base-10 log' },
+    { latex: `${polyToLatex(polynomial, v)} = 0`, note: 'সরল করা হলো · simplified' },
+  ];
+  const kept: Frac[] = [];
+  for (const root of solved.roots) {
+    const domain = parts.every((part) => {
+      const argument = asRational(part.arg);
+      if (!argument) return false;
+      const value = evaluatePoly(argument.num, root);
+      return !value.isNegative() && !value.isZero();
+    });
+    if (!domain) {
+      steps.push({ latex: `${v} = ${root.toLatex()}`, note: 'লগের নিধান ধনাত্মক নয় · a log argument is not positive here' });
+      continue;
+    }
+    // the exact check: the combined argument must be 10^k, and it must equal the product of the original arguments
+    const value = evaluatePoly(num, root);
+    const divisor = evaluatePoly(den, root);
+    if (divisor.isZero() || !value.div(divisor).equals(ten)) {
+      steps.push({ latex: `${v} = ${root.toLatex()}`, note: 'মূল সমীকরণে মিলল না · this root does not satisfy the equation' });
+      continue;
+    }
+    kept.push(root);
+  }
+  if (kept.length === 0) {
+    steps.push({ latex: '\\text{no solution}', note: 'কোনো গ্রহণযোগ্য মূল নেই · no root satisfies the equation' });
+    return { op: 'solve', title: 'লগারিদমিক সমীকরণ · logarithmic equation', steps, resultLatex: '\\text{no solution}' };
+  }
+  const result = rootList(kept, v);
+  steps.push({ latex: result, note: 'মূল · roots' });
+  return { op: 'solve', title: 'লগারিদমিক সমীকরণ · logarithmic equation', steps, resultLatex: result };
+}
+
+/** One `coefficient × log(argument)` term of a log side. */
+interface LogPart {
+  coeff: Frac;
+  arg: Expr;
+}
+
+function containsLog(expr: Expr): boolean {
+  let found = false;
+  const walk = (node: Expr): void => {
+    if (node.k === 'fn' && (node.name === 'log' || node.name === 'ln')) found = true;
+    if (node.k === 'add') node.terms.forEach(walk);
+    if (node.k === 'mul') node.factors.forEach(walk);
+    if (node.k === 'pow') {
+      walk(node.base);
+      walk(node.exp);
+    }
+    if (node.k === 'fn') walk(node.arg);
+  };
+  walk(expr);
+  return found;
+}
+
+/** A side as a sum of `c·log(arg)` terms, or null when it is not one (a bare number, a product of logs, `ln`). */
+function logParts(expr: Expr): LogPart[] | null {
+  if (expr.k === 'add') {
+    const out: LogPart[] = [];
+    for (const term of expr.terms) {
+      const part = logParts(term);
+      if (!part) return null;
+      out.push(...part);
+    }
+    return out;
+  }
+  if (expr.k === 'fn' && expr.name === 'log') return [{ coeff: Frac.ONE, arg: expr.arg }];
+  if (expr.k === 'mul') {
+    // one log times numbers only: a product of two logs is not linear in logarithms
+    const logs = expr.factors.filter((factor) => factor.k === 'fn' && factor.name === 'log');
+    if (logs.length !== 1 || expr.factors.length !== logs.length + expr.factors.filter((f) => f.k === 'num').length) {
+      return null;
+    }
+    const coefficient = expr.factors.reduce(
+      (product, factor) => (factor.k === 'num' ? product.mul(factor.v) : product),
+      Frac.ONE,
+    );
+    return [{ coeff: coefficient, arg: (logs[0] as Extract<Expr, { k: 'fn' }>).arg }];
+  }
+  return null;
 }

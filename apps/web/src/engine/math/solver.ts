@@ -2,7 +2,7 @@ import { Frac } from './fraction';
 import { depressCubic, realCubicRoots, rootLatex } from './cubic';
 import { add, deg, mul, polyFrom, polyToLatex, rationalRoots, scale, sub, type Poly } from './poly';
 import { MathError, parseEquation, parseExpression } from './parser';
-import { solveBiquadratic, solveRadicalEquation, solveRationalEquation } from './algebra';
+import { solveBiquadratic, solveLogEquation, solveRadicalEquation, solveRationalEquation } from './algebra';
 import { solveRadixEquation } from './radix';
 import { simplifyTrig } from './trig';
 
@@ -23,6 +23,9 @@ export function solveEquation(src: string, v = 'x'): MathOutcome {
   // a radix equation (`2^x = 8`) is not a polynomial: it is solved by matching the base, before the polynomial path refuses
   const radix = solveRadixEquation(src, v);
   if (radix) return radix;
+  // a base-10 logarithmic equation: `log(x) + log(x-3) = 1` (ADR-159)
+  const logarithm = solveLogEquation(src);
+  if (logarithm) return logarithm;
   // three shapes the polynomial path cannot read at all: a fraction, a root, and `x⁴` with no odd power (ADR-158)
   const rational = solveRationalEquation(src);
   if (rational) return rational;

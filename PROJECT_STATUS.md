@@ -1,3 +1,20 @@
+## Milestone 110 — A sum of logarithms, and SymPy checks every equation answer
+
+Verified on 2027-01-02: **1537 web tests in 148 files** (1528 green, 9 skipped for a built Rust server),
+`tsc --noEmit` clean, **99 Python tests (1 skipped)**.
+
+- **ADR-159.** `log x + log(x−3) = 1` is a Class 9/10 line the engine could not read; it printed the letters of `log` as
+  unknown variables. `solveLogEquation` combines the terms exactly (coefficient → power, sum → product, difference →
+  quotient), so the answer is `x = 5`, and `x = −2` is printed as rejected because `log(−2)` is not a real number.
+  `log x − log(x−5) = 1` → `x = 50/9`; `2 log x = 2` → `x = 10` (while `log x² = 2` keeps both signs); a non-integer
+  right-hand side (`log(x+1) = 1/2`) escalates, and so does an irrational root.
+- **SymPy now confirms the answers.** `services/ai/tests/test_equation_parity.py` checks both halves of every equation row
+  from ADR-158/159: each printed root really solves the line, and each rejected root really does not. It also pins the
+  defect that started this round — `1/(x−2) = 3` is `7/3`, and `1/5` belongs to the bracket-dropped reading `1/x − 2 = 3`.
+- **Roster cards and bulk reissue** were re-checked rather than rebuilt: a per-student QR (class link + six-character code
+  in the query) and **🔄 সব · All** reissue already exist and their round trip is green
+  (`tests/roster-card-qr.test.ts`), so that gap is closed in the audit rather than in code.
+
 ## Milestone 109 — Three equations, and one of them was answering a wrong number
 
 Verified on 2027-01-02: **1530 web tests in 147 files** (1521 green, 9 skipped for a built Rust server), `tsc --noEmit`
