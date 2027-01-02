@@ -213,7 +213,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-1486 tests in 144 files (all green here; the `session-store` cases need a built Rust server):
+1506 tests in 145 files (1497 green here; the nine `session-store` cases need a built Rust server):
 
 | File | Tests | Covers |
 |---|---|---|
@@ -243,6 +243,7 @@ npm test
 | `book-text.test.ts` | 6 | the book index: whitespace, page order, short query, hit cap, broken entry, size cap |
 | `pdf-extract.test.ts` | 1 | a real PDF through PDF.js: the words come back in page order |
 | `book-search-render.test.ts` | 2 | the search box, and the honest line for a scan |
+| `integral-correctness.test.ts` | 20 | every new antiderivative differentiated back at sample points — `√(x²±a²)`, `1/(x·ln x)`, `ln((ax+b)^k)` — and `∫√(x²−1)` is not `arcsin` (ADR-156) |
 | `symbolic-calculus.test.ts` | 18 | product/quotient/chain/trig/log/exponential derivative and integral, the spoken intent, and the line written on the real board |
 | `notify.test.ts` | 10 | quiz/exam/roll/homework notices, no duplicate, no Notification API, permission denied |
 | `advanced-math.test.ts` | 6 | 2×2/3×3 determinant and inverse, singular refusal |
