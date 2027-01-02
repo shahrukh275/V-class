@@ -5,8 +5,9 @@
 //! token, and every student write (check-in, quiz answer, homework paper) takes its name from that token.
 //! A room with no roll keeps the old typed-name path, so an existing class is not locked out.
 //!
-//! The token is `HMAC-SHA256(secret, room|id)` cut to 16 bytes, so nothing per student is stored. The secret
-//! is written beside the classroom file, so a restart does not log the class out.
+//! The token is `HMAC-SHA256(secret, room|id|code)` cut to 16 bytes, so nothing per student is stored and a
+//! reissued code ends the token minted from the old one (ADR-127). The secret is written beside the classroom
+//! file, so a restart does not log the class out.
 
 use std::collections::HashMap;
 use std::path::PathBuf;

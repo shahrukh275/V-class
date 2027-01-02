@@ -3250,7 +3250,8 @@ mode a school without internet actually runs — still trusted the typed name, b
 Codes are six characters over `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (no `0/O/1/I/L`, so a code can be read aloud and
 typed), unique per room; a repeated name is refused with 409. The token is `HMAC-SHA256(secret, room|id)` truncated to
 16 bytes, compared in constant time, and the secret lives in `<data>.roster-secret` so a restart does not log the class
-out. `LocalRoster::name_for` is the one rule the LAN check-in, quiz answer and homework paper share: a room with a
+out. **Amended by ADR-127:** the token is now `HMAC-SHA256(secret, room|id|code)`, and a re-publish keeps the id and
+code of a name that is already on the roll, so editing a roll revokes one code instead of all of them. `LocalRoster::name_for` is the one rule the LAN check-in, quiz answer and homework paper share: a room with a
 roll takes the name from the token and answers **401** without one, a room without a roll keeps the typed-name path.
 The roll snapshots to `<data>.roster`, and the web app needs **no change** because it already calls
 `/api/gateway/roster/...` and sends `x-vclass-student`.

@@ -455,7 +455,8 @@ sees in sync.
   not the roll.
 - **An offline class has a roll too** (`crates/vclass-server/src/local_roster.rs`, ADR-120): the Rust server answers the
   gateway's `/api/gateway/roster/{room}` contract with six-character codes (`ABCDEFGHJKMNPQRSTUVWXYZ23456789` — no
-  `0/O/1/I/L`), local tokens `HMAC-SHA256(secret, room|id)`, a secret at `<data>.roster-secret` and a snapshot at
+  `0/O/1/I/L`), local tokens `HMAC-SHA256(secret, room|id|code)` (the code joined the token in ADR-127, so a reissue
+  revokes the old one), a secret at `<data>.roster-secret` and a snapshot at
   `<data>.roster`. The LAN check-in, quiz answer and homework paper take their name from `x-vclass-student` and answer
   401 in a room that has a roll without it; a room with no roll keeps the typed-name path, so an old class is not locked
   out. Keep both writers (`Roster.nameFor` in Go, `LocalRoster::name_for` in Rust) on the same rule.
