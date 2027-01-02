@@ -64,3 +64,33 @@ describe('the scanner is offered only where the browser has one', () => {
     expect(barcodeSupport({ BarcodeDetector: 'not a constructor' })).toBe(false);
   });
 });
+
+describe('a printed card carries the code, and only a real one', () => {
+  it('keeps a well-formed code in the rebuilt link', () => {
+    const target = parseShareTarget(
+      `https://class.example.edu?view=student&room=7&code=AB2CD3&relay=https://class.example.edu#s=${SHARE}`,
+    );
+    expect(target?.code).toBe('AB2CD3');
+    // the code rides in the query, before the fragment, and survives the rebuild
+    expect(target?.url).toContain('code=AB2CD3');
+    expect(target?.url.endsWith(`#s=${SHARE}`)).toBe(true);
+  });
+
+  it('drops a code that is not six characters of the roll alphabet', () => {
+    for (const bad of ['ABC', 'ABCDEFG', 'ABCDE1', 'ABCDEI', 'ABCDEL', 'ABCDEO', 'ABCDE0']) {
+      const target = parseShareTarget(
+        `https://class.example.edu?view=student&room=7&code=${bad}&relay=https://class.example.edu#s=${SHARE}`,
+      );
+      expect(target).not.toBeNull();
+      expect(target?.code).toBeUndefined();
+      expect(target?.url).not.toContain('code=');
+    }
+  });
+
+  it('normalises the case of a code off a card', () => {
+    const target = parseShareTarget(
+      `https://class.example.edu?view=student&room=7&code=ab2cd3&relay=https://class.example.edu#s=${SHARE}`,
+    );
+    expect(target?.code).toBe('AB2CD3');
+  });
+});

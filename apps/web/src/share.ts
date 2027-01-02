@@ -104,6 +104,41 @@ export function shareUrl(token: string, base?: string, params?: Record<string, s
   return `${root}?${query}#s=${token}`;
 }
 
+/**
+ * The same student link with a student's join code in the query, so one scan joins the class *and* names the child.
+ * The code is a query value, never a fragment: `parseShareTarget` rebuilds the link and re-applies it.
+ */
+export function withCode(url: string, code: string): string {
+  const parsed = new URL(url);
+  parsed.searchParams.set('code', code);
+  return parsed.toString();
+}
+
+const SHARE_LINK_KEY = 'vclass.sharelink.v1';
+
+/** Remember the last student link this browser made, so a card sheet can print a QR that joins the same class. */
+export function rememberShareLink(url: string, now = Date.now()): void {
+  try {
+    localStorage.setItem(SHARE_LINK_KEY, JSON.stringify({ url, savedAt: now }));
+  } catch {
+    // a private window keeps nothing; the card sheet then prints codes without a QR
+  }
+}
+
+export function lastShareLink(now = Date.now()): string | null {
+  try {
+    const raw = localStorage.getItem(SHARE_LINK_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { url?: unknown; savedAt?: unknown };
+    if (typeof parsed.url !== 'string' || typeof parsed.savedAt !== 'number') return null;
+    // a link older than a day is more likely yesterday's class than this one
+    if (now - parsed.savedAt > 24 * 60 * 60 * 1000) return null;
+    return parsed.url;
+  } catch {
+    return null;
+  }
+}
+
 export function readShareFromHash(hash: string): ShareSettings | null {
   const match = /[#&]s=([A-Za-z0-9_-]+)/.exec(hash);
   return match ? readShare(match[1]) : null;

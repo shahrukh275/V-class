@@ -3450,3 +3450,36 @@ fraction.
 board cannot defend); a numeric `ε → 0` probe (it "answers" `0/0` with a plausible-looking lie); factoring a numerator and
 denominator to cancel a `0/0` (a real CAS step, and the sidecar already does it); letting the intent claim every sentence
 that says "সীমা" (a false positive that turns prose into a question).
+
+### ADR-129 — A printed card carries the child's code, and a whole class can be reissued
+
+**Context.** ADR-127 let a teacher edit a roll and reissue one code, and the card sheet (milestone 82) printed a named
+card per student. Both stopped one step short of the classroom: a student still had to type six characters off paper,
+and a leaked code could only be ended one child at a time by tapping 🔄 thirty times.
+
+**Decision.**
+
+1. **The card's QR is the class link with the code in the query.** `rosterCardLink(baseLink, code)` appends `code=`, and
+   `parseShareTarget` re-applies it after rebuilding the link. The code is validated against the roll alphabet
+   (`ABCDEFGHJKMNPQRSTUVWXYZ23456789`, exactly six characters — never a prefix, because a truncated code names the wrong
+   child) and it is a **query** value, not a fragment: `serverShareLink` keeps the share id in the fragment, so a card
+   URL still never puts the share id where a proxy or a Referer can read it.
+2. **The student page claims it once.** `StudentView` reads `code` from the query and hands it to `JoinCard`, which
+   claims it on the first render **only while the device has no name for that class**; a second card never overwrites the
+   first claim, and a code that is not on the roll says so instead of writing a name.
+3. **The card sheet needs a class link to point at.** `SharePanel` remembers the student link it made
+   (`vclass.sharelink.v1`, 24-hour window) and the card sheet builds its QRs from it. No remembered link, or one from
+   yesterday, prints the code without a QR and says why, rather than encoding a link to an old room.
+4. **Reissue the whole class in one action.** `rotateEveryRosterCode(names)` calls the ADR-127 rotate endpoint once per
+   student, in roll order, and stops at the first refusal with `{roster, done, error}` — there is no bulk endpoint,
+   because a new endpoint would be a second way to revoke authority that has to be kept in step with the first.
+
+**Consequences.** A school prints one sheet, the students scan their own card, and the device is named before the first
+check-in. A leaked sheet is one tap away from being worthless for the whole class. The cost is honest and documented: a
+thirty-student reissue is thirty requests (and thirty token revocations), the QR points at whichever link the teacher's
+own browser last made, and the code is still a bearer secret — anyone who reads a card is that child.
+
+**Rejected alternatives.** A `code` in the fragment (would collide with the share id, and a fragment is not sent to the
+server, so the student page could not tell the share from the code); a bulk `POST /rotate {all:true}` (a second
+authority path to keep in step); auto-claiming whenever a code is in the URL, even if the device already has a name (a
+student who opens a friend's card would silently become the friend).

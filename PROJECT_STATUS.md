@@ -1,3 +1,23 @@
+## Milestone 83 — A card that joins and names the child
+
+Verified locally on 2027-01-02: **1283 web tests in 123 files** (1274 green here; the 9 `session-store` cases need a
+built Rust server), `tsc --noEmit` clean, `vite build` green, `check-free` and `check-languages` green.
+
+- **The card sheet's QR joins and names** (ADR-129). `rosterCardLink` puts the child's six-character code in the class
+  link's **query**; `parseShareTarget` re-applies it after rebuilding the link, and it accepts only exactly six characters
+  of the roll alphabet — `normaliseCode` alone would have taken a seven-character prefix and named the wrong child.
+- **One scan, one name.** `StudentView` hands the query's `code` to `JoinCard`, which claims it **once** and only while
+  the device has no name for that class, so opening a friend's card never renames a device that already has one. A code
+  that is not on the roll says `কোডটি মেলেনি` instead of writing a name (4 new `join-card` tests).
+- **The QR points at a real class.** `SharePanel` remembers the link it made (`vclass.sharelink.v1`, a 24-hour window);
+  the card sheet builds QRs from it and, with no remembered link, prints codes with a bilingual "make a share link first"
+  instead of encoding yesterday's room.
+- **Reissue the whole class** (`rotateEveryRosterCode`): one rotate call per student, in roll order, stopping at the first
+  refusal with `{roster, done, error}` and saying how many codes really changed. No bulk endpoint was added.
+
+**Not verified.** A printed sheet that is actually scanned by a phone camera, and a reissue across a class of thirty
+real devices — the tests drive the link builder, the scan reader and the claim, not a camera.
+
 ## Milestone 82 — The offline engine takes a limit
 
 Verified locally on 2027-01-02: **1268 web tests in 122 files** (1259 green here; the 9 `session-store` cases need a

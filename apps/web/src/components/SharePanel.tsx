@@ -7,6 +7,7 @@ import {
   encodeShare,
   serverShareSupport,
   listServerShares,
+  rememberShareLink,
   revokeServerShare,
   serverShareLink,
   shareUrl,
@@ -119,6 +120,7 @@ export function SharePanel() {
         setRelayBase(location.origin);
         setRelayUse(true);
         const url = serverShareLink(share.id, share.room);
+        rememberShareLink(url);
         setLink({ url, settings: share, server: true });
         setQr(await QRCode.toDataURL(url, { margin: 1, width: 200, errorCorrectionLevel: 'M' }));
         setNote('সার্ভার এই শেয়ার রাখছে — যেকোনো সময় বন্ধ করা যাবে / the server holds this share; you can stop it any time');
@@ -143,6 +145,7 @@ export function SharePanel() {
     }
     const params = base ? { relay: base, room: sanitiseRoom(settings.id) } : undefined;
     const url = shareUrl(encodeShare(settings), undefined, params);
+    rememberShareLink(url);
     setLink({ url, settings, server: false });
     setQr(await QRCode.toDataURL(url, { margin: 1, width: 200, errorCorrectionLevel: 'M' }));
   };

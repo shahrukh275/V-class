@@ -12,12 +12,16 @@ import {
   normaliseCode,
   parseNameList,
   removeFromRoster,
+  rosterCardLink,
+  rotateEveryRosterCode,
   rosterCsv,
   rotateRosterCode,
   saveIdentity,
   saveRoster,
+  type Roster,
 } from '../src/roster';
 import { buildGradebook, classAverage, gradebookCsv } from '../src/gradebook';
+import { lastShareLink, rememberShareLink } from '../src/share';
 
 const fixed = (value: number) => () => value;
 
@@ -361,5 +365,78 @@ describe('a roll that is edited keeps the codes of the children who stay', () =>
     expect(panel).toContain('rotateRosterCode');
     expect(panel).toContain('removeFromRoster');
     expect(panel).toContain('publishRosterToGateway(trimmed');
+  });
+});
+
+describe('a card link joins the class and names the child', () => {
+  const link = `https://class.example.edu?view=student&room=7&relay=https%3A%2F%2Fclass.example.edu#s=${'a1b2c3d4e5f60718'}`;
+
+  it('puts the code in the query and keeps the share in the fragment', () => {
+    const url = rosterCardLink(link, 'ab2cd3');
+    expect(url).toBeTruthy();
+    const parsed = new URL(url!);
+    expect(parsed.searchParams.get('code')).toBe('AB2CD3');
+    expect(parsed.searchParams.get('room')).toBe('7');
+    expect(parsed.hash).toBe('#s=a1b2c3d4e5f60718');
+  });
+
+  it('refuses a code that is not on the roll alphabet', () => {
+    expect(rosterCardLink(link, 'ABC')).toBeNull();
+    expect(rosterCardLink(link, 'ABCDEI')).toBeNull();
+    expect(rosterCardLink(link, 'not a link code')).toBeNull();
+  });
+
+  it('remembers the student link this browser made, and forgets yesterday\'s', () => {
+    rememberShareLink(link, 1_000);
+    expect(lastShareLink(1_000 + 60_000)).toBe(link);
+    expect(lastShareLink(1_000 + 25 * 60 * 60 * 1000)).toBeNull();
+    localStorage.clear();
+    expect(lastShareLink()).toBeNull();
+  });
+
+  it('reads a broken remembered link as nothing rather than crashing', () => {
+    localStorage.setItem('vclass.sharelink.v1', '{"url":42}');
+    expect(lastShareLink()).toBeNull();
+    localStorage.setItem('vclass.sharelink.v1', 'not json');
+    expect(lastShareLink()).toBeNull();
+    localStorage.clear();
+  });
+});
+
+describe('a whole class can be reissued at once', () => {
+  const roll = (): Roster => buildRoster('room-1', ['Rima Akter', 'Jamal Hossain', 'Sumaiya Islam']).roster;
+
+  it('asks the server once per student, in roll order, and returns the last roll', async () => {
+    const start = roll();
+    const asked: string[] = [];
+    const result = await rotateEveryRosterCode(start.entries.map((entry) => entry.name), async (name) => {
+      asked.push(name);
+      return start;
+    });
+    expect(asked).toEqual(['Rima Akter', 'Jamal Hossain', 'Sumaiya Islam']);
+    expect(result.done).toBe(3);
+    expect(result.error).toBeUndefined();
+    expect(result.roster).not.toBeNull();
+  });
+
+  it('stops at the first refusal and says how many were done', async () => {
+    const start = roll();
+    let calls = 0;
+    const result = await rotateEveryRosterCode(start.entries.map((entry) => entry.name), async () => {
+      calls += 1;
+      if (calls === 2) throw new Error('the teacher token is missing');
+      return start;
+    });
+    expect(result.done).toBe(1);
+    expect(result.error).toBe('the teacher token is missing');
+    expect(calls).toBe(2);
+  });
+
+  it('reports a class with no server instead of pretending the codes changed', async () => {
+    const start = roll();
+    const result = await rotateEveryRosterCode(start.entries.map((entry) => entry.name), async () => null);
+    expect(result.done).toBe(0);
+    expect(result.error).toBe('no-server');
+    expect(result.roster).toBeNull();
   });
 });

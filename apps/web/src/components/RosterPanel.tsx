@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
 import type { Classroom } from '../engine/classroom';
 import {
   buildRoster,
@@ -6,12 +7,15 @@ import {
   parseNameList,
   publishRosterToGateway,
   removeFromRoster,
+  rosterCardLink,
   rosterCsv,
+  rotateEveryRosterCode,
   rotateRosterCode,
   saveRoster,
   type Roster,
 } from '../roster';
 import { printPageNative, saveBlob } from '../save-file';
+import { lastShareLink } from '../share';
 
 /**
  * The class roll and its join codes (ADR-116). No accounts: the teacher types the names once, every student gets a
@@ -22,6 +26,33 @@ export function RosterPanel({ classroom, room }: { classroom?: Classroom; room: 
   const [roster, setRoster] = useState<Roster | null>(() => loadRoster(room));
   const [note, setNote] = useState('');
   const [sheet, setSheet] = useState(false);
+  const [qrs, setQrs] = useState<Record<string, string>>({});
+  const studentLink = lastShareLink();
+
+  // a card's QR joins the class this browser last shared, with that child's code in the query (ADR-129)
+  useEffect(() => {
+    if (!sheet || !roster || !studentLink) {
+      setQrs({});
+      return;
+    }
+    let live = true;
+    void (async () => {
+      const next: Record<string, string> = {};
+      for (const entry of roster.entries) {
+        const link = rosterCardLink(studentLink, entry.code);
+        if (!link) continue;
+        try {
+          next[entry.id] = await QRCode.toDataURL(link, { margin: 1, width: 240, errorCorrectionLevel: 'M' });
+        } catch {
+          // a browser that cannot draw a QR still prints the code
+        }
+      }
+      if (live) setQrs(next);
+    })();
+    return () => {
+      live = false;
+    };
+  }, [sheet, roster, studentLink]);
 
   const make = async () => {
     const parsed = parseNameList(names);
@@ -67,6 +98,22 @@ export function RosterPanel({ classroom, room }: { classroom?: Classroom; room: 
       return;
     }
     setNote('নতুন কোডের জন্য সার্ভার লাগে · a reissue needs the class server');
+  };
+
+  // a whole class at once: the server ends one code per call, so this is one call per child, stopping at a refusal
+  const reissueAll = async () => {
+    if (!roster) return;
+    const result = await rotateEveryRosterCode(roster.entries.map((entry) => entry.name));
+    if (result.roster) setRoster(result.roster);
+    if (result.error === 'no-server') {
+      setNote('নতুন কোডের জন্য সার্ভার লাগে · a reissue needs the class server');
+      return;
+    }
+    if (result.error) {
+      setNote(`${result.done} জনের কোড বদলেছে, তারপর থেমে গেছে · ${result.done} codes reissued, then: ${result.error}`);
+      return;
+    }
+    setNote(`${result.done} জনের নতুন কোড · ${result.done} codes reissued`);
   };
 
   // removing republishes the shorter list: every other child keeps their code
@@ -125,6 +172,11 @@ export function RosterPanel({ classroom, room }: { classroom?: Classroom; room: 
           </button>
         )}
         {roster && (
+          <button type="button" className="chip" onClick={() => void reissueAll()} title="সবার নতুন কোড · new codes for everyone">
+            🔄 সব · All
+          </button>
+        )}
+        {roster && (
           <button type="button" className="chip" onClick={() => setSheet((open) => !open)}>
             {sheet ? '✕ বন্ধ · Close' : '🎫 কোডপত্র · Card sheet'}
           </button>
@@ -157,11 +209,18 @@ export function RosterPanel({ classroom, room }: { classroom?: Classroom; room: 
             <button type="button" className="chip" onClick={() => printPageNative()}>
               🖨 প্রিন্ট · Print
             </button>
-            <span className="hint">প্রতি ছাত্রের একটি কার্ড · one card per student — the code is typed once, in the class</span>
+            <span className="hint">
+              {studentLink
+                ? 'প্রতি ছাত্রের একটি কার্ড · one card per student — scan joins the class and names the child'
+                : 'QR লাগলে আগে শেয়ার লিংক বানান · make a share link first and the cards print a QR'}
+            </span>
           </div>
           <div className="roster-cards">
             {roster.entries.map((entry) => (
               <article className="roster-card" key={`card-${entry.id}`}>
+                {qrs[entry.id] && (
+                  <img className="roster-card-qr" src={qrs[entry.id]} alt={`QR for ${entry.name}`} width={120} height={120} />
+                )}
                 <span className="roster-card-roll">{entry.roll}</span>
                 <span className="roster-card-name">{entry.name}</span>
                 <span className="roster-card-code">{entry.code}</span>

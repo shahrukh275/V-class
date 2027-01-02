@@ -47,6 +47,8 @@ export function StudentView() {
     return legacyShare ? null : fromHash;
   }, [legacyShare]);
   const room = useMemo(() => new URLSearchParams(window.location.search).get('room') ?? '', []);
+  // a printed card carries the child's code, so the scan that joined the class also names them (ADR-129)
+  const cardCode = useMemo(() => new URLSearchParams(window.location.search).get('code') ?? '', []);
   const hasRelay = useMemo(() => Boolean(readRelayConfig()), []);
 
   const [gate, setGate] = useState<ShareSettings | null>(null);
@@ -395,7 +397,7 @@ export function StudentView() {
         presenting={classroom.presenting}
         annotations={classroom.annotations}
       />
-      <JoinCard room={room} />
+      <JoinCard room={room} initialCode={cardCode} />
       <StudentCheckIn hasRelay={hasRelay} />
       <StudentHomework hasRelay={hasRelay} />
       <StudentQuiz hasRelay={hasRelay} />

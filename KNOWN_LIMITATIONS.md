@@ -102,10 +102,12 @@ Real limits of the code in this repository today, not roadmap wishes.
      them, straight or as an elbow that turns once, and it can carry a short caption. There is no curved routing, no
      router that dodges a third object, and no arrow between three or more objects.
    - A roll can be edited: removing a name or adding one keeps every other child's code, and **🔄** reissues one code
-     (the old code and the token minted from it stop working, ADR-127). A **🎫 কোডপত্র · Card sheet** prints one card per student (name, roll, code) through `printPageNative`, so an
-     Android tablet can hand out codes without a desktop. What is still missing: a per-student QR (the code would have to
-     survive `parseShareTarget`'s rebuild of the link first), a
-     bulk reissue (the whole class at once), and any record of *why* a code was reissued.
+     (the old code and the token minted from it stop working, ADR-127). A **🎫 কোডপত্র · Card sheet** prints one card per
+     student (name, roll, code) through `printPageNative`, so an Android tablet can hand out codes without a desktop, and
+     each card carries a **QR of the class link with that child's code in it** (ADR-129): scanning joins the class and
+     names the device in one step. The QR points at the student link this browser last made and forgets it after a day,
+     so a teacher who shares from another device prints codes without a QR and is told why. What is still missing: a
+     record of *why* a code was reissued (reissue-all exists as one request per child, and it leaves no note).
    - A die, a spinner, a fraction bar and a clock are ordinary board objects (ADR-113). The roll **animates for
      about a second** in the panel (ADR-123) and then writes the result the class watched; the animation is
      presentation state, so a reloaded class shows the result and never the roll. There is no physics, no

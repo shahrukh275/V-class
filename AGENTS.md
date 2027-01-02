@@ -453,6 +453,14 @@ sees in sync.
   The panel plays ~1 s of frames, disables both buttons while it plays, clears its timers on unmount, and
   `prefers-reduced-motion` keeps the frames but drops the shake. Presentation only: a reloaded class shows the result,
   not the roll.
+- **A printed card joins *and* names the child** (ADR-129). `rosterCardLink` puts the six-character code in the
+  class link's **query** (`withCode`), and `parseShareTarget` re-applies it after rebuilding the link — validated against
+  the roll alphabet with **exactly** six characters, because `normaliseCode` would otherwise accept a seven-character
+  prefix and name the wrong child. `StudentView` passes the query's `code` to `JoinCard`, which claims it **once** and
+  only while the device has no name for that class. The card sheet's QRs come from the class link `SharePanel` last made
+  (`rememberShareLink`/`lastShareLink`, `vclass.sharelink.v1`, a 24-hour window); with no link it prints the codes and
+  says why. `rotateEveryRosterCode(names)` reissues a whole class as **one rotate call per student**, stopping at the
+  first refusal with `{roster, done, error}` — there is deliberately no bulk endpoint.
 - **An offline class has a roll too** (`crates/vclass-server/src/local_roster.rs`, ADR-120): the Rust server answers the
   gateway's `/api/gateway/roster/{room}` contract with six-character codes (`ABCDEFGHJKMNPQRSTUVWXYZ23456789` — no
   `0/O/1/I/L`), local tokens `HMAC-SHA256(secret, room|id|code)` (the code joined the token in ADR-127, so a reissue
@@ -468,8 +476,8 @@ sees in sync.
   `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
-- **Verified**: 1269 web tests in 122 files (the 9 `session-store` cases are skipped without a built Rust server;
-  1260 ran green here on 2027-01-02), 78 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
+- **Verified**: 1283 web tests in 123 files (the 9 `session-store` cases are skipped without a built Rust server;
+  1274 ran green here on 2027-01-02), 78 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
   SymPy), 77 Go gateway tests
   (`go test ./...` in `services/gateway`) and 88 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
@@ -503,7 +511,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 1269 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 1283 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 

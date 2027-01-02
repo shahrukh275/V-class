@@ -1,4 +1,4 @@
-import { serverShareLink } from '../share';
+import { serverShareLink, withCode } from '../share';
 
 /**
  * Reading the teacher's QR — or a link a student pasted — without trusting it.
@@ -16,7 +16,12 @@ export interface ShareTarget {
   share: string;
   /** The URL to open — always built here, never taken from the code. */
   url: string;
+  /** A student's join code, when the card carried one; validated, never a token the code chose. */
+  code?: string;
 }
+
+/** The roll's alphabet: no 0/O/1/I/L, because a code is read aloud and copied off a card. */
+const CODE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/;
 
 const ROOM = /^[A-Za-z0-9_-]{1,64}$/;
 const SHARE = /^[A-Za-z0-9_-]{16,4096}$/;
@@ -65,7 +70,12 @@ export function parseShareTarget(text: string, fallback?: string): ShareTarget |
   const relay = httpOrigin(parsed.searchParams.get('relay')) ?? httpOrigin(parsed.origin);
   if (!relay) return null;
   const base = parsed.searchParams.get('relay') ? relay : `${parsed.origin}${parsed.pathname}`;
-  return { origin: relay, room, share, url: serverShareLink(share, room, base) };
+  const url = serverShareLink(share, room, base);
+  // exactly six characters, never a prefix: a truncated code would name the wrong child
+  const rawCode = (parsed.searchParams.get('code') ?? '').trim().toUpperCase();
+  // the query a class link carries is rebuilt above, so a code is re-applied here rather than trusted through
+  if (CODE.test(rawCode)) return { origin: relay, room, share, url: withCode(url, rawCode), code: rawCode };
+  return { origin: relay, room, share, url };
 }
 
 /** A camera scanner exists only where the browser ships the barcode API (Chrome and the Android WebView). */

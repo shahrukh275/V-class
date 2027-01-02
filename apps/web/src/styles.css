@@ -2488,6 +2488,7 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194
   border-radius: 8px;
   break-inside: avoid;
 }
+.roster-card-qr { align-self: center; border-radius: 4px; }
 .roster-card-roll { font-size: 11px; opacity: 0.7; }
 .roster-card-name { font-weight: 600; font-size: 13px; }
 .roster-card-code { font-family: ui-monospace, monospace; font-size: 20px; letter-spacing: 0.14em; }

@@ -1,4 +1,5 @@
 import { normaliseStudentName } from './attendance';
+import { withCode } from './share';
 import { readRelayConfig } from './relay';
 import { teacherToken } from './session-store';
 
@@ -248,6 +249,45 @@ export async function joinViaGateway(rawCode: string): Promise<StudentIdentity |
   const body = (await response.json().catch(() => ({}))) as { studentId?: string; name?: string; token?: string };
   if (!body.studentId || !body.name || !body.token) return null;
   return { id: body.studentId, name: body.name, code: normaliseCode(rawCode), joinedAt: Date.now(), token: body.token };
+}
+
+/**
+ * Reissue every code on the roll. The server ends one code per call (ADR-127), so a class of thirty is thirty calls
+ * that stop at the first refusal — the page never pretends a code changed when the server refused it.
+ */
+export async function rotateEveryRosterCode(
+  names: string[],
+  rotate: (name: string) => Promise<Roster | null> = rotateRosterCode,
+): Promise<{ roster: Roster | null; done: number; error?: string }> {
+  let roster: Roster | null = null;
+  let done = 0;
+  for (const name of names) {
+    try {
+      const rotated = await rotate(name);
+      if (!rotated) return { roster, done, error: 'no-server' };
+      roster = rotated;
+      done += 1;
+    } catch (error) {
+      return { roster, done, error: error instanceof Error ? error.message : 'refused' };
+    }
+  }
+  return { roster, done };
+}
+
+/**
+ * The link a student's own printed card carries: the teacher's class link with that child's code in the query, so one
+ * scan joins the class and names them. Built through `withCode`, so the code is a query value the student link rebuild
+ * re-applies — never a fragment, and never a link the card chose.
+ */
+export function rosterCardLink(baseLink: string, code: string): string | null {
+  // exactly six characters, never a prefix: a truncated code would name the wrong child
+  const clean = code.trim().toUpperCase();
+  if (!/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/.test(clean)) return null;
+  try {
+    return withCode(baseLink, clean);
+  } catch {
+    return null;
+  }
 }
 
 /** The token a student write carries, when this device has claimed a code. */
