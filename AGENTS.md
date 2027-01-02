@@ -517,7 +517,7 @@ sees in sync.
   `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
-- **Verified**: 1354 web tests in 127 files (green here on 2027-01-02, `session-store` included), 84 Pytest cases / 1 skipped (`services/ai`, with `sympy` installed), 89 Go gateway tests
+- **Verified**: 1359 web tests in 128 files (green here on 2027-01-02, `session-store` included), 84 Pytest cases / 1 skipped (`services/ai`, with `sympy` installed), 89 Go gateway tests
   (`go test ./...` in `services/gateway`) and 88 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
@@ -550,7 +550,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 1354 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 1359 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 
@@ -778,6 +778,10 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
 - **A new figure or table starts below the written page, not at a fixed spot.** `Board.nextBottom()`
   keeps toolbar presses from stacking on one another; the left column stays clear of the teacher at the
   right edge. Do not "fix" a crowded board by putting the next object at `x=80, y=80`.
+- **The integral table scales its constants** (ADR-139): `squareWithConstant` in `symbolic.ts` reads `a²+u²`,
+  `a²−u²` and `u²−a²`, absorbing a square coefficient into `u`, so `1/(4+x²) → arctan(x/2)/2`, `1/√(9−x²) → arcsin(x/3)`
+  and `1/(x²−4) → ln((x−2)/(x+2))/4`. A constant without an exact root refuses (never approximate), and the log has no
+  modulus because the tree has none. `∫sec u tan u` and `∫csc u cot u` are handled in the product branch.
 - **A 0/0 limit is read from its series** (ADR-138): `engine/math/limit-series.ts` expands the expression around the
   point as an exact `Frac` **Laurent** series (offset + coefficients) using the series verb's table, and the constant
   term is the limit. `limit()` tries substitution, then polynomial cancellation (its script stays), then the series.

@@ -3696,3 +3696,24 @@ non-zero term sits beyond it is refused.
 **Rejected alternatives.** L'Hôpital (it needs a derivative it then has to differentiate again, and it prints a rule
 the class has not met yet); numeric sampling (`0.9999997` is a guess, and the invariant is that the engine never
 approximates); a bigger hard-coded table of standard limits (it answers the examples but not the question next to them).
+
+### ADR-139 — The integral table scales its constants and writes a difference of squares
+
+**Context.** The integral table knew `∫1/(1+u²)=arctan u` and `∫1/√(1−u²)=arcsin u`, but only for a constant of
+exactly one, and it refused `1/(x²−4)` — the classic partial-fraction exercise. A Class 9–12 board writes
+`1/(4+x²)`, `1/√(9−x²)` and `1/(x²−a²)` far more often than the unit forms, so a classroom without the SymPy sidecar
+could not answer the ordinary question.
+
+**Decision.** `oneAndSquare` became `squareWithConstant`: it reads `a² + u²`, `a² − u²` and `u² − a²`, taking `a` from
+the constant term and absorbing a square coefficient into `u` (`9 + 4x²` is `a = 3`, `u = 2x`). `integrate` then writes
+`(1/a)·arctan(u/a)`, `arcsin(u/a)` and `(1/2a)·ln((u−a)/(u+a))`, each scaled by the linear slope of `u`. A constant with
+no exact root (`2 + x²`) is still refused, so no answer is ever approximate. Two products no other branch took are added:
+`∫sec u tan u = sec u` and `∫csc u cot u = −csc u`.
+
+**Consequences.** `1/(4+x²)`, `1/(9+4x²)`, `1/√(9−x²)`, `1/(x²−4)`, `sec x tan x` and `csc x cot x` are answered
+offline. `1/(2+x²)` and `1/(x²+2)` refuse and escalate. The logarithm drops the modulus, because the tree has no
+absolute value: the board prints `ln((u−a)/(u+a))` and the note says where `|·|` belongs.
+
+**Rejected alternatives.** A numeric `a` (an irrational constant would make every coefficient a float); a table entry
+per constant (`a=2`, `a=3`, …) instead of the general rule; partial fractions over a general denominator, which is a
+different feature with its own ADR.

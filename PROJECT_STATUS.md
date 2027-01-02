@@ -1,3 +1,13 @@
+## Milestone 91 — The integral table scales its constants
+
+Verified on 2027-01-02: **1359 web tests in 128 files**, all green; Rust 94, Go 89, Python 86/1 unchanged.
+
+- **ADR-139.** `squareWithConstant` reads `a²+u²`, `a²−u²` and `u²−a²`, so `∫1/(4+x²) = arctan(x/2)/2`,
+  `∫1/(9+4x²) = arctan(2x/3)/6`, `∫1/√(9−x²) = arcsin(x/3)` and `∫1/(x²−4) = ln((x−2)/(x+2))/4` are answered with no
+  sidecar. `∫sec u tan u = sec u` and `∫csc u cot u = −csc u` join the product branch. `1/(2+x²)` refuses.
+- Five cases in `tests/integral-table.test.ts`; `tests/symbolic-calculus.test.ts` updated where it asserted that
+  `1/(1−x²)` was refused.
+
 ## Milestone 90 — A 0/0 limit is answered offline, from its own series
 
 Verified on 2027-01-02: **1354 web tests in 127 files**, all green; Rust 94, Go 89, Python 86/1 unchanged this round.

@@ -196,9 +196,9 @@ describe('the integral table owns the squared and inverse-function forms', () =>
     expect(D('1/(1+4x^2)')).toContain('\\arctan');
   });
 
-  it('refuses 1/(1−u²) and a squared function outside the table', () => {
+  it('integrates 1/(1−u²) as a logarithm and still refuses a squared function outside the table', () => {
     const first = parse('1/(1-x^2)');
-    expect(() => integrate(first.expr, first.v)).toThrow();
+    expect(latex(integrate(first.expr, first.v))).toContain('\\ln');
     const second = parse('tan(x)^2');
     expect(() => integrate(second.expr, second.v)).toThrow();
   });

@@ -519,11 +519,13 @@ function exactSquareRoot(value: Frac): Frac | null {
 }
 
 /** `1 + u²` or `1 − u²` split into the `u` and which sign, so the inverse-function integrals can be recognised. */
-function oneAndSquare(terms: Expr[]): { u: Expr; sign: 1 | -1 } | null {
-  const one = terms.find((term) => term.k === 'num' && term.v.equals(Frac.ONE));
-  const rest = terms.find((term) => term !== one);
-  if (!one || !rest) return null;
-  // `u²` or `c·u²` with c a perfect square: 1+4x² is 1+(2x)², so the inverse-function integral still applies
+/**
+ * `a² + u²`, `a² − u²` or `u² − a²`, where the constant term is an exact square and the other term is a square with a
+ * square coefficient (so `9 − 4x²` reads as `a = 3`, `u = 2x`). The inverse-function and log integrals below all need
+ * this shape, and refusing an inexact constant (`2 + x²` needs `\sqrt2`) keeps every answer exact.
+ */
+function squareWithConstant(terms: Expr[]): { u: Expr; a: Frac; sign: 1 | -1 } | null {
+  const constantTerm = terms.find((term) => term.k === 'num');
   const squared = (expr: Expr): Expr | null => {
     if (expr.k === 'pow' && expr.exp.k === 'num' && expr.exp.v.equals(new Frac(2))) return expr.base;
     if (expr.k === 'mul') {
@@ -536,13 +538,22 @@ function oneAndSquare(terms: Expr[]): { u: Expr; sign: 1 | -1 } | null {
     }
     return null;
   };
-  const direct = squared(rest);
-  if (direct) return { u: direct, sign: 1 };
-  if (rest.k === 'mul') {
-    const negative = rest.factors.some((factor) => factor.k === 'num' && factor.v.isNegative());
-    const positive = rest.factors.find((factor) => !(factor.k === 'num' && factor.v.isNegative()));
+  if (!constantTerm) return null;
+  const a = exactSquareRoot(constantTerm.v.isNegative() ? constantTerm.v.neg() : constantTerm.v);
+  if (!a || a.isZero()) return null;
+  const rest = terms.filter((term) => term !== constantTerm);
+  if (rest.length !== 1) return null;
+  const direct = squared(rest[0]);
+  if (direct) {
+    // `a² + u²` when the constant is added, `u² − a²` when it is written as a negative number
+    return { u: direct, a, sign: constantTerm.v.isNegative() ? -1 : 1 };
+  }
+  if (rest[0].k === 'mul') {
+    const negative = rest[0].factors.some((factor) => factor.k === 'num' && factor.v.isNegative());
+    const positive = rest[0].factors.find((factor) => !(factor.k === 'num' && factor.v.isNegative()));
     const inner = positive ? squared(positive) : null;
-    if (negative && inner) return { u: inner, sign: -1 };
+    if (!negative || !inner) return null;
+    return { u: inner, a, sign: -1 };
   }
   return null;
 }
@@ -555,6 +566,19 @@ export function integrate(expr: Expr, v: string): Expr {
   const constant = constantValue(expr);
   if (constant !== null) return mul(num(constant), variable(v));
   if (expr.k === 'add') return add(...expr.terms.map((term) => integrate(term, v)));
+  // ∫ sec u tan u du = sec u and ∫ csc u cot u du = −csc u: a product of two functions no other branch takes
+  if (expr.k === 'mul' && expr.factors.length === 2 && expr.factors.every((factor) => factor.k === 'fn')) {
+    const [first, second] = expr.factors as [{ k: 'fn'; name: string; arg: Expr }, { k: 'fn'; name: string; arg: Expr }];
+    const pair = [first.name, second.name].sort().join(' ');
+    if ((pair === 'sec tan' || pair === 'cot csc') && latex(first.arg) === latex(second.arg)) {
+      const line = linearForm(first.arg, v);
+      if (line && !line.a.isZero()) {
+        const scale = num(Frac.ONE.div(line.a));
+        if (pair === 'sec tan') return mul(scale, call('sec', first.arg));
+        return mul(scale, num(-1), call('csc', first.arg));
+      }
+    }
+  }
   if (expr.k === 'mul') {
     const independent: Expr[] = [];
     const dependent: Expr[] = [];
@@ -593,14 +617,21 @@ export function integrate(expr: Expr, v: string): Expr {
       throw new Error('this integral needs the maths service');
     }
   }
-  // ∫ 1/(1+u²) du = arctan u and ∫ 1/√(1−u²) du = arcsin u — written as a power of a sum, which no other branch takes
+  // ∫ 1/(a²+u²) du = (1/a) arctan(u/a), ∫ 1/√(a²−u²) du = arcsin(u/a) and ∫ 1/(u²−a²) du = (1/2a) ln|(u−a)/(u+a)|.
+  // They are a power of a sum, which no other branch takes, and `a = 1` keeps the plain arctan/arcsin form.
   if (expr.k === 'pow' && expr.exp.k === 'num' && expr.base.k === 'add') {
-    const split = oneAndSquare(expr.base.terms);
+    const split = squareWithConstant(expr.base.terms);
     const line = split ? linearForm(split.u, v) : null;
     if (split && line && !line.a.isZero()) {
       const scale = num(Frac.ONE.div(line.a));
-      if (split.sign === 1 && expr.exp.v.equals(new Frac(-1))) return mul(scale, call('atan', split.u));
-      if (split.sign === -1 && expr.exp.v.equals(new Frac(-1, 2))) return mul(scale, call('asin', split.u));
+      const overA = (u: Expr) => (split.a.equals(Frac.ONE) ? u : mul(num(Frac.ONE.div(split.a)), u));
+      if (split.sign === 1 && expr.exp.v.equals(new Frac(-1))) return mul(scale, num(Frac.ONE.div(split.a)), call('atan', overA(split.u)));
+      if (split.sign === -1 && expr.exp.v.equals(new Frac(-1, 2))) return mul(scale, call('asin', overA(split.u)));
+      if (split.sign === -1 && expr.exp.v.equals(new Frac(-1))) {
+        // the modulus of the log is not in the tree: the board prints the quotient and the note says so
+        const ratio = mul(add(split.u, num(split.a.neg())), power(add(split.u, num(split.a)), num(-1)));
+        return mul(scale, num(Frac.ONE.div(split.a.mul(new Frac(2)))), call('ln', ratio));
+      }
     }
   }
   if (expr.k === 'pow') {
