@@ -1,4 +1,5 @@
 import { Frac } from './fraction';
+import { depressCubic, realCubicRoots, rootLatex } from './cubic';
 import { add, deg, isZeroPoly, mul, polyFrom, polyToLatex, scale, sub, toIntegerCoeffs, type Poly } from './poly';
 import { MathError, parseEquation, parseExpression } from './parser';
 
@@ -72,11 +73,7 @@ function solveEquationSteps(src: string, v = 'x'): MathOutcome {
   }
   if (d === 3) {
     const rational = rationalRoots(p);
-    if (rational.length === 0) {
-      throw new MathError(
-        'this cubic has no rational root; the offline engine stops there — start the SymPy service for the exact surds',
-      );
-    }
+    if (rational.length === 0) return numericCubic(p, v, steps);
     const root = rational[0];
     const quotient = divideByRoot(p, root);
     const sign = root.isNegative() ? '+' : '-';
@@ -470,4 +467,47 @@ export function applyBothSides(
 
 export function multiplyBothSides(src: string, factor: Frac, v = 'x'): MathOutcome {
   return applyBothSides(src, 'multiply', factor, v);
+}
+
+/**
+ * A cubic with no rational root, answered numerically: depress it, read its discriminant, and use Cardano's
+ * formula or the trigonometric form. Every root is substituted back inside `realCubicRoots`, so a root that does
+ * not survive the check is refused instead of printed. The line says the answer is rounded — exact surds are a
+ * SymPy job, and this is the offline engine.
+ */
+function numericCubic(p: Frac[], v: string, steps: { latex: string; note: string }[]): MathOutcome {
+  const [d, c, b, a] = p;
+  const solved = realCubicRoots(p);
+  if (!solved) {
+    throw new MathError('this cubic has no real root the offline engine can confirm — start the SymPy service');
+  }
+  const { shift, p: depressed, q } = depressCubic(d, c, b, a);
+  steps.push({ latex: `${polyToLatex(p, v)} = 0`, note: 'standard form' });
+  steps.push({
+    latex: `${v} = t ${shift.isNegative() ? '+' : '-'} ${(shift.isNegative() ? shift.neg() : shift).toLatex()}`,
+    note: 'depress the cubic: remove the square term',
+  });
+  steps.push({
+    latex: `t^{3} ${depressed.isNegative() ? '+' : '-'} ${(depressed.isNegative() ? depressed.neg() : depressed).toLatex()} t ${q.isNegative() ? '-' : '+'} ${(q.isNegative() ? q.neg() : q).toLatex()} = 0`,
+    note: 'the depressed cubic',
+  });
+  steps.push({
+    latex: `\Delta = \left(\frac{q}{2}\right)^{2} + \left(\frac{p}{3}\right)^{3} = ${solved.discriminant.toLatex()}`,
+    note: 'discriminant of the depressed cubic',
+  });
+  if (solved.kind === 'three') {
+    steps.push({ latex: '\Delta < 0', note: 'three real roots — the trigonometric form' });
+    steps.push({
+      latex: `t_{k} = 2\sqrt{-\frac{p}{3}}\cos\left(\frac{1}{3}\arccos\left(\frac{3q}{2p}\sqrt{-\frac{3}{p}}\right) - \frac{2\pi k}{3}\right)`,
+      note: 'trigonometric solution',
+    });
+  } else {
+    steps.push({ latex: '\Delta \geq 0', note: solved.kind === 'double' ? 'a repeated root — Cardano with equal cube roots' : 'one real root — Cardano' });
+    steps.push({ latex: 't = \sqrt[3]{-\frac{q}{2} + \sqrt{\Delta}} + \sqrt[3]{-\frac{q}{2} - \sqrt{\Delta}}', note: 'Cardano formula' });
+  }
+  const printed = solved.roots.map((root) => rootLatex(root));
+  const result = printed.map((value) => `${v} = ${value}`).join(' \;\text{or}\; ');
+  steps.push({ latex: result, note: 'roots (rounded)' });
+  steps.push({ latex: '\text{no rational root, so the answer is decimal} ', note: 'the exact surds need the SymPy service' });
+  return { op: 'solve', title: 'Cubic equation', steps, resultLatex: result };
 }

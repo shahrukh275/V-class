@@ -63,3 +63,60 @@ export function connectorEnds(box: ConnectorBox): { from: { x: number; y: number
   const dy = Math.sin(radians) * (box.w / 2);
   return { from: { x: cx - dx, y: cy - dy }, to: { x: cx + dx, y: cy + dy } };
 }
+
+/** How a connector runs between its two objects. */
+export type ConnectorRoute = 'straight' | 'elbow';
+
+/** A point in a connector's own box, 0..1 across it, so the painter never has to re-derive the geometry. */
+export interface LocalPoint {
+  x: number;
+  y: number;
+}
+
+export interface ConnectorPlan {
+  box: ConnectorBox;
+  /** an elbow carries its own polyline; a straight arrow is the box's centre line */
+  points: LocalPoint[] | null;
+}
+
+/** The elbow's corner: it leaves one box sideways and arrives at the other from above or below. */
+function elbowCorner(a: { x: number; y: number }, b: { x: number; y: number }): { x: number; y: number } {
+  const dx = Math.abs(b.x - a.x);
+  const dy = Math.abs(b.y - a.y);
+  // a longer run horizontally means the line goes across first and then turns; the reverse when it is taller
+  return dx >= dy ? { x: b.x, y: a.y } : { x: a.x, y: b.y };
+}
+
+const localOf = (point: { x: number; y: number }, box: ConnectorBox): LocalPoint => ({
+  x: box.w === 0 ? 0 : (point.x - box.x) / box.w,
+  y: box.h === 0 ? 0 : (point.y - box.y) / box.h,
+});
+
+/**
+ * The box and polyline of an elbow connector: two right-angled segments that leave the first box and arrive at
+ * the second. The box is axis-aligned and the arrow is **not** turned, because an L drawn inside a turned box
+ * would no longer meet the two boxes it belongs to.
+ */
+export function elbowPlan(from: Rect, to: Rect, pad = 6): ConnectorPlan {
+  const a = edgePoint(from, centre(to));
+  const b = edgePoint(to, centre(from));
+  const corner = elbowCorner(a, b);
+  const xs = [a.x, corner.x, b.x];
+  const ys = [a.y, corner.y, b.y];
+  const x = Math.round(Math.min(...xs) - pad);
+  const y = Math.round(Math.min(...ys) - pad);
+  const w = Math.max(24, Math.round(Math.max(...xs) + pad - x));
+  const h = Math.max(24, Math.round(Math.max(...ys) + pad - y));
+  const box: ConnectorBox = { x, y, w, h, rotation: 0 };
+  return { box, points: [a, corner, b].map((point) => localOf(point, box)) };
+}
+
+/** The plan for a connector, whatever route it takes. */
+export function connectorPlan(from: Rect, to: Rect, route: ConnectorRoute = 'straight'): ConnectorPlan {
+  return route === 'elbow' ? elbowPlan(from, to) : { box: connectorBox(from, to), points: null };
+}
+
+/** The absolute polyline of an elbow, for tests, captions and a future curve. */
+export function elbowPoints(box: ConnectorBox, points: LocalPoint[]): { x: number; y: number }[] {
+  return points.map((point) => ({ x: box.x + point.x * box.w, y: box.y + point.y * box.h }));
+}

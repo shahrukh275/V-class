@@ -50,7 +50,10 @@ sees in sync.
 - **Deterministic maths grew up** (ADR-091): `engine/math/solver.ts` solves a cubic with a rational root
   (synthetic division + exact quadratic factor), `engine/math/advanced.ts` gives 2×2/3×3 determinant and
   inverse, and `engine/math/three.ts` solves a three-unknown system and substitutes the answer back into
-  all three equations before the green line. A cubic with no rational root still escalates to SymPy; a
+  all three equations before the green line. A cubic with **no** rational root is now answered offline and
+  numerically (ADR-125): `engine/math/cubic.ts` depresses it, reads the discriminant as a `Frac`, uses Cardano
+  or the trigonometric form, polishes with Newton and **substitutes every root back** before it is printed — a
+  root that fails the check throws, so the class gets "start the SymPy service" rather than a wrong number. A
   singular or inconsistent system refuses.
 - **Spotlight and random picker** (ADR-091): `Classroom.spotlight` is `{x, y, r}` in the snapshot and
   `Stage` paints a dimming mask, so teacher and students see the same lit area. The dock's **বাছাই · Pick**
@@ -491,7 +494,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 1216 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 1246 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 
@@ -813,10 +816,13 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
   still stores self-declared names. Do not describe it as attendance evidence, proctoring or a gradebook of record
   until a roster exists server-side with a signed student token.
 - **A connector is an arrow with two owners** (`engine/connectors.ts`, `Board.connectObjects`, ADR-112). It is a
-  normal `arrow` object with `connector: {from, to}`; its box is the segment between the two boxes' edges and its
-  turn is the segment's angle. `Board.refreshConnectors()` re-aims it after every `moveMany` and `eraseIds` **without
-  recording history** (the move already did), and an erased end turns it back into a plain arrow. Do not add a
-  routing/graph layer without a new ADR.
+  normal `arrow` object with `connector: {from, to, route, points, caption}`; a straight one has its box on the
+  segment between the two boxes' edges and its turn is the segment's angle, while an **elbow** (ADR-124) is the
+  axis-aligned box of its two right-angled segments with `rotation: 0` and the polyline stored **normalised 0..1**
+  in `connector.points`, so `BoardLayer`'s `ConnectorBody` paints it without calling the engine. `refreshConnectors()`
+  re-aims either kind after every `moveMany` and `eraseIds` **without recording history** (the move already did), and
+  an erased end turns it back into a plain arrow. The caption is `connector.caption`, never `label` (that is the
+  spoken handle). It is one turn, not a router, and it does not curve — a graph/routing layer needs a new ADR.
 - **Manipulatives are just objects** (`engine/manipulatives.ts`, `ManipulativesPanel`, ADR-113): dice, spinner,
   fraction bar and clock are built as text/rect/circle/line objects in **one** `addMany`, so one undo removes the
   whole thing. Randomness is injected for tests. There is no `dice` object type — do not add one.

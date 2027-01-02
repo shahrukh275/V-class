@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { connectorBox, connectorEnds, edgePoint } from '../src/engine/connectors';
+import { connectorBox, connectorEnds, connectorPlan, edgePoint, elbowPlan, elbowPoints } from '../src/engine/connectors';
 import { Board } from '../src/engine/board';
 import { Classroom } from '../src/engine/classroom';
 
@@ -44,7 +44,7 @@ describe('connectors on the board', () => {
     const { board, a, b } = two();
     const arrow = board.connectObjects(a.id, b.id)!;
     expect(arrow.shape).toBe('arrow');
-    expect(arrow.connector).toEqual({ from: a.id, to: b.id });
+    expect(arrow.connector).toMatchObject({ from: a.id, to: b.id, route: 'straight', points: null });
     expect(arrow.geometry.rotation).toBe(0);
   });
 
@@ -92,13 +92,103 @@ describe('connectors on the board', () => {
     expect(classroom.connectSelection().ok).toBe(true);
     const arrows = classroom.board.live().filter((object) => object.connector);
     expect(arrows).toHaveLength(1);
-    expect(arrows[0].connector).toEqual({ from: a.id, to: b.id });
+    expect(arrows[0].connector).toMatchObject({ from: a.id, to: b.id });
   });
 
   it('the control is on the object tools', () => {
     const fs = require('node:fs') as typeof import('node:fs');
     const tools = fs.readFileSync('src/components/ObjectTools.tsx', 'utf8');
     expect(tools).toContain('জোড়ো · Connect');
+  });
+});
+
+describe('a connector can turn a corner (ADR-124)', () => {
+  const two = () => {
+    const board = new Board();
+    const a = board.add({ type: 'text', text: 'A', x: 40, y: 100, w: 200, h: 100 });
+    const b = board.add({ type: 'text', text: 'B', x: 520, y: 420, w: 200, h: 100 });
+    return { board, a, b };
+  };
+
+  it('runs two right-angled segments from the edge of one box to the edge of the other', () => {
+    const from = at(0, 0, 100, 100);
+    const to = at(400, 300, 100, 100);
+    const plan = elbowPlan(from, to);
+    expect(plan.points).toHaveLength(3);
+    const [a, corner, b] = elbowPoints(plan.box, plan.points!);
+    // it leaves the first box on its right edge and arrives at the second on its left edge
+    expect(a.x).toBeCloseTo(100, 0);
+    expect(b.x).toBeCloseTo(400, 0);
+    // the corner shares one coordinate with each end, which is what makes it a right angle
+    expect(corner.x === a.x || corner.x === b.x).toBe(true);
+    expect(corner.y === a.y || corner.y === b.y).toBe(true);
+    expect(plan.box.rotation).toBe(0);
+  });
+
+  it('a straight connector carries no polyline, an elbow does', () => {
+    const from = at(0, 0, 100, 100);
+    const to = at(400, 300, 100, 100);
+    expect(connectorPlan(from, to).points).toBeNull();
+    expect(connectorPlan(from, to, 'elbow').points).toHaveLength(3);
+  });
+
+  it('an elbow follows a box that moves, and it stays upright', () => {
+    const { board, a, b } = two();
+    const arrow = board.connectObjects(a.id, b.id, 'সংযোগ', 'elbow')!;
+    expect(arrow.connector?.route).toBe('elbow');
+    expect(arrow.geometry.rotation).toBe(0);
+    const before = JSON.stringify(arrow.connector?.points);
+
+    board.moveBy(b.id, 0, 400);
+    const moved = board.live().find((object) => object.id === arrow.id)!;
+    expect(moved.geometry.rotation).toBe(0);
+    expect(JSON.stringify(moved.connector?.points)).not.toBe(before);
+  });
+
+  it('straighten and elbow are one undo step each', () => {
+    const { board, a, b } = two();
+    const arrow = board.connectObjects(a.id, b.id)!;
+    expect(board.setConnectorRoute(arrow.id, 'elbow')?.connector?.route).toBe('elbow');
+    expect(board.live().find((object) => object.id === arrow.id)!.connector?.points).toHaveLength(3);
+
+    board.undo();
+    const back = board.live().find((object) => object.id === arrow.id)!;
+    expect(back.connector?.route).toBe('straight');
+    expect(back.connector?.points).toBeNull();
+  });
+
+  it('a caption can be put on the line and taken off again', () => {
+    const { board, a, b } = two();
+    const arrow = board.connectObjects(a.id, b.id, 'সংযোগ', 'elbow')!;
+    expect(board.setConnectorCaption(arrow.id, 'কারণ')?.connector?.caption).toBe('কারণ');
+    expect(board.setConnectorCaption(arrow.id, '')?.connector?.caption).toBe('');
+    expect(board.setConnectorCaption('nope', 'x')).toBeNull();
+    expect(board.setConnectorRoute(a.id, 'elbow')).toBeNull();
+  });
+
+  it('the teacher picks the elbow when joining, and can switch it afterwards', () => {
+    const classroom = new Classroom();
+    const a = classroom.board.add({ type: 'text', text: 'A', x: 40, y: 100, w: 200, h: 100 });
+    const b = classroom.board.add({ type: 'text', text: 'B', x: 520, y: 420, w: 200, h: 100 });
+    classroom.select([a.id, b.id]);
+    expect(classroom.connectSelection('elbow').ok).toBe(true);
+    const arrow = classroom.board.live().find((object) => object.connector)!;
+    expect(arrow.connector?.route).toBe('elbow');
+
+    expect(classroom.setConnectorRoute(arrow.id, 'straight')).toBe(true);
+    expect(classroom.board.live().find((object) => object.id === arrow.id)!.connector?.route).toBe('straight');
+    expect(classroom.setConnectorCaption(arrow.id, 'পথ')).toBe(true);
+  });
+
+  it('the renderer paints the elbow polyline and the caption', () => {
+    const fs = require('node:fs') as typeof import('node:fs');
+    const layer = fs.readFileSync('src/components/BoardLayer.tsx', 'utf8');
+    expect(layer).toContain('connector={obj.connector}');
+    expect(layer).toContain('function ConnectorBody');
+    expect(layer).toContain('connector-caption');
+    const tools = fs.readFileSync('src/components/ObjectTools.tsx', 'utf8');
+    expect(tools).toContain('কোণা · Elbow');
+    expect(tools).toContain('setConnectorCaption');
   });
 });
 

@@ -102,7 +102,16 @@ export interface BoardObject {
   /** a PDF or PPTX book, one page at a time */
   book?: BookSpec | null;
   /** this arrow keeps its ends on two objects and follows them (ADR-112) */
-  connector?: { from: string; to: string } | null;
+  connector?: {
+    from: string;
+    to: string;
+    /** a straight segment (default) or an L that turns once (ADR-124) */
+    route?: 'straight' | 'elbow';
+    /** the elbow's polyline, 0..1 inside the box, so the painter needs no engine call */
+    points?: { x: number; y: number }[] | null;
+    /** a caption printed beside the line */
+    caption?: string;
+  } | null;
   /** a picture clipped to this shape's outline, so a diagram can hold a real photo (ADR-115) */
   fill?: { src: string; alt: string } | null;
   /** plain text (text objects) or the original expression (equation objects) */

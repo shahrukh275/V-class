@@ -65,18 +65,21 @@ Real limits of the code in this repository today, not roadmap wishes.
    modified client can still lie; it is a classroom rule, not proctoring. A local-only class now has the
    same quiz card through the Rust server, but that paper is link-scoped and its answers live in one
    `<data>.assessment.json`, not a fleet store or a gradebook.
-7. **Mathematics** covers one unknown, linear/quadratic/cubic equations with a rational root, two- and
+7. **Mathematics** covers one unknown, linear/quadratic/cubic equations, two- and
    three-unknown linear systems, 2×2/3×3 determinant and inverse, vectors, factoring, exact both-sides
    add/subtract/multiply/divide/square, statistics, exact polynomial plots, the Higher/General calculators
    (standard angles, exact integer logs, AP/GP, nPr/nCr, probability) and exact polynomial
-   differentiation/integration (`engine/math/calculus.ts`). Arbitrary angles, limits, series,
-   non-polynomial calculus and a cubic without a rational root still need the optional Python sidecar.
+   differentiation/integration (`engine/math/calculus.ts`). A cubic with no rational root is answered offline by
+   Cardano or the trigonometric form and every root is substituted back before it is printed, so the answer is a
+   **rounded decimal**, not a surd (ADR-125). Arbitrary angles, limits, series and non-polynomial calculus still
+   need the optional Python sidecar.
 8. **Board editing** covers white/black themes synced to student views, write, erase, label, undo/redo, plot, draw, drag-move, corner-resize, turning
    (±15° / 90°), copy, copy/paste, ink colour, highlight and text size, over one object or a shift-clicked
    selection, one object **and a whole multi-selection** has a **rotate handle** to drag (ADR-037, ADR-095 —
    a group turns by a delta, so a line already tilted keeps its angle), and a multi-selection can be **aligned**
    (left / centre / right / top / middle / bottom) or **distributed** with even gaps (ADR-040). What is still
-   present: local PNG/JPEG/WebP image import (2 MB cap, data URL only), PDF import through the platform `PdfRenderer` in the APK or PDF.js 2.16 in a browser (20 MB input, up to 12 pages, each rendered to a JPEG), a table object, SVG and PNG export, and Print / PDF through the browser print dialog. A PDF page's words can be
+   present: local PNG/JPEG/WebP/SVG image import (2 MB cap, data URL only; an SVG is checked for scripts, event
+   handlers and outside links and re-encoded before it is drawn, ADR-126), PDF import through the platform `PdfRenderer` in the APK or PDF.js 2.16 in a browser (20 MB input, up to 12 pages, each rendered to a JPEG), a table object, SVG and PNG export, and Print / PDF through the browser print dialog. A PDF page's words can be
    searched and **selected in place** on the teacher's device (ADR-100 — the text boxes are painted over the page
    picture and never ride the snapshot), and a scanned page has no words at all. Absent: matrix objects.
    Grouping/ungrouping, locking and front/back are in (ADR-045); a real number line (`shape: numberline`,
@@ -95,9 +98,9 @@ Real limits of the code in this repository today, not roadmap wishes.
      or deleting one is one undo step, and `Classroom` restores the seams that step carried, but a page has no
      name, no per-page paper size and no per-page export; deleting the only page is refused (use "clear the
      board").
-   - A connector (`engine/connectors.ts`, ADR-112) joins **two** selected objects with one straight arrow that
-     follows them; there is no elbow or curved routing, no label on the arrow, and no arrow between three or more
-     objects.
+   - A connector (`engine/connectors.ts`, ADR-112/124) joins **two** selected objects with an arrow that follows
+     them, straight or as an elbow that turns once, and it can carry a short caption. There is no curved routing, no
+     router that dodges a third object, and no arrow between three or more objects.
    - A die, a spinner, a fraction bar and a clock are ordinary board objects (ADR-113). The roll **animates for
      about a second** in the panel (ADR-123) and then writes the result the class watched; the animation is
      presentation state, so a reloaded class shows the result and never the roll. There is no physics, no
@@ -193,7 +196,8 @@ Real limits of the code in this repository today, not roadmap wishes.
 12. **Python is bundled only in the Windows installer/portable build.** The workflow downloads the
     embeddable Python 3.12 and installs SymPy into it, and the server prefers `python/` beside the
     executable. A source/Linux/macOS run still needs a system `python3` with `sympy`; without it the
-    offline maths engine still answers, but calculus and cubics without a rational root do not.
+    offline maths engine still answers (including a cubic without a rational root), but non-polynomial calculus,
+    limits and series do not.
 13. **The board budget counts objects, not pixels or cost.** It is a ceiling, not a measurement: on a
     slow machine a heavy board can still feel slow long before the ceiling. The `low` profile also
     removes blur, shadows and long transitions, and off-screen objects are culled; no frame time has

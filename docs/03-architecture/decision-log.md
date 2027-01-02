@@ -3315,3 +3315,66 @@ reloaded class shows the result, never the roll. It is a short local animation, 
 **Rejected alternatives.** Animating board objects frame by frame (each frame would be a history entry, or a special
 case that the duster, export and replay would have to learn); a CSS 3-D cube (a new visual language for one control,
 and the result would still need a second roll to reach the board).
+
+## ADR-124 — A connector can turn a corner, and it can be labelled
+**Context.** ADR-112 makes a connector an ordinary `arrow` object whose box is the segment between two boxes' edges,
+re-aimed after every move. A straight line is enough for two objects side by side; a class that joins a box on the left
+of the board to one on the right, with a third box between them, drew a line straight through the third box. There was
+also no way to say what the arrow meant.
+**Decision.** `connectors.ts` gains `ConnectorRoute` (`straight | elbow`), `elbowPlan(from, to)` and
+`connectorPlan(from, to, route)`. An elbow is two right-angled segments: the line leaves the first box on the edge that
+faces the other, runs across (or down) to the second box's own column, and arrives there. The box is the axis-aligned
+bounding box of the three points and the arrow is **not** turned; the polyline is stored **normalised 0..1 inside the
+box** on the object (`connector.points`), so `BoardLayer` paints it without asking the engine anything, and
+`Board.refreshConnectors` re-aims it after a move exactly as it re-aims a straight one. `Board.setConnectorRoute` and
+`Board.setConnectorCaption` are ordinary `update` calls, so each is one undo step. `connector.caption` (max 40 chars) is
+printed beside the middle of the line; it is **not** `label`, which stays the spoken handle.
+**Consequences.** Two objects on opposite corners of the board can be joined without the line crossing the writing, and
+the arrow can carry a word. Move, erase, undo, save, replay and export are unchanged because the elbow is still one
+`shape: 'arrow'` object. An elbow is one turn, not a router: it does not dodge a third box, and it does not curve.
+**Rejected alternatives.** A real orthogonal router (a graph search over obstacles, with a new snapshot field and new
+failure modes, for a drawing a teacher can simply drag); a curve (`path` with control points, which would need the
+arrowhead and the caption to follow an arc, and a bezier's control points cannot be stored in a box); turning the elbow's
+box (a rotated L no longer meets the two boxes it belongs to).
+
+## ADR-125 — A cubic without a rational root is answered offline, numerically and checked
+**Context.** ADR-091 solves a cubic by finding a rational root, dividing it out and solving the exact quadratic factor.
+`x³ + x + 1 = 0` has no rational root, so the engine threw and the class depended on the optional SymPy sidecar — which
+is not running on a LAN-only classroom or on a phone.
+**Decision.** `engine/math/cubic.ts` depresses the cubic (`x = t - shift` → `t³ + pt + q`), reads the discriminant
+`(q/2)² + (p/3)³` **exactly as a `Frac`**, and then: one real root → Cardano's formula; three real roots (Δ < 0) → the
+trigonometric form; Δ = 0 → the double root `u = ∛(q/2)` and the single root `-2u`. Cardano loses digits when its two
+cube roots nearly cancel, so each estimate is polished with up to eight Newton steps on the depressed cubic, then
+**substituted back** twice: the unrounded root must satisfy `|f(r)| ≤ 1e-9 · scale` and the 6-decimal root that will be
+printed must satisfy `|f(r)| ≤ 1e-4 · scale` (`scale` is the polynomial's own size at `r`). A root that fails either
+check returns `null` and the solver throws, so the class still gets "start the SymPy service" rather than a wrong
+number. `solver.ts` writes the answer as a script — standard form, the depression, the depressed cubic, the
+discriminant, the formula, the roots — and its last line says the answer is rounded to 6 places.
+**Consequences.** `x³ + x + 1 = 0` answers `x = -0.682328`, and `x³ - 3x + 1 = 0` answers all three roots, with no
+service running. The exact surds of a cubic are still SymPy's job, and the board says so instead of pretending a
+decimal is exact. A cubic whose coefficients make the substitution check fail (a near-triple root, for instance) still
+escalates.
+**Rejected alternatives.** Bisection over the real line (needs sign-change brackets, misses a double root, and is slower
+for the same answer); keeping the escalation and calling it a limitation (the case is common in a Class 9 paper, and the
+service is optional by design); returning the raw double-precision estimate without the substitution check (an
+unverifiable number on a blackboard is worse than an honest refusal).
+
+## ADR-126 — A local SVG may fill a shape, once anything active is out of it
+**Context.** ADR-115 fills a shape with a picture clipped to its outline, but only a base64 PNG/JPEG/WebP. A school's own
+logo, a geometry diagram exported from a drawing tool and every icon on a laptop is an SVG, so the feature refused the
+most common file a teacher has.
+**Decision.** `engine/svg-fill.ts` accepts `data:image/svg+xml` (base64 or percent-encoded) after a check: it must hold
+an `<svg>`, be under 400 KB, and carry none of `<script`, `<foreignObject`, `<iframe`, an `on…=` handler, `javascript:`,
+or an `href`/`xlink:href` pointing at `http(s):` or `//`. What survives is **re-encoded** as a clean
+`data:image/svg+xml,` URL on the object, so the stored fill is the checked text and not the file. `Classroom.fillShape`
+takes either a raster data URL (`rasterFillSrc`, unchanged rule) or a clean SVG, and says which rule refused it.
+`ObjectTools`' file picker now offers `image/svg+xml`.
+**Consequences.** A logo or a diagram fills a circle or a triangle and is clipped like a photograph, offline, with
+nothing uploaded. An SVG is drawn inside an `<image>`, where a browser runs no script, so the sanitiser is a second
+lock rather than the only one. It is a **check, not a full sanitiser**: a malformed SVG that passes the patterns is
+still drawn by the browser's own parser, and an SVG that references a local font or a gradient definition may render
+differently from the tool it came from. The server never sees the file, so there is no server-side check either.
+**Rejected alternatives.** Rendering the SVG to a canvas first (a tainted canvas for anything with an outside
+reference, and a lossy conversion for text); accepting SVG without a check (a `javascript:` link inside a fill is one
+click away from being a hole, and "the browser does not run it" is a claim about today's renderers); a full DOM-based
+sanitiser library (a dependency, a licence review and a bundle for a picture fill).

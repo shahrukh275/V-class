@@ -198,9 +198,9 @@ describe('the activity list tells the truth about an escalated sentence', () => 
 });
 
 describe('a maths action the local engine refuses is escalated too', () => {
-  it('solves a Bengali cubic sentence the fast engine could not read', async () => {
+  it('solves a Bengali quartic sentence the fast engine could not read', async () => {
     const c = new Classroom();
-    const intent = vi.fn(() => Promise.resolve({ kind: 'MATH', op: 'solve', input: 'x^3 + x + 1 = 0' }));
+    const intent = vi.fn(() => Promise.resolve({ kind: 'MATH', op: 'solve', input: 'x^4 - 5x^2 + 4 = 0' }));
     c.setAiService({
       intent,
       math: vi.fn(() =>
@@ -208,21 +208,22 @@ describe('a maths action the local engine refuses is escalated too', () => {
           op: 'solve',
           title: 'সমাধান',
           steps: [
-            { latex: 'x^{3} - 6 x^{2} + 11 x - 6 = 0', note: 'given' },
-            { latex: 'x = 1, x = 2, x = 3', note: 'roots' },
+            { latex: 'x^{4} - 5 x^{2} + 4 = 0', note: 'given' },
+            { latex: 'x = -2, x = -1, x = 1, x = 2', note: 'roots' },
           ],
-          resultLatex: 'x = 1, x = 2, x = 3',
+          resultLatex: 'x = -2, x = -1, x = 1, x = 2',
         }),
       ),
     });
 
-    const sentence = 'x^3 + x + 1 = 0 এর সমাধান করো';
+    // a quartic is outside the offline engine's degree, so this is a real escalation, not a cubic it can now answer
+    const sentence = 'x^4 - 5x^2 + 4 = 0 এর সমাধান করো';
     const { escalated, results } = await c.sayWithAi(sentence);
 
     expect(escalated).toBe(true);
     expect(intent).toHaveBeenCalledWith(sentence);
     expect(results[0].ok).toBe(true);
-    expect(results[0].message).toContain('x = 1, x = 2, x = 3');
+    expect(results[0].message).toContain('x = -2, x = -1, x = 1, x = 2');
     expect(c.getMathEngine()).toBe('sympy');
     expect(c.log.filter((entry) => entry.transcript === sentence)).toHaveLength(1);
   });

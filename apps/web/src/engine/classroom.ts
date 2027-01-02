@@ -1,8 +1,10 @@
 import { addStroke, parseAnnotations, type AnnotationStroke, type InkPoint } from './annotate';
 import { readRoom, saveRoom } from './rooms';
 import { addBreak, cleanBreaks, movePagePlan, pagesOf, removeBreak, type BoardPage } from './pages';
+import type { ConnectorRoute } from './connectors';
 import { buildManipulative, rotationsOf, type Manipulative, type ManipulativeOptions } from './manipulatives';
 import { isPhotoDataUrl } from './avatar-photo';
+import { rasterFillSrc, svgFillSrc } from './svg-fill';
 import { dropBookText } from './book-text';
 import { Board, type AlignMode, type DistributeAxis, type NewObjectInput } from './board';
 import {
@@ -983,11 +985,18 @@ export class Classroom {
    * can hold a real photo. Same rules as any image — a local PNG/JPEG/WebP data URL, never a remote URL.
    */
   fillShape(id: string, src: string, alt = 'ছবি'): boolean {
-    if (!/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(src)) {
-      this.note('ছবি হিসেবে PNG, JPEG বা WebP দিন · image must be a local PNG, JPEG or WebP', 'error');
+    // a local SVG is allowed once anything active has been taken out of it; a raster picture must be base64
+    const clean = /^data:image\/svg\+xml/i.test(src) ? svgFillSrc(src) : rasterFillSrc(src) ? src : null;
+    if (!clean) {
+      this.note(
+        /^data:image\/svg\+xml/i.test(src)
+          ? 'এই SVG-তে স্ক্রিপ্ট বা বাইরের লিংক আছে · this SVG carries a script or an outside link'
+          : 'ছবি হিসেবে PNG, JPEG, WebP বা SVG দিন · image must be a local PNG, JPEG, WebP or SVG',
+        'error',
+      );
       return false;
     }
-    if (src.length > 3_000_000) {
+    if (clean.length > 3_000_000) {
       this.note('ছবিটি খুব বড় · image is too large (max about 2 MB)', 'error');
       return false;
     }
@@ -996,7 +1005,7 @@ export class Classroom {
       this.note('আকৃতি বাছো · select a shape to fill', 'error');
       return false;
     }
-    this.board.update(id, { fill: { src, alt } });
+    this.board.update(id, { fill: { src: clean, alt } });
     this.note('আকৃতিতে ছবি বসেছে · the picture fills the shape');
     this.emit();
     return true;
@@ -1999,15 +2008,31 @@ export class Classroom {
    * Join two selected objects with an arrow that follows them (ADR-112). Needs exactly two: anything else is
    * refused out loud rather than guessed.
    */
-  connectSelection(): { ok: boolean; message: string } {
+  connectSelection(route: ConnectorRoute = 'straight'): { ok: boolean; message: string } {
     if (this.selection.length !== 2) {
       return { ok: false, message: 'দুটি বস্তু বাছো · select exactly two objects' };
     }
-    const arrow = this.board.connectObjects(this.selection[0], this.selection[1]);
+    const arrow = this.board.connectObjects(this.selection[0], this.selection[1], 'সংযোগ', route);
     if (!arrow) return { ok: false, message: 'সংযোগ করা গেল না · could not connect' };
     this.selection = [arrow.id];
     this.emit();
-    return { ok: true, message: 'সংযোগ হয়েছে · connected' };
+    return { ok: true, message: route === 'elbow' ? 'কোণা সংযোগ হয়েছে · joined with an elbow' : 'সংযোগ হয়েছে · connected' };
+  }
+
+  /** Turn a connector's line between straight and an L. One undo step, like any other edit. */
+  setConnectorRoute(id: string, route: ConnectorRoute): boolean {
+    const changed = this.board.setConnectorRoute(id, route);
+    if (!changed) return false;
+    this.emit();
+    return true;
+  }
+
+  /** Put a caption on a connector's line ('' removes it). */
+  setConnectorCaption(id: string, caption: string): boolean {
+    const changed = this.board.setConnectorCaption(id, caption);
+    if (!changed) return false;
+    this.emit();
+    return true;
   }
 
   /** The pages the current board has, for the sorter. */

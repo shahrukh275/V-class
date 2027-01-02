@@ -61,10 +61,27 @@ describe('math engine (exact rationals, no floating point)', () => {
     }
   });
 
-  it('refuses a cubic with no rational root instead of guessing', () => {
+  it('answers a cubic with no rational root numerically, and the root is checked', () => {
     const r = runMath('solve', 'x^3 + x + 1 = 0');
-    expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.error).toMatch(/no rational root/i);
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.outcome.title).toMatch(/Cubic/);
+      // the one real root is -0.6823278038..., so it is written as a rounded decimal, never as a surd
+      expect(r.outcome.resultLatex).toContain('x = -0.682328');
+      expect(r.outcome.resultLatex).not.toContain('\\sqrt');
+      expect(r.outcome.steps.some((step) => /Cardano/.test(step.note))).toBe(true);
+    }
+  });
+
+  it('answers a three-root cubic with the trigonometric form', () => {
+    const r = runMath('solve', 'x^3 - 3x + 1 = 0');
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.outcome.resultLatex).toContain('x = -1.879385');
+      expect(r.outcome.resultLatex).toContain('x = 0.347296');
+      expect(r.outcome.resultLatex).toContain('x = 1.532089');
+      expect(r.outcome.steps.some((step) => /trigonometric/i.test(step.note))).toBe(true);
+    }
   });
 
   it('solves a quadratic with irrational roots symbolically', () => {

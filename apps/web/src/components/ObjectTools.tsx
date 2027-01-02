@@ -32,6 +32,7 @@ export function ObjectTools({ classroom }: { classroom: Classroom }) {
   const rotation = first?.geometry.rotation ?? 0;
   const fontSize = first?.style.fontSize ?? 30;
   const objects = selected.map((id) => classroom.board.live().find((o) => o.id === id)).filter(Boolean);
+  const connector = selected.length === 1 ? classroom.board.live().find((o) => o.id === selected[0] && o.connector) : undefined;
   const allHighlighted = objects.every((o) => o?.style.highlight);
   const allLocked = objects.length > 0 && objects.every((o) => o?.locked);
   const anyGrouped = objects.some((o) => o?.group);
@@ -109,7 +110,7 @@ export function ObjectTools({ classroom }: { classroom: Classroom }) {
           🖼 ছবি ভরো · Fill
           <input
             type="file"
-            accept="image/png,image/jpeg,image/webp"
+            accept="image/png,image/jpeg,image/webp,image/svg+xml"
             hidden
             onChange={(event) => {
               const file = event.target.files?.[0];
@@ -128,15 +129,51 @@ export function ObjectTools({ classroom }: { classroom: Classroom }) {
         </label>
       )}
       {selected.length === 2 && (
-        <button
-          onClick={() => {
-            const result = classroom.connectSelection();
-            setNote(result.message);
-          }}
-          title="এই দুটি বস্তুকে তীর দিয়ে জোড়ো · join the two objects with an arrow that follows them"
-        >
-          ⟶ জোড়ো · Connect
-        </button>
+        <>
+          <button
+            onClick={() => {
+              const result = classroom.connectSelection('straight');
+              setNote(result.message);
+            }}
+            title="এই দুটি বস্তুকে সোজা তীর দিয়ে জোড়ো · join the two objects with a straight arrow that follows them"
+          >
+            ⟶ জোড়ো · Connect
+          </button>
+          <button
+            onClick={() => {
+              const result = classroom.connectSelection('elbow');
+              setNote(result.message);
+            }}
+            title="কোণা তীর দিয়ে জোড়ো · join the two objects with an arrow that turns once"
+          >
+            ⌐ কোণা · Elbow
+          </button>
+        </>
+      )}
+      {connector && (
+        <>
+          <button
+            onClick={() => {
+              const next = (connector.connector?.route ?? 'straight') === 'elbow' ? 'straight' : 'elbow';
+              const ok = classroom.setConnectorRoute(connector.id, next);
+              setNote(ok ? (next === 'elbow' ? 'কোণা হয়েছে · now an elbow' : 'সোজা হয়েছে · now straight') : 'বদলানো গেল না · could not change');
+            }}
+            title="তীরটা সোজা না কোণা, বদলাও · switch this arrow between straight and an elbow"
+          >
+            {(connector.connector?.route ?? 'straight') === 'elbow' ? '⟶ সোজা করো · Straighten' : '⌐ কোণা করো · Elbow'}
+          </button>
+          <input
+            className="chip object-caption"
+            defaultValue={connector.connector?.caption ?? ''}
+            placeholder="তীরের লেখা · label"
+            title="তীরের পাশে লেখা · a caption beside the arrow"
+            onBlur={(event) => {
+              const caption = event.target.value.trim();
+              const ok = classroom.setConnectorCaption(connector.id, caption);
+              setNote(ok ? (caption ? `লেখা হলো · ${caption}` : 'লেখা মুছল · label cleared') : 'লেখা গেল না · could not label');
+            }}
+          />
+        </>
       )}
       <span className="object-tools-label">পড়ো · read</span>
       <button

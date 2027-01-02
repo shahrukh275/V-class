@@ -1,3 +1,33 @@
+## Milestone 80 — A connector turns a corner, a cubic answers itself, and a logo fills a shape
+
+Verified locally on 2027-01-02: **1246 web tests in 121 files** (1237 green here; the 9 `session-store` cases need a
+built Rust server), `tsc --noEmit` clean, `vite build` green, `check-free` and `check-languages` green.
+
+- **A connector can turn a corner and carry a caption** (`engine/connectors.ts`, `Board.setConnectorRoute`/
+  `setConnectorCaption`, `BoardLayer`'s `ConnectorBody`, `ObjectTools`, ADR-124). An elbow is two right-angled
+  segments in an axis-aligned box with `rotation: 0`, and its polyline is stored **normalised 0..1** on the object,
+  so the painter needs no engine call and `refreshConnectors` re-aims it after a move like any straight arrow.
+  Measured: `elbowPlan` between `(0,0,100,100)` and `(400,300,100,100)` leaves at x=100 and arrives at x=400 with one
+  right angle; moving the second box by 400 changes the stored points and leaves `rotation` at 0; straighten → undo
+  returns `route: 'straight'` and `points: null`.
+- **A cubic with no rational root is answered offline** (`engine/math/cubic.ts`, `solver.ts`, ADR-125). Depress,
+  discriminant as a `Frac`, Cardano or the trigonometric form, Newton polish, then the root is **substituted back**
+  twice (unrounded and at the printed 6 places) before it is written. Measured: `x³ + x + 1 = 0` → `x = -0.682328`
+  (residual 3e-8) with a Cardano step; `x³ - 3x + 1 = 0` → `-1.879385, 0.347296, 1.532089` with the trigonometric
+  step; `t³ - 3t + 2` gives the double root once. The exact surds are still SymPy's, and the last line says the
+  answer is rounded.
+- **A local SVG fills a shape** (`engine/svg-fill.ts`, `Classroom.fillShape`, ADR-126): a plain or base64 SVG under
+  400 KB is checked for `<script`, `<foreignObject`, `<iframe`, `on…=` handlers, `javascript:` and an outside
+  `href`, then **re-encoded** as a clean `data:image/svg+xml,` URL. A scripted SVG is refused and the shape stays
+  empty. It is a check, not a full sanitiser, and the file never leaves the device.
+- **Docs**: ADR-124/125/126, the parity matrix's two stale rows (cubic escalation; "PDF text cannot be selected in
+  place", which ADR-100 had already changed), AGENTS.md, `KNOWN_LIMITATIONS.md` and the README test table.
+
+**Not verified.** An elbow drawn on a real board with a third object between the two ends (it is one turn, not a
+router), a cubic whose coefficients are so close to a triple root that the substitution check refuses it (the path is
+written and tested at the unit level, no classroom case is), and an SVG produced by a real drawing tool (the tests use
+small hand-written ones).
+
 ## Milestone 79 — a page that moves, a capital that is read, and a die that tumbles
 
 Verified locally on 2027-01-02: **1216 web tests in 118 files** (9 `session-store` cases skipped without a built Rust

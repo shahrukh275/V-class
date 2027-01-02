@@ -857,7 +857,17 @@ export function BoardLayer({ objects, scroll = 0, view: propView, selected, inte
             )}
 
             {obj.type === 'shape' && obj.shape && (
-              <ShapeBody shape={obj.shape} x={x} y={y} w={w} h={h} ink={resolveInk(obj.style.ink)} width={obj.style.width} lang={lang} />
+              <ShapeBody
+                shape={obj.shape}
+                x={x}
+                y={y}
+                w={w}
+                h={h}
+                ink={resolveInk(obj.style.ink)}
+                width={obj.style.width}
+                lang={lang}
+                connector={obj.connector}
+              />
             )}
 
             {obj.type === 'plot' && obj.plot && (
@@ -977,7 +987,66 @@ export function BoardLayer({ objects, scroll = 0, view: propView, selected, inte
   );
 }
 
-function ShapeBody({ shape, x, y, w, h, ink, width, lang }: { shape: string; x: number; y: number; w: number; h: number; ink: string; width: number; lang?: Lang }) {
+type ConnectorShape = NonNullable<BoardObject['connector']>;
+
+/**
+ * An elbow connector is painted from the polyline the engine stored in the object (0..1 inside its box), with the
+ * head turned along the last segment, and a caption under the middle of the line. A straight connector is the
+ * arrow below it, unchanged.
+ */
+function ConnectorBody({ connector, x, y, w, h, ink }: { connector: ConnectorShape; x: number; y: number; w: number; h: number; ink: string }) {
+  const points = connector.points ?? [];
+  if (points.length < 2) return null;
+  const absolute = points.map((point) => ({ x: x + point.x * w, y: y + point.y * h }));
+  const path = absolute.map((point) => `${point.x},${point.y}`).join(' ');
+  const last = absolute[absolute.length - 1];
+  const before = absolute[absolute.length - 2];
+  const angle = Math.atan2(last.y - before.y, last.x - before.x);
+  const head = (turn: number, length = 14) => ({
+    x: last.x - Math.cos(angle + turn) * length,
+    y: last.y - Math.sin(angle + turn) * length,
+  });
+  const left = head(0.42);
+  const right = head(-0.42);
+  const middle = absolute[Math.floor(absolute.length / 2) - 1] ?? absolute[0];
+  const caption = (connector.caption ?? '').trim();
+  return (
+    <g>
+      <polyline points={path} fill="none" stroke={ink} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+      <polyline points={`${left.x},${left.y} ${last.x},${last.y} ${right.x},${right.y}`} fill="none" stroke={ink} strokeWidth={2.5} strokeLinecap="round" />
+      {caption && (
+        <text x={middle.x} y={middle.y - 10} fill={ink} fontSize={18} textAnchor="middle" className="connector-caption">
+          {caption}
+        </text>
+      )}
+    </g>
+  );
+}
+
+function ShapeBody({
+  shape,
+  x,
+  y,
+  w,
+  h,
+  ink,
+  width,
+  lang,
+  connector,
+}: {
+  shape: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  ink: string;
+  width: number;
+  lang?: Lang;
+  connector?: ConnectorShape | null;
+}) {
+  if (connector?.points && connector.points.length >= 2) {
+    return <ConnectorBody connector={connector} x={x} y={y} w={w} h={h} ink={ink} />;
+  }
   const stroke = { stroke: ink, strokeWidth: width, fill: 'none', strokeLinecap: 'round' as const };
   switch (shape) {
     case 'line':

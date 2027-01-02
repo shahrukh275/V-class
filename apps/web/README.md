@@ -72,7 +72,7 @@ npm run preview    # serve the build
 | Align a selection (6 edges/centres) and distribute even gaps (3+) | works, one undo step | `Board.align`, `Board.distribute`, `ObjectTools` |
 | Sliding writing surface (a full board scrolls, never overwrites) | works | `Board.reveal` |
 | Object model: id, version, z-order, label, geometry | works | `src/engine/board.ts` |
-| Local picture import (PNG/JPEG/WebP data URL, 2 MB cap) | works; remote URLs and SVG are refused | `Classroom.addImage`, `BoardLayer` |
+| Local picture import (PNG/JPEG/WebP/SVG data URL, 2 MB cap) | works; remote URLs are refused, and an SVG is checked for scripts, handlers and outside links before it is re-encoded (ADR-126) | `Classroom.addImage`, `svg-fill.ts`, `BoardLayer` |
 | PDF/PPTX book on the board | import **বই · PDF/PPTX**: PDF pages render through lazy PDF.js; PPTX pages render with a dependency-free ZIP/OPC reader (text + PNG/JPEG/WebP, up to 24 pages). The book is one movable block, turns pages, auto-advances every 5 s, and docks left/right/top/bottom or free. Writing always lands on the opposite side. Limits: 3.5 MB/page, 14 MB total; PPTX is an outline renderer (no SmartArt/charts/video/transitions) | `src/pdf-import.ts`, `src/pptx-import.ts`, `Board.writingSpot`, `BookBody`, `BookDock`, `tests/book.test.ts`, `tests/pptx-import.test.ts` |
 | Offline ASR (optional) | `VoicePanel` records 8 s of 16 kHz WAV and posts to the local AI service; needs an installed whisper.cpp model (`VCLASS_ASR_MODEL`), no model is bundled | `engine/offline-asr.ts`, `VoicePanel` |
 | One full-page teacher board | classified menu above (history, tools, geometry, writing, write-here, board, book), dock below (page range, scroll thumb, full screen, minimize, selection tools when a block is selected), minimap rail with object marks; header only class/lesson/language/student/panels. No duplicate tool, undo, theme or full-screen control elsewhere | `BoardToolbar.tsx`, `BoardDock.tsx`, `BoardNavigator.tsx`, `TeacherView.tsx`, `styles.css` |
@@ -137,7 +137,7 @@ Read this before trusting a demo.
    it is written), three-unknown systems (exact elimination, substituted back into all three), cubics
    with a rational root (synthetic division + exact quadratic factor), 2×2/3×3 determinant and inverse,
    and both-sides add/subtract/multiply/divide/square with an exact operand. No trigonometry,
-   inequalities, calculus or cubics without a rational root; those escalate to the optional Python
+   inequalities, calculus, or a cubic whose roots the substitution check cannot confirm; those escalate to the optional Python
    bridge, and today's UI says so in the maths panel.
 7. **There is no drawn teacher any more.** The owner removed the illustration and the 3D rig from every
    view (ADR-082); old snapshots may still carry `avatar`/`photo`/`look`, but nothing paints them. A real
@@ -213,16 +213,18 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-1216 tests in 118 files (1216 green here; the 9 `session-store` cases are skipped without a built Rust server):
+1246 tests in 121 files (1237 green here; the 9 `session-store` cases are skipped without a built Rust server):
 
 | File | Tests | Covers |
 |---|---|---|
 | `handwriting.test.ts` | 14 | digit clouds (0/1/4/7/8), refusal on a tie, a taught stroke wins, read on the board is one undo, teach, non-stroke refused |
 | `roster.test.ts` | 19 | join codes (no 0/O/1/I/L), duplicate-name refusal, storage round-trip, gradebook join, CSV |
-| `connectors.test.ts` | 12 | edge anchors, flat/upright boxes, follows a move in one undo, erased end |
+| `connectors.test.ts` | 19 | edge anchors, flat/upright boxes, follows a move in one undo, erased end, an elbow that turns once and stays upright, straighten as one undo, caption set and cleared |
+| `cubic.test.ts` | 8 | depress, discriminant as a fraction, the single root of x³+x+1, three roots by trigonometry, a repeated root once, a scaled cubic, refusal, rounded print |
+| `svg-fill.test.ts` | 5 | a plain and a base64 SVG re-encoded, script/handler/outside-link/foreignObject refusal, raster rule, a shape filled and a scripted one refused |
 | `manipulatives.test.ts` | 9 | dice bounds, spinner pick, fraction tiles, clock hand angles, one undo |
 | `read-aloud.test.ts` | 6 | LaTeX stripped, speed clamped, tombstones skipped, host voice called |
-| `page-sorter.test.ts` | 12 | break lines, page boundaries, page swap as one undo, seams saved and sanitised |
+| `page-sorter.test.ts` | 17 | break lines, page boundaries, a page dragged to any row as one undo, delete a page with one-tap undo, seams saved and sanitised |
 | `group-nesting.test.ts` | 7 | a group inside a group, one level of ungroup per tap, lasso turn as one block |
 | `question-bank.test.ts` | 13 | bank repair, deterministic paper, essay scaffold, CSV, one-undo sheet |
 | `room-switcher.test.ts` | 5 | per-room saved class in one window, empty room, blank-room refusal |

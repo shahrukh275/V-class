@@ -1,7 +1,7 @@
 import type { PlotSpec } from './math/plot';
 import { nounOf } from './nouns';
 import { recognizeStroke } from './shape-recognize';
-import { connectorBox, type Rect } from './connectors';
+import { connectorPlan, type ConnectorRoute, type Rect } from './connectors';
 import { BOARD_HEIGHT, BOARD_WIDTH, type BoardObject, type BoardStyle, type BoardObjectType, type BookSpec, type FigureSpec, type Geometry, type ShapeKind, type StrokeSpec, type TableSpec } from './types';
 
 /** Which edge or centre of the selection's bounding box the chosen objects line up on. */
@@ -703,15 +703,38 @@ export class Board {
    * An arrow that stays on two objects (ADR-112). It is a normal `arrow`: its box is the segment between the
    * two boxes' facing edges, and its turn is the segment's angle, so move, erase, undo and export all apply.
    */
-  connectObjects(fromId: string, toId: string, label = 'সংযোগ'): BoardObject | null {
+  connectObjects(fromId: string, toId: string, label = 'সংযোগ', route: ConnectorRoute = 'straight'): BoardObject | null {
     const from = this.live().find((object) => object.id === fromId);
     const to = this.live().find((object) => object.id === toId);
     if (!from || !to || fromId === toId) return null;
-    const box = connectorBox(from.geometry as Rect, to.geometry as Rect);
-    const arrow = this.add({ type: 'shape', shape: 'arrow', label, x: box.x, y: box.y, w: box.w, h: box.h });
-    arrow.geometry.rotation = box.rotation;
-    arrow.connector = { from: fromId, to: toId };
+    const plan = connectorPlan(from.geometry as Rect, to.geometry as Rect, route);
+    const arrow = this.add({ type: 'shape', shape: 'arrow', label, x: plan.box.x, y: plan.box.y, w: plan.box.w, h: plan.box.h });
+    arrow.geometry.rotation = plan.box.rotation;
+    arrow.connector = { from: fromId, to: toId, route, points: plan.points, caption: '' };
     return arrow;
+  }
+
+  /** Turn a connector's line into a straight run or an L, without touching the two objects it joins. */
+  setConnectorRoute(id: string, route: ConnectorRoute): BoardObject | null {
+    const arrow = this.live().find((object) => object.id === id);
+    if (!arrow || !arrow.connector) return null;
+    if ((arrow.connector.route ?? 'straight') === route) return arrow;
+    const from = this.live().find((object) => object.id === arrow.connector!.from);
+    const to = this.live().find((object) => object.id === arrow.connector!.to);
+    if (!from || !to) return null;
+    const plan = connectorPlan(from.geometry as Rect, to.geometry as Rect, route);
+    const updated = this.update(id, {
+      geometry: { ...arrow.geometry, ...plan.box },
+      connector: { ...arrow.connector, route, points: plan.points },
+    });
+    return updated;
+  }
+
+  /** A caption printed beside a connector's line ('' clears it). */
+  setConnectorCaption(id: string, caption: string): BoardObject | null {
+    const arrow = this.live().find((object) => object.id === id);
+    if (!arrow || !arrow.connector) return null;
+    return this.update(id, { connector: { ...arrow.connector, caption: caption.slice(0, 40) } });
   }
 
   /** Re-aim every connector at the boxes its ends live on now. Never records history: it follows a move. */
@@ -728,8 +751,9 @@ export class Board {
         aimed += 1;
         continue;
       }
-      const box = connectorBox(from.geometry as Rect, to.geometry as Rect);
-      object.geometry = { ...object.geometry, ...box };
+      const plan = connectorPlan(from.geometry as Rect, to.geometry as Rect, link.route ?? 'straight');
+      object.geometry = { ...object.geometry, ...plan.box };
+      object.connector = { ...link, points: plan.points };
       aimed += 1;
     }
     return aimed;
