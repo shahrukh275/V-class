@@ -3540,3 +3540,26 @@ their own books.
 relay already carries the board); a store reachable with the room's share ticket (a student must never be able to
 download the teacher's whole lesson book); keeping the book beside the classroom file in the Rust server (that already
 exists as the store API — this ADR is about the *online* class).
+
+### ADR-132 — A page is a picture, and it carries its own number
+
+**Context.** The page sorter (ADR-110) cuts the tall board into pages, but the PNG export drew the **whole** board as
+one image: a teacher who printed a five-page lesson handed out five sheets with no page numbers, and had to write them
+by hand. The export path also could not ask for less than the whole board.
+
+**Decision.** `boardSvgMarkup(svg, slice?)` takes an optional `view` (an SVG `viewBox`) and `label`; with a view it sets
+`viewBox`, `width` and `height` to that slice and paints the label as a light pill with dark text in the bottom-right
+corner, which reads on a blackboard and on paper. `engine/pages.ts` gains `pageSlice(page, width)` — the whole board
+width between the page's two seams, the same edges `pagesOf` uses — and `pageLabel(index, count, bn)` ("পাতা ২ / ৫" or
+"page 2 / 5", never below one). `downloadBoardPages` rasterises one PNG per page through the same `rasterise` helper the
+whole-board export now shares, named `v-class-page-1.png`, `-2`, … The sorter's **🖼 প্রতি পাতা PNG · Each page** button
+is the tap.
+
+**Consequences.** A printed lesson carries its own page numbers, and one page can be exported alone. The numbers come
+from the seam positions, so a page moved in the sorter is numbered where it now sits. A host without a 2D canvas fails
+loudly rather than saving a blank page, and the whole-board export behaves exactly as before (no view, no label).
+
+**Rejected alternatives.** Burning numbers into the board as a text object (they would be part of the lesson, undoable
+and shared with students); numbering only the paper path (print uses the same board markup, so it would number twice);
+a PDF writer (PDF.js is a reader here, and a PDF needs a page-sized canvas per page anyway — this is that, one file per
+page, with no new dependency).

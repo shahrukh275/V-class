@@ -491,8 +491,8 @@ sees in sync.
   `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
-- **Verified**: 1304 web tests in 124 files (the 9 `session-store` cases are skipped without a built Rust server;
-  1295 ran green here on 2027-01-02), 84 Pytest cases / 1 skipped (`services/ai`, with `sympy` installed), 82 Go gateway tests
+- **Verified**: 1309 web tests in 124 files (the 9 `session-store` cases are skipped without a built Rust server;
+  1300 ran green here on 2027-01-02), 84 Pytest cases / 1 skipped (`services/ai`, with `sympy` installed), 82 Go gateway tests
   (`go test ./...` in `services/gateway`) and 88 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
@@ -525,7 +525,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 1304 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 1309 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 
@@ -872,6 +872,10 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
 - **Bengali WER is one command** (`services/ai/vclass_ai/report.py`, ADR-114): `--audio-dir` of `lesson.wav` +
   `lesson.txt` pairs → length-weighted WER/CER, the <15/15–30/>30 gate, a Markdown report and `--json`. It refuses
   to publish under `--min-hours`. No corpus or weights ship; no WER is claimed until a real run exists.
+- **A page can be exported as its own numbered picture** (`engine/pages.ts` `pageSlice`/`pageLabel`, `boardSvgMarkup`'s
+  `view`/`label`, `downloadBoardPages`, ADR-132): the sorter's **🖼 প্রতি পাতা PNG · Each page** saves one PNG per page,
+  each with "পাতা n / N" in a light pill in the corner. The number comes from the seam the page sits between, so a page
+  moved in the sorter is numbered where it now is; the whole-board export is unchanged when no view is passed.
 - **A page is a break line, not a second board** (`engine/pages.ts`, `PageSorterPanel`, ADR-110). The board is
   one tall surface, so `Classroom.pageBreaks` holds y lines and `pagesOf` cuts the writing into pages for the
   sorter; a new page cuts at `nextBottom()` unless the teacher names a line. Moving a page up swaps the two

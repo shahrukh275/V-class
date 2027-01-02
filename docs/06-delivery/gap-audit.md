@@ -8,7 +8,7 @@ gaps close — a gap that has closed must not stay on this list.
 
 | Suite | Command | Result on 2027-01-02 |
 |---|---|---|
-| web | `npm test` in `apps/web` | **124 files, 1304 tests** — 1295 passed, 9 skipped (`session-store` needs a built Rust server) |
+| web | `npm test` in `apps/web` | **124 files, 1309 tests** — 1300 passed, 9 skipped (`session-store` needs a built Rust server) |
 | gateway | `go test ./...` in `services/gateway` | **82 tests** in 20 files, `go vet` clean (local Go 1.24.6) |
 | Rust | `cargo test --workspace` | **88 tests** (core + server) |
 | Python | `python3 -m pytest -q` in `services/ai` | **84 passed, 1 skipped** — all of them run now that `sympy` and `pytest` are installed here |
@@ -81,8 +81,10 @@ too: a claim without a test or a run is either listed under **(গ)** or not mad
 
 ### খ৫ Features added late in this cycle
 - **Page sorter** (`PageSorterPanel`): a row drags onto another row to move a page, `↑`/`↓` move one step, 🗑 deletes
-  with a confirm and the board's own undo returns it, `✕` drops a seam. Pages are break lines (ADR-110), so there is no
-  separate page storage and **no page number in the PNG export**.
+  with a confirm and the board's own undo returns it, `✕` drops a seam, and **🖼 প্রতি পাতা PNG · Each page** saves one
+  PNG per page with "পাতা n / N" in the corner (ADR-132). Pages are break lines (ADR-110), so there is no separate page
+  storage; a page cannot be dragged onto a position it would swap past more than one page at a time, and a page has no
+  title of its own.
 - **Read aloud** uses the host voice at four rates, with no highlight-while-reading.
 - **Manipulatives**: a dice roll and a spinner run a short animation through `rollFrames`/`spinFaces` (ADR-123); the
   result is written as an ordinary board object.

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { downloadBoardPages } from '../board-export';
 import type { Classroom } from '../engine/classroom';
 import type { BoardObject } from '../engine/types';
 import { BOARD_WIDTH } from '../engine/types';
@@ -33,6 +34,20 @@ export function PageSorterPanel({ classroom }: { classroom?: Classroom }) {
     );
   };
 
+  const saveEveryPage = async () => {
+    const svg = document.querySelector<SVGSVGElement>('.board-svg');
+    if (!classroom || !svg) return;
+    const pages = classroom.pages();
+    if (pages.length === 0) return;
+    setNote('পাতাগুলো ছবি করে সেভ হচ্ছে… · saving each page as a picture…');
+    try {
+      const saved = await downloadBoardPages(svg, pages, classroom.snapshot().lang === 'bn');
+      setNote(`প্রতি পাতা ছবি সেভ হয়েছে · ${saved} page picture${saved === 1 ? '' : 's'} saved, numbered`);
+    } catch (e) {
+      setNote(`ছবি করা যায়নি · the pictures failed: ${(e as Error).message}`);
+    }
+  };
+
   const remove = (index: number) => {
     if (!classroom) return;
     if (!globalThis.confirm?.(`পাতা ${index + 1} মুছে ফেলবেন? · delete page ${index + 1}?`)) return;
@@ -46,6 +61,9 @@ export function PageSorterPanel({ classroom }: { classroom?: Classroom }) {
         <span>📑 পাতা · Pages</span>
         <button type="button" className="chip" onClick={cut} title="নিচে নতুন পাতা · new page below">
           ＋ পাতা · New page
+        </button>
+        <button type="button" className="chip" onClick={() => void saveEveryPage()} title="প্রতি পাতা আলাদা PNG, পাতা নম্বর সহ · each page as a named PNG">
+          🖼 প্রতি পাতা PNG · Each page
         </button>
       </header>
 

@@ -143,3 +143,26 @@ export function swapPages(
     },
   };
 }
+
+/** The part of the board one page covers, in board units, as an SVG `viewBox` needs it. */
+export interface PageSlice {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * A page as a picture. The board is `BOARD_WIDTH` wide, so a page slice is the whole width between its two seams —
+ * the same edges `pagesOf` uses, which is what makes an exported page match the one the teacher moved.
+ */
+export function pageSlice(page: { from: number; to: number }, width: number): PageSlice {
+  return { x: 0, y: page.from, w: width, h: Math.max(1, page.to - page.from) };
+}
+
+/** "পাতা ২ / ৫" or "page 2 / 5", written into the corner of an exported page. */
+export function pageLabel(index: number, count: number, bn: boolean): string {
+  const page = Math.max(1, Math.round(index) + 1);
+  const total = Math.max(page, Math.round(count));
+  return bn ? `পাতা ${page} / ${total}` : `page ${page} / ${total}`;
+}

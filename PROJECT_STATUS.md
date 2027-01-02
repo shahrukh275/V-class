@@ -1,3 +1,15 @@
+## Milestone 86 — A page is a picture, numbered
+
+Verified on 2027-01-02: **1309 web tests in 124 files** (1300 green here; 9 `session-store` cases need a built Rust
+server), `tsc --noEmit` clean, `vite build` green.
+
+- **One PNG per page, with its number** (ADR-132). `pageSlice`/`pageLabel` in `engine/pages.ts`, `view`/`label` on
+  `boardSvgMarkup`, and `downloadBoardPages` now let the page sorter's **🖼 প্রতি পাতা PNG** button save
+  `v-class-page-1.png`, `-2`, … each carrying "পাতা n / N" in a corner pill that reads on a blackboard and on paper.
+  The whole-board export is untouched when no view is passed, and a host without a 2D canvas throws instead of saving a
+  blank page.
+- **Four new web tests** pin the slice maths, the bilingual label, the corner caption and the "no canvas" refusal.
+
 ## Milestone 85 — The class book on the teacher's own server
 
 Verified locally on 2027-01-02: **1304 web tests in 124 files** (1295 green here; the 9 `session-store` cases need a
