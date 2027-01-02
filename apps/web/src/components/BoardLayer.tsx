@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import 'katex/dist/katex.min.css';
 import { angleTo, boardView, lineOffset, lineStep, normaliseRect, objectsInView, viewDelta, viewPoint, type BoardView } from '../engine/board';
 import { formatTick, ticks, type PlotSpec } from '../engine/math/plot';
+import { PALETTES, resolveInk } from '../engine/board-palette';
 import type { BoardObject, BoardTheme, BoardTool, BoardWallpaper, Lang } from '../engine/types';
 import { BOARD_HEIGHT, BOARD_WIDTH } from '../engine/types';
 import { loadBookBoxes } from '../engine/book-text';
@@ -61,13 +62,6 @@ interface Props {
   onRotate?: (degrees: number) => void;
   onRotateEnd?: () => void;
 }
-
-const PALETTES: Record<BoardTheme, { ink: string; grid: string; surface: string; frame: string; dust: boolean; label: string }> = {
-  white: { ink: '#12263a', grid: 'rgba(18,38,58,0.07)', surface: '#fbfaf6', frame: '#d8d3c4', dust: false, label: 'Whiteboard' },
-  black: { ink: '#f7f7ef', grid: 'rgba(247,247,239,0.09)', surface: '#1e3b32', frame: '#6b4b2a', dust: true, label: 'Blackboard' },
-  green: { ink: '#f2f8f1', grid: 'rgba(242,248,241,0.08)', surface: '#20492f', frame: '#7a5a33', dust: true, label: 'Green board' },
-  navy: { ink: '#eef4ff', grid: 'rgba(238,244,255,0.08)', surface: '#16324f', frame: '#3f5d7d', dust: true, label: 'Navy board' },
-};
 
 function renderLatex(latex: string, fontSize: number): string {
   return katex.renderToString(latex, {
@@ -553,10 +547,7 @@ export function BoardLayer({ objects, scroll = 0, view: propView, selected, inte
 
   const palette = PALETTES[theme];
   const { ink, grid, surface, frame } = palette;
-  // an answer is written green; a green that read on paper is unreadable on a dark board, so the
-  // stored green is a role, not a colour (old files keep the paper green and still come out legible)
-  const resolveInk = (value?: string) =>
-    value === '#0b6b3a' || value === '#8ef0b4' ? (theme === 'white' ? '#0b6b3a' : '#8ef0b4') : value || ink;
+  const inkFor = (value?: string) => resolveInk(theme, value);
 
   return (
     <svg
@@ -812,7 +803,7 @@ export function BoardLayer({ objects, scroll = 0, view: propView, selected, inte
               <polyline
                 points={obj.stroke.points.map((p) => `${p.x + x},${p.y + y}`).join(' ')}
                 fill="none"
-                stroke={resolveInk(obj.style.ink)}
+                stroke={inkFor(obj.style.ink)}
                 strokeWidth={obj.stroke.width}
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -845,11 +836,11 @@ export function BoardLayer({ objects, scroll = 0, view: propView, selected, inte
             )}
 
             {obj.type === 'figure' && obj.figure && (
-              <FigureBody figure={obj.figure} x={x} y={y} ink={resolveInk(obj.style.ink)} />
+              <FigureBody figure={obj.figure} x={x} y={y} ink={inkFor(obj.style.ink)} />
             )}
 
             {obj.type === 'table' && obj.table && (
-              <TableBody table={obj.table} x={x} y={y} w={w} h={h} ink={resolveInk(obj.style.ink)} />
+              <TableBody table={obj.table} x={x} y={y} w={w} h={h} ink={inkFor(obj.style.ink)} />
             )}
 
             {obj.type === 'book' && obj.book && (
@@ -863,7 +854,7 @@ export function BoardLayer({ objects, scroll = 0, view: propView, selected, inte
                 y={y}
                 w={w}
                 h={h}
-                ink={resolveInk(obj.style.ink)}
+                ink={inkFor(obj.style.ink)}
                 width={obj.style.width}
                 lang={lang}
                 connector={obj.connector}
@@ -871,7 +862,7 @@ export function BoardLayer({ objects, scroll = 0, view: propView, selected, inte
             )}
 
             {obj.type === 'plot' && obj.plot && (
-              <PlotBody plot={obj.plot} id={obj.id} x={x} y={y} w={w} h={h} ink={resolveInk(obj.style.ink)} lang={lang} />
+              <PlotBody plot={obj.plot} id={obj.id} x={x} y={y} w={w} h={h} ink={inkFor(obj.style.ink)} lang={lang} />
             )}
 
             {obj.type === 'text' && (
@@ -888,7 +879,7 @@ export function BoardLayer({ objects, scroll = 0, view: propView, selected, inte
                   <text
                     x={x}
                     y={y + obj.style.fontSize}
-                    fill={resolveInk(obj.style.ink)}
+                    fill={inkFor(obj.style.ink)}
                     fontSize={obj.style.fontSize}
                     fontFamily={CHALK_FONT}
                     opacity={0.28}
@@ -905,7 +896,7 @@ export function BoardLayer({ objects, scroll = 0, view: propView, selected, inte
                 <text
                   x={x}
                   y={y + obj.style.fontSize}
-                  fill={obj.style.note ? '#23231a' : resolveInk(obj.style.ink)}
+                  fill={obj.style.note ? '#23231a' : inkFor(obj.style.ink)}
                   fontSize={obj.style.fontSize}
                   fontFamily={CHALK_FONT}
                   textDecoration={obj.style.underline ? 'underline' : undefined}
@@ -936,12 +927,12 @@ export function BoardLayer({ objects, scroll = 0, view: propView, selected, inte
                 style={{ overflow: 'visible' }}
                 data-latex={obj.latex}
                 data-size={obj.style.fontSize}
-                data-ink={resolveInk(obj.style.ink)}
+                data-ink={inkFor(obj.style.ink)}
               >
                 <div
                   // KaTeX output for engine-produced LaTeX; trust:false keeps it inert.
                   dangerouslySetInnerHTML={{ __html: renderLatex(obj.latex, obj.style.fontSize) }}
-                  style={{ color: resolveInk(obj.style.ink), width: 'max-content' }}
+                  style={{ color: inkFor(obj.style.ink), width: 'max-content' }}
                 />
               </foreignObject>
             )}

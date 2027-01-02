@@ -8,7 +8,7 @@ gaps close — a gap that has closed must not stay on this list.
 
 | Suite | Command | Result on 2027-01-02 |
 |---|---|---|
-| web | `npm test` in `apps/web` | **124 files, 1309 tests** — 1300 passed, 9 skipped (`session-store` needs a built Rust server) |
+| web | `npm test` in `apps/web` | **125 files, 1324 tests** — 1315 passed, 9 skipped (`session-store` needs a built Rust server) |
 | gateway | `go test ./...` in `services/gateway` | **82 tests** in 20 files, `go vet` clean (local Go 1.24.6) |
 | Rust | `cargo test --workspace` | **88 tests** (core + server) |
 | Python | `python3 -m pytest -q` in `services/ai` | **84 passed, 1 skipped** — all of them run now that `sympy` and `pytest` are installed here |
@@ -28,7 +28,7 @@ too: a claim without a test or a run is either listed under **(গ)** or not mad
 | ক৬ | **Fleet store (Postgres at runtime)** | the schema exists and has been applied to `pgvector/pgvector:pg17`; **no Go or Rust code opens a database** (`grep -rn postgres services/*/*.go crates/*/src` is empty) | two gateways keep two separate quiz/register/feed/class books | a store interface plus a Postgres implementation (and `sqlc`-style generated access) |
 | ক৭ | **CRDT / concurrent teachers** | the relay keeps a per-publisher high-water mark and refuses a stale snapshot (ADR-079); the gateway gives every teacher token the same publisher id | last snapshot wins: two teachers writing at once lose one of the two lessons | a CRDT layer in the board model, which changes `Board` and every command that writes |
 | ক৮ | **iOS app, Play listing, code signing** | `apps/android` builds a debug APK; `.github/workflows/android.yml` builds a **school-signed** release only when a keystore secret exists, and none exists | SmartScreen warns on the Windows installer; Play needs an upload key, a release build and a listing | certificates, a developer account and a store listing — the owner's accounts |
-| ক৯ | **Penetration test and a formal WCAG audit** | 97 `aria-label`s in `apps/web/src`, `title` on the icon buttons, `role`s on the panels; no audit has ever been run | a school's procurement questionnaire cannot be answered | an outside tester or assessment tooling; see (গ) |
+| ক৯ | **Penetration test and a formal WCAG audit** | 109 `aria-label`/`role` attributes in `apps/web/src`, `title` on the icon buttons, and **board contrast measured at WCAG AA or better on all four themes** (ADR-133, `docs/06-delivery/accessibility.md`); no screen-reader run, no axe in CI and no external audit | a school's procurement questionnaire can be answered on contrast and keyboard, not on conformance | axe-core in CI, a screen-reader pass and an outside assessor; see (গ) |
 
 ## (খ) Built, but partial — the limits that ride with each feature
 
@@ -133,8 +133,8 @@ too: a claim without a test or a run is either listed under **(গ)** or not mad
    outside input.
 2. A **Postgres-backed store** behind the existing `--data` interfaces (ক৬), verified against `pgvector/pgvector:pg17`.
 3. **DOCX tables as a grid** and PPTX transition *timings* (informational only).
-4. **A WCAG self-audit**: a keyboard-path test through every panel, contrast check on the four board themes, and a
-   `docs/06-delivery/accessibility.md` that lists what a school can rely on.
+4. **The rest of a WCAG self-audit**: an axe-core CI job over the four views, a keyboard-only walkthrough script and a
+   screen-reader pass on the student view (`docs/06-delivery/accessibility.md` records what is measured today).
 
 ## What needs the owner
 

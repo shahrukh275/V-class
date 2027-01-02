@@ -321,6 +321,12 @@ sees in sync.
 - **Mixed spoken maths is normalised before dictation.** `spoken.ts` maps `by`/`বাই` to `/`, `into` to `*`,
   bracket words, square, and English/Bengali letter names (`ef`/`এফ` → f, `vee`/`ভি` → v). A symbolic
   candidate with no digit is accepted when it contains `=`, `/`, `^` or a digit; prose is left untouched.
+- **The board palette is engine data and its legibility is measured** (`engine/board-palette.ts`, `engine/contrast.ts`,
+  `tests/board-contrast.test.ts`, ADR-133). Every surface/ink pair and every answer green must stay at WCAG AA (4.5:1) —
+  the three dark boards reach AAA — so a palette tweak that makes a blackboard unreadable fails the build. An answer is
+  written in a **role** (`ANSWER_INK.paper`/`.board`), never a raw hex, because a green that reads on paper does not
+  read on the board. `docs/06-delivery/accessibility.md` holds the measured table and the honest list of what has never
+  been audited (no screen-reader run, no axe in CI, no VPAT).
 - **The board opens as a school blackboard.** `boardTheme` defaults to `black` (deep-green surface,
   chalk-white ink, chalk dust, wooden frame) and a snapshot without a theme restores to black;
   `সাদা বোর্ড`/`whiteboard` switches to white and `কালো বোর্ড`/`blackboard` back. Lines still stack in
@@ -491,8 +497,8 @@ sees in sync.
   `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
-- **Verified**: 1309 web tests in 124 files (the 9 `session-store` cases are skipped without a built Rust server;
-  1300 ran green here on 2027-01-02), 84 Pytest cases / 1 skipped (`services/ai`, with `sympy` installed), 82 Go gateway tests
+- **Verified**: 1324 web tests in 125 files (the 9 `session-store` cases are skipped without a built Rust server;
+  1315 ran green here on 2027-01-02), 84 Pytest cases / 1 skipped (`services/ai`, with `sympy` installed), 82 Go gateway tests
   (`go test ./...` in `services/gateway`) and 88 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
@@ -525,7 +531,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 1309 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 1324 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 
@@ -642,6 +648,7 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
 | Money | `docs/05-infrastructure/cost-model.md` (+ `.csv` for unit prices) |
 | What to build next | `docs/06-delivery/roadmap.md` |
 | What is missing, partial or unverified (audited 2027-01-02) | `docs/06-delivery/gap-audit.md` |
+| Accessibility: what is measured, what is not | `docs/06-delivery/accessibility.md` |
 | Offline vs online parity, and the free fix for each gap | `docs/06-delivery/offline-online-parity.md` |
 
 ## Known traps (learned the hard way, keep them)

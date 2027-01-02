@@ -3563,3 +3563,23 @@ loudly rather than saving a blank page, and the whole-board export behaves exact
 and shared with students); numbering only the paper path (print uses the same board markup, so it would number twice);
 a PDF writer (PDF.js is a reader here, and a PDF needs a page-sized canvas per page anyway — this is that, one file per
 page, with no new dependency).
+
+### ADR-133 — The palette is engine data, because legibility is a measurement
+
+**Context.** The four board surfaces and their chalk lived as a `const` inside `BoardLayer.tsx`, next to the drawing
+code, and the answer green was a magic hex pair repeated in the component. Nothing checked that a lesson actually reads
+on the surface it is written on, so a palette tweak could make a blackboard unreadable and no test would notice.
+
+**Decision.** `engine/board-palette.ts` owns `PALETTES` (ink, grid, surface, frame, dust, label) and `resolveInk(theme,
+value)` — the rule that a stored answer green is a **role**, not a colour, so a lesson saved on paper still reads on a
+blackboard. `engine/contrast.ts` implements WCAG 2.1 relative luminance and contrast ratios, and
+`tests/board-contrast.test.ts` holds every surface/ink pair and every answer green at **AA (4.5:1) or better** (the three
+dark boards reach AAA). `docs/06-delivery/accessibility.md` records the measured table and states plainly what has not
+been audited.
+
+**Consequences.** A palette change that breaks legibility now fails the build instead of reaching a classroom, and the
+numbers in the accessibility document are reproducible. The board component loses a table and a rule it never should
+have held.
+
+**Rejected alternatives.** Checking contrast visually in a screenshot (a human cannot see 4.4 against 4.5, and it is not
+a test); measuring only the board text (the chrome has its own palette, which is still unmeasured — recorded as a gap).

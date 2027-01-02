@@ -1,3 +1,14 @@
+## Milestone 87 — The board's legibility is measured
+
+Verified on 2027-01-02: **1324 web tests in 125 files**, `tsc --noEmit` clean, `vite build` green.
+
+- **Palette in the engine, contrast in a test** (ADR-133). `engine/board-palette.ts` owns the four surfaces and
+  `resolveInk` (the answer green is a role, not a colour); `engine/contrast.ts` is the WCAG 2.1 maths;
+  `tests/board-contrast.test.ts` holds every ink/surface pair and every answer green at **AA or better** (white 14.7:1,
+  black 11.3:1, green 9.5:1, navy 11.9:1 — the dark boards reach AAA).
+- **`docs/06-delivery/accessibility.md`** states the measured table and lists honestly what has never been audited: no
+  screen-reader run, no axe-core in CI, no keyboard path for drawing, no VPAT.
+
 ## Milestone 86 — A page is a picture, numbered
 
 Verified on 2027-01-02: **1309 web tests in 124 files** (1300 green here; 9 `session-store` cases need a built Rust
