@@ -10,7 +10,7 @@ the room trail, and 44.1 kHz being resampled in JavaScript.
 
 | Suite | Command | Result on 2027-01-02 |
 |---|---|---|
-| web | `npm test` in `apps/web` | **148 files, 1538 tests, 0 skipped** (the nine `session-store` cases run against `target/debug/vclass-server`) |
+| web | `npm test` in `apps/web` | **149 files, 1548 tests, 0 skipped** (the nine `session-store` cases run against `target/debug/vclass-server`) |
 | gateway | `go test ./...` in `services/gateway` | **93 tests**, `go vet` clean (local Go 1.24.6) |
 | Rust | `cargo test --workspace` | **103 tests** (core + server) |
 | Python | `python3 -m pytest -q` in `services/ai` | **95 passed, 1 skipped** — all of them run now that `sympy` and `pytest` are installed here |
@@ -90,10 +90,15 @@ too: a claim without a test or a run is either listed under **(গ)** or not mad
   ADR-158 answers the three equations a Class 9 class asks: a **rational** equation (`1/(x-2) = 3` → `x = 7/3`, which
   used to answer `1/5` because the extractor had dropped the brackets), a **radical** equation (`√(x+3) = x−3` → `x = 6`,
   with the extraneous `x = 1` printed and rejected) and a **biquadratic** (`x⁴−5x²+4 = 0` → `x = ±1, ±2`).
+  ADR-161 adds three measurement/combinatorics answers that were missing or wrong: a triangle's area (Heron from three
+  sides, `½ab sin C` from two sides and the angle — it used to answer Pythagoras and ignore the third side), an AP read
+  from the sequence the teacher lists (`2, 5, 8, … 10তম পদ` → `t₁₀ = 29`, general term → `t_n = 3n − 1`) and `nCr`
+  notation (`5C2` → 10).
   Still escalated to the SymPy sidecar: `e^{x²}`, a shifted `ln` inside a product, a repeated irreducible quadratic, a
   general trig identity (`sin²x − cos²x`), a shifted expansion (`e^{x+1}`), a rootless cubic, a quartic with an odd power
   (`x⁴ − x + 1`), a rational equation with two fractions per side, a radical equation with two roots, a log equation with
-  an irrational root or `ln` beyond `ln x = 0`, and a log of a variable base. A word in a
+  an irrational root or `ln` beyond `ln x = 0`, a log of a variable base, a triangle given by two sides and a
+  non-included angle, and an area in a named unit (the answer carries no `cm²`). A word in a
   calculus sentence is dropped, not multiplied into the expression (ADR-157).
 
 ### খ৫ Features added late in this cycle

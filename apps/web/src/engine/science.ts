@@ -931,8 +931,70 @@ function parseFields(text: string): Record<string, number> {
   return out;
 }
 
+/**
+ * The numbers a sentence lists — `2, 5, 8, ...` or `3 6 12` — so an AP or a GP can be read from the sequence itself
+ * instead of only from `a=…, d=…` fields (ADR-161). A run of two or more comma-separated numbers wins.
+ */
+function listedNumbers(text: string): number[] {
+  // normalisation drops the commas, so a run may be `2, 5, 8` or `2 5 8`
+  const run = /(\d+(?:\.\d+)?(?:(?:\s*,\s*|\s+)\d+(?:\.\d+)?){2,})/u.exec(text);
+  if (!run) return [];
+  return (run[1].match(/\d+(?:\.\d+)?/gu) ?? []).map(Number).filter((value) => Number.isFinite(value));
+}
+
+/** The first term and the common difference of a listed AP, or null when the gaps are not equal. */
+function apFromList(numbers: number[]): { a: number; d: number } | null {
+  if (numbers.length < 3) return null;
+  const d = numbers[1] - numbers[0];
+  for (let i = 2; i < numbers.length; i += 1) {
+    if (Math.abs(numbers[i] - numbers[i - 1] - d) > 1e-9) return null;
+  }
+  return d === 0 ? null : { a: numbers[0], d };
+}
+
+/** The first term and the common ratio of a listed GP, or null when the ratios are not equal. */
+function gpFromList(numbers: number[]): { a: number; r: number } | null {
+  if (numbers.length < 3 || numbers[0] === 0) return null;
+  const r = numbers[1] / numbers[0];
+  for (let i = 2; i < numbers.length; i += 1) {
+    if (numbers[i - 1] === 0 || Math.abs(numbers[i] / numbers[i - 1] - r) > 1e-9) return null;
+  }
+  return r === 1 || r === 0 ? null : { a: numbers[0], r };
+}
+
+/** Three sides (`6, 8, 10`) or two sides and an angle (`5, 60°, 4`) of a triangle whose area is asked for. */
+function detectTriangleArea(raw: string): ScienceIntent | null {
+  const text = raw.toLowerCase();
+  if (!/(ক্ষেত্রফল|area|আয়তন)/u.test(text)) return null;
+  if (!/(ত্রিভুজ|triangle)/u.test(text)) return null;
+  const numbers = Array.from(text.matchAll(/(\d+(?:\.\d+)?)/gu), (match) => Number(match[1])).filter(
+    (value) => Number.isFinite(value) && value > 0,
+  );
+  if (numbers.length !== 3) return null;
+  // an angle can be written `60°`, `60 degrees`, `angle of 60` or `কোণ 60`; with one named, the other two numbers are
+  // the sides around it (`5, 60, 4` and `sides 5 and 4 with an angle of 60` name the same triangle)
+  const angle =
+    /(\d+(?:\.\d+)?)\s*(?:°|ডিগ্রি|degree|degrees)/iu.exec(text) ??
+    /(?:angle|কোণ)\s*(?:of|=|:)?\s*(\d+(?:\.\d+)?)/iu.exec(text);
+  if (angle) {
+    const value = Number(angle[1]);
+    const sides = numbers.filter((number) => number !== value);
+    if (sides.length >= 2) return { op: 'higher', input: `tri2:${sides[0]}:${value}:${sides[1]}` };
+    return null;
+  }
+  // `triangle SAS 5, 60, 4`: the angle sits between the two sides
+  if (/\bsas\b|side[- ]angle[- ]side/iu.test(text) && numbers[1] < 180) {
+    return { op: 'higher', input: `tri2:${numbers[0]}:${numbers[1]}:${numbers[2]}` };
+  }
+  return { op: 'higher', input: `tri3:${numbers.join(':')}` };
+}
+
 /** Higher/General Maths: trig, log, AP/GP, nPr/nCr, probability. `text` is digit-normalised. */
-function detectHigher(text: string): ScienceIntent | null {
+function detectHigher(text: string, raw: string): ScienceIntent | null {
+  // a triangle whose area is asked for is Heron's formula or ½ab sin C, and neither is in the physics table (ADR-161)
+  const triangleArea = detectTriangleArea(raw);
+  if (triangleArea) return triangleArea;
+
   let m = /\b(sin|cos|tan)\s*\(?\s*(-?\d+(?:\.\d+)?)\s*°?\s*\)?/i.exec(text);
   if (m) return { op: 'higher', input: `trig:${m[1].toLowerCase()}:${m[2]}` };
 
@@ -947,24 +1009,44 @@ function detectHigher(text: string): ScienceIntent | null {
   const term = /(\d+)\s*(?:তম|টি|টা|th)?\s*(?:পদ|term)/i.exec(text);
   const n = f.n ?? (term ? Number(term[1]) : undefined);
   const sum = /(যোগফল|\bsum\b|total)/i.test(text);
-  if (/(সমান্তর\s*ধারা|\bap\b|arithmetic\s*progression)/i.test(text)) {
-    if (f.a === undefined || f.d === undefined || n === undefined) return null;
-    return { op: 'higher', input: `${sum ? 'ap-sum' : 'ap-term'}:a=${f.a},d=${f.d},n=${n}` };
+  const listed = listedNumbers(text);
+  const general = /(সাধারণ\s*পদ|general\s*term|n\s*-?\s*(?:th|তম)\s*পদ|শেষ\s*পদ)/iu.test(text);
+  const apSignal =
+    /(সমান্তর\s*ধারা|\bap\b|arithmetic\s*(?:progression|sequence))/iu.test(text) || (general && listed.length >= 3);
+  if (apSignal) {
+    // `2, 5, 8, … এর 10তম পদ` names the sequence itself: a and d are read from it, and an uneven gap refuses
+    const fromList = apFromList(listed);
+    const a = f.a ?? fromList?.a;
+    const d = f.d ?? fromList?.d;
+    if (a === undefined || d === undefined) return null;
+    // "the general term" asks for the formula, so no n is needed
+    if (general && n === undefined) return { op: 'higher', input: `ap-general:a=${a},d=${d}` };
+    if (n === undefined) return null;
+    return { op: 'higher', input: `${sum ? 'ap-sum' : 'ap-term'}:a=${a},d=${d},n=${n}` };
   }
-  if (/(গুণোত্তর\s*ধারা|\bgp\b|geometric\s*(?:progression|series))/i.test(text)) {
+  if (/(গুণোত্তর\s*ধারা|\bgp\b|geometric\s*(?:progression|series|sequence))/i.test(text)) {
+    const fromList = gpFromList(listed);
+    const a = f.a ?? fromList?.a;
+    const r = f.r ?? fromList?.r;
     // an infinite sum needs no n, and only its a and r decide whether it has a value at all
     if (/(অসীম|infinite)/i.test(text) && n === undefined) {
-      if (f.a === undefined || f.r === undefined) return null;
-      return { op: 'higher', input: `gp-inf:a=${f.a},r=${f.r}` };
+      if (a === undefined || r === undefined) return null;
+      return { op: 'higher', input: `gp-inf:a=${a},r=${r}` };
     }
-    if (f.a === undefined || f.r === undefined || n === undefined) return null;
-    return { op: 'higher', input: `${sum ? 'gp-sum' : 'gp-term'}:a=${f.a},r=${f.r},n=${n}` };
+    if (a === undefined || r === undefined || n === undefined) return null;
+    return { op: 'higher', input: `${sum ? 'gp-sum' : 'gp-term'}:a=${a},r=${r},n=${n}` };
   }
 
   m = /\b(?:npr|permutation)\s*[: ]?\s*(\d+)\s*[, ]\s*(\d+)/i.exec(text);
   if (m) return { op: 'higher', input: `npr:${m[1]}:${m[2]}` };
   m = /\b(?:ncr|combination)\s*[: ]?\s*(\d+)\s*[, ]\s*(\d+)/i.exec(text);
   if (m) return { op: 'higher', input: `ncr:${m[1]}:${m[2]}` };
+  // the notation a textbook writes: `5C2`, and `5P2` for a permutation. The digit after the letter is what keeps
+  // `6 cm` out of this rule.
+  m = /\b(\d{1,2})\s*c\s*(\d{1,2})\b/i.exec(text);
+  if (m) return { op: 'higher', input: `ncr:${m[1]}:${m[2]}` };
+  m = /\b(\d{1,2})\s*p\s*(\d{1,2})\b/i.exec(text);
+  if (m) return { op: 'higher', input: `npr:${m[1]}:${m[2]}` };
   m = /(?:probability|সম্ভাবনা)\s*[: ]?\s*(\d+)\s*[, ]\s*(\d+)/i.exec(text);
   if (m) return { op: 'higher', input: `prob:${m[1]}:${m[2]}` };
   return null;
@@ -974,7 +1056,7 @@ function detectHigher(text: string): ScienceIntent | null {
 export function detectScience(raw: string): ScienceIntent | null {
   const text = scienceNormalise(raw).toLowerCase();
   return (
-    detectHigher(text) ??
+    detectHigher(text, raw) ??
     detectChemistry(text, raw) ??
     detectChemNumeric(text, raw) ??
     detectMolar(text, raw) ??

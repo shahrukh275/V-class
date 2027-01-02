@@ -4452,3 +4452,50 @@ student's screen" row of the gap audit for these shapes).
 **Rejected alternatives.** Letting the activity list read `obj.latex` (it would then need a LaTeX-to-text pass at render
 time, in every view, and a message would still be built from LaTeX); dropping `latex` and keeping only text (the board
 would lose the stacked fractions a student needs — ADR from the smart-board work kept `displayMode` KaTeX on purpose).
+
+## ADR-161 — A triangle's area, an AP read from its own sequence, and `nCr`
+
+**Context.** Three Class 9/10 questions were answered by nothing, although the arithmetic for two of them was already in
+`higher.ts`:
+- **a triangle's area** — "ত্রিভুজের বাহু 6, 8, 10 এর ক্ষেত্রফল" was read by the **physics** pack as Pythagoras and
+  answered `c = 8.4853`, quietly ignoring the `10` and the word "area": a green answer to a question nobody asked. The
+  English form was refused ("the formula A = 0.5*b*h does not use the values found").
+- **an AP** — `2, 5, 8, … এর 10তম পদ` was "not understood", because the AP reader needed `a=…, d=…` fields even though a
+  teacher names the sequence itself. `a=2, d=3, 10তম পদ` was read as a **simultaneous system** (`extractSystem` saw two
+  `=` signs) and answered *"this system solver works with x and y, not a"*.
+- **`nCr`** — `5C2 এর মান কত` was "not understood": only the words `ncr`/`combination` were matched, not the notation.
+
+**Decision.**
+- **`higher.ts` gains `tri3` and `tri2`.** `tri3` is Heron's formula; `tri2` is `½ab sin C` with the standard angles kept
+  exact (a table of `[coefficient, radicand]` sines, so `5, 60°, 4` answers `5√3`, not `8.6602`). A value that is not
+  exact is written with `\approx` to four decimals — the physics pack's convention — and an exact one stays exact
+  (`6, 8, 10` → `A = 24`). Sides that cannot close a triangle, and an angle outside 0–180°, are refused with a sentence
+  rather than a number.
+- **`detectTriangleArea` runs first in `detectHigher`**, before the trig, the log and the physics pack, and it claims a
+  sentence only when it names a triangle **and** an area **and** three positive numbers. The angle may be written `60°`,
+  `60 degrees`, `angle of 60` or `কোণ 60`, or the sentence may say `SAS` and list the angle in the middle.
+- **An AP/GP is read from the sequence it lists** (`listedNumbers` accepts `2, 5, 8` and the normalised `2 5 8`).
+  `apFromList`/`gpFromList` refuse when the gaps or ratios are not equal — the difference is never taken from the first
+  two terms alone. "the general term" (`সাধারণ পদ`, `general term`) now answers `t_n = 3n − 1` through a new `ap-general`
+  op, and `general` with a listed sequence counts as the AP signal even without the words "সমান্তর ধারা".
+- **`extractSystem` requires a shared unknown.** Two assignments (`a=2, d=3`) are not a pair of equations; a real pair
+  (`x+y=5, x−y=1`) shares one. This is what let the AP reader own the sentence.
+- **`5C2` / `5P2` notation** is matched, with a digit required after the letter so `6 cm` stays a length.
+
+**Consequences.** `ত্রিভুজের বাহু 6, 8, 10 এর ক্ষেত্রফল` → `A = 24` with the Heron script; `sides 5 and 4 with an angle of
+60 degrees` → `A = 5√3`; `2, 5, 8, … এর 10তম পদ` → `t₁₀ = 29`; `2, 5, 8 এর সাধারণ পদ` → `t_n = 3n − 1`; `5C2` → 10 and
+`5P2` → 20. `apps/web/tests/triangle-ap-ncr.test.ts` (10) pins all of it, including that a bad triangle and an uneven
+sequence are refused, and that `6 cm` is not read as a combination. SymPy confirms the areas
+(`test_equation_parity.py`: Heron against `√(s(s−a)(s−b)(s−c))` for three triangles, `½ab sin C` for three SAS cases, and
+that the two formulas agree on a right triangle).
+
+**Not claimed.** A triangle given by two sides and a *non-included* angle (ambiguous case, two answers), a Heron area that
+is irrational in a form the engine could print exactly (it prints `≈` instead), an AP/GP whose reason is irrational, a
+sequence written with a missing middle term, and an area unit (the answer carries no `cm²` because the sentence's unit is
+not read) are all outside this. `nCr` above `n = 20` still refuses.
+
+**Rejected alternatives.** Answering the area through `engine/geometry.ts` (that module lays out a *figure* on the board
+and refuses a missing side by design — a measurement answer is a different job, and the board should not gain a figure
+the teacher did not ask to draw); keeping the Pythagoras answer for a three-side sentence (it is a wrong answer to the
+question asked, which is worse than a refusal); letting the system solver answer `a=2, d=3` with a letter error (a
+teacher reading that learns nothing).

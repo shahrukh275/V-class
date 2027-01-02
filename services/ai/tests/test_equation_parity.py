@@ -148,3 +148,44 @@ def test_the_ratio_that_looked_like_a_wrong_answer_is_right():
     # service confirms which of the two readings is the equation the teacher said
     assert sp.solve(sp.Eq(1 / (x - 2), 3), x) == [sp.Rational(7, 3)]
     assert sp.solve(sp.Eq(1 / x - 2, 3), x) == [sp.Rational(1, 5)]
+
+
+# --- a triangle's area (ADR-161) -------------------------------------------------------------------------------------
+# The offline answer comes from `higher.ts`: Heron from three sides, and ½ab sin C from two sides and the angle
+# between them. SymPy has to agree, because a wrong area is written in green on the board.
+
+TRIANGLES = [
+    # three sides (Heron), the exact answer the engine prints
+    ((6, 8, 10), sp.Integer(24)),
+    ((3, 4, 5), sp.Integer(6)),
+    ((5, 5, 6), sp.Integer(12)),
+]
+
+SAS = [
+    # two sides and the angle between them, in degrees
+    ((5, 60, 4), 5 * sp.sqrt(3)),
+    ((6, 30, 4), sp.Integer(6)),
+    ((2, 90, 3), sp.Integer(3)),
+]
+
+
+def test_sympy_confirms_heron_from_three_sides():
+    a, b, c = sp.symbols("a b c", positive=True)
+    semi = (a + b + c) / 2
+    heron = sp.sqrt(semi * (semi - a) * (semi - b) * (semi - c))
+    for sides, expected in TRIANGLES:
+        area = sp.simplify(heron.subs({a: sides[0], b: sides[1], c: sides[2]}))
+        assert sp.simplify(area - expected) == 0, f"{sides} is not {expected}"
+
+
+def test_sympy_confirms_the_sas_area():
+    for (first, angle, second), expected in SAS:
+        area = sp.Rational(1, 2) * first * second * sp.sin(sp.rad(angle))
+        assert sp.simplify(area - expected) == 0, f"{first}, {angle}°, {second} is not {expected}"
+
+
+def test_the_area_formulas_agree_on_a_right_triangle():
+    # ½ab sin C with a 90° angle must equal Heron's answer, which is what the 6, 8, 10 answer claims
+    heron = sp.Integer(24)
+    sas = sp.Rational(1, 2) * 6 * 8 * sp.sin(sp.pi / 2)
+    assert sp.simplify(heron - sas) == 0

@@ -134,6 +134,12 @@ export function extractSystem(text: string): string | null {
     .map((part) => part.trim())
     .filter((part) => part.includes('='));
   if (parts.length < 2) return null;
+  // two *assignments* are not a pair of equations: `a=2, d=3` was read as a simultaneous system and answered
+  // "this system solver works with x and y, not a" instead of letting the AP reader take the sentence (ADR-161).
+  // A real pair shares an unknown.
+  const letters = parts.map((part) => new Set(part.match(/[a-z]/giu)?.map((letter) => letter.toLowerCase()) ?? []));
+  const shared = letters.some((set) => letters.every((other) => other === set || [...set].some((letter) => other.has(letter))));
+  if (!shared) return null;
   // every equation is kept: a three-unknown system lost its third line here, and the solver then threw on `z` (ADR-155)
   return parts.slice(0, 3).join(', ');
 }

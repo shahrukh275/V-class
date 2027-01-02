@@ -393,6 +393,14 @@ sees in sync.
 - **Every offline equation answer is checked by SymPy** (ADR-158/159). `services/ai/tests/test_equation_parity.py` asks
   SymPy to confirm each printed root really solves the line *and* each rejected root really does not; add a row there
   when a new equation shape is answered offline.
+- **A triangle's area is Heron or ½ab sin C** (ADR-161). `higher.ts` owns `tri3:a:b:c` (Heron) and `tri2:a:angle:b`
+  (`½ab sin C`, standard angles kept exact through a `[coefficient, radicand]` table, so `5, 60°, 4` is `5√3`); a value
+  that is not exact is written `\approx` to four decimals. `detectTriangleArea` runs **first** in `detectHigher`, because
+  the physics pack used to read "sides 6, 8, 10 … area" as Pythagoras and answer `c = 8.4853` while ignoring the `10`.
+- **An AP/GP is read from the sequence it lists** (ADR-161): `2, 5, 8, … এর 10তম পদ` gives `a` and `d` from the list
+  (`apFromList` refuses an uneven gap), `সাধারণ পদ`/`general term` answers `t_n = 3n − 1` through `ap-general`, and `5C2`
+  is a combination while `6 cm` is a length (the rule needs a digit after the letter). `extractSystem` requires the parts
+  to **share an unknown**, so `a=2, d=3` is not a simultaneous pair.
 - **A function written without a bracket is a function** (ADR-157). `symbolic.ts` `tokenize` splits a run of letters only
   when it *contains* a function name, so `xlnx` is `x·ln x` and `sinx` is `sin x`, while `foo` and `xy` still refuse as
   `unknown name`; `Reader.parseLooseArgument` reads the argument as the product of atoms after the name, stops at the next

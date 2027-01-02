@@ -1,3 +1,19 @@
+## Milestone 112 — A triangle's area, an AP from its own sequence, and `nCr`
+
+Verified on 2027-01-02: **1548 web tests in 149 files, none skipped**, `tsc --noEmit` clean, **104 Python tests
+(1 skipped)**.
+
+- **ADR-161.** "ত্রিভুজের বাহু 6, 8, 10 এর ক্ষেত্রফল" was answered by the physics pack as **Pythagoras** (`c = 8.4853`),
+  ignoring the `10` and the word "area" — a green answer to a question nobody asked. It now answers `A = 24` with Heron's
+  script, and two sides with the angle between them answer `5√3` (standard angles stay exact; a non-exact value is marked
+  `≈`). A triangle that cannot close and an angle outside 0–180° are refused in words.
+- **An AP is read from the sequence** the teacher lists (`2, 5, 8, … এর 10তম পদ` → `t₁₀ = 29`), an uneven gap is
+  refused rather than guessed, `সাধারণ পদ` answers `t_n = 3n − 1`, and the `a=…, d=…` form keeps working.
+- **`extractSystem` needs a shared unknown**, so `a=2, d=3` is no longer read as a simultaneous pair (it answered "this
+  system solver works with x and y, not a"). **`5C2`** is a combination (10) and `6 cm` stays a length.
+- SymPy confirms every area (`test_equation_parity.py`: Heron for three triangles, `½ab sin C` for three SAS cases, and the
+  two formulas agreeing on a right triangle).
+
 ## Milestone 111 — The answer object was printing LaTeX source
 
 Verified on 2027-01-02: **1538 web tests in 148 files, none skipped** (the nine `session-store` cases run against

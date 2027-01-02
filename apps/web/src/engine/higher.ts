@@ -192,6 +192,28 @@ function apTerm(rest: string): HigherResult {
   };
 }
 
+/** The general term: t_n = a + (n − 1)d written as `dn + (a − d)`, which is what a textbook answers. */
+function apGeneral(rest: string): HigherResult {
+  const { a, d } = fields(rest);
+  if (a === undefined || d === undefined) return { ok: false, error: 'the general term needs a and d' };
+  const constant = a - d;
+  const sign = constant < 0 ? '-' : '+';
+  const resultLatex = `t_n = ${d === 1 ? '' : fmt(d)}n ${sign} ${fmt(Math.abs(constant))}`;
+  return {
+    ok: true,
+    outcome: {
+      op: 'higher',
+      title: 'সমান্তর ধারার সাধারণ পদ · general term of an AP',
+      steps: [
+        { latex: 't_n = a + (n-1)d', note: 'formula' },
+        { latex: `t_n = ${fmt(a)} + (n-1)\cdot ${fmt(d)}`, note: 'substitution' },
+        { latex: resultLatex, note: 'rearranged' },
+      ],
+      resultLatex,
+    },
+  };
+}
+
 function apSum(rest: string): HigherResult {
   const f = fields(rest);
   const { a, d, n } = f;
@@ -367,6 +389,104 @@ function probability(rest: string): HigherResult {
   };
 }
 
+
+/**
+ * The area of a triangle from its three sides (Heron) or from two sides and the angle between them (ADR-161). This is a
+ * measurement answer, so a value that is not exact is written with `\approx` and four decimals — the physics pack's
+ * convention — while an exact one stays exact (`6, 8, 10` → `A = 24`, never `24.0000`).
+ */
+function triangle(rest: string): HigherResult {
+  const numbers = rest.split(':').map(Number);
+  if (numbers.length !== 3 || numbers.some((value) => !Number.isFinite(value))) {
+    return { ok: false, error: 'the triangle needs three measurements' };
+  }
+  const [a, b, c] = numbers;
+  if (a <= 0 || b <= 0 || c <= 0 || a + b <= c || a + c <= b || b + c <= a) {
+    return { ok: false, error: 'these three sides do not make a triangle' };
+  }
+  const semi = (a + b + c) / 2;
+  const area = Math.sqrt(semi * (semi - a) * (semi - b) * (semi - c));
+  const resultLatex = approx(`${fmt(area)}`, area);
+  return {
+    ok: true,
+    outcome: {
+      op: 'higher',
+      title: 'ত্রিভুজের ক্ষেত্রফল · area of a triangle (Heron)',
+      steps: [
+        { latex: 's = \\frac{a + b + c}{2}', note: 'formula' },
+        { latex: `s = \\frac{${fmt(a)} + ${fmt(b)} + ${fmt(c)}}{2} = ${fmt(semi)}`, note: 'substitution' },
+        { latex: 'A = \\sqrt{s(s-a)(s-b)(s-c)}', note: 'formula' },
+        {
+          latex: `A = \\sqrt{${fmt(semi)} \\cdot ${fmt(semi - a)} \\cdot ${fmt(semi - b)} \\cdot ${fmt(semi - c)}}`,
+          note: 'substitution',
+        },
+        { latex: resultLatex, note: 'value' },
+      ],
+      resultLatex,
+    },
+  };
+}
+
+/** `¹⁄₂·a·b·sin C` in degrees, with a standard angle kept exact when its sine has a surd (`5, 60, 4` → `5√3`). */
+function triangleSas(rest: string): HigherResult {
+  const [first, angle, second] = rest.split(':').map(Number);
+  if (![first, angle, second].every(Number.isFinite) || first <= 0 || second <= 0 || angle <= 0 || angle >= 180) {
+    return { ok: false, error: 'a SAS triangle needs two positive sides and an angle between 0 and 180' };
+  }
+  // sin of the standard angles as an exact multiple of a root: [coefficient, radicand or 0]
+  const sines: Record<number, [number, number]> = {
+    30: [0.5, 0],
+    150: [0.5, 0],
+    45: [0.5, 2],
+    135: [0.5, 2],
+    60: [0.5, 3],
+    120: [0.5, 3],
+    90: [1, 0],
+  };
+  const half = 0.5 * first * second;
+  const entry = sines[angle];
+  let resultLatex: string;
+  if (entry) {
+    const coefficient = half * entry[0];
+    resultLatex = entry[1] === 0 ? `A = ${fmt(coefficient)}` : `A = ${surd(coefficient, entry[1])}`;
+  } else {
+    resultLatex = approx(fmt(half * Math.sin((angle * Math.PI) / 180)), half * Math.sin((angle * Math.PI) / 180));
+  }
+  return {
+    ok: true,
+    outcome: {
+      op: 'higher',
+      title: 'ত্রিভুজের ক্ষেত্রফল · area of a triangle (SAS)',
+      steps: [
+        { latex: 'A = \\frac{1}{2}ab\\sin C', note: 'formula' },
+        {
+          latex: `A = \\frac{1}{2} \\cdot ${fmt(first)} \\cdot ${fmt(second)} \\cdot \\sin ${fmt(angle)}° = ${resultLatex.slice(4)}`,
+          note: 'substitution',
+        },
+        { latex: resultLatex, note: 'value' },
+      ],
+      resultLatex,
+    },
+  };
+}
+
+/** `k√n` with a coefficient of 1 written bare, and a sign that does not run into the root. */
+function surd(coefficient: number, radicand: number): string {
+  if (Math.abs(coefficient) < 1e-12) return '0';
+  const root = `\\sqrt{${radicand}}`;
+  if (Math.abs(coefficient - 1) < 1e-12) return root;
+  if (Math.abs(coefficient + 1) < 1e-12) return `-${root}`;
+  return `${fmt(coefficient)}${root}`;
+}
+
+/** An exact value when it is one, otherwise `\approx` to four decimals. */
+function approx(exactText: string, value: number): string {
+  if (Math.abs(value - Math.round(value)) < 1e-9) return `A = ${Math.round(value)}`;
+  const [whole, decimals] = exactText.split('.');
+  if (!decimals && whole !== '0') return `A = ${whole}`;
+  return `A \\approx ${value.toFixed(4)}`;
+}
+
 /** `trig:sin:30`, `log:10:100`, `ap-term:a=2,d=3,n=10`, `ncr:5:2`, `prob:3:10`, ... */
 export function higherMath(spec: string): HigherResult {
   const split = spec.indexOf(':');
@@ -380,6 +500,8 @@ export function higherMath(spec: string): HigherResult {
       return log(rest);
     case 'ap-term':
       return apTerm(rest);
+    case 'ap-general':
+      return apGeneral(rest);
     case 'ap-sum':
       return apSum(rest);
     case 'gp-term':
@@ -394,6 +516,10 @@ export function higherMath(spec: string): HigherResult {
       return ncr(rest);
     case 'prob':
       return probability(rest);
+    case 'tri3':
+      return triangle(rest);
+    case 'tri2':
+      return triangleSas(rest);
     default:
       return { ok: false, error: `unknown higher-maths operation: ${kind}` };
   }
