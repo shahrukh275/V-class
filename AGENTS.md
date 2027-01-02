@@ -467,8 +467,8 @@ sees in sync.
   `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
-- **Verified**: 1268 web tests in 122 files (the 9 `session-store` cases are skipped without a built Rust server;
-  1259 ran green here on 2027-01-02), 78 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
+- **Verified**: 1269 web tests in 122 files (the 9 `session-store` cases are skipped without a built Rust server;
+  1260 ran green here on 2027-01-02), 78 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
   SymPy), 77 Go gateway tests
   (`go test ./...` in `services/gateway`) and 88 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
@@ -502,7 +502,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 1268 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 1269 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 
@@ -830,7 +830,10 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
   — which is what makes `POST /api/gateway/roster/{room}/rotate` a real revocation: the old code stops joining **and**
   every token minted from it stops naming anybody. Teacher token only, on the gateway and on the LAN server, and 404
   for a room with no roll or a name that is not on it. There is no delete route: `RosterPanel` removes a name by
-  publishing the shorter list. Never re-mint a code in the browser — the browser cannot sign the token.
+  publishing the shorter list. **🎫 কোডপত্র · Card sheet** prints one card per student (name, roll, code) through
+  `printPageNative`, because a WebView has no print dialog; a per-student QR is not built, because the code would have
+  to survive `parseShareTarget`'s rebuild of a link first. Never re-mint a code in the browser — the browser cannot
+  sign the token.
 - **A connector is an arrow with two owners** (`engine/connectors.ts`, `Board.connectObjects`, ADR-112). It is a
   normal `arrow` object with `connector: {from, to, route, points, caption}`; a straight one has its box on the
   segment between the two boxes' edges and its turn is the segment's angle, while an **elbow** (ADR-124) is the

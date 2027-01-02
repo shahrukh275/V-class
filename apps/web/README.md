@@ -213,12 +213,12 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-1268 tests in 122 files (1259 green here; the 9 `session-store` cases are skipped without a built Rust server):
+1269 tests in 122 files (1260 green here; the 9 `session-store` cases are skipped without a built Rust server):
 
 | File | Tests | Covers |
 |---|---|---|
 | `handwriting.test.ts` | 14 | digit clouds (0/1/4/7/8), refusal on a tie, a taught stroke wins, read on the board is one undo, teach, non-stroke refused |
-| `roster.test.ts` | 23 | join codes (no 0/O/1/I/L), duplicate-name refusal, storage round-trip, gradebook join, CSV, remove keeps the other codes, a reissue swaps one code and updates the saved copy, a refused reissue throws |
+| `roster.test.ts` | 24 | join codes (no 0/O/1/I/L), duplicate-name refusal, storage round-trip, gradebook join, CSV, remove keeps the other codes, a reissue swaps one code and updates the saved copy, a refused reissue throws |
 | `connectors.test.ts` | 19 | edge anchors, flat/upright boxes, follows a move in one undo, erased end, an elbow that turns once and stays upright, straighten as one undo, caption set and cleared |
 | `cubic.test.ts` | 8 | depress, discriminant as a fraction, the single root of x³+x+1, three roots by trigonometry, a repeated root once, a scaled cubic, refusal, rounded print |
 | `svg-fill.test.ts` | 5 | a plain and a base64 SVG re-encoded, script/handler/outside-link/foreignObject refusal, raster rule, a shape filled and a scripted one refused |

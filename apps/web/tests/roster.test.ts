@@ -343,6 +343,18 @@ describe('a roll that is edited keeps the codes of the children who stay', () =>
     vi.unstubAllGlobals();
   });
 
+  it('the panel prints a card per student through the native print path', () => {
+    const fs = require('node:fs') as typeof import('node:fs');
+    const panel = fs.readFileSync('src/components/RosterPanel.tsx', 'utf8');
+    // a card sheet, not a second CSV: the Android WebView has no print dialog, so printPageNative is the path
+    expect(panel).toContain('roster-sheet');
+    expect(panel).toContain('roster-card-code');
+    expect(panel).toContain('printPageNative');
+    const css = fs.readFileSync('src/styles.css', 'utf8');
+    expect(css).toContain('@media print');
+    expect(css).toContain('break-inside: avoid');
+  });
+
   it('the panel offers a reissue and a remove on every row', () => {
     const fs = require('node:fs') as typeof import('node:fs');
     const panel = fs.readFileSync('src/components/RosterPanel.tsx', 'utf8');

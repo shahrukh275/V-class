@@ -46,6 +46,10 @@ built Rust server), **77 Go gateway tests** (`go test ./...`, `go vet` clean), *
 - **The panel**: every row of `RosterPanel` now carries 🔄 (reissue, asks the server) and ✕ (remove, publishes the
   shorter list); the last name cannot be removed, because a roll with no names is refused.
 
+**Also this milestone: a card sheet.** **🎫 কোডপত্র · Card sheet** in `RosterPanel` prints one card per student (roll,
+name, code) through `printPageNative`, with `@media print` CSS that hides the rest of the page, so a teacher on an
+Android tablet can hand out codes with no desktop and no CSV step.
+
 **Not verified.** A reissue on a real class of thirty devices (the tests use two students), and a phone that holds an
 identity when its code is reissued — it keeps its stored token, so the next write answers 401 and the student has to
 join with the new code; the panel says so in the hint, but no real device walked that path.

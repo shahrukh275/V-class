@@ -2478,6 +2478,26 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194
 .roster .roster-code { font-family: ui-monospace, monospace; letter-spacing: 0.08em; }
 .roster .roster-actions { display: inline-flex; gap: 2px; }
 .roster .roster-actions .chip { padding: 0 6px; font-size: 12px; line-height: 20px; }
+.roster-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 6px; }
+.roster-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px dashed currentColor;
+  border-radius: 8px;
+  break-inside: avoid;
+}
+.roster-card-roll { font-size: 11px; opacity: 0.7; }
+.roster-card-name { font-weight: 600; font-size: 13px; }
+.roster-card-code { font-family: ui-monospace, monospace; font-size: 20px; letter-spacing: 0.14em; }
+.roster-card-hint { font-size: 10px; opacity: 0.6; }
+@media print {
+  body * { visibility: hidden; }
+  .roster-sheet, .roster-sheet * { visibility: visible; }
+  .roster-sheet { position: absolute; left: 0; top: 0; width: 100%; }
+  .no-print { display: none; }
+}
 .join-card { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .join-card .join-note { font-size: 12px; opacity: 0.8; }
 .join-card .join-name { font-weight: 600; }

@@ -11,7 +11,7 @@ import {
   saveRoster,
   type Roster,
 } from '../roster';
-import { saveBlob } from '../save-file';
+import { printPageNative, saveBlob } from '../save-file';
 
 /**
  * The class roll and its join codes (ADR-116). No accounts: the teacher types the names once, every student gets a
@@ -21,6 +21,7 @@ export function RosterPanel({ classroom, room }: { classroom?: Classroom; room: 
   const [names, setNames] = useState('');
   const [roster, setRoster] = useState<Roster | null>(() => loadRoster(room));
   const [note, setNote] = useState('');
+  const [sheet, setSheet] = useState(false);
 
   const make = async () => {
     const parsed = parseNameList(names);
@@ -123,6 +124,11 @@ export function RosterPanel({ classroom, room }: { classroom?: Classroom; room: 
             ⬇ CSV
           </button>
         )}
+        {roster && (
+          <button type="button" className="chip" onClick={() => setSheet((open) => !open)}>
+            {sheet ? '✕ বন্ধ · Close' : '🎫 কোডপত্র · Card sheet'}
+          </button>
+        )}
       </div>
 
       {roster && (
@@ -143,6 +149,27 @@ export function RosterPanel({ classroom, room }: { classroom?: Classroom; room: 
             </li>
           ))}
         </ol>
+      )}
+
+      {roster && sheet && (
+        <div className="roster-sheet">
+          <div className="manip-row no-print">
+            <button type="button" className="chip" onClick={() => printPageNative()}>
+              🖨 প্রিন্ট · Print
+            </button>
+            <span className="hint">প্রতি ছাত্রের একটি কার্ড · one card per student — the code is typed once, in the class</span>
+          </div>
+          <div className="roster-cards">
+            {roster.entries.map((entry) => (
+              <article className="roster-card" key={`card-${entry.id}`}>
+                <span className="roster-card-roll">{entry.roll}</span>
+                <span className="roster-card-name">{entry.name}</span>
+                <span className="roster-card-code">{entry.code}</span>
+                <span className="roster-card-hint">এই কোডটি ক্লাসে একবার লিখুন · type this code once in the class</span>
+              </article>
+            ))}
+          </div>
+        </div>
       )}
 
       {note && <p className="status">{note}</p>}
