@@ -338,6 +338,12 @@ sees in sync.
 - **A dictated maths line is written as mathematics.** `math/dictate.ts` renders fractions, products and
   leading `=` lines (`1/f = 1/v + 1/c`, `f = v*c/(v+c)`, `= 2*3/(2+3)`) as LaTeX; prose stays text and
   prose lines still merge into one text block (acceptance tests pin both).
+- **Physics refuses a value it cannot use** (ADR-154). `solvePhysics` answers nothing when an `x=value` in the
+  sentence is not a variable of the matched formula, or when the word after "find/calculate" is not one of them:
+  `find v u=30 f=10` used to answer `T = 0.1 s` while ignoring `u`. `d` is transferred to the work formula's `s`.
+  The standard-angle table carries 0/30/45/60/90/120/135/150/180/270/360 with the sign **written down** (never derived
+  at run time), and `tan 90`/`tan 270` print `undefined`. A percentage is read from the raw sentence (a normalised one
+  loses the decimal point) and accepts `of`/`এর`/`er`.
 - **A chemistry value needs its unit** (ADR-153). `P`, `V` and `T` are never guessed: `P=1 V=2 T=27` refuses and
   names the fields, because reading them as SI answered `0.0089 mol` for `0.0812 mol`. `n` keeps `mol`. The volume unit
   class accepts `m3`/`m^3`/`m³`. A percentage composition with no element named reports every element, and
@@ -587,7 +593,7 @@ sees in sync.
   `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
-- **Verified**: 1473 web tests in 142 files, 93 Python tests (1 skipped), 91 Go tests, 65 Rust tests (all green here on 2027-01-02), 84 Pytest cases / 1 skipped (`services/ai`, with `sympy` installed), 89 Go gateway tests
+- **Verified**: 1480 web tests in 143 files, 93 Python tests (1 skipped), 91 Go tests, 65 Rust tests (all green here on 2027-01-02), 84 Pytest cases / 1 skipped (`services/ai`, with `sympy` installed), 89 Go gateway tests
   (`go test ./...` in `services/gateway`) and 88 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
@@ -620,7 +626,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 1473 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 1480 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 

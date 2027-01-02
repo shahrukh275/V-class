@@ -4154,3 +4154,36 @@ substitution, and the pattern `x·ln(ax+b)` is exactly what a Class 9–10 paper
 next — and the engine cannot tell which); keeping SI defaults but printing a warning line (a warning under a wrong
 number is still a wrong number on a board a child copies); mapping every chemical name a syllabus could mention
 (ten names cover what appears in a Class 9–10 paper; anything else is refused with the formula it needs).
+
+### ADR-154 — Physics refuses a value it would have to ignore, and the standard angles reach every quadrant
+
+**Context.** A second probe pass, this time over the physics pack, the geometry helpers and the higher-maths
+table, found three defects that a class would copy off the board:
+
+1. **`find v u=30 f=10` answered `T = 0.1 s`.** The matcher scored `T = 1/f` (one value used) above nothing, then
+   silently ignored `u = 30` and answered a **different question**. The lens formula it was meant to reach is behind a
+   keyword, so the sentence fell to the frequency formula. A wrong subject answer is worse than a refusal.
+2. **`sin 150`, `cos 120`, `tan 135` were refused** as "not a standard angle (0, 30, 45, 60, 90)", although every
+   Class 9–10 paper uses the second quadrant. The table stopped at the first quadrant.
+3. **`০.৫ এর ২০%` was refused** because the percentage input was read from the *normalised* sentence, which had
+   already dropped the decimal point (`0 5 er 20%`). The romanised `er` a teacher types on an English keyboard was
+   also not accepted.
+
+**Decision.**
+- `solvePhysics` refuses when a value the teacher gave is **not a variable of the matched formula**, or when the word
+  after "find/calculate" is not one of its variables. The refusal names both, so the teacher can say the formula. A
+  `d` given for a displacement is transferred to the work formula's `s` (the one alias that is unambiguous there).
+- The standard-angle table carries `0, 30, 45, 60, 90, 120, 135, 150, 180, 270, 360` for sin, cos and tan, with the
+  sign written down rather than derived, and `tan 90`/`tan 270` printed as `undefined`.
+- `extractPercent` reads the **raw** sentence through `spokenNumbers`, so a decimal point and Bengali digits survive,
+  and `percentOf` accepts `of`, `এর` and `er`.
+
+**Consequences.** `find v u=30 f=10` now answers nothing and says *"the matched formula T = 1/f does not use u, v"*;
+`find work F=10 d=4` answers `40 J`; `sin 150` = `1/2`, `cos 120` = `−1/2`, `tan 135` = `−1`, `tan 270` = undefined;
+`০.৫ এর ২০%` = `0.1`. `tests/wrong-answer-guards.test.ts` (8) pins all of it through `Classroom.say`.
+
+**Rejected alternatives.** Scoring a formula by "how many values it explains" so the lens formula wins (it still
+answers *something* when the sentence is genuinely ambiguous — a refusal that names the mismatch teaches better);
+deriving a second-quadrant value from the reference angle at run time (a sign computed on the fly is exactly the
+mistake the table exists to prevent); accepting a decimal only in the percentage path (the normaliser is used by many
+readers, so the fix belongs at the single call site that needs precision).

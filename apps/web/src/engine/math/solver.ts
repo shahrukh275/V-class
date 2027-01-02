@@ -397,11 +397,14 @@ export function lcmOf(values: number[]): MathOutcome {
   };
 }
 
-/** Accepts "25% of 80", "80 এর 25%" and "25 percent of 80"; the base is the larger number in the phrase. */
+/**
+ * Accepts "25% of 80", "80 এর 25%", "25 percent of 80" and the romanised "80 er 25%" that a teacher types on an
+ * English keyboard; the base is the larger number in the phrase.
+ */
 export function percentOf(src: string): MathOutcome {
   const normal = src.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d))).replace(/,/g, ' ');
-  const of = normal.match(/(-?\d+(?:\.\d+)?)\s*(?:%|percent|শতাংশ|শতকরা)\s*(?:of|এর)?\s*(-?\d+(?:\.\d+)?)/i);
-  const after = normal.match(/(-?\d+(?:\.\d+)?)\s*(?:এর|of)\s*(-?\d+(?:\.\d+)?)\s*(?:%|percent|শতাংশ|শতকরা)/i);
+  const of = normal.match(/(-?\d+(?:\.\d+)?)\s*(?:%|percent|শতাংশ|শতকরা)\s*(?:of|এর|er)?\s*(-?\d+(?:\.\d+)?)/i);
+  const after = normal.match(/(-?\d+(?:\.\d+)?)\s*(?:এর|of|er)\s*(-?\d+(?:\.\d+)?)\s*(?:%|percent|শতাংশ|শতকরা)/i);
   const percent = of ? Number(of[1]) : after ? Number(after[2]) : NaN;
   const base = of ? Number(of[2]) : after ? Number(after[1]) : NaN;
   if (!Number.isFinite(percent) || !Number.isFinite(base)) throw new MathError('write a percentage like "25% of 80"');

@@ -389,6 +389,32 @@ export function solvePhysics(raw: string): ScienceResult {
   const values: Record<string, number> = {};
   for (const v of formula.vars) if (v.key in assignments) values[v.key] = assignments[v.key];
 
+  // `d` for a displacement is how a class writes it; the work formula calls it `s`
+  const aliased = new Set<string>(['d']);
+  if (formula.vars.some((v) => v.key === 's') && !('s' in values) && 'd' in assignments) values.s = assignments.d;
+
+  // A value the teacher gave that the matched formula does not use means the wrong formula was matched — answer
+  // nothing. `find v u=30 f=10` used to answer T = 0.1 s by ignoring u entirely (ADR-154).
+  const unused = Object.keys(assignments).filter(
+    (key) => !formula.vars.some((v) => v.key === key) && !aliased.has(key),
+  );
+  const findWord = /(?:find|calculate|compute|determine)\s+([A-Za-zρλ]+)/i.exec(src);
+  const asked = findWord ? findWord[1].toLowerCase() : null;
+  const askedMissing =
+    asked !== null &&
+    !formula.vars.some((v) => v.key.toLowerCase() === asked || v.en.toLowerCase().includes(asked));
+  if (unused.length > 0 || askedMissing) {
+    const named = [...unused, ...(askedMissing && asked ? [asked] : [])].join(', ');
+    return {
+      ok: false,
+      error: `the matched formula ${formula.plain} does not use ${named}`,
+      needsConfirmation: true,
+      question:
+        `${named} এই সূত্রে নেই (${formula.plain}) — কোন সূত্র, আর কোন রাশি বের করব? / ` +
+        `${named} is not in ${formula.plain}; which formula, and which quantity?`,
+    };
+  }
+
   const target = scanTarget(formula, src, values, true) ?? scanTarget(formula, src, values, false);
   if (!target) {
     return { ok: false, error: 'no single quantity to find', needsConfirmation: true, question: 'কোন রাশিটি বের করব? / which quantity should I find?' };

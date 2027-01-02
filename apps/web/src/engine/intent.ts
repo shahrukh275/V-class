@@ -197,7 +197,9 @@ const MATH_NOISE =
 
 /** Whole-number list after removing the verb ("১২ আর ১৮-এর গসাগু"). */
 function extractPercent(text: string): string | null {
-  const stripped = text.replace(MATH_NOISE, ' ').replace(/\s+/g, ' ').trim();
+  // read from the raw sentence, because the normalised one has already lost the decimal point: "০.৫ এর ২০%"
+  // became "0 5 er 20%" and was refused (ADR-154)
+  const stripped = spokenNumbers(text).replace(MATH_NOISE, ' ').replace(/\s+/g, ' ').trim();
   return /[0-9০-৯]/.test(stripped) ? stripped : null;
 }
 
@@ -502,7 +504,7 @@ export function parseUtterance(raw: string, ctx: ParseContext): ParseResult {
         op === 'gcd' || op === 'lcm'
           ? extractNumberList(text)
           : op === 'percent'
-            ? extractPercent(text)
+            ? extractPercent(raw)
             : op === 'derivative' || op === 'integral'
               ? extractCalculusExpression(text)
               : // the raw sentence keeps the brackets: `sin(x)^2 + cos(x)^2` must not become `sin x ^2`

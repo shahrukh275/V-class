@@ -213,7 +213,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-1473 tests in 142 files (all green here; the `session-store` cases need a built Rust server):
+1480 tests in 143 files (all green here; the `session-store` cases need a built Rust server):
 
 | File | Tests | Covers |
 |---|---|---|
@@ -251,6 +251,7 @@ npm test
 | `science.test.ts` | 57 | physics + maths formulas (all symbols), chemical balancing incl. parentheses, molar mass, bilingual glossary, bn/en/mixed intent, board integration |
 | `ai-science.test.ts` | 3 | the Python `/science` route: accepts a shaped outcome, rejects 502 and malformed data |
 | `grammar.test.ts` | 15 | English/Bangla grammar: synonym, antonym, degree, সন্ধি, সমাস; bn/en/mixed phrasing; unknown words refused; board write |
+| `wrong-answer-guards.test.ts` | 8 | physics refuses a value it cannot use, the standard angles reach every quadrant, a decimal percentage keeps its point (ADR-154) |
 | `science-units.test.ts` | 8 | a chemistry value needs its unit (ADR-153), and a percentage composition reports every element |
 | `shifted-log-product.test.ts` | 4 | `x·ln(ax+b)` through the substitution, the unshifted entries, both refusals and the spoken path (ADR-152) |
 | `spoken-power.test.ts` | 6 | a power spoken as a word (ADR-151): `২/৩ ঘাত`, `পাওয়ার ২`, `বর্গ`, `ঘন`, `বর্গমূল`, the English forms, the prose refusals and three board lines |

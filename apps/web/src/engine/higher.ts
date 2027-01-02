@@ -10,11 +10,56 @@ import type { MathOutcome } from './math/solver';
 
 export type HigherResult = { ok: true; outcome: MathOutcome } | { ok: false; error: string };
 
+/**
+ * The standard angles a Class 9–10 paper uses, in every quadrant it asks about: the second quadrant
+ * (120/135/150), the boundary at 180 and the third-quadrant 270, where tan is undefined. A reference
+ * angle is not computed at run time — the exact value is written down, because a sign error there is the
+ * kind of mistake a board must never make (ADR-154).
+ */
 const TRIG: Record<'sin' | 'cos' | 'tan', Record<string, string>> = {
-  sin: { '0': '0', '30': '\\frac{1}{2}', '45': '\\frac{\\sqrt{2}}{2}', '60': '\\frac{\\sqrt{3}}{2}', '90': '1' },
-  cos: { '0': '1', '30': '\\frac{\\sqrt{3}}{2}', '45': '\\frac{\\sqrt{2}}{2}', '60': '\\frac{1}{2}', '90': '0' },
-  tan: { '0': '0', '30': '\\frac{1}{\\sqrt{3}}', '45': '1', '60': '\\sqrt{3}', '90': '\\text{undefined}' },
+  sin: {
+    '0': '0',
+    '30': '\\frac{1}{2}',
+    '45': '\\frac{\\sqrt{2}}{2}',
+    '60': '\\frac{\\sqrt{3}}{2}',
+    '90': '1',
+    '120': '\\frac{\\sqrt{3}}{2}',
+    '135': '\\frac{\\sqrt{2}}{2}',
+    '150': '\\frac{1}{2}',
+    '180': '0',
+    '270': '-1',
+    '360': '0',
+  },
+  cos: {
+    '0': '1',
+    '30': '\\frac{\\sqrt{3}}{2}',
+    '45': '\\frac{\\sqrt{2}}{2}',
+    '60': '\\frac{1}{2}',
+    '90': '0',
+    '120': '-\\frac{1}{2}',
+    '135': '-\\frac{\\sqrt{2}}{2}',
+    '150': '-\\frac{\\sqrt{3}}{2}',
+    '180': '-1',
+    '270': '0',
+    '360': '1',
+  },
+  tan: {
+    '0': '0',
+    '30': '\\frac{1}{\\sqrt{3}}',
+    '45': '1',
+    '60': '\\sqrt{3}',
+    '90': '\\text{undefined}',
+    '120': '-\\sqrt{3}',
+    '135': '-1',
+    '150': '-\\frac{1}{\\sqrt{3}}',
+    '180': '0',
+    '270': '\\text{undefined}',
+    '360': '0',
+  },
 };
+
+/** The angles a refusal names, so a teacher knows what the table holds. */
+const STANDARD_ANGLES = '0, 30, 45, 60, 90, 120, 135, 150, 180, 270, 360';
 
 function fmt(value: number): string {
   if (!Number.isFinite(value)) return String(value);
@@ -53,9 +98,10 @@ function trig(rest: string): HigherResult {
   if (!Number.isFinite(deg)) return { ok: false, error: 'the angle is missing' };
   const exact = TRIG[fn][String(deg)];
   if (!exact) {
-    return { ok: false, error: `${fn} ${deg}° is not a standard angle (0, 30, 45, 60, 90)` };
+    return { ok: false, error: `${fn} ${deg}° is not a standard angle (${STANDARD_ANGLES})` };
   }
-  const decimal = fn === 'tan' && deg === 90 ? null : Math[fn]((deg * Math.PI) / 180);
+  const undefinedHere = fn === 'tan' && (deg === 90 || deg === 270 || deg === -90);
+  const decimal = undefinedHere ? null : Math[fn]((deg * Math.PI) / 180);
   const decText = decimal === null ? null : fmt(decimal);
   const value = decText === null || decText === exact ? exact : `${exact} = ${decText}`;
   const resultLatex = `\\${fn} ${deg}^\\circ = ${value}`;

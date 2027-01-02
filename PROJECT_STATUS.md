@@ -1,3 +1,17 @@
+## Milestone 106 — Physics stops answering a question it was not asked
+
+Verified on 2027-01-02: **1480 web tests in 143 files** (tsc clean), **93 Python tests** (1 skipped), **91 Go test
+functions**, **96 Rust workspace tests**.
+
+- **ADR-154.** `find v u=30 f=10` answered `T = 0.1 s` by silently ignoring `u`, because `T = 1/f` scored highest and
+  nothing checked that the formula used every value given. A value outside the matched formula — or a "find X" that is
+  not one of its variables — now refuses and names both. `find work F=10 d=4` answers `40 J` (`d` maps to `s`).
+- The standard-angle table stops at the first quadrant no longer: `sin 150`, `cos 120`, `tan 135`, `sin 270`,
+  `cos 180`, `tan 270` (undefined) answer exactly, with the sign written down rather than derived.
+- `০.৫ এর ২০%` was refused because the percentage input came from the normalised sentence, which had dropped the
+  decimal point; it is now read from the raw sentence, and the romanised `er` is accepted.
+- `tests/wrong-answer-guards.test.ts` (8) pins every case through `Classroom.say`.
+
 ## Milestone 105 — Chemistry stops guessing a unit
 
 Verified on 2027-01-02: **1473 web tests in 142 files** (tsc clean), **93 Python tests** (1 skipped), **91 Go test
