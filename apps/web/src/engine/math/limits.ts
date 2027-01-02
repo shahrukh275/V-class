@@ -6,6 +6,7 @@
  */
 
 import { Frac } from './fraction';
+import { limitBySeries, seriesLatex } from './limit-series';
 import { add, latex, mul, num, parse, power, variable, type Expr } from './symbolic';
 import type { MathOutcome } from './solver';
 
@@ -406,9 +407,22 @@ export function limit(src: string): MathOutcome {
     try {
       value = substitute(expr, v, at);
     } catch (error) {
-      // a 0/0 form is the one refusal the engine can still take: cancel the shared factor, then substitute again
+      // a 0/0 form has two exact answers offline: cancel the shared factor (a polynomial), or expand around the
+      // point and read the constant term (a transcendental such as sin x / x)
       const cancelled = cancelAt(expr, v, at);
-      if (!cancelled) throw error;
+      if (!cancelled) {
+        const bySeries = limitBySeries(expr, v, at);
+        if (!bySeries) throw error;
+        const value = bySeries.value;
+        steps.push({ latex: `${pretty} = \\frac{0}{0}`, note: `${v} = ${at.toString()} বসালে ০/০ · the 0/0 form` });
+        steps.push({
+          latex: `${pretty} = ${seriesLatex(bySeries.series, v)}`,
+          note: 'বিন্দুর চারপাশে বিস্তার · expanded around the point',
+        });
+        steps.push({ latex: `= ${value.toString()}`, note: 'ধ্রুবক পদটিই সীমা · the constant term is the limit' });
+        steps.push({ latex: value.toString(), note: 'limit' });
+        return { op: 'limit', title, steps, resultLatex: value.toString() };
+      }
       const topLatex = latex(polyExpr(cancelled.top, v));
       const bottomLatex = latex(polyExpr(cancelled.bottom, v));
       const reduced = `\\frac{${topLatex}}{${bottomLatex}}`;

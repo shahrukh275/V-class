@@ -54,13 +54,16 @@ describe('a limit the offline engine owns', () => {
     expect(answer('(x^3)/(x^2) @ -inf')).toBe('-\\infty');
   });
 
-  it('a transcendental limit refuses rather than approximating', () => {
-    expect(refusal('sin(x)/x @ 0')).toContain('SymPy');
-    expect(refusal('ln(x) @ 1')).toContain('SymPy');
+  it('a transcendental 0/0 is expanded (ADR-138), and what it cannot expand is refused', () => {
+    expect(answer('sin(x)/x @ 0')).toBe('1');
+    expect(answer('ln(x) @ 1')).toBe('0');
+    // a transcendental whose limit needs a value we cannot write exactly is still SymPy's job
+    expect(refusal('sin(x)/x @ 1')).toContain('SymPy');
   });
 
-  it('a fractional power at a point refuses', () => {
-    expect(refusal('x^(1/2) @ 4')).toContain('SymPy');
+  it('a fractional power is exact when the root is rational', () => {
+    expect(answer('x^(1/2) @ 4')).toBe('2');
+    expect(refusal('x^(1/2) @ 2')).toContain('SymPy');
   });
 
   it('an input with no point is refused, so the teacher is asked for one', () => {
@@ -174,9 +177,10 @@ describe('a 0/0 form is cancelled, not refused', () => {
     expect(result.steps.some((step) => /কাটা হলো|cancelled/.test(step.note ?? ''))).toBe(true);
   });
 
-  it('a form that is not a pair of polynomials is still refused', () => {
-    expect(refusal('sin(x)/x @ 0')).toContain('SymPy');
-    expect(refusal('(x^(1/2)-1)/(x-1) @ 1')).toContain('SymPy');
+  it('a form the series table cannot expand is still refused', () => {
+    expect(answer('(x^(1/2)-1)/(x-1) @ 1')).toBe('1/2');
+    expect(refusal('1/x @ 0')).toContain('SymPy');
+    expect(refusal('cos(x)/x @ 0')).toContain('SymPy');
   });
 
   it('a limit that stays 0/0 after cancelling is refused rather than divided', () => {

@@ -1,3 +1,13 @@
+## Milestone 90 — A 0/0 limit is answered offline, from its own series
+
+Verified on 2027-01-02: **1354 web tests in 127 files**, all green; Rust 94, Go 89, Python 86/1 unchanged this round.
+
+- **ADR-138.** `engine/math/limit-series.ts` expands an expression around the point as an exact `Frac` Laurent series
+  and reads the constant term. `sin x/x → 1`, `tan x/x → 1`, `(1−cos x)/x² → 1/2`, `(e^x−1)/x → 1`,
+  `ln(1+x)/x → 1`, `(√(1+x)−1)/x → 1/2`, `ln x/(x−1) → 1`, `x^(1/2) → 2` at 4 — all without the SymPy sidecar, which
+  a fresh install does not start. `1/x` at 0, `cos x/x` at 0 and `sin x/x` at 1 still refuse and escalate.
+- Twelve cases in `tests/limit-series.test.ts`, and `tests/limits.test.ts` updated where it asserted the old refusal.
+
 ## Milestone 89 — The teacher's microphone keeps its rate, and the two engines agree
 
 Verified on 2027-01-02: **1342 web tests in 126 files** (all green, `session-store` included), **94 Rust workspace

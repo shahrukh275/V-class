@@ -3672,3 +3672,27 @@ request with no count is still refused (`"e^x"`), and `MAX_EXPONENT` still caps 
 **Rejected alternatives.** Formatting the request in the browser for the sidecar (the string is already the engine's own
 `series` input, and a second format would drift); trusting SymPy's order as "terms" (it disagrees with the page, and the
 teacher would see two lines where five were asked for).
+
+### ADR-138 — A 0/0 limit is read from its series, so the board needs no Python for it
+
+**Context.** The offline engine answered a limit by substitution or by degree comparison, and cancelled a shared
+polynomial factor. Everything else — `sin x / x`, `(1 − cos x)/x²`, `(e^x − 1)/x`, `ln x/(x − 1)` — was refused and
+escalated to the SymPy sidecar, which is optional and is not started by default on a fresh install. Those are exactly
+the limits an NCTB Class 9–12 class writes, so a LAN classroom without Python could not answer a standard question.
+
+**Decision.** `engine/math/limit-series.ts` expands an expression into exact `Frac` coefficients around the point, as a
+**Laurent** series (the offset matters: `1/x` has one, `sin x / x` does not), using the same table the series verb
+prints: `sin`, `cos`, `exp`, `ln(1+u)`, `(1+u)^(1/2)`, `1/(1−u)`, `tan` by `sin/cos`. The constant term of that
+expansion **is** the limit. `limit()` now tries substitution, then polynomial cancellation (which keeps its readable
+"the common factor is cancelled" script), then the series. A series that starts below degree 0 has no finite limit, and
+one that needs a value we cannot write exactly (`sin 1`, `√2`) is refused rather than rounded, so `runMathActionWithAi`
+still escalates those to SymPy. The script shows the expansion, then "the constant term is the limit".
+
+**Consequences.** `sin x/x → 1`, `tan x/x → 1`, `(1−cos x)/x² → 1/2`, `(e^x−1)/x → 1`, `ln(1+x)/x → 1`,
+`(√(1+x)−1)/x → 1/2`, `ln x/(x−1) → 1` and `x^(1/2) → 2` at 4 are answered on the board with no sidecar. `1/x` at 0,
+`cos x/x` at 0 and `sin x/x` at 1 still refuse. The order cap (8) keeps a board line, not a textbook: a form whose first
+non-zero term sits beyond it is refused.
+
+**Rejected alternatives.** L'Hôpital (it needs a derivative it then has to differentiate again, and it prints a rule
+the class has not met yet); numeric sampling (`0.9999997` is a guess, and the invariant is that the engine never
+approximates); a bigger hard-coded table of standard limits (it answers the examples but not the question next to them).

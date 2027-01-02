@@ -26,7 +26,7 @@ npm run preview    # serve the build
 | Dictation of equations, Bengali digits (`x^2 + ৫x + ৬ = 0`) | works | `src/engine/math/parser.ts` |
 | Command mode (start / pause / resume / finish, erase line, erase by label, undo / redo, move, language switch) | works | `src/engine/intent.ts` |
 | Demonstration mode (solve / simplify / expand / factor / evaluate / mean / median / mode / GCD / LCM / percentage) | works for linear + quadratic equations, polynomial expressions, whole-number GCD/LCM and `25% of 80` | `src/engine/math/solver.ts` |
-| Calculus | exact derivative/integral of a polynomial, a product, a quotient, a chain, `e^u`, `ln u`, `sqrt u` and `sin/cos/tan u` in bn/en/mixed; limits, series, general `a^x` and an integral outside that table still need the optional SymPy sidecar | `src/engine/math/calculus.ts`, `src/engine/math/symbolic.ts`, `intent.ts` |
+| Calculus | exact derivative/integral of a polynomial, a product, a quotient, a chain, `e^u`, `ln u`, `sqrt u`, `sin/cos/tan u`, `arctan`, `arcsin` and `sin²/cos²` in bn/en/mixed; limits (including the 0/0 forms by expansion) and Maclaurin series; general `a^x` and an integral outside that table still need the optional SymPy sidecar | `src/engine/math/calculus.ts`, `src/engine/math/symbolic.ts`, `intent.ts` |
 | Class 9 science pack: physics + general/higher-maths formulas, chemical balancing, molar mass, glossary | deterministic and offline; 28 formula entries (physics incl. momentum, heat, lens; maths; moles; molarity) each solved for every symbol with units; single-balance integer chemistry; M = Σ(count × atomic weight); ~130-entry bilingual glossary across all seven subjects; works by typing or any voice transcript in bn / en / mixed | `src/engine/science.ts`, `intent.ts`, `classroom.ts` |
 | Python second opinion for balancing / molar mass | optional: the local service exposes `/science` (behind the Rust proxy's explicit allow-list); the offline TypeScript table stays primary | `services/ai/vclass_ai/science.py`, `crates/vclass-server/src/ai.rs`, `src/engine/ai-client.ts` |
 | Higher/General Mathematics calculators: trigonometry, logarithms, AP/GP, nPr/nCr, probability | deterministic and offline; `sin 30`, `log base 2 of 8`, `সমান্তর ধারার ১০তম পদ a=2 d=3`, `ncr 5 2`, `সম্ভাবনা ৩ ১০`; a non-standard angle or a non-integer logarithm is refused or shown as an approximation | `src/engine/higher.ts`, `science.ts` |
@@ -238,7 +238,7 @@ npm test
 | `classroom.test.ts` | 60 | dictation, commands, erase, undo, persistence, sliding board, "solve it" against the teacher's own problem, simultaneous equations |
 | `math.test.ts` | 30 | parser and solver: signs, fractions, no duplicated steps, cubic roots |
 | `calculus.test.ts` | 6 | exact polynomial derivative/integral, constant of integration, bn/en/mixed intent |
-| `limits.test.ts` | 23 | a limit at a point (exact substitution), a rational at ±∞ by degree, `0/0`, π and fractional powers refused, bn/en/mixed sentence reading, the intent names `op: limit` |
+| `limits.test.ts` | 23 | a limit at a point (exact substitution), a rational at ±∞ by degree, `0/0`, π refused, fractional powers exact only at a rational root, bn/en/mixed sentence reading, the intent names `op: limit` |
 | `recordings.test.ts` | 7 | the recording client: URLs, readable sizes, the token header, a Bengali name, refusals |
 | `book-text.test.ts` | 6 | the book index: whitespace, page order, short query, hit cap, broken entry, size cap |
 | `pdf-extract.test.ts` | 1 | a real PDF through PDF.js: the words come back in page order |
