@@ -1,6 +1,6 @@
 # Offline ↔ online parity — what runs where, what is missing, and the free fix
 
-Date 2026-12-29. Owner's goal: *the same classroom, working well, with no internet, on a school LAN, and
+Date 2027-01-02. Owner's goal: *the same classroom, working well, with no internet, on a school LAN, and
 over the internet — spending nothing on licences or hosted services.* This page is the side-by-side
 answer. Every row names the code that decides it, so the claim can be re-tested.
 
@@ -23,6 +23,10 @@ Status words: **full** = works and is tested here; **partial** = works with a do
 | Measured geometry, number line, plots | **full** | **full** | **full** | `engine/geometry.ts`, `math/plot.ts` | — |
 | Maths / science / grammar / higher-maths answers | **full** | **full** | **full** | `engine/*.ts` | off-engine cases (limits, series, an integral outside the school table) need the SymPy sidecar; a cubic without a rational root is answered offline as a verified decimal (ADR-125) |
 | A limit of a polynomial or a rational (at a point, at ±∞, and a 0/0 form) | **full** | **full** | **full** | `engine/math/limits.ts` (ADR-128/130) | exact substitution, degree comparison and cancelling the shared factor; `sin/ln/e`, fractional powers and series still need SymPy |
+| A trigonometric expression simplified by the school identities (`sin²x + cos²x`, `1 − cos²x`, `sin/cos`, `tan·cos`) | **full** | **full** | **full** | `engine/math/trig.ts` (ADR-142) | only those three identities; `sin2x`, a sum of sines and general angle formulae still escalate to SymPy |
+| An integral from the school/HSC table (powers, `1/x`, `e^{au}`, `sin/cos(au+b)`, `ln u`, `sec`, `csc`, `sec²`, `√(a²−u²)`, `1/(a²±u²)`, `1/√(a²−u²)`) | **full** | **full** | **full** | `engine/math/symbolic.ts` (ADR-099/139/143) | `√(a²+u²)`, `e^{x²}` and anything outside the table still escalate; every offline answer is differentiated back by SymPy in `services/ai/tests/test_integral_parity.py` |
+| A logarithm equation turned back into a power (`log₂ 8 = x`) | **full** | **full** | **full** | `engine/math/radix.ts` (ADR-140) | exact rationals; a base or value the engine cannot invert refuses |
+| A graph of an inequality (`y < x² − 1`) | **full** | **full** | **full** | `math/plot.ts`, `PlotBody` (ADR-144) | one half-plane, boundary dashed when strict; a vertical boundary (`x < 3`) and a region between two curves are refused |
 | Cubic / limits / series / advanced calculus | **partial** | **partial** | **partial** | `services/ai` (SymPy) | needs the sidecar running; the Windows build bundles Python+SymPy, a dev checkout needs `pip install sympy`. A product, quotient, chain, `e^u`, `ln u` or `sin/cos/tan u` derivative and the integrals of the school table are now **full** offline (ADR-099) |
 | A quiz opens while the student is on the board | **full** | **full** | **full** | `engine/notify.ts`, `NotifyBell` | a browser notification from the existing poll; a device without the Notification API, or a denied permission, is a disabled bell and nothing else changes |
 | Save, autosave, crash restore, replay | **full** | **full** | **full** | `crates/vclass-core/src/store.rs` | — |
@@ -56,6 +60,7 @@ Status words: **full** = works and is tested here; **partial** = works with a do
 | A student write is named by the roll, not by a typed name | — | **done** | **done** | `Roster.nameFor` (Go and Rust), `x-vclass-student` in `attendance.ts` | the code is a bearer secret; the roll is per server |
 | Move a saved lesson to another device | a backup **file** | a backup file **or the class server** (`/api/gateway/store/{room}`, ADR-131) | a backup file (no server) | `exportSessions`/`importSessions`, `cloud-store.ts` | the online copy is a deliberate save and fetch, 8 MB per room, last save wins — not a live sync |
 | Hand a student their code on paper, or on a card they scan | **done** | **done** | **done** | `RosterPanel` card sheet + `rosterCardLink` (ADR-129) | the QR joins the class and names the child; it points at the link this browser last made (24 h), and the code is still a bearer secret |
+| A reissued code says why it was reissued | — | **done** | **done** | `rotate_with_reason` (Rust), `rotate` (Go), `RosterPanel` (ADR-141) | the reason is a note on the card for the teacher, not a log or evidence |
 | Edit the roll: remove a name, add a latecomer, reissue one code | — | **done** | **done** | `Roster.publish`/`rotate` (Go and Rust), `rotateRosterCode` in `src/roster.ts`, 🔄/✕ in `RosterPanel` | a re-publish keeps every other child's code and a reissue ends the old code **and** the token minted from it (ADR-127); there is no bulk reissue and no per-student QR sheet |
 | Accounts / MFA / RBAC / audit | **missing** | **missing** | **missing** | schema only | deliberately token-scoped in the MVP; ids live in unused SQL |
 | Fleet store for quiz/feed | — | — | **missing** | gateway `--data` | one dir per gateway process, not shared |
