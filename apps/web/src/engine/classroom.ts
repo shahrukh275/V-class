@@ -122,6 +122,8 @@ const LOCAL_MATH_OPS = new Set<string>([
   'magnitude',
   'unit',
   'angle',
+  'limit',
+  'series',
 ]);
 const BOTH_SIDES_OPS = new Set<string>(['add', 'subtract', 'multiply', 'divide', 'square']);
 

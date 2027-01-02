@@ -339,6 +339,8 @@ async fn health(State(ctx): State<Ctx>) -> Response {
             "store": if ctx.0.has_store() { "sqlite" } else { "unavailable" },
             "ai": if ctx.0.has_ai() { "sympy" } else { "offline engine" },
             "share": "ticket",
+            // the rates the C++ kernel can decimate to 16 kHz, so a client only opts in when the server can honour it
+            "audioRates": [16000, 32000, 48000, 64000],
         }),
         &[],
     )

@@ -25,6 +25,18 @@ export function downsample(input: Float32Array, inputRate: number, targetRate = 
   return out;
 }
 
+/**
+ * The rate a browser may send *without* resampling here. The relay's C++ kernel decimates an integer multiple of
+ * 16 kHz, so a 48 kHz device sends its own samples and the teacher's microphone block does no sample loop at all.
+ * Anything else (44.1 kHz needs a fractional ratio) is downsampled in the page, as before.
+ */
+export function nativeRate(sampleRate: number): number | null {
+  if (!Number.isFinite(sampleRate) || sampleRate <= AUDIO_RATE) return null;
+  if (sampleRate % AUDIO_RATE !== 0) return null;
+  const factor = sampleRate / AUDIO_RATE;
+  return factor >= 2 && factor <= 8 ? sampleRate : null;
+}
+
 /** Float samples (-1..1) to signed 16-bit PCM, clipped so a loud microphone cannot wrap. */
 export function floatToPcm16(samples: Float32Array): Int16Array {
   const out = new Int16Array(samples.length);

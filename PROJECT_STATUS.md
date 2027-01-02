@@ -1,3 +1,19 @@
+## Milestone 89 — The teacher's microphone keeps its rate, and the two engines agree
+
+Verified on 2027-01-02: **1342 web tests in 126 files** (all green, `session-store` included), **94 Rust workspace
+tests**, **89 Go gateway tests**, **86 Python tests / 1 skipped**.
+
+- **C++ decimation of the teacher's microphone** (ADR-136). `vclass_decimate()` box-averages an integer factor 2–8 in
+  the same allocation-free kernel as the ADPCM and RMS loops; the relay accepts `x-vclass-rate: 32000|48000|64000` on
+  `/audio` before the level scan and the encode, and `/api/health` advertises `audioRates`. The page sends its native
+  samples only when the server advertises the rate (`supportedAudioRates()`, cached, 1.2 s timeout) and refuses 44.1 kHz,
+  so a 48 kHz device does no JavaScript sample loop per block and an older server keeps the old path. Five Rust tests
+  pin the decimation (a constant frame stays constant, a tone keeps its amplitude, a fractional rate is refused) and one
+  pins the header.
+- **One series sentence for both engines** (ADR-137). The SymPy sidecar now reads `"e^x to 5 terms"` (the string the page
+  sends when it escalates), counts written terms like the page, and prints ascending with `+ …`. Two Python tests pin
+  the sentence form, the `about x=1` point and the refusal of a missing count.
+
 ## Milestone 88 — The offline engine writes series, and the gateway has a ceiling
 
 Verified on 2027-01-02: **1337 web tests in 126 files** (1328 green here; 9 `session-store` cases need a built Rust

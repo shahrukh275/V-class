@@ -8,7 +8,7 @@ gaps close — a gap that has closed must not stay on this list.
 
 | Suite | Command | Result on 2027-01-02 |
 |---|---|---|
-| web | `npm test` in `apps/web` | **126 files, 1337 tests** — 1328 passed, 9 skipped (`session-store` needs a built Rust server) |
+| web | `npm test` in `apps/web` | **126 files, 1342 tests**, all green |
 | gateway | `go test ./...` in `services/gateway` | **89 tests**, `go vet` clean (local Go 1.24.6) |
 | Rust | `cargo test --workspace` | **88 tests** (core + server) |
 | Python | `python3 -m pytest -q` in `services/ai` | **84 passed, 1 skipped** — all of them run now that `sympy` and `pytest` are installed here |

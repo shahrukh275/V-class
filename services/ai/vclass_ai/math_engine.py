@@ -402,23 +402,69 @@ def limit(src: str) -> dict[str, Any]:
     return _outcome("limit", "সীমা / limit", steps, _latex(result))
 
 
-def series(src: str) -> dict[str, Any]:
+_SERIES_TAIL = re.compile(r"^(.*?)[\s,;]*(\d+)\s*(?:terms?|পদ)?\s*$", re.I)
+_SERIES_LINK = re.compile(r"[\s,;]*\b(?:to|upto|till|until)\b\s*(?=\d)", re.I)
+_SERIES_ABOUT = re.compile(r"\s+(?:about|at|near)?\s*([a-zA-Z])\s*=\s*([^\s,;]+)\s*$")
+
+
+def _split_series_request(src: str) -> tuple[str, str, str]:
+    """`"e^x; x=0; 5"`, `"e^x to 5 terms"` and `"sin x about x=1, 4"` all name the same three things.
+
+    The browser escalates with the sentence form the offline engine already understands, so the sidecar has to read it
+    the same way: a command that only took the `;` form would silently never answer an escalated expansion.
+    """
     parts = [part.strip() for part in normalise(src).split(";")]
-    if len(parts) != 3:
-        raise MathInputError('write a series as "expression; x=0; 5"')
-    expr = parse(parts[0])
-    variable, point = _point_for(parts[1], expr)
+    if len(parts) == 3:
+        return parts[0], parts[1], parts[2]
+    body = _SERIES_LINK.sub(" ", normalise(src))
+    match = _SERIES_TAIL.search(body)
+    if not match:
+        raise MathInputError('write a series as "expression; x=0; 5" or "expression to 5 terms"')
+    order = match.group(2)
+    body = match.group(1).strip(" ,;")
+    about = _SERIES_ABOUT.search(body)
+    if about:
+        return body[: about.start()].strip(), f"{about.group(1)}={about.group(2)}", order
+    return body, "x=0", order
+
+
+def series(src: str) -> dict[str, Any]:
+    expression, point_text, order_text = _split_series_request(src)
+    expr = parse(expression)
+    variable, point = _point_for(point_text, expr)
     try:
-        order = int(parts[2])
+        order = int(order_text)
     except ValueError as error:
         raise MathInputError("the number of terms must be a whole number") from error
     if not 1 <= order <= MAX_EXPONENT:
         raise MathInputError(f"the number of terms must be between 1 and {MAX_EXPONENT}")
-    result = sp.series(expr, variable, point, order).removeO()
-    if result.has(sp.Order):
+    # `terms` counts the terms the board writes, as the offline engine counts them: `sin x to 4 terms` is
+    # x - x³/6 + x⁵/120 - x⁷/5040, not SymPy's order 4 (which stops at x³ and would print two lines fewer).
+    raw = sp.series(expr, variable, point, order * 3 + 4).removeO()
+    if raw.has(sp.Order):
         raise MathInputError("the series could not be expanded")
-    steps = [_step(_latex(expr), "given"), _step(_latex(result), f"series to order {order}")]
-    return _outcome("series", "ধারা বিস্তার / series", steps, _latex(result))
+    try:
+        poly = sp.Poly(raw, variable)
+    except sp.PolynomialError as error:
+        raise MathInputError("the series could not be expanded") from error
+    kept = [(monomial[0], coefficient) for monomial, coefficient in poly.terms() if coefficient != 0]
+    kept.sort()
+    if len(kept) < order:
+        raise MathInputError("the series could not be expanded")
+    written = kept[:order]
+    result = sum(coefficient * variable**degree for degree, coefficient in written)
+    # ascending order with explicit signs, exactly as the offline engine prints it, so the board reads the same whether
+    # the answer came from SymPy or from the page
+    rendered = [
+        (coefficient.could_extract_minus_sign(), sp.latex(sp.Abs(coefficient) * variable**degree))
+        for degree, coefficient in written
+    ]
+    text = ("-" if rendered[0][0] else "") + rendered[0][1]
+    for negative, body in rendered[1:]:
+        text += (" - " if negative else " + ") + body
+    text += " + \\cdots"
+    steps = [_step(_latex(expr), "given"), _step(text, f"first {order} terms")]
+    return _outcome("series", "ধারা বিস্তার / series", steps, text)
 
 
 def trig(src: str) -> dict[str, Any]:

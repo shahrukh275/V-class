@@ -321,6 +321,22 @@ fn state_post(
     )
 }
 
+/// The rate the teacher's frame was recorded at. Absent means the relay's own 16 kHz; anything the C++ kernel cannot
+/// reach by integer decimation is refused rather than played at the wrong speed.
+fn requested_audio_rate(headers: &HeaderMap) -> Option<u32> {
+    let value = headers
+        .get("x-vclass-rate")
+        .and_then(|value| value.to_str().ok())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())?;
+    let rate = value.parse::<u32>().ok()?;
+    if rate == audio_codec::RELAY_RATE || audio_codec::decimation_factor(rate).is_some() {
+        Some(rate)
+    } else {
+        None
+    }
+}
+
 fn audio_post(
     ctx: &Ctx,
     room_id: &str,
@@ -360,6 +376,25 @@ fn audio_post(
         .chunks_exact(2)
         .map(|pair| i16::from_le_bytes([pair[0], pair[1]]))
         .collect();
+    // A browser records at 48 kHz. It may send that rate and let the C++ kernel decimate, which keeps the JavaScript
+    // sample loop off the teacher's device; a rate the kernel cannot reach is refused rather than aliased.
+    let input_rate = match requested_audio_rate(headers) {
+        Some(rate) => rate,
+        None => {
+            return error(
+                StatusCode::BAD_REQUEST,
+                "the audio rate must be 16000 or an integer multiple of it (32000, 48000, 64000)",
+            )
+        }
+    };
+    let pcm = if input_rate == audio_codec::RELAY_RATE {
+        pcm
+    } else {
+        match audio_codec::downsample_to_relay_rate(&pcm, input_rate) {
+            Some(converted) if !converted.is_empty() => converted,
+            _ => return error(StatusCode::BAD_REQUEST, "the audio frame is too short for its rate"),
+        }
+    };
     let mut relay = ctx.0.relay.lock().unwrap();
     let room = relay.room(room_id);
     let now = Instant::now();
@@ -805,11 +840,28 @@ fn rtc_allowed(teacher: bool, kind: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{
-        accept_revision, can_add_hand, hand_name, rtc_allowed, snapshot_from_body, RaisedHand,
-        MAX_HANDS,
+        accept_revision, can_add_hand, hand_name, requested_audio_rate, rtc_allowed,
+        snapshot_from_body, RaisedHand, MAX_HANDS,
     };
+    use axum::http::HeaderMap;
     use serde_json::json;
     use std::collections::HashMap;
+
+    #[test]
+    fn an_audio_rate_is_taken_only_when_the_kernel_can_reach_it() {
+        let mut headers = HeaderMap::new();
+        // no header is the relay's own rate, not an error
+        assert_eq!(requested_audio_rate(&headers), None);
+        headers.insert("x-vclass-rate", "48000".parse().unwrap());
+        assert_eq!(requested_audio_rate(&headers), Some(48_000));
+        headers.insert("x-vclass-rate", "16000".parse().unwrap());
+        assert_eq!(requested_audio_rate(&headers), Some(16_000));
+        // 44.1 kHz would need a fractional ratio, so the frame is refused instead of playing at the wrong speed
+        headers.insert("x-vclass-rate", "44100".parse().unwrap());
+        assert_eq!(requested_audio_rate(&headers), None);
+        headers.insert("x-vclass-rate", "fast".parse().unwrap());
+        assert_eq!(requested_audio_rate(&headers), None);
+    }
 
     #[test]
     fn a_publisher_snapshot_may_be_raw_or_wrapped() {

@@ -3628,3 +3628,47 @@ it is a protection, not a quota, and it is not a substitute for per-student auth
 **Rejected alternatives.** Limiting inside the Rust shard (the gateway already fans every request through one place, and
 the shard's loopback trust means it sees the gateway as one peer); a fixed window counter (a burst at a window edge
 allows double the rate); keying by `X-Forwarded-For` (spoofable when the gateway is exposed directly).
+
+### ADR-136 — The teacher's microphone keeps its own rate, and C++ decimates it
+
+**Context.** A browser records at 44.1/48 kHz and the relay carries 16 kHz PCM16. The page did the downsample in
+JavaScript on every 20 ms microphone block, which is a sample loop on the teacher's device — often a phone — inside the
+latency budget this project protects. The C++ kernel (`cpp/audio_codec.cpp`) already owns the ADPCM and RMS loops.
+
+**Decision.** `vclass_decimate(pcm, samples, factor, out, capacity)` in the same C++ kernel averages `factor` samples
+into one (a box pre-filter of the same width), allocation-free, for an integer ratio of 2–8. Rust wraps it as
+`audio_codec::downsample_to_relay_rate`, the relay accepts `x-vclass-rate: 32000|48000|64000` on `/audio` and converts
+before the level scan and the ADPCM encode, and `/api/health` advertises `audioRates: [16000, 32000, 48000, 64000]`.
+The page uses the native path **only when the server advertises the rate** (`supportedAudioRates()`, cached, 1.2 s
+timeout): `engine/audio.ts` `nativeRate()` accepts an integer multiple and refuses 44.1 kHz, which falls back to the
+existing JavaScript resample. A server that does not answer, or answers without the field, gets the old behaviour, so an
+older server never reads 48 kHz samples as 16 kHz.
+
+**Consequences.** On a 48 kHz device the microphone block hands its own samples straight to `encodeFrame`; the server
+does the arithmetic in C++, once per frame, for every student. The frame cap is unchanged (24 000 base64 chars), which at
+48 kHz still fits the 4096-sample ScriptProcessor block (~10.9 KB of base64). Unsupported rates answer 400 rather than
+playing at the wrong speed; the C++ kernel refuses `factor` outside 2–8 as well.
+
+**Rejected alternatives.** A polyphase resampler in C++ (correct, but 44.1 kHz is not the microphone rate any browser
+uses); resampling in JavaScript and staying at 16 kHz (this is the CPU cost being removed); a fractional-ratio
+converter chosen silently (aliasing a teacher's voice to save a branch is the wrong trade).
+
+### ADR-137 — The SymPy sidecar reads the same series sentence as the page
+
+**Context.** ADR-134 made series offline. When the page escalates (a shifted argument, `tan x`, `sqrt(1+x)`), it sends
+`{op:"series", input:"e^(x+1) to 4 terms"}` because that is the string its own engine understands. `services/ai`
+`series()` accepted only `"expression; x=0; n"`, so every escalated expansion silently failed and the teacher saw a
+refusal instead of a second opinion.
+
+**Decision.** `math_engine.series` first tries the `;` form, then reads the sentence form: the count from `to|upto|till|
+until|,` + a number + optional `terms?`/`পদ`, an optional `about x=1` point (default `x=0`). `terms` counts the terms the
+board writes, exactly as the offline engine counts them — SymPy's order would stop `sin x to 4 terms` at `x³` — so the
+series is expanded to a higher order and the first *n* non-zero terms are kept. The answer is printed ascending with
+explicit signs, then `+ …`, so the board reads the same whether it came from SymPy or from the page.
+
+**Consequences.** An escalated expansion now answers, and both engines write the same line for the same question. A
+request with no count is still refused (`"e^x"`), and `MAX_EXPONENT` still caps the work.
+
+**Rejected alternatives.** Formatting the request in the browser for the sidecar (the string is already the engine's own
+`series` input, and a second format would drift); trusting SymPy's order as "terms" (it disagrees with the page, and the
+teacher would see two lines where five were asked for).

@@ -143,6 +143,28 @@ std::size_t vclass_adpcm_decode(const std::uint8_t* data, std::size_t bytes,
     return produced;
 }
 
+// Rate conversion for the teacher's microphone. A browser records at 48 kHz; resampling that in JavaScript costs the
+// teacher's device a sample loop on every 20 ms block, which is exactly the latency budget this project cares about.
+// The client may therefore send its native rate with `x-vclass-rate`, and this kernel — the audio hot path next to the
+// ADPCM code — decimates it to the relay's 16 kHz.
+//
+// The decimation is an integer ratio (48/32/64 kHz → 16 kHz) with a box pre-filter of the same width as the factor:
+// cheap, allocation-free, and it keeps the passband a voice lives in. It is not a polyphase resampler, and 44.1 kHz —
+// which needs a fractional ratio — is refused rather than aliased.
+std::size_t vclass_decimate(const std::int16_t* pcm, std::size_t samples, std::size_t factor,
+                            std::int16_t* out, std::size_t capacity) {
+    if (pcm == nullptr || out == nullptr || factor < 2 || factor > 8) return 0;
+    const std::size_t produced = samples / factor;
+    if (produced == 0 || produced > capacity) return 0;
+    for (std::size_t i = 0; i < produced; i += 1) {
+        std::int64_t sum = 0;
+        const std::size_t base = i * factor;
+        for (std::size_t tap = 0; tap < factor; tap += 1) sum += pcm[base + tap];
+        out[i] = static_cast<std::int16_t>(clamp16(static_cast<int>(sum / static_cast<std::int64_t>(factor))));
+    }
+    return produced;
+}
+
 // Normalised root-mean-square level of one PCM16 frame (0..1). The relay sends this beside the
 // encoded frame so every student can move the teacher's mouth without scanning the samples again.
 double vclass_pcm16_rms(const std::int16_t* pcm, std::size_t samples) {

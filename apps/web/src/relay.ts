@@ -201,7 +201,7 @@ export function onRelayAudio(handler: AudioHandler): () => void {
  * live speech is worth less than the next frame, and queueing it would delay the teacher's voice.
  */
 let audioBusy = false;
-export function publishAudio(config: RelayConfig, frame: string): void {
+export function publishAudio(config: RelayConfig, frame: string, rate?: number): void {
   if (!config.token || !frame || audioBusy) return;
   audioBusy = true;
   fetch(audioEndpoint(config), {
@@ -210,6 +210,8 @@ export function publishAudio(config: RelayConfig, frame: string): void {
       'content-type': 'application/json',
       'x-vclass-token': config.token,
       'x-vclass-publisher': publisherId(),
+      // only set when the server advertised the rate, so an older server never reads 48 kHz samples as 16 kHz
+      ...(rate && rate !== 16000 ? { 'x-vclass-rate': String(rate) } : {}),
     },
     body: JSON.stringify({ frame }),
     keepalive: true,
@@ -403,4 +405,33 @@ export function subscribeRelay(
     closed = true;
     source?.close();
   };
+}
+
+/**
+ * The audio rates the classroom server says it can take natively (`/api/health` → `audioRates`). A server that does not
+ * answer, or answers without the field, gets 16 kHz only — the page then resamples, as it always did.
+ */
+let audioRatesProbe: Promise<number[]> | null = null;
+export function supportedAudioRates(): Promise<number[]> {
+  if (audioRatesProbe) return audioRatesProbe;
+  audioRatesProbe = (async () => {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 1200);
+      const response = await fetch('/api/health', { signal: controller.signal, cache: 'no-store' });
+      clearTimeout(timer);
+      if (!response.ok) return [];
+      const body = (await response.json()) as { ok?: boolean; audioRates?: unknown };
+      if (body?.ok !== true || !Array.isArray(body.audioRates)) return [];
+      return body.audioRates.filter((rate): rate is number => typeof rate === 'number' && Number.isFinite(rate));
+    } catch {
+      return [];
+    }
+  })();
+  return audioRatesProbe;
+}
+
+/** Clears the cached probe; a test or a room switch may need a fresh answer. */
+export function forgetAudioRates(): void {
+  audioRatesProbe = null;
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { AUDIO_RATE, decodeAdpcm, decodeAdpcmFrame, decodeFrame, downsample, encodeFrame, floatToPcm16, pcm16ToFloat, rms } from '../src/engine/audio';
+import { AUDIO_RATE, decodeAdpcm, decodeAdpcmFrame, decodeFrame, downsample, encodeFrame, floatToPcm16, nativeRate, pcm16ToFloat, rms } from '../src/engine/audio';
+import { forgetAudioRates, publishAudio, supportedAudioRates } from '../src/relay';
 
 describe('classroom audio frames', () => {
   it('downsamples 48 kHz to the relay rate', () => {
@@ -58,5 +59,73 @@ describe('classroom audio frames', () => {
     expect(rms(new Float32Array(0))).toBe(0);
     expect(rms(new Float32Array(64))).toBe(0);
     expect(rms(new Float32Array(64).fill(0.5))).toBeCloseTo(0.5, 6);
+  });
+});
+
+describe('a browser may send its own rate when the server can decimate', () => {
+  it('accepts an integer multiple of 16 kHz and refuses a fractional one', () => {
+    expect(nativeRate(48000)).toBe(48000);
+    expect(nativeRate(32000)).toBe(32000);
+    expect(nativeRate(64000)).toBe(64000);
+    // 44.1 kHz needs a fractional ratio, so the page keeps resampling it
+    expect(nativeRate(44100)).toBeNull();
+    expect(nativeRate(16000)).toBeNull();
+    expect(nativeRate(Number.NaN)).toBeNull();
+    expect(nativeRate(192000)).toBeNull();
+  });
+
+  it('never sends a rate header when the server did not advertise it', async () => {
+    forgetAudioRates();
+    const calls: { url: string; headers: Record<string, string> }[] = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      calls.push({ url: String(url), headers: (init.headers ?? {}) as Record<string, string> });
+      return { ok: true, json: async () => ({ ok: true }) } as unknown as Response;
+    }) as typeof fetch;
+    publishAudio({ room: 's_a_1', url: 'http://127.0.0.1:7777', token: 't' } as never, 'AAAA');
+    expect(calls).toHaveLength(1);
+    expect(calls[0].headers['x-vclass-rate']).toBeUndefined();
+    globalThis.fetch = original;
+  });
+
+  it('sends the advertised rate as a header', async () => {
+    const calls: { headers: Record<string, string> }[] = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = (async (_url: string, init: RequestInit) => {
+      calls.push({ headers: (init.headers ?? {}) as Record<string, string> });
+      return { ok: true, json: async () => ({ ok: true }) } as unknown as Response;
+    }) as typeof fetch;
+    publishAudio({ room: 's_a_1', url: 'http://127.0.0.1:7777', token: 't' } as never, 'AAAA', 48000);
+    expect(calls[0].headers['x-vclass-rate']).toBe('48000');
+    globalThis.fetch = original;
+  });
+
+  it('reads the rates from /api/health and caches the answer', async () => {
+    forgetAudioRates();
+    const original = globalThis.fetch;
+    let hits = 0;
+    globalThis.fetch = (async () => {
+      hits += 1;
+      return {
+        ok: true,
+        json: async () => ({ ok: true, audioRates: [16000, 48000, 'x'] }),
+      } as unknown as Response;
+    }) as typeof fetch;
+    expect(await supportedAudioRates()).toEqual([16000, 48000]);
+    expect(await supportedAudioRates()).toEqual([16000, 48000]);
+    expect(hits).toBe(1);
+    globalThis.fetch = original;
+    forgetAudioRates();
+  });
+
+  it('falls back to nothing when the server does not answer', async () => {
+    forgetAudioRates();
+    const original = globalThis.fetch;
+    globalThis.fetch = (async () => {
+      throw new Error('offline');
+    }) as typeof fetch;
+    expect(await supportedAudioRates()).toEqual([]);
+    globalThis.fetch = original;
+    forgetAudioRates();
   });
 });

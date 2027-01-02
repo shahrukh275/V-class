@@ -128,3 +128,21 @@ def test_limit_series_and_trig_identity():
 def test_matrix_and_vector_inputs_are_checked(op, src):
     with pytest.raises(math_engine.MathInputError):
         math_engine.run(op, src)
+
+
+def test_a_series_reads_the_sentence_form_the_page_sends():
+    """The browser escalates `"e^x to 5 terms"`; a sidecar that only took `"e^x; x=0; 5"` never answered it."""
+    assert result("series", "e^x to 5 terms") == r"1 + x + \frac{x^{2}}{2} + \frac{x^{3}}{6} + \frac{x^{4}}{24} + \cdots"
+    assert result("series", "e^x; x=0; 5") == result("series", "e^x to 5 terms")
+    assert result("series", "sin x to 4 terms") == r"x - \frac{x^{3}}{6} + \frac{x^{5}}{120} - \frac{x^{7}}{5040} + \cdots"
+    # `terms` counts written terms, as the offline engine counts them: cos to 3 terms is three terms, not three powers
+    assert result("series", "cos x to 3 terms").count("frac") == 2
+    assert result("series", "1/(1-x) 3 terms") == r"1 + x + x^{2} + \cdots"
+
+
+def test_a_series_about_another_point_and_a_refusal():
+    assert result("series", "sin x about x=0, 2").startswith("x")
+    with pytest.raises(math_engine.MathInputError):
+        math_engine.run("series", "e^x")
+    with pytest.raises(math_engine.MathInputError):
+        math_engine.run("series", "e^x to 99 terms")

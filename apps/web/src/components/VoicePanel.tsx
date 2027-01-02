@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { EMPTY_LISTEN, Listener, type FrameSource, type ListenState } from '../engine/listen';
 import { DEFAULT_VAD, SpeechDetector } from '../engine/vad';
 import { createRecognitionController } from '../engine/recognition';
-import { downsample, encodeFrame, rms } from '../engine/audio';
+import { downsample, encodeFrame, nativeRate, rms } from '../engine/audio';
 import { pushMouthLevel, resetMouth, rmsToMouth } from '../engine/lipsync';
-import { publishAudio, readRelayConfig } from '../relay';
+import { publishAudio, readRelayConfig, supportedAudioRates } from '../relay';
 import { aiBaseFrom, probeAiService } from '../engine/ai-client';
 import { transcribeOffline, wavFromSamples, WavRecorder } from '../engine/offline-asr';
 
@@ -192,6 +192,10 @@ export function VoicePanel({
       // The real teacher's voice drives this window's avatar mouth, and (when a relay exists) the
       // students' mouths and ears. Nothing is synthesized, so the virtual teacher never speaks.
       const relay = readRelayConfig();
+      // a server that can decimate 48 kHz itself saves this page a sample loop on every block; one that cannot gets 16 kHz
+      const nativeRates = await supportedAudioRates().catch((): number[] => []);
+      const sendRate = nativeRate(context.sampleRate);
+      const direct = sendRate !== null && nativeRates.includes(sendRate) ? sendRate : null;
       const processor = context.createScriptProcessor(4096, 1, 1);
       pcmRateRef.current = context.sampleRate;
       processor.onaudioprocess = (event) => {
@@ -203,7 +207,7 @@ export function VoicePanel({
         while (ring.length > Math.ceil((15 * context.sampleRate) / input.length)) ring.shift();
         pushMouthLevel(rmsToMouth(rms(input)));
         if (relay?.token && !mutedRef.current) {
-          publishAudio(relay, encodeFrame(downsample(input, context.sampleRate)));
+          publishAudio(relay, encodeFrame(direct ? input : downsample(input, context.sampleRate)), direct ?? undefined);
         }
       };
       const sink = context.createGain();

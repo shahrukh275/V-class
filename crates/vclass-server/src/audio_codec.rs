@@ -21,6 +21,13 @@ extern "C" {
         capacity: usize,
     ) -> usize;
     fn vclass_pcm16_rms(pcm: *const i16, samples: usize) -> f64;
+    fn vclass_decimate(
+        pcm: *const i16,
+        samples: usize,
+        factor: usize,
+        out: *mut i16,
+        capacity: usize,
+    ) -> usize;
 }
 
 /// Normalised RMS of one PCM16 frame (0..1), computed in the C++ hot path.
@@ -130,5 +137,89 @@ mod tests {
         let pcm = sine(320, 8_000.0);
         let encoded = encode(&pcm).unwrap();
         assert_eq!(declared_samples(&encoded), Some(320));
+    }
+}
+
+/// The relay's sample rate. The teacher's voice is always broadcast at 16 kHz PCM16.
+pub const RELAY_RATE: u32 = 16_000;
+
+/// Rates the C++ kernel can reach by integer decimation. 44.1 kHz is not one of them: it needs a fractional ratio, and
+/// aliasing a teacher's voice to avoid a resampler would trade a dialect for a whistle.
+pub fn decimation_factor(input_rate: u32) -> Option<usize> {
+    if input_rate < RELAY_RATE || input_rate % RELAY_RATE != 0 {
+        return None;
+    }
+    let factor = (input_rate / RELAY_RATE) as usize;
+    (2..=8).contains(&factor).then_some(factor)
+}
+
+/// One teacher frame at its recorded rate → the relay's 16 kHz, through the C++ kernel.
+/// `None` when the rate is not an integer multiple or the frame is too short to decimate.
+pub fn downsample_to_relay_rate(pcm: &[i16], input_rate: u32) -> Option<Vec<i16>> {
+    if input_rate == RELAY_RATE {
+        return Some(pcm.to_vec());
+    }
+    let factor = decimation_factor(input_rate)?;
+    let produced = pcm.len() / factor;
+    if produced == 0 {
+        return None;
+    }
+    let mut out = vec![0i16; produced];
+    let written = unsafe { vclass_decimate(pcm.as_ptr(), pcm.len(), factor, out.as_mut_ptr(), out.len()) };
+    if written == 0 {
+        return None;
+    }
+    out.truncate(written);
+    Some(out)
+}
+
+#[cfg(test)]
+mod decimation_tests {
+    use super::*;
+
+    /// A constant frame must survive decimation as the same constant: this is the whole correctness claim of the box
+    /// filter, and it catches an off-by-one in the tap loop.
+    #[test]
+    fn decimation_keeps_a_constant_frame_constant() {
+        let pcm = vec![1234i16; 480];
+        let out = downsample_to_relay_rate(&pcm, 48_000).expect("48 kHz decimates");
+        assert_eq!(out.len(), 160);
+        assert!(out.iter().all(|sample| *sample == 1234));
+    }
+
+    #[test]
+    fn decimation_keeps_the_shape_of_a_tone() {
+        // 1 kHz at 48 kHz for 20 ms: 960 samples, three cycles. After decimation it is 320 samples at 16 kHz, still
+        // three cycles, so the peak-to-peak swing is unchanged and the sample count is a third.
+        let pcm: Vec<i16> = (0..960)
+            .map(|i| (12_000.0 * (2.0 * std::f64::consts::PI * 1000.0 * (i as f64) / 48_000.0).sin()) as i16)
+            .collect();
+        let out = downsample_to_relay_rate(&pcm, 48_000).expect("48 kHz decimates");
+        assert_eq!(out.len(), 320);
+        let peak = out.iter().map(|s| s.unsigned_abs()).max().unwrap_or(0);
+        assert!(peak > 9_000, "the tone lost its amplitude: {peak}");
+    }
+
+    #[test]
+    fn a_fractional_rate_is_refused_rather_than_aliased() {
+        assert_eq!(decimation_factor(44_100), None);
+        assert_eq!(decimation_factor(16_000), None);
+        assert_eq!(decimation_factor(128_000), Some(8));
+        assert_eq!(decimation_factor(144_000), None);
+        assert_eq!(decimation_factor(32_000), Some(2));
+        assert_eq!(decimation_factor(48_000), Some(3));
+        assert_eq!(decimation_factor(64_000), Some(4));
+        assert!(downsample_to_relay_rate(&[1, 2, 3, 4, 5, 6], 44_100).is_none());
+    }
+
+    #[test]
+    fn the_relay_rate_itself_is_passed_through() {
+        let pcm = vec![7i16; 12];
+        assert_eq!(downsample_to_relay_rate(&pcm, RELAY_RATE), Some(pcm));
+    }
+
+    #[test]
+    fn a_frame_too_short_to_decimate_is_refused() {
+        assert!(downsample_to_relay_rate(&[1, 2], 48_000).is_none());
     }
 }

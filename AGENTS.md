@@ -223,6 +223,16 @@ sees in sync.
   student view has a one-tap "hear the teacher" control. Automatic browser TTS was removed, so the only
   voice is the real teacher's. The mouth/energy envelope (ADR-042) still exists in the unused avatar code,
   but no figure is painted.
+- **The teacher's microphone keeps its own rate and C++ decimates it** (ADR-136): `vclass_decimate()` in
+  `crates/vclass-server/cpp/audio_codec.cpp` box-averages an integer factor 2–8 to the relay's 16 kHz; the relay accepts
+  `x-vclass-rate: 32000|48000|64000` on `/audio`, `/api/health` advertises `audioRates`, and the page sends its native
+  samples **only when the server advertises the rate** (`supportedAudioRates()` in `relay.ts`, 1.2 s timeout, cached).
+  `engine/audio.ts` `nativeRate()` refuses 44.1 kHz, which keeps the JavaScript resample. A server that does not answer
+  gets 16 kHz, so an old server never reads 48 kHz as 16 kHz. The frame cap is unchanged: a 4096-sample block at 48 kHz
+  is ~10.9 KB of base64, under the 24 000-char cap.
+- **The SymPy sidecar reads the page's series sentence** (ADR-137): `math_engine.series` takes `"e^x; x=0; 5"`,
+  `"e^x to 5 terms"` and `"sin x about x=1, 4"`, counts **written** terms (SymPy's order would stop `sin x to 4 terms` at
+  `x³`) and prints ascending with `+ …`, so both engines write the same line. Keep the two term-count rules in step.
 - **Bounded audio fan-out** (ADR-042): `/audio` refuses a frame over 24 000 base64 chars with 413 and a
   publisher over 40 frames/second with 429, before parsing — one POST fans out to every student, so an
   unbounded sender would be an amplifier.
@@ -507,8 +517,7 @@ sees in sync.
   `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
-- **Verified**: 1337 web tests in 126 files (the 9 `session-store` cases are skipped without a built Rust server;
-  1328 ran green here on 2027-01-02), 84 Pytest cases / 1 skipped (`services/ai`, with `sympy` installed), 89 Go gateway tests
+- **Verified**: 1342 web tests in 126 files (green here on 2027-01-02, `session-store` included), 84 Pytest cases / 1 skipped (`services/ai`, with `sympy` installed), 89 Go gateway tests
   (`go test ./...` in `services/gateway`) and 88 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
@@ -541,7 +550,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 1337 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 1342 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 
