@@ -1,7 +1,6 @@
 ## Milestone 112 — A triangle's area, an AP from its own sequence, and `nCr`
 
-Verified on 2027-01-02: **1548 web tests in 149 files, none skipped**, `tsc --noEmit` clean, **104 Python tests
-(1 skipped)**.
+Verified on 2027-01-02: **1548 web tests in 149 files, none skipped**, `tsc --noEmit` clean, **102 Python tests passed, 1 skipped**.
 
 - **ADR-161.** "ত্রিভুজের বাহু 6, 8, 10 এর ক্ষেত্রফল" was answered by the physics pack as **Pythagoras** (`c = 8.4853`),
   ignoring the `10` and the word "area" — a green answer to a question nobody asked. It now answers `A = 24` with Heron's
@@ -18,7 +17,7 @@ Verified on 2027-01-02: **1548 web tests in 149 files, none skipped**, `tsc --no
 
 Verified on 2027-01-02: **1538 web tests in 148 files, none skipped** (the nine `session-store` cases run against
 `target/debug/vclass-server`), `tsc --noEmit` clean; Go `go vet` + `go test ./... -count=1` **93 tests** green, Rust
-`cargo +stable test --workspace` **103** green, Python **99 (1 skipped)**.
+`cargo +stable test --workspace` **103** green, Python **102 passed (1 skipped)**.
 
 - **ADR-160.** `writeOutcome` wrote `text: outcome.resultLatex`, so the green answer object showed LaTeX **source** to the
   activity list and in its label: `x = \frac{7}{3}` instead of `x = 7/3`, `x = -2 \;\text{or}\; x = -1` instead of
@@ -30,7 +29,7 @@ Verified on 2027-01-02: **1538 web tests in 148 files, none skipped** (the nine 
 
 ## Milestone 110 — A sum of logarithms, and SymPy checks every equation answer
 
-Verified on 2027-01-02: **1537 web tests in 148 files, none skipped**, `tsc --noEmit` clean, **99 Python tests (1 skipped)**.
+Verified on 2027-01-02: **1537 web tests in 148 files, none skipped**, `tsc --noEmit` clean, **102 Python tests passed, 1 skipped**.
 
 - **ADR-159.** `log x + log(x−3) = 1` is a Class 9/10 line the engine could not read; it printed the letters of `log` as
   unknown variables. `solveLogEquation` combines the terms exactly (coefficient → power, sum → product, difference →
