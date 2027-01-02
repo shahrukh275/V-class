@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Classroom } from '../engine/classroom';
+import type { ConnectorRoute } from '../engine/connectors';
 import { READ_RATES, readObjects } from '../engine/read-aloud';
 import { LETTERS } from '../engine/handwriting';
 
@@ -12,6 +13,14 @@ const HIGHLIGHT = '#fde68a';
  * It acts on the whole selection (shift-click adds an object), and every change is one board step, so
  * one undo takes the gesture back. With nothing selected the row says so instead of pretending.
  */
+/** The route cycle the connector button walks: straight → elbow → curve → straight (ADR-148). */
+const NEXT_ROUTE: Record<ConnectorRoute, ConnectorRoute> = { straight: 'elbow', elbow: 'curve', curve: 'straight' };
+const NEXT_ROUTE_LABEL: Record<ConnectorRoute, string> = {
+  straight: '⌐ কোণা করো · Elbow',
+  elbow: '◠ বাঁকা করো · Curve',
+  curve: '⟶ সোজা করো · Straighten',
+};
+
 export function ObjectTools({ classroom }: { classroom: Classroom }) {
   const selected = classroom.selected;
   const [rate, setRate] = useState(0.8);
@@ -154,13 +163,13 @@ export function ObjectTools({ classroom }: { classroom: Classroom }) {
         <>
           <button
             onClick={() => {
-              const next = (connector.connector?.route ?? 'straight') === 'elbow' ? 'straight' : 'elbow';
+              const next = NEXT_ROUTE[connector.connector?.route ?? 'straight'];
               const ok = classroom.setConnectorRoute(connector.id, next);
-              setNote(ok ? (next === 'elbow' ? 'কোণা হয়েছে · now an elbow' : 'সোজা হয়েছে · now straight') : 'বদলানো গেল না · could not change');
+              setNote(ok ? `${{ straight: 'সোজা হয়েছে · now straight', elbow: 'কোণা হয়েছে · now an elbow', curve: 'বাঁকা হয়েছে · now a curve' }[next]}` : 'বদলানো গেল না · could not change');
             }}
-            title="তীরটা সোজা না কোণা, বদলাও · switch this arrow between straight and an elbow"
+            title="তীরটা সোজা, কোণা বা বাঁকা — বদলাও · switch this arrow between straight, an elbow and a curve"
           >
-            {(connector.connector?.route ?? 'straight') === 'elbow' ? '⟶ সোজা করো · Straighten' : '⌐ কোণা করো · Elbow'}
+            {NEXT_ROUTE_LABEL[connector.connector?.route ?? 'straight']}
           </button>
           <input
             className="chip object-caption"

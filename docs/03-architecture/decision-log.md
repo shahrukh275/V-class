@@ -3988,3 +3988,32 @@ wrong — and `apps/web/tests/partial-fractions.test.ts` pins the exact LaTeX a 
 solving the coefficients numerically (a decimal constant on the board is a wrong answer in an exam class); handling the
 repeated quadratic as well (needs a rational-term-plus-arctan form this engine has no printer for — a task for the
 sidecar).
+
+### ADR-148 — A connector can curve, and the student screen is checked for a maths answer
+
+**Context.** Two items on the audit list were still open. A connector ran straight or as an elbow (ADR-124) and had no
+curved route, so a diagram with two arrows leaving one box had to overlap them. And the new limits/by-parts answers had
+been proven at the engine and intent level only — nobody had shown that a **student** window paints them.
+
+**Decision.**
+
+- `ConnectorRoute` gains `'curve'`. A curve keeps the elbow's three stored points (its box, its two ends and the corner)
+  and the painter joins them with one quadratic `Q`, so the line bows towards the corner instead of cutting across it. No
+  new geometry is stored: the same plan serves straight, elbow and curve, which is why a route switch needs no re-aim and
+  a move refreshes all three. `curveMidpoint` gives the caption's place on the curve and `curveEndAngle` the tangent the
+  head must follow — the painter uses the same formulas, so a label never drifts off the line.
+- The object tools' connector button now walks **straight → elbow → curve → straight**, with a bilingual label for each
+  step, instead of toggling two routes.
+- `tests/spoken-calculus.test.ts` renders the **board layer** after `Classroom.say('lim x→0 sin(x)/x')` and asserts three
+  things a student would notice: the question header is on the board, the mathematics is typeset by KaTeX, and no board
+  object's text carries LaTeX source.
+
+**Consequences.** A curved arrow renders for the teacher and the student, follows both boxes, survives undo, save, replay
+and export, because it is still one `arrow` object with a `connector` field. The student-screen check is a render, not a
+browser: it proves the board paints the line, not that a specific device does. The audit list's "a limit's answer was
+never shown on a student screen" is now answered by a test; the device-level claim still needs a real class.
+
+**Rejected alternatives.** A spline with draggable control points (a second editing mode for a route that exists to keep
+a diagram legible); storing a Bézier in the object (the plan already rebuilds from the two boxes, and a stored curve
+would go stale the moment one box moves); a browser run for the student check (the render is the part that can regress
+silently).

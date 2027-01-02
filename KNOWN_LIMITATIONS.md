@@ -194,6 +194,11 @@ Real limits of the code in this repository today, not roadmap wishes.
   button, link and field in 21 panels has an accessible name and that no picture lacks an `alt` (ADR-146). Colour
   contrast beyond the board palette, focus order, live-region behaviour, keyboard traps and a real screen-reader
   walkthrough are **not** measured, and no school should be told otherwise.
+- **A curved connector is one quadratic bow, not a route planner.** It bows towards the elbow's corner; it does not
+  avoid the two boxes it joins or other objects, and there is no draggable control point (ADR-148).
+- **The student board paints a maths answer — proven by a render, not by a device.** `spoken-calculus.test.ts` renders
+  the board layer and asserts the KaTeX line and the plain header; a real student phone has still not been watched doing
+  it (ADR-148).
 - **Partial fractions cover the textbook cases, not every rational function.** Two or three linear factors, a repeated
   linear factor inside a product, one irreducible quadratic and an improper fraction are answered exactly, with surds
   printed as surds (ADR-147). A **repeated** irreducible quadratic (`1/(x²+1)²`), an **irrational** root (`1/(x²−2)`), a

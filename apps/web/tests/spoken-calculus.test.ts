@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { Classroom, plainFromLatex } from '../src/engine/classroom';
 
@@ -57,5 +58,27 @@ describe('a calculus line the way a board writes it', () => {
     expect(said('integrate x*e^x').message).toBe('Integral: ∫ x e^x dx = x e^x - e^x + C');
     expect(plainFromLatex('\\lim_{x \\to 0} \\frac{\\sin\\left(x\\right)}{x}')).toBe('lim_x → 0 sin(x)/x');
     expect(plainFromLatex('\\int x\\,e^{x}\\,dx = x\\,e^{x} - e^{x} + C')).toBe('∫ x e^x dx = x e^x - e^x + C');
+  });
+});
+
+describe('the answer reaches the student board, not only the engine (a listed gap closed)', () => {
+  it('renders the limit a teacher said as a board line a student can read', async () => {
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { BoardLayer } = await import('../src/components/BoardLayer');
+
+    const classroom = new Classroom();
+    const said = classroom.say('lim x→0 sin(x)/x');
+    expect(said.results[0]?.ok).toBe(true);
+
+    // the plain line a student reads carries no LaTeX, and the mathematics is typeset by KaTeX on the board
+    for (const object of classroom.board.live()) {
+      expect(object.text ?? '').not.toContain('\\');
+    }
+    const html = renderToStaticMarkup(
+      createElement(BoardLayer, { objects: classroom.board.live(), selected: [], interactive: false }),
+    );
+    expect(html).toContain('katex');
+    expect(html).toContain('প্রশ্ন: সীমা · limit');
   });
 });

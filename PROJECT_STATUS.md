@@ -1,3 +1,17 @@
+## Milestone 100 — A connector can curve; a student board is checked for the answer
+
+Verified on 2027-01-02: **1443 web tests in 137 files** (tsc clean), 93 Python tests (1 skipped), all green.
+
+- **ADR-148.** `ConnectorRoute` gains `'curve'`: the elbow's three stored points are joined by one quadratic `Q`, so the
+  line bows towards the corner. The caption sits at `curveMidpoint` and the head follows `curveEndAngle`; the object
+  tools' button now cycles straight → elbow → curve.
+- `tests/connector-curve.test.ts` (5): the plan equals the elbow's box and points, the bow leaves the straight line, the
+  tangent differs from the straight angle, the board renders a `connector-curve` path with `Q`, and the connector
+  follows a move in every route.
+- `tests/spoken-calculus.test.ts` now renders the **student board** after `lim x→0 sin(x)/x`: the header, the KaTeX line
+  and the absence of LaTeX in any board object's text. That closes the audit list's "the limit's answer was never shown
+  on a student screen" at the render level.
+
 ## Milestone 99 — A rational integrand is an HSC answer
 
 Verified on 2027-01-02: **1437 web tests in 136 files** (tsc clean), 93 Python tests (1 skipped), all green.

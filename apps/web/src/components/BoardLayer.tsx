@@ -989,21 +989,38 @@ function ConnectorBody({ connector, x, y, w, h, ink }: { connector: ConnectorSha
   const points = connector.points ?? [];
   if (points.length < 2) return null;
   const absolute = points.map((point) => ({ x: x + point.x * w, y: y + point.y * h }));
+  const curved = connector.route === 'curve' && absolute.length >= 3;
   const path = absolute.map((point) => `${point.x},${point.y}`).join(' ');
   const last = absolute[absolute.length - 1];
   const before = absolute[absolute.length - 2];
-  const angle = Math.atan2(last.y - before.y, last.x - before.x);
+  // a curve leaves its control point on the tangent, so the head follows the bow instead of the elbow's last segment
+  const angle = curved
+    ? Math.atan2(last.y - absolute[1].y, last.x - absolute[1].x)
+    : Math.atan2(last.y - before.y, last.x - before.x);
   const head = (turn: number, length = 14) => ({
     x: last.x - Math.cos(angle + turn) * length,
     y: last.y - Math.sin(angle + turn) * length,
   });
   const left = head(0.42);
   const right = head(-0.42);
-  const middle = absolute[Math.floor(absolute.length / 2) - 1] ?? absolute[0];
+  const middle = curved
+    ? { x: (absolute[0].x + 2 * absolute[1].x + last.x) / 4, y: (absolute[0].y + 2 * absolute[1].y + last.y) / 4 }
+    : (absolute[Math.floor(absolute.length / 2) - 1] ?? absolute[0]);
   const caption = (connector.caption ?? '').trim();
   return (
     <g>
-      <polyline points={path} fill="none" stroke={ink} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+      {curved ? (
+        <path
+          className="connector-curve"
+          d={`M ${absolute[0].x} ${absolute[0].y} Q ${absolute[1].x} ${absolute[1].y} ${last.x} ${last.y}`}
+          fill="none"
+          stroke={ink}
+          strokeWidth={2.5}
+          strokeLinecap="round"
+        />
+      ) : (
+        <polyline points={path} fill="none" stroke={ink} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+      )}
       <polyline points={`${left.x},${left.y} ${last.x},${last.y} ${right.x},${right.y}`} fill="none" stroke={ink} strokeWidth={2.5} strokeLinecap="round" />
       {caption && (
         <text x={middle.x} y={middle.y - 10} fill={ink} fontSize={18} textAnchor="middle" className="connector-caption">

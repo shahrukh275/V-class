@@ -65,7 +65,7 @@ export function connectorEnds(box: ConnectorBox): { from: { x: number; y: number
 }
 
 /** How a connector runs between its two objects. */
-export type ConnectorRoute = 'straight' | 'elbow';
+export type ConnectorRoute = 'straight' | 'elbow' | 'curve';
 
 /** A point in a connector's own box, 0..1 across it, so the painter never has to re-derive the geometry. */
 export interface LocalPoint {
@@ -111,9 +111,30 @@ export function elbowPlan(from: Rect, to: Rect, pad = 6): ConnectorPlan {
   return { box, points: [a, corner, b].map((point) => localOf(point, box)) };
 }
 
-/** The plan for a connector, whatever route it takes. */
+/**
+ * The plan for a connector, whatever route it takes. A curve keeps the elbow's three stored points — the corner becomes
+ * the control point of one quadratic, so the line bows towards it instead of cutting across — and the route tells the
+ * painter to join them with `Q` rather than a polyline.
+ */
 export function connectorPlan(from: Rect, to: Rect, route: ConnectorRoute = 'straight'): ConnectorPlan {
-  return route === 'elbow' ? elbowPlan(from, to) : { box: connectorBox(from, to), points: null };
+  if (route === 'elbow' || route === 'curve') return elbowPlan(from, to);
+  return { box: connectorBox(from, to), points: null };
+}
+
+/**
+ * The point halfway along a stored curve, in the box's own units: `B(0.5) = (a + 2c + b)/4`. A caption sits here, and
+ * the painter uses the same formula, so the label never drifts off the line.
+ */
+export function curveMidpoint(points: LocalPoint[]): LocalPoint {
+  const [a, c, b] = [points[0]!, points[1] ?? points[0]!, points[points.length - 1]!];
+  return { x: (a.x + 2 * c.x + b.x) / 4, y: (a.y + 2 * c.y + b.y) / 4 };
+}
+
+/** The direction the head must point: the tangent at the end of the curve, which runs from the control point to `b`. */
+export function curveEndAngle(points: LocalPoint[]): number {
+  const c = points[1] ?? points[0]!;
+  const b = points[points.length - 1]!;
+  return Math.atan2(b.y - c.y, b.x - c.x);
 }
 
 /** The absolute polyline of an elbow, for tests, captions and a future curve. */

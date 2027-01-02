@@ -338,6 +338,12 @@ sees in sync.
 - **A dictated maths line is written as mathematics.** `math/dictate.ts` renders fractions, products and
   leading `=` lines (`1/f = 1/v + 1/c`, `f = v*c/(v+c)`, `= 2*3/(2+3)`) as LaTeX; prose stays text and
   prose lines still merge into one text block (acceptance tests pin both).
+- **A connector has three routes: straight, elbow and curve** (ADR-148). A curve reuses the elbow's three stored
+  points — the corner becomes the control point of one quadratic `Q` — so `connectorPlan`, `refreshConnectors` and the
+  route switch need no new geometry, and a move refreshes all three routes. `curveMidpoint`/`curveEndAngle` are the
+  caption's place and the head's tangent; the painter uses the same formulas, so a label cannot drift. The object
+  tools' button cycles straight → elbow → curve. `tests/connector-curve.test.ts` pins the plan, the bow, the tangent
+  and the `Q` path; `spoken-calculus.test.ts` renders the student board to prove a limit answer is painted.
 - **A rational integrand is split into partial fractions** (ADR-147, `engine/math/partial.ts`): the denominator is
   factored by the rational root theorem (repeated on what is left, because a zero root hides the rest), the tail must
   be a constant or an **irreducible** quadratic, and the coefficients come from one exact Gaussian elimination over
@@ -562,7 +568,7 @@ sees in sync.
   `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
-- **Verified**: 1437 web tests in 136 files, 93 Python tests (1 skipped), 91 Go tests, 65 Rust tests (all green here on 2027-01-02), 84 Pytest cases / 1 skipped (`services/ai`, with `sympy` installed), 89 Go gateway tests
+- **Verified**: 1443 web tests in 137 files, 93 Python tests (1 skipped), 91 Go tests, 65 Rust tests (all green here on 2027-01-02), 84 Pytest cases / 1 skipped (`services/ai`, with `sympy` installed), 89 Go gateway tests
   (`go test ./...` in `services/gateway`) and 88 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
@@ -595,7 +601,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 1437 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 1443 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 

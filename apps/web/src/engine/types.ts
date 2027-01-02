@@ -105,9 +105,9 @@ export interface BoardObject {
   connector?: {
     from: string;
     to: string;
-    /** a straight segment (default) or an L that turns once (ADR-124) */
-    route?: 'straight' | 'elbow';
-    /** the elbow's polyline, 0..1 inside the box, so the painter needs no engine call */
+    /** a straight segment (default), an L that turns once (ADR-124), or a curve through that corner (ADR-148) */
+    route?: 'straight' | 'elbow' | 'curve';
+    /** the elbow's polyline (or the curve's three points), 0..1 inside the box, so the painter needs no engine call */
     points?: { x: number; y: number }[] | null;
     /** a caption printed beside the line */
     caption?: string;
