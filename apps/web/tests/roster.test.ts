@@ -14,6 +14,8 @@ import {
   removeFromRoster,
   rosterCardLink,
   rotateEveryRosterCode,
+  cleanRotateReason,
+  MAX_ROTATE_REASON,
   rosterCsv,
   rotateRosterCode,
   saveIdentity,
@@ -323,12 +325,46 @@ describe('a roll that is edited keeps the codes of the children who stay', () =>
     const rotated = await rotateRosterCode('রহিম');
     expect(calls).toHaveLength(1);
     expect(calls[0].url).toBe('https://school.example/api/gateway/roster/s_a_rot/rotate');
-    expect(JSON.parse(String(calls[0].body))).toEqual({ name: 'রহিম' });
+    expect(JSON.parse(String(calls[0].body))).toEqual({ name: 'রহিম', reason: '' });
     expect(rotated?.entries[0].code).toBe('ZZZZZZ');
     expect(rotated?.entries[1].code).toBe(built.roster.entries[1].code);
     // the browser's own copy is updated too, so a reload shows the new code
     expect(loadRoster('s_a_rot')?.entries[0].code).toBe('ZZZZZZ');
     vi.unstubAllGlobals();
+  });
+
+  it('a reissue carries the reason and the card keeps it', async () => {
+    const built = buildRoster('s_a_reason', ['রহিম']);
+    saveRoster(built.roster);
+    const bodies: unknown[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: RequestInfo, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)));
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            entry: { ...built.roster.entries[0], code: 'ZZZZZZ', rotatedAt: 1_700_000_000_000, rotateReason: 'কার্ড হারিয়ে গেছে' },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }),
+    );
+    localStorage.setItem('vclass.relay', JSON.stringify({ base: 'https://school.example', room: 's_a_reason' }));
+
+    const rotated = await rotateRosterCode('রহিম', '  কার্ড\nহারিয়ে গেছে  ');
+    expect(bodies[0]).toEqual({ name: 'রহিম', reason: 'কার্ড হারিয়ে গেছে' });
+    expect(rotated?.entries[0].rotateReason).toBe('কার্ড হারিয়ে গেছে');
+    expect(rotated?.entries[0].rotatedAt).toBe(1_700_000_000_000);
+    // the stored roll keeps the note, so the panel shows it after a reload without asking the server again
+    expect(loadRoster('s_a_reason')?.entries[0].rotateReason).toBe('কার্ড হারিয়ে গেছে');
+    vi.unstubAllGlobals();
+  });
+
+  it('a reason is flattened onto one line and capped, exactly as the servers cap it', async () => {
+    expect(cleanRotateReason('a\tb\nc')).toBe('a b c');
+    expect(cleanRotateReason('   ')).toBe('');
+    expect([...cleanRotateReason('ক'.repeat(200))]).toHaveLength(MAX_ROTATE_REASON);
   });
 
   it('a refused reissue throws rather than showing a code that does not work', async () => {

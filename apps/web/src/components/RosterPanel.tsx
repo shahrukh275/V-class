@@ -7,6 +7,7 @@ import {
   parseNameList,
   publishRosterToGateway,
   removeFromRoster,
+  ROTATE_REASONS,
   rosterCardLink,
   rosterCsv,
   rotateEveryRosterCode,
@@ -27,6 +28,8 @@ export function RosterPanel({ classroom, room }: { classroom?: Classroom; room: 
   const [note, setNote] = useState('');
   const [sheet, setSheet] = useState(false);
   const [qrs, setQrs] = useState<Record<string, string>>({});
+  // why a code is being reissued: the card keeps the note, so a class can read afterwards what happened (ADR-141)
+  const [reason, setReason] = useState(ROTATE_REASONS[0] as string);
   const studentLink = lastShareLink();
 
   // a card's QR joins the class this browser last shared, with that child's code in the query (ADR-129)
@@ -87,7 +90,7 @@ export function RosterPanel({ classroom, room }: { classroom?: Classroom; room: 
   // a reissue asks the server, because only the server can end the authority of the old code (ADR-127)
   const reissue = async (name: string) => {
     try {
-      const rotated = await rotateRosterCode(name);
+      const rotated = await rotateRosterCode(name, reason);
       if (rotated) {
         setRoster(rotated);
         setNote(`${name}-এর নতুন কোড · a new code for ${name}`);
@@ -184,14 +187,37 @@ export function RosterPanel({ classroom, room }: { classroom?: Classroom; room: 
       </div>
 
       {roster && (
+        <label className="roster-reason hint">
+          কোড বদলের কারণ · why a code is reissued
+          <select value={reason} onChange={(event) => setReason(event.target.value)}>
+            {ROTATE_REASONS.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      {roster && (
         <ol className="roster-list">
           {roster.entries.map((entry) => (
             <li key={entry.id}>
               <span className="roster-roll">{entry.roll}</span>
               <span className="roster-name">{entry.name}</span>
               <code className="roster-code">{entry.code}</code>
+              {entry.rotateReason && (
+                <span className="roster-rotated" title={entry.rotatedAt ? new Date(entry.rotatedAt).toLocaleString() : ''}>
+                  {entry.rotateReason}
+                </span>
+              )}
               <span className="roster-actions">
-                <button type="button" className="chip" onClick={() => void reissue(entry.name)} title="নতুন কোড · new code">
+                <button
+                  type="button"
+                  className="chip"
+                  onClick={() => void reissue(entry.name)}
+                  title={`নতুন কোড · new code (${reason})`}
+                >
                   🔄
                 </button>
                 <button type="button" className="chip" onClick={() => void remove(entry.name)} title="রোল থেকে বাদ · remove">
@@ -224,6 +250,7 @@ export function RosterPanel({ classroom, room }: { classroom?: Classroom; room: 
                 <span className="roster-card-roll">{entry.roll}</span>
                 <span className="roster-card-name">{entry.name}</span>
                 <span className="roster-card-code">{entry.code}</span>
+                {entry.rotateReason && <span className="roster-card-rotated">{entry.rotateReason}</span>}
                 <span className="roster-card-hint">এই কোডটি ক্লাসে একবার লিখুন · type this code once in the class</span>
               </article>
             ))}

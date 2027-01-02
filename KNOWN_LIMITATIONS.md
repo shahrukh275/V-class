@@ -106,8 +106,11 @@ Real limits of the code in this repository today, not roadmap wishes.
      student (name, roll, code) through `printPageNative`, so an Android tablet can hand out codes without a desktop, and
      each card carries a **QR of the class link with that child's code in it** (ADR-129): scanning joins the class and
      names the device in one step. The QR points at the student link this browser last made and forgets it after a day,
-     so a teacher who shares from another device prints codes without a QR and is told why. What is still missing: a
-     record of *why* a code was reissued (reissue-all exists as one request per child, and it leaves no note).
+     so a teacher who shares from another device prints codes without a QR and is told why. **A reissue now records why**
+     (ADR-141): the panel has one reason select (কার্ড হারিয়ে গেছে / কোড ফাঁস হয়েছে / নতুন ডিভাইস), the note is stored on
+     the entry in all three homes beside the time it happened, and it appears beside the code in the list and on the
+     printed card. What is still missing: a *history* of reissues (the card keeps the last one only), and a reason is a
+     teacher's note, not evidence — the gateway's audit line still covers publish/answer/close only.
    - A die, a spinner, a fraction bar and a clock are ordinary board objects (ADR-113). The roll **animates for
      about a second** in the panel (ADR-123) and then writes the result the class watched; the animation is
      presentation state, so a reloaded class shows the result and never the roll. There is no physics, no

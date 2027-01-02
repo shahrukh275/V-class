@@ -218,7 +218,7 @@ npm test
 | File | Tests | Covers |
 |---|---|---|
 | `handwriting.test.ts` | 14 | digit clouds (0/1/4/7/8), refusal on a tie, a taught stroke wins, read on the board is one undo, teach, non-stroke refused |
-| `roster.test.ts` | 31 | join codes (no 0/O/1/I/L), duplicate-name refusal, storage round-trip, gradebook join, CSV, remove keeps the other codes, a reissue swaps one code and updates the saved copy, a refused reissue throws |
+| `roster.test.ts` | 33 | join codes (no 0/O/1/I/L), duplicate-name refusal, storage round-trip, gradebook join, CSV, remove keeps the other codes, a reissue swaps one code and updates the saved copy, **a reissue carries its reason and the card keeps it** (ADR-141), the reason is flattened and capped at 80 runes, a refused reissue throws |
 | `join-card.test.ts` | 4 | a card's code is claimed once from the link, a wrong code writes nothing, a device that already has a name keeps it |
 | `cloud-store.test.ts` | 9 | the class book on the teacher's own server: save, read, forget, the 8 MB cap and the "no server store" 404 |
 | `connectors.test.ts` | 19 | edge anchors, flat/upright boxes, follows a move in one undo, erased end, an elbow that turns once and stays upright, straighten as one undo, caption set and cleared |

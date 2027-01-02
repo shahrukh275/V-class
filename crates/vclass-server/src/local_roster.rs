@@ -40,6 +40,27 @@ pub struct RosterEntry {
     pub name: String,
     pub code: String,
     pub roll: usize,
+    /// Set by a reissue only, so an old roll file still loads and a card can say *why* a code changed (ADR-141).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rotated_at: Option<i64>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub rotate_reason: String,
+}
+
+/// A reissue reason is a short teacher note on the card and in the CSV, capped and stripped of control characters.
+pub const MAX_ROTATE_REASON: usize = 80;
+
+pub fn clean_rotate_reason(raw: &str) -> String {
+    let flattened: String = raw
+        .chars()
+        .filter_map(|ch| match ch {
+            '\n' | '\r' | '\t' => Some(' '),
+            ch if ch.is_control() => None,
+            ch => Some(ch),
+        })
+        .collect();
+    let trimmed = flattened.split_whitespace().collect::<Vec<_>>().join(" ");
+    trimmed.chars().take(MAX_ROTATE_REASON).collect()
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -140,6 +161,8 @@ impl LocalRoster {
                     name,
                     code: kept.code.clone(),
                     roll: index + 1,
+                    rotated_at: kept.rotated_at,
+                    rotate_reason: kept.rotate_reason.clone(),
                 });
                 continue;
             }
@@ -158,6 +181,8 @@ impl LocalRoster {
                 name,
                 code,
                 roll: index + 1,
+                rotated_at: None,
+                rotate_reason: String::new(),
             });
         }
         self.rooms.insert(
@@ -174,6 +199,11 @@ impl LocalRoster {
     /// Mint a new join code for one student, keeping their id and roll number. The old code stops working, and so
     /// does every token minted from it (ADR-127).
     pub fn rotate(&mut self, room: &str, name: &str) -> Result<RosterEntry, String> {
+        self.rotate_with_reason(room, name, "")
+    }
+
+    /// The same reissue, carrying the teacher's note about *why* the code changed (ADR-141).
+    pub fn rotate_with_reason(&mut self, room: &str, name: &str, reason: &str) -> Result<RosterEntry, String> {
         let Some(existing) = self.rooms.get(room) else {
             return Err("এই ক্লাসে রোল নেই · this room has no roll".into());
         };
@@ -197,10 +227,14 @@ impl LocalRoster {
         }
         let mut updated = target.clone();
         updated.code = code;
+        updated.rotated_at = Some(now_millis());
+        updated.rotate_reason = clean_rotate_reason(reason);
         let room_roster = self.rooms.get_mut(room).expect("the room was just read");
         for entry in room_roster.entries.iter_mut() {
             if entry.id == updated.id {
                 entry.code = updated.code.clone();
+                entry.rotated_at = updated.rotated_at;
+                entry.rotate_reason = updated.rotate_reason.clone();
             }
         }
         room_roster.at = now_millis();
@@ -422,13 +456,15 @@ async fn rotate_code(
     struct Incoming {
         #[serde(default)]
         name: String,
+        #[serde(default)]
+        reason: String,
     }
     let incoming: Incoming = match serde_json::from_slice(&body) {
         Ok(value) => value,
         Err(_) => return error(StatusCode::BAD_REQUEST, "a reissue needs JSON with a name"),
     };
     let mut roster = ctx.0.roster.lock().unwrap();
-    match roster.rotate(&room, &incoming.name) {
+    match roster.rotate_with_reason(&room, &incoming.name, &incoming.reason) {
         Ok(entry) => json_response(StatusCode::OK, &json!({ "ok": true, "room": room, "entry": entry }), &[]),
         Err(reason) => error(StatusCode::NOT_FOUND, &reason),
     }
@@ -552,6 +588,35 @@ mod tests {
         assert!(roster.name_for("s_a_r9", &old_token, "").is_err(), "the old token is dead too");
         let after = roster.entries("s_a_r9");
         assert_eq!(after[1].code, entries[1].code, "the other student is untouched");
+    }
+
+    #[test]
+    fn a_rotate_reason_rides_on_the_card_and_a_republish_keeps_it() {
+        let mut roster = roster();
+        roster.publish("s_a_r11", vec!["রহিম".into(), "করিম".into()]).unwrap();
+        let fresh = roster
+            .rotate_with_reason("s_a_r11", "রহিম", "  কার্ড\nহারিয়ে গেছে  ")
+            .expect("rotate");
+        assert_eq!(fresh.rotate_reason, "কার্ড হারিয়ে গেছে", "trimmed onto one line");
+        assert!(fresh.rotated_at.unwrap_or(0) > 0, "a rotation carries its time");
+
+        // a plain rotate clears the note: the newest event is the one the card shows
+        let plain = roster.rotate("s_a_r11", "করিম").expect("rotate");
+        assert_eq!(plain.rotate_reason, "");
+
+        // a republish keeps each kept child's own history and leaves the new row blank
+        let republished = roster
+            .publish("s_a_r11", vec!["রহিম".into(), "নতুন".into()])
+            .unwrap();
+        assert_eq!(republished[0].rotate_reason, "কার্ড হারিয়ে গেছে");
+        assert_eq!(republished[1].rotate_reason, "", "a fresh card has no reason");
+    }
+
+    #[test]
+    fn a_rotate_reason_is_capped_and_stripped() {
+        assert_eq!(clean_rotate_reason("a\tb\nc"), "a b c");
+        assert_eq!(clean_rotate_reason("   "), "");
+        assert_eq!(clean_rotate_reason(&"ক".repeat(200)).chars().count(), MAX_ROTATE_REASON);
     }
 
     #[test]

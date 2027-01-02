@@ -37,6 +37,31 @@ type RosterEntry struct {
 	Name string `json:"name"`
 	Code string `json:"code"`
 	Roll int    `json:"roll"`
+	// RotatedAt and RotateReason are set only by a reissue, so a roll file written before ADR-141 still loads, and a
+	// card can say *why* a code changed (a lost card, a leaked code) instead of only that it did.
+	RotatedAt    int64  `json:"rotatedAt,omitempty"`
+	RotateReason string `json:"rotateReason,omitempty"`
+}
+
+// A reissue reason is a short teacher note that rides on the card and in the CSV, never free-form storage: it is
+// capped and stripped of control characters.
+const maxRotateReason = 80
+
+func cleanRotateReason(raw string) string {
+	stripped := strings.Map(func(r rune) rune {
+		if r == '\n' || r == '\r' || r == '\t' {
+			return ' '
+		}
+		if r < 0x20 || r == 0x7f {
+			return -1
+		}
+		return r
+	}, raw)
+	trimmed := strings.Join(strings.Fields(stripped), " ")
+	if runes := []rune(trimmed); len(runes) > maxRotateReason {
+		trimmed = string(runes[:maxRotateReason])
+	}
+	return trimmed
 }
 
 type roomRoster struct {
@@ -356,7 +381,8 @@ func (r *Roster) rotate(w http.ResponseWriter, req *http.Request, room string) {
 		return
 	}
 	var incoming struct {
-		Name string `json:"name"`
+		Name   string `json:"name"`
+		Reason string `json:"reason"`
 	}
 	if err := json.Unmarshal(body, &incoming); err != nil {
 		http.Error(w, "a reissue needs JSON with a name", http.StatusBadRequest)
@@ -392,6 +418,8 @@ func (r *Roster) rotate(w http.ResponseWriter, req *http.Request, room string) {
 	}
 	delete(entry.byCode, target.Code)
 	target.Code = code
+	target.RotatedAt = r.now().UnixMilli()
+	target.RotateReason = cleanRotateReason(incoming.Reason)
 	entry.byCode[code] = target
 	entry.at = r.now().UnixMilli()
 	if err := r.saveLocked(); err != nil {

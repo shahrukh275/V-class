@@ -502,6 +502,12 @@ sees in sync.
   (`rememberShareLink`/`lastShareLink`, `vclass.sharelink.v1`, a 24-hour window); with no link it prints the codes and
   says why. `rotateEveryRosterCode(names)` reissues a whole class as **one rotate call per student**, stopping at the
   first refusal with `{roster, done, error}` — there is deliberately no bulk endpoint.
+- **A reissued code says why it was reissued** (ADR-141): `rotate` takes an optional `reason` in all three homes —
+  `cleanRotateReason` in `services/gateway/roster.go` and `src/roster.ts`, `clean_rotate_reason` in
+  `crates/vclass-server/src/local_roster.rs` — and stores it as `rotateReason` with `rotatedAt` on the entry
+  (`omitempty`/`serde(default)`, so an old roll file still loads). All three collapse whitespace and cap at **80 runes**;
+  keep them in step or a card and a CSV will disagree. A plain rotate clears the note; a republish keeps a kept child's
+  own history. `rotateEveryRosterCode` writes "every code reissued" once for the class.
 - **An offline class has a roll too** (`crates/vclass-server/src/local_roster.rs`, ADR-120): the Rust server answers the
   gateway's `/api/gateway/roster/{room}` contract with six-character codes (`ABCDEFGHJKMNPQRSTUVWXYZ23456789` — no
   `0/O/1/I/L`), local tokens `HMAC-SHA256(secret, room|id|code)` (the code joined the token in ADR-127, so a reissue
@@ -517,7 +523,7 @@ sees in sync.
   `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
-- **Verified**: 1364 web tests in 129 files (green here on 2027-01-02, `session-store` included), 84 Pytest cases / 1 skipped (`services/ai`, with `sympy` installed), 89 Go gateway tests
+- **Verified**: 1368 web tests in 129 files, 91 Go tests, 65 Rust tests (all green here on 2027-01-02), 84 Pytest cases / 1 skipped (`services/ai`, with `sympy` installed), 89 Go gateway tests
   (`go test ./...` in `services/gateway`) and 88 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
@@ -550,7 +556,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 1364 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 1368 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 

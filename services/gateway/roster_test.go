@@ -3,8 +3,10 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -301,5 +303,59 @@ func TestRosterRotateNeedsTheTeacherAndAKnownName(t *testing.T) {
 	}
 	if rec := rosterCall(t, h, http.MethodPost, "/api/gateway/roster/s_a_empty/rotate", map[string]any{"name": "রহিম"}, true, ""); rec.Code != http.StatusNotFound {
 		t.Fatalf("a room with no roll is a 404: %d", rec.Code)
+	}
+}
+
+// A rotation is a security event: the card says why the code changed, and the reason survives a restart because it
+// lives in the roll file beside the codes (ADR-141).
+func TestARotateReasonRidesOnTheCardAndSurvivesARestart(t *testing.T) {
+	dir := t.TempDir()
+	serve := func(r *Roster, method, path string, body map[string]any) *httptest.ResponseRecorder {
+		var reader io.Reader
+		if body != nil {
+			encoded, _ := json.Marshal(body)
+			reader = bytes.NewReader(encoded)
+		}
+		req := httptest.NewRequest(method, path, reader)
+		req.Header.Set("Authorization", "Bearer teacher-a")
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req, func(req *http.Request) bool { return req.Header.Get("Authorization") == "Bearer teacher-a" })
+		return rec
+	}
+
+	first := NewRosterAt(dir)
+	if rec := serve(first, http.MethodPost, "/api/gateway/roster/s_a_reason", map[string]any{"names": []string{"রহিম"}}); rec.Code != http.StatusOK {
+		t.Fatalf("publish: %d %s", rec.Code, rec.Body.String())
+	}
+	rotated := serve(first, http.MethodPost, "/api/gateway/roster/s_a_reason/rotate", map[string]any{"name": "রহিম", "reason": "  কার্ড\nহারিয়ে গেছে  "})
+	if rotated.Code != http.StatusOK {
+		t.Fatalf("rotate: %d %s", rotated.Code, rotated.Body.String())
+	}
+	entry := decodeView(t, rotated)["entry"].(map[string]any)
+	if entry["rotateReason"] != "কার্ড হারিয়ে গেছে" {
+		t.Fatalf("the reason should be stored trimmed and on one line: %v", entry["rotateReason"])
+	}
+	if entry["rotatedAt"].(float64) <= 0 {
+		t.Fatalf("a rotation carries its time: %v", entry["rotatedAt"])
+	}
+
+	// a second process reads the same data directory: the reason is part of the card, not of the process
+	second := NewRosterAt(dir)
+	view := decodeView(t, serve(second, http.MethodGet, "/api/gateway/roster/s_a_reason", nil))
+	again := view["entries"].([]any)[0].(map[string]any)
+	if again["rotateReason"] != "কার্ড হারিয়ে গেছে" {
+		t.Fatalf("the reason must survive a restart: %v", again["rotateReason"])
+	}
+}
+
+func TestARotateReasonIsCappedAndStripped(t *testing.T) {
+	if got := cleanRotateReason("a\tb\nc"); got != "a b c" {
+		t.Fatalf("control characters become spaces: %q", got)
+	}
+	if got := cleanRotateReason(strings.Repeat("ক", 200)); len([]rune(got)) != maxRotateReason {
+		t.Fatalf("a reason is capped at %d runes: %d", maxRotateReason, len([]rune(got)))
+	}
+	if got := cleanRotateReason("   "); got != "" {
+		t.Fatalf("a blank reason is empty: %q", got)
 	}
 }

@@ -1,3 +1,15 @@
+## Milestone 93 — A reissued code says why, in three languages
+
+Verified on 2027-01-02 with the toolchains reinstalled in this sandbox: **1368 web tests in 129 files, 91 Go tests
+(`go vet` clean), 65 Rust tests** — all green. Python could not run here (`pytest`/`sympy` absent).
+
+- **ADR-141.** `rotate` accepts `reason`; Go (`roster.go`), Rust (`local_roster.rs`) and the browser (`src/roster.ts`)
+  store `rotateReason` + `rotatedAt` on the entry, collapse whitespace and cap the note at 80 runes. `RosterPanel` has a
+  reason select, shows the note beside the code and on the printed card, and bulk reissue writes one note for the class.
+- Tests: Go `TestARotateReasonRidesOnTheCardAndSurvivesARestart` (a second `NewRosterAt` on the same data directory reads
+  the note back) + `TestARotateReasonIsCappedAndStripped`; Rust `a_rotate_reason_rides_on_the_card_and_a_republish_keeps_it`
+  + `a_rotate_reason_is_capped_and_stripped`; web `tests/roster.test.ts` (request body, stored roll, cap).
+
 ## Milestone 92 — A radix equation needs no Python
 
 Verified on 2027-01-02: **1364 web tests in 129 files**, all green.

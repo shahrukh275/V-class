@@ -3744,3 +3744,34 @@ base-carrying logarithm is not in the expression tree.
 **Rejected alternatives.** Numeric iteration (an approximation); teaching the symbolic parser symbolic exponents
 (a much larger change that every other branch would have to tolerate); a `radix` op in the panel UI (a teacher says
 "সমাধান করো", so it belongs in `solve`).
+
+### ADR-141 — A reissued code says why it was reissued
+
+**Context.** ADR-127 lets a teacher end one join code and mint another. That closes the leak, but the roll only recorded
+*that* a code changed: a term later nobody could tell a lost card from a leaked code, and a class that had been told "your
+code is different now" had no written reason. The rotation is a security event, so it deserves the same one-line record a
+register keeps.
+
+**Decision.** `POST /api/gateway/roster/{room}/rotate` accepts an optional `reason`, and both servers store it on the
+entry as `rotateReason` with `rotatedAt` (a millisecond stamp):
+
+- Go: `RosterEntry.RotateReason`/`RotatedAt` (omitempty, so a roll file written before this ADR still loads) and
+  `cleanRotateReason` (`roster.go`);
+- Rust: the same two fields with `#[serde(default)]` on `local_roster.rs`'s `RosterEntry` and `clean_rotate_reason`,
+  reached through `rotate_with_reason` (the old `rotate` calls it with an empty note);
+- TypeScript: `cleanRotateReason`, `MAX_ROTATE_REASON`, `ROTATE_REASONS` (কার্ড হারিয়ে গেছে / কোড ফাঁস হয়েছে /
+  নতুন ডিভাইস) in `src/roster.ts`; `RosterPanel` has one select for the reason, the note appears beside the code in the
+  list and on the printed card, and `rotateEveryRosterCode` writes "every code reissued" once for a whole class.
+
+The one rule all three keep in step: control characters become spaces, runs of whitespace collapse, and the note is capped
+at **80 runes** — a card is small and the CSV is a spreadsheet cell. A plain rotate clears the note, because the newest
+event is what the card shows. A republish keeps each child's own history (their code is untouched) and leaves a new row
+blank.
+
+**Consequences.** A teacher can record why a code changed and read it back a term later, offline and online, and the CSV
+grows two columns. `rotatedAt` is a display stamp, not an audit log: the gateway's hash-chained audit line still covers
+publish/answer/close only, and a school that needs evidence of who did what still needs accounts (ADR-001 family).
+
+**Rejected alternatives.** A mandatory reason (a teacher who just wants a new code would type `x`); a free-text field
+with no cap (a card overflows and the CSV breaks); a separate rotation history table (the card needs *the last* reason,
+and a second book would be a second thing to keep in step across three servers).

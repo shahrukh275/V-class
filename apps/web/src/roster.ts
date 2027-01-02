@@ -14,6 +14,25 @@ export interface RosterEntry {
   code: string;
   /** the order the teacher typed, so the roll prints like a school register */
   roll: number;
+  /** when this code was last reissued, and the teacher's note about why (ADR-141) */
+  rotatedAt?: number;
+  rotateReason?: string;
+}
+
+/** The shortest honest set of reasons a card is reissued; a typed note is allowed too. */
+export const ROTATE_REASONS = ['কার্ড হারিয়ে গেছে', 'কোড ফাঁস হয়েছে', 'নতুন ডিভাইস'] as const;
+
+/** A reason is a short note on a card and in the CSV, so it is capped the way the servers cap it. */
+export const MAX_ROTATE_REASON = 80;
+
+export function cleanRotateReason(raw: string): string {
+  const trimmed = raw
+    .replace(/[\u0000-\u001f\u007f]/gu, ' ')
+    .split(/\s+/u)
+    .filter(Boolean)
+    .join(' ')
+    .trim();
+  return [...trimmed].slice(0, MAX_ROTATE_REASON).join('');
 }
 
 export interface Roster {
@@ -206,13 +225,13 @@ export async function publishRosterToGateway(names: string[]): Promise<Roster | 
  * authority of the old code and of every token minted from it — so a code that leaked can be taken out of use.
  * Returns the roll with the new code, or null when there is no gateway to ask.
  */
-export async function rotateRosterCode(name: string): Promise<Roster | null> {
+export async function rotateRosterCode(name: string, reason = ''): Promise<Roster | null> {
   const target = gateway();
   if (!target) return null;
   const response = await fetch(`${target.base}/api/gateway/roster/${encodeURIComponent(target.room)}/rotate`, {
     method: 'POST',
     headers: teacherHeaders(),
-    body: JSON.stringify({ name }),
+    body: JSON.stringify({ name, reason: cleanRotateReason(reason) }),
   });
   const body = (await response.json().catch(() => ({}))) as { entry?: RosterEntry; error?: string };
   if (!response.ok || !body.entry) {
@@ -222,7 +241,16 @@ export async function rotateRosterCode(name: string): Promise<Roster | null> {
   if (!current) return null;
   const roster: Roster = {
     ...current,
-    entries: current.entries.map((entry) => (entry.id === body.entry!.id ? { ...entry, code: body.entry!.code } : entry)),
+    entries: current.entries.map((entry) =>
+      entry.id === body.entry!.id
+        ? {
+            ...entry,
+            code: body.entry!.code,
+            rotatedAt: body.entry!.rotatedAt,
+            rotateReason: body.entry!.rotateReason ?? '',
+          }
+        : entry,
+    ),
   };
   saveRoster(roster);
   return roster;
@@ -257,7 +285,7 @@ export async function joinViaGateway(rawCode: string): Promise<StudentIdentity |
  */
 export async function rotateEveryRosterCode(
   names: string[],
-  rotate: (name: string) => Promise<Roster | null> = rotateRosterCode,
+  rotate: (name: string) => Promise<Roster | null> = (name) => rotateRosterCode(name, 'সব কোড নতুন করে দেওয়া · every code reissued'),
 ): Promise<{ roster: Roster | null; done: number; error?: string }> {
   let roster: Roster | null = null;
   let done = 0;

@@ -2492,6 +2492,9 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194
 .roster-card-roll { font-size: 11px; opacity: 0.7; }
 .roster-card-name { font-weight: 600; font-size: 13px; }
 .roster-card-code { font-family: ui-monospace, monospace; font-size: 20px; letter-spacing: 0.14em; }
+.roster-card-rotated { font-size: 11px; opacity: 0.8; font-style: italic; }
+.roster-rotated { font-size: 11px; opacity: 0.75; font-style: italic; margin-left: 6px; }
+.roster-reason { display: flex; gap: 8px; align-items: center; }
 .roster-card-hint { font-size: 10px; opacity: 0.6; }
 @media print {
   body * { visibility: hidden; }
