@@ -48,8 +48,8 @@ Status words: **full** = works and is tested here; **partial** = works with a do
 | PDF words: search, select, copy | **full** | **full** | **full** | `book-text.ts`, `BookBody` | the index is local to the teacher's device; a scan has no words (ADR-100) |
 | Recording store, students watch a past class | **full** | **full** | **download only** | `local_recordings.rs`, `src/recordings.ts` | link-scoped, not a private archive; 512 MB/file, 40/room, no fleet store, WebM not remuxed (ADR-101) |
 | TURN / SFU media tier | — | not needed | **partial** | `deploy/media`, `engine/sfu.ts` | coturn loopback relay and HMAC credential verified (20/20 packets, 0 lost); public coturn, LiveKit join and load test still missing |
-| Class roll with join codes, one row per student (gradebook) | **done** | **missing** | **done** | `src/roster.ts`, `src/gradebook.ts`, `components/RosterPanel.tsx`, `components/GradebookPanel.tsx`, `services/gateway/roster.go` | the roll is a join code, not an account; LAN has no roll yet (ADR-116/117/118) |
-| A student write is named by the roll, not by a typed name | — | **missing** | **done** | `Roster.nameFor` in the gateway, `x-vclass-student` in `attendance.ts` | LAN still trusts the typed name; the code is a bearer secret |
+| Class roll with join codes, one row per student (gradebook) | **done** | **done** | **done** | `src/roster.ts`, `src/gradebook.ts`, `components/RosterPanel.tsx`, `components/GradebookPanel.tsx`, `services/gateway/roster.go`, `crates/vclass-server/src/local_roster.rs` | the roll is a join code, not an account (ADR-116/117/118/120) |
+| A student write is named by the roll, not by a typed name | — | **done** | **done** | `Roster.nameFor` (Go and Rust), `x-vclass-student` in `attendance.ts` | the code is a bearer secret; the roll is per server |
 | Accounts / MFA / RBAC / audit | **missing** | **missing** | **missing** | schema only | deliberately token-scoped in the MVP; ids live in unused SQL |
 | Fleet store for quiz/feed | — | — | **missing** | gateway `--data` | one dir per gateway process, not shared |
 

@@ -274,7 +274,7 @@ pub async fn room_action(
             if !teacher_or_viewer(&ctx, &headers, addr, &room) {
                 return error(StatusCode::UNAUTHORIZED, "share link required");
             }
-            submit(&ctx, &room, &id, &body)
+            submit(&ctx, &room, &id, &headers, &body)
         }
         "check" => {
             if method != Method::POST {
@@ -428,7 +428,7 @@ struct NewAnswer {
     text: String,
 }
 
-fn submit(ctx: &Ctx, room: &str, id: &str, body: &[u8]) -> Response {
+fn submit(ctx: &Ctx, room: &str, id: &str, headers: &HeaderMap, body: &[u8]) -> Response {
     if body.len() > MAX_TEXT + 1_000 {
         return error(StatusCode::PAYLOAD_TOO_LARGE, "the answer is too large");
     }
@@ -441,8 +441,19 @@ fn submit(ctx: &Ctx, room: &str, id: &str, body: &[u8]) -> Response {
             )
         }
     };
-    let Some(name) = normalise_name(&incoming.name) else {
-        return error(StatusCode::BAD_REQUEST, "your name is needed for the answer");
+    let token = headers
+        .get(crate::local_roster::STUDENT_HEADER)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("");
+    let name = match ctx.0.roster.lock().unwrap().name_for(room, token, &incoming.name) {
+        Ok(Some(name)) => name,
+        Ok(None) => match normalise_name(&incoming.name) {
+            Some(name) => name,
+            None => {
+                return error(StatusCode::BAD_REQUEST, "your name is needed for the answer");
+            }
+        },
+        Err(reason) => return error(StatusCode::UNAUTHORIZED, &reason),
     };
     let text = incoming.text.trim().to_string();
     if text.is_empty() {

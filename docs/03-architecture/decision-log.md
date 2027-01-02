@@ -3217,3 +3217,45 @@ homework → one gradebook row → CSV. The panel still says "bookkeeping, not a
 join code is a bearer secret.
 **Rejected alternatives.** A second aggregation pass over the raw quiz/homework APIs (the mark sheet already does it,
 and two derivations would drift); keeping the secret in memory (a restart logged out a whole class mid-lesson).
+
+## ADR-119 — A hand-written digit becomes a digit, and the teacher can teach the recogniser
+**Context.** The board accepts chalk, and `shape-recognize.ts` snaps a clean line, circle, box or triangle into a
+shape — but a hand-written **digit** was just ink, so "3x + 4 = 10" had to be spoken or typed. A neural handwriting
+model is the honest answer in the long run, but it needs a training set, a licence review and a download, and it would
+still be wrong on a new teacher's hand.
+**Decision.** `engine/handwriting.ts` recognises **0–9** with the $P point-cloud matcher: a stroke is resampled to 32
+evenly spaced points, moved and scaled into a unit box, and compared against ten built-in digit shapes by symmetric
+nearest-point distance. It answers only when the best match is under `0.22` **and** beats the runner-up by `0.02`;
+otherwise it returns `null` and the ink stays. `learnDigit` stores the teacher's own stroke as a template for a chosen
+digit in `vclass.handwriting.taught.<room>`, and a taught template wins because it is the nearest cloud — so accuracy
+grows with use and the teacher's hand stays their own. `Classroom.readHandwriting(id)` swaps the stroke for a text
+object holding the Bengali glyph (`০`–`৯`, or Latin when asked) in **one** history entry, so a single undo brings the
+ink back; `teachHandwriting(id, digit)` records a stroke. `ObjectTools` offers **✍ অঙ্ক পড়ো · Read digit** and a
+**✎ শেখাও · Teach…** picker for the selected chalk.
+**Consequences.** A number written on the board can become board content without speech, and the recogniser improves
+without any download. What this is **not**: full handwriting recognition. Only single digits, only when sure, Latin
+letters and Devanagari words are out of scope, and a teacher's hand on a tiny phone screen will be refused more often
+than on a large board. A trained model remains the next step and would slot in behind the same `recogniseDigit` call.
+**Rejected alternatives.** Shipping a pretrained MNIST-style CNN (wrong domain: thin centred digits, not chalk on a
+800–4000 px board, and it would still need a download); topological rules alone (a `3` and an `8` differ by one gap on
+a real chalk stroke, and the rule set grew unreadable); guessing on an ambiguous stroke (a wrong digit on a maths board
+is worse than no digit).
+
+## ADR-120 — The roll reaches the LAN server, so an offline class has identity too
+**Context.** ADR-117 put the roll on the Go gateway and ADR-118 gave it a gradebook panel, but a **LAN-only** class — the
+mode a school without internet actually runs — still trusted the typed name, because the Rust server had no roll.
+**Decision.** `crates/vclass-server/src/local_roster.rs` answers the gateway's own contract on the same paths:
+`GET/POST/DELETE /api/gateway/roster/{room}` (teacher token) publishes, reads and clears the roll, and
+`POST /api/gateway/roster/{room}/join` (room share ticket) takes a code and answers **only** `{studentId, name, token}`.
+Codes are six characters over `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (no `0/O/1/I/L`, so a code can be read aloud and
+typed), unique per room; a repeated name is refused with 409. The token is `HMAC-SHA256(secret, room|id)` truncated to
+16 bytes, compared in constant time, and the secret lives in `<data>.roster-secret` so a restart does not log the class
+out. `LocalRoster::name_for` is the one rule the LAN check-in, quiz answer and homework paper share: a room with a
+roll takes the name from the token and answers **401** without one, a room without a roll keeps the typed-name path.
+The roll snapshots to `<data>.roster`, and the web app needs **no change** because it already calls
+`/api/gateway/roster/...` and sends `x-vclass-student`.
+**Consequences.** Offline, gateway and gradebook now agree on who a student is, and the same roll drives both. The
+limits stay the same as the gateway's: a code is a bearer secret, the roll is per server (not a fleet store), and a
+join is a link-scoped claim rather than an account.
+**Rejected alternatives.** A second LAN-only API shape (the web would need two paths and the parity would drift);
+storing a session per student (lost on restart); trusting the share ticket as identity (one link, many students).

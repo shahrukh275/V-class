@@ -12,6 +12,7 @@ mod local_marks;
 mod local_recordings;
 mod metrics;
 mod local_register;
+mod local_roster;
 mod relay;
 mod share;
 mod static_files;
@@ -39,6 +40,7 @@ use local_feed::LocalFeed;
 use local_homework::LocalHomework;
 use local_marks::LocalMarks;
 use local_register::LocalRegister;
+use local_roster::LocalRoster;
 use relay::Relay;
 use share::ShareStore;
 
@@ -53,6 +55,7 @@ pub struct AppState {
     pub homework: Mutex<LocalHomework>,
     pub feed: Mutex<LocalFeed>,
     pub register: Mutex<LocalRegister>,
+    pub roster: Mutex<LocalRoster>,
     pub marks: Mutex<LocalMarks>,
     pub recordings: Mutex<local_recordings::LocalRecordings>,
     pub http: reqwest::Client,
@@ -169,6 +172,7 @@ async fn run() {
         "{}.homework.json",
         data.display()
     ))));
+    let roster = LocalRoster::load(Some(PathBuf::from(data.display().to_string())));
     let register = LocalRegister::load(Some(PathBuf::from(format!(
         "{}.register.json",
         data.display()
@@ -199,6 +203,7 @@ async fn run() {
         homework: Mutex::new(homework),
         feed: Mutex::new(feed),
         register: Mutex::new(register),
+        roster: Mutex::new(roster),
         marks: Mutex::new(marks),
         recordings: Mutex::new(recordings),
         http: reqwest::Client::builder()
@@ -212,6 +217,11 @@ async fn run() {
         .route("/api/metrics", get(metrics::metrics))
         .route("/api/metrics/sweep", post(metrics::sweep))
         .route("/api/gateway/health", get(local_assessment::health))
+        .route("/api/gateway/roster/{room}", any(local_roster::room_root))
+        .route(
+            "/api/gateway/roster/{room}/{action}",
+            any(local_roster::room_action),
+        )
         .route("/api/gateway/attendance/{room}", any(local_register::room_root))
         .route(
             "/api/gateway/attendance/{room}/{action}",
@@ -390,6 +400,16 @@ pub fn valid_room(room: &str) -> bool {
         && room
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+}
+
+/// The roll of every room, beside the classroom file.
+pub fn roster_path(dir: &std::path::Path) -> PathBuf {
+    PathBuf::from(format!("{}.roster", dir.display()))
+}
+
+/// The token signing key, so a restart does not log the class out.
+pub fn roster_secret_path(dir: &std::path::Path) -> PathBuf {
+    PathBuf::from(format!("{}.roster-secret", dir.display()))
 }
 
 pub fn now_millis() -> i64 {

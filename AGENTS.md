@@ -414,6 +414,17 @@ sees in sync.
   `crypto.subtle` (`verifyOfflinePasswordSecure`); the pure-JS PBKDF2 fallback is kept for a host without
   WebCrypto, because the Android x86_64 emulator's WebView mis-compiled the JS hash and returned
   `0x7fffffff` words for every input. The fifth wrong entry starts a 30-second pause, doubling to 15 minutes.
+- **A hand-written digit can become a digit** (`engine/handwriting.ts`, ADR-119): $P point-cloud matching of 0–9 against
+  ten built-in shapes plus `vclass.handwriting.taught.<room>` templates the teacher adds with **✎ শেখাও · Teach…**.
+  `Classroom.readHandwriting(id)` swaps the chalk for a Bengali digit in **one** history entry and refuses an ambiguous
+  stroke; `teachHandwriting` records the teacher's own hand. Single digits only — this is not handwriting recognition and
+  no real-hand accuracy is measured.
+- **An offline class has a roll too** (`crates/vclass-server/src/local_roster.rs`, ADR-120): the Rust server answers the
+  gateway's `/api/gateway/roster/{room}` contract with six-character codes (`ABCDEFGHJKMNPQRSTUVWXYZ23456789` — no
+  `0/O/1/I/L`), local tokens `HMAC-SHA256(secret, room|id)`, a secret at `<data>.roster-secret` and a snapshot at
+  `<data>.roster`. The LAN check-in, quiz answer and homework paper take their name from `x-vclass-student` and answer
+  401 in a room that has a roll without it; a room with no roll keeps the typed-name path, so an old class is not locked
+  out. Keep both writers (`Roster.nameFor` in Go, `LocalRoster::name_for` in Rust) on the same rule.
 - **Gap closure in every layer** (ADR-085): the C++ ADPCM codec returns the RMS level from the same sample
   loop (no second Rust scan); teacher tokens use constant-time comparison and every response carries
   `no-store`, `nosniff`, `no-referrer`, `DENY` framing, same-origin resources and a camera/mic/display
@@ -457,7 +468,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 1191 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 1205 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 

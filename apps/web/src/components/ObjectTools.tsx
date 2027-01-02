@@ -46,6 +46,42 @@ export function ObjectTools({ classroom }: { classroom: Classroom }) {
         {selected.length > 1 ? `${selected.length} বাছা · selected` : '1 বাছা · selected'}
       </span>
       {note && <span className="object-tools-hint">{note}</span>}
+      {objects.some((object) => object?.type === 'stroke') && (
+        <>
+          <button
+            className="chip"
+            title="হাতে লেখা অঙ্ক পড়ো · read the selected chalk as a digit"
+            onClick={() => {
+              const stroke = objects.find((object) => object?.type === 'stroke');
+              if (!stroke) return;
+              const read = classroom.readHandwriting(stroke.id);
+              setNote(read ? `পড়া হয়েছে · read as ${read.text}` : 'বুঝতে পারিনি · not sure, the ink stays');
+            }}
+          >
+            ✍ অঙ্ক পড়ো · Read digit
+          </button>
+          <select
+            className="chip"
+            defaultValue=""
+            title="এই হাতের লেখাটা কোন অঙ্ক, শেখাও · teach the recogniser this stroke"
+            onChange={(event) => {
+              const digit = Number(event.target.value);
+              event.target.value = '';
+              const stroke = objects.find((object) => object?.type === 'stroke');
+              if (!stroke || !Number.isInteger(digit)) return;
+              const ok = classroom.teachHandwriting(stroke.id, digit);
+              setNote(ok ? `শেখানো হয়েছে · taught ${digit}` : 'শেখানো গেল না · could not teach');
+            }}
+          >
+            <option value="">✎ শেখাও · Teach…</option>
+            {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((digit) => (
+              <option key={digit} value={digit}>
+                {digit}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
       {objects.some((object) => object?.type === 'shape') && (
         <label className="chip" title="আকৃতিতে ছবি বসাও · fill the selected shape with a local picture">
           🖼 ছবি ভরো · Fill

@@ -1,3 +1,20 @@
+## Milestone 78 — hand-written digits, and a roll for the LAN class
+
+Verified locally on 2027-01-01: **1205 web tests in 118 files**, `tsc --noEmit` clean, **54 Rust tests**
+(`cargo test -p vclass-server`, including 6 new roll cases), free-only and language gates green.
+
+- **Hand-written digit** (`engine/handwriting.ts`, ADR-119): $P point-cloud recognition of 0–9 over the built-in
+  templates plus whatever this device was taught. `Classroom.readHandwriting` swaps the chalk for a Bengali digit in one
+  history entry (one undo restores the ink), `teachHandwriting` stores the teacher's own stroke, and the object tools
+  carry **✍ অঙ্ক পড়ো · Read digit** and **✎ শেখাও · Teach…**. It refuses an ambiguous stroke instead of guessing.
+  Measured on synthetic strokes: `8` scores 8:0.025 against 0:0.067, `4` 4:0.013 against 8:0.108. Real handwriting is
+  not measured — this is a single-digit teacher aid, not handwriting recognition.
+- **The offline class has a roll** (`crates/vclass-server/src/local_roster.rs`, ADR-120): the Rust server answers the
+  gateway's own `/api/gateway/roster/{room}` contract with six-character codes (voice-readable alphabet), an
+  HMAC-SHA256 student token, a secret at `<data>.roster-secret` and a snapshot at `<data>.roster`. Check-in, quiz
+  answer and homework paper all take their name from the token, and refuse a tokenless write in a room that has a roll.
+  The web app needed no change — it already spoke that path.
+
 ## Milestone 77 — the gradebook panel, and a token that survives a restart
 
 Verified locally on 2027-01-01: **1191 web tests in 117 files**, `tsc --noEmit` clean, `go build`/`go vet`/`go test`

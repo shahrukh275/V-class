@@ -503,14 +503,30 @@ fn handle(
                 Err(_) => return error(StatusCode::BAD_REQUEST, "answer is not valid JSON"),
             };
             incoming.student = incoming.student.trim().to_string();
-            if incoming.student.is_empty()
-                || incoming.student.chars().count() > MAX_STUDENT
-                || incoming.question.is_empty()
-            {
+            if incoming.question.is_empty() {
                 return error(
                     StatusCode::BAD_REQUEST,
                     "answer needs a student and a question",
                 );
+            }
+            // a room with a roll names the student from their token, so a typed name cannot answer as anybody
+            let token = headers
+                .get(crate::local_roster::STUDENT_HEADER)
+                .and_then(|value| value.to_str().ok())
+                .unwrap_or("");
+            match ctx.0.roster.lock().unwrap().name_for(&room, token, &incoming.student) {
+                Ok(Some(name)) => incoming.student = name,
+                Ok(None) => {
+                    if incoming.student.is_empty()
+                        || incoming.student.chars().count() > MAX_STUDENT
+                    {
+                        return error(
+                            StatusCode::BAD_REQUEST,
+                            "answer needs a student and a question",
+                        );
+                    }
+                }
+                Err(reason) => return error(StatusCode::UNAUTHORIZED, &reason),
             }
             let mut assessment = ctx.0.assessment.lock().unwrap();
             let Some(entry) = assessment.rooms.get(&room) else {

@@ -5,6 +5,7 @@ import { buildManipulative, rotationsOf, type Manipulative, type ManipulativeOpt
 import { isPhotoDataUrl } from './avatar-photo';
 import { dropBookText } from './book-text';
 import { Board, type AlignMode, type DistributeAxis, type NewObjectInput } from './board';
+import { BUILTIN_TEMPLATES, bnDigit, learnDigit, loadTaught, recogniseDigit } from './handwriting';
 import { commandToAction, matchCommands, type CustomCommand } from './commands';
 import { isCancel, isConfirm, parseUtterance, type ParseResult } from './intent';
 import { spokenMath } from './spoken';
@@ -402,6 +403,47 @@ export class Classroom {
     const obj = this.board.addStroke(points, 6, ink, this.snapShapes);
     if (obj) this.emit();
     return obj;
+  }
+
+  /**
+   * Read a hand-written digit off the board (ADR-119). The stroke is replaced by a text object holding the digit
+   * the teacher wrote — in Bengali glyphs by default, because the board is a Bengali classroom. It refuses
+   * (`null`) when the matcher is not sure, and the ink stays: a wrong digit is worse than no digit. One undo
+   * brings the stroke back.
+   */
+  readHandwriting(id: string, options: { bengali?: boolean } = {}): { digit: number; text: string } | null {
+    const obj = this.board.live().find((item) => item.id === id);
+    if (!obj || obj.type !== 'stroke' || !obj.stroke) return null;
+    const templates = [...BUILTIN_TEMPLATES, ...loadTaught(this.room)];
+    const guess = recogniseDigit([obj.stroke.points], templates);
+    if (!guess) return null;
+    const text = options.bengali === false ? String(guess.digit) : bnDigit(guess.digit);
+    // one history entry for the swap: the erase records it, and the digit joins without a second entry, so a
+    // single undo brings the teacher's ink back
+    this.board.eraseIds([id]);
+    const added = this.board.add(
+      {
+        type: 'text',
+        text,
+        style: { fontSize: 72 },
+        x: obj.geometry.x,
+        y: obj.geometry.y,
+        w: 90,
+        h: 110,
+      },
+      false,
+    );
+    if (!added) return null;
+    this.emit();
+    return { digit: guess.digit, text };
+  }
+
+  /** Teach the recogniser this stroke as `digit`, so the teacher's own hand is recognised next time. */
+  teachHandwriting(id: string, digit: number): boolean {
+    const obj = this.board.live().find((item) => item.id === id);
+    if (!obj || obj.type !== 'stroke' || !obj.stroke) return false;
+    learnDigit(this.room, digit, [obj.stroke.points]);
+    return true;
   }
 
   /** A broad translucent stroke for marking a line without hiding the writing under it. */

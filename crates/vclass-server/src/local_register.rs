@@ -261,7 +261,7 @@ pub async fn room_action(
             if !viewer(&ctx, &headers, &room) {
                 return error(StatusCode::UNAUTHORIZED, "share link required");
             }
-            check_in(&ctx, &room, &body)
+            check_in(&ctx, &room, &headers, &body)
         }
         "status" => {
             if method != Method::GET {
@@ -300,7 +300,7 @@ struct CheckIn {
     name: String,
 }
 
-fn check_in(ctx: &Ctx, room: &str, body: &[u8]) -> Response {
+fn check_in(ctx: &Ctx, room: &str, headers: &HeaderMap, body: &[u8]) -> Response {
     if body.len() > MAX_BODY {
         return error(StatusCode::PAYLOAD_TOO_LARGE, "check-in is too large");
     }
@@ -308,11 +308,23 @@ fn check_in(ctx: &Ctx, room: &str, body: &[u8]) -> Response {
         Ok(value) => value,
         Err(_) => return error(StatusCode::BAD_REQUEST, "check-in must be JSON with a name"),
     };
-    let Some(name) = normalise_name(&incoming.name) else {
-        return error(
-            StatusCode::BAD_REQUEST,
-            "your name is needed for the attendance sheet",
-        );
+    // a room with a roll names the student from their token, so a typed name cannot invent a row
+    let token = headers
+        .get(crate::local_roster::STUDENT_HEADER)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("");
+    let name = match ctx.0.roster.lock().unwrap().name_for(room, token, &incoming.name) {
+        Ok(Some(name)) => name,
+        Ok(None) => match normalise_name(&incoming.name) {
+            Some(name) => name,
+            None => {
+                return error(
+                    StatusCode::BAD_REQUEST,
+                    "your name is needed for the attendance sheet",
+                );
+            }
+        },
+        Err(reason) => return error(StatusCode::UNAUTHORIZED, &reason),
     };
 
     let mut register = ctx.0.register.lock().unwrap();
