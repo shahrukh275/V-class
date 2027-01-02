@@ -201,3 +201,105 @@ func mustJSON(t *testing.T, value any) []byte {
 	}
 	return data
 }
+
+// codesOf reads the roll's name → code map.
+func codesOf(t *testing.T, h http.Handler, room string) map[string]string {
+	t.Helper()
+	rec := rosterCall(t, h, http.MethodGet, "/api/gateway/roster/"+room, nil, true, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("read the roll: %d %s", rec.Code, rec.Body.String())
+	}
+	view := decodeView(t, rec)
+	out := map[string]string{}
+	for _, raw := range view["entries"].([]any) {
+		entry := raw.(map[string]any)
+		out[entry["name"].(string)] = entry["code"].(string)
+	}
+	return out
+}
+
+func TestRosterRepublishKeepsTheCodesOfTheNamesThatStay(t *testing.T) {
+	h := newGateway(t, "http://127.0.0.1:1")
+	room := "/api/gateway/roster/s_a_keep"
+	if rec := rosterCall(t, h, http.MethodPost, room, map[string]any{"names": []string{"রহিম", "করিম", "জবা"}}, true, ""); rec.Code != http.StatusOK {
+		t.Fatalf("publish: %d %s", rec.Code, rec.Body.String())
+	}
+	before := codesOf(t, h, "s_a_keep")
+
+	// এক ছাত্র বাদ, একজন নতুন: বাকিদের কোড অপরিবর্তিত থাকতে হবে
+	if rec := rosterCall(t, h, http.MethodPost, room, map[string]any{"names": []string{"রহিম", "জবা", "নতুন"}}, true, ""); rec.Code != http.StatusOK {
+		t.Fatalf("republish: %d %s", rec.Code, rec.Body.String())
+	}
+	after := codesOf(t, h, "s_a_keep")
+
+	if len(after) != 3 {
+		t.Fatalf("the roll should hold three names: %v", after)
+	}
+	if after["রহিম"] != before["রহিম"] || after["জবা"] != before["জবা"] {
+		t.Fatalf("a name that stayed must keep its code: before %v after %v", before, after)
+	}
+	if _, gone := after["করিম"]; gone {
+		t.Fatalf("the removed name is still on the roll: %v", after)
+	}
+	if after["নতুন"] == "" || after["নতুন"] == before["রহিম"] {
+		t.Fatalf("the new name needs a code of its own: %v", after)
+	}
+	// the old code of the removed child no longer joins
+	if rec := rosterCall(t, h, http.MethodPost, room+"/join", map[string]any{"code": before["করিম"]}, false, ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("a removed student's code must not join: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestRosterRotateOneCodeAndEndTheOldAuthority(t *testing.T) {
+	h := newGateway(t, "http://127.0.0.1:1")
+	room := "/api/gateway/roster/s_a_rotate"
+	oldToken := joinRoom(t, h, "s_a_rotate", []string{"রহিম", "করিম"}, 0)
+	oldCode := codesOf(t, h, "s_a_rotate")["রহিম"]
+
+	rec := rosterCall(t, h, http.MethodPost, room+"/rotate", map[string]any{"name": "রহিম"}, true, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("rotate: %d %s", rec.Code, rec.Body.String())
+	}
+	fresh := codesOf(t, h, "s_a_rotate")
+	if fresh["রহিম"] == oldCode {
+		t.Fatalf("the code should have changed: %v", fresh)
+	}
+	if fresh["করিম"] == "" {
+		t.Fatalf("the other student must keep their row: %v", fresh)
+	}
+	// the old code cannot join, the new one can
+	if rec := rosterCall(t, h, http.MethodPost, room+"/join", map[string]any{"code": oldCode}, false, ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("the old code must stop working: %d", rec.Code)
+	}
+	joined := rosterCall(t, h, http.MethodPost, room+"/join", map[string]any{"code": fresh["রহিম"]}, false, "")
+	if joined.Code != http.StatusOK {
+		t.Fatalf("the new code must join: %d %s", joined.Code, joined.Body.String())
+	}
+	// the token minted from the old code is dead too
+	answer := decodeView(t, joined)
+	newToken := answer["token"].(string)
+	if newToken == oldToken {
+		t.Fatalf("a reissued code must mint a new token")
+	}
+	check := rosterCall(t, h, http.MethodPost, "/api/gateway/attendance/s_a_rotate/present", map[string]any{}, false, oldToken)
+	if check.Code != http.StatusUnauthorized {
+		t.Fatalf("the old token must be refused: %d %s", check.Code, check.Body.String())
+	}
+}
+
+func TestRosterRotateNeedsTheTeacherAndAKnownName(t *testing.T) {
+	h := newGateway(t, "http://127.0.0.1:1")
+	room := "/api/gateway/roster/s_a_rotate2"
+	if rec := rosterCall(t, h, http.MethodPost, room, map[string]any{"names": []string{"রহিম"}}, true, ""); rec.Code != http.StatusOK {
+		t.Fatalf("publish: %d", rec.Code)
+	}
+	if rec := rosterCall(t, h, http.MethodPost, room+"/rotate", map[string]any{"name": "রহিম"}, false, ""); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("a student must not reissue a code: %d", rec.Code)
+	}
+	if rec := rosterCall(t, h, http.MethodPost, room+"/rotate", map[string]any{"name": "কেউ নেই"}, true, ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("an unknown name is a 404: %d", rec.Code)
+	}
+	if rec := rosterCall(t, h, http.MethodPost, "/api/gateway/roster/s_a_empty/rotate", map[string]any{"name": "রহিম"}, true, ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("a room with no roll is a 404: %d", rec.Code)
+	}
+}

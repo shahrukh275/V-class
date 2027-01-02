@@ -5,7 +5,9 @@ import {
   loadRoster,
   parseNameList,
   publishRosterToGateway,
+  removeFromRoster,
   rosterCsv,
+  rotateRosterCode,
   saveRoster,
   type Roster,
 } from '../roster';
@@ -50,6 +52,46 @@ export function RosterPanel({ classroom, room }: { classroom?: Classroom; room: 
     setNote(`${result.roster.entries.length} জনের রোল তৈরি · roll ready`);
   };
 
+  // a reissue asks the server, because only the server can end the authority of the old code (ADR-127)
+  const reissue = async (name: string) => {
+    try {
+      const rotated = await rotateRosterCode(name);
+      if (rotated) {
+        setRoster(rotated);
+        setNote(`${name}-এর নতুন কোড · a new code for ${name}`);
+        return;
+      }
+    } catch (error) {
+      setNote(`নতুন কোড হয়নি · ${error instanceof Error ? error.message : 'the reissue was refused'}`);
+      return;
+    }
+    setNote('নতুন কোডের জন্য সার্ভার লাগে · a reissue needs the class server');
+  };
+
+  // removing republishes the shorter list: every other child keeps their code
+  const remove = async (name: string) => {
+    if (!roster) return;
+    const trimmed = removeFromRoster(roster, name);
+    if (trimmed.entries.length === 0) {
+      setNote('শেষ ছাত্রকে বাদ দিলে রোল খালি হয়ে যায় · the roll needs at least one name');
+      return;
+    }
+    try {
+      const published = await publishRosterToGateway(trimmed.entries.map((entry) => entry.name));
+      if (published) {
+        setRoster(published);
+        setNote(`${name} বাদ গেছে · ${name} is off the roll`);
+        return;
+      }
+    } catch (error) {
+      setNote(`বাদ দেওয়া হয়নি · ${error instanceof Error ? error.message : 'the change was refused'}`);
+      return;
+    }
+    saveRoster(trimmed);
+    setRoster(trimmed);
+    setNote(`${name} বাদ গেছে · ${name} is off the roll`);
+  };
+
   const download = () => {
     if (!roster) return;
     const blob = new Blob([rosterCsv(roster)], { type: 'text/csv;charset=utf-8' });
@@ -90,6 +132,14 @@ export function RosterPanel({ classroom, room }: { classroom?: Classroom; room: 
               <span className="roster-roll">{entry.roll}</span>
               <span className="roster-name">{entry.name}</span>
               <code className="roster-code">{entry.code}</code>
+              <span className="roster-actions">
+                <button type="button" className="chip" onClick={() => void reissue(entry.name)} title="নতুন কোড · new code">
+                  🔄
+                </button>
+                <button type="button" className="chip" onClick={() => void remove(entry.name)} title="রোল থেকে বাদ · remove">
+                  ✕
+                </button>
+              </span>
             </li>
           ))}
         </ol>

@@ -3378,3 +3378,39 @@ differently from the tool it came from. The server never sees the file, so there
 reference, and a lossy conversion for text); accepting SVG without a check (a `javascript:` link inside a fill is one
 click away from being a hole, and "the browser does not run it" is a claim about today's renderers); a full DOM-based
 sanitiser library (a dependency, a licence review and a bundle for a picture fill).
+
+### ADR-127 — A code can be reissued, and a roll edit keeps the other codes
+
+**Context.** ADR-116/117/120 gave a class a roll of join codes: the teacher types the names once, each student gets a
+six-character code, and the code names them for a check-in, a quiz answer and a homework paper. Two things were wrong
+with the first version. Publishing a roll **replaced** it and minted a fresh code for every name, so removing one child
+or adding one latecomer invalidated the code on every other child's card. And there was no way to retire a single code
+at all: a code written on a desk, photographed, or read out to a friend stayed valid until the whole roll was rebuilt.
+
+**Decision.**
+
+1. **A re-publish preserves what it can.** Both writers (`Roster.publish` in Go, `LocalRoster::publish` in Rust) match
+   an incoming name against the roll already stored, case-insensitively, and keep that entry's **id and code**. A name
+   that is new gets a fresh code from the alphabet without `0/O/1/I/L`; a name that is gone is dropped, and its code
+   stops joining. The roll number is renumbered by the new order, because it is a position, not an identity.
+2. **A token carries the code.** `token = HMAC-SHA-256(secret, room ‖ id ‖ code)`, truncated to 16 bytes, in both
+   writers. It was `room ‖ id` before. This is what makes a reissue a revocation rather than a cosmetic change: the
+   device that joined with the old code holds a token minted from it, and that token stops naming anybody.
+3. **`POST /api/gateway/roster/{room}/rotate`** takes `{"name": "…"}` and answers `{ok, room, entry}` with the new code.
+   It needs the teacher token on both servers, keeps the student's id and roll number, and answers 404 for a room with
+   no roll and for a name that is not on it. The Rust LAN server answers the same route through `room_action`.
+4. **Removing a student is a re-publish without them.** There is no delete route: the panel sends the shorter name list
+   and rule 1 keeps every other code. The last name cannot be removed — a roll with no names is refused, and "clear the
+   board" is not a roll operation.
+
+**Consequences.** A teacher can now fix a class list (a child leaves, a name was misspelled, a latecomer arrives) without
+reprinting thirty cards, and can take a leaked code out of use in one tap. The cost is that a roll edit is no longer a
+clean slate: the codes a teacher sees after an edit are a mixture of old and new, which is exactly what the class needs
+but does surprise a reader of the CSV. `RosterPanel` shows each row's code with a 🔄 (reissue) and a ✕ (remove), and the
+reissue asks the **server**, because only the server can end the old token.
+
+**Rejected alternatives.** A `DELETE /students/{id}` route (a second write path for a roll, when the publish route
+already carries the whole list); keeping `room ‖ id` in the token and marking the entry "revoked" (a second state to
+persist, snapshot and migrate, for one bit of information the code already carries); reissuing by re-publishing with a
+marker name (the client would have to invent a roll, and a roll is a teacher's list, not a patch format); letting the
+browser mint codes (the browser cannot sign a token, so the code and the authority would come from different places).

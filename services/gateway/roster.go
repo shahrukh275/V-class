@@ -147,11 +147,15 @@ func (r *Roster) has(room string) bool {
 	return r.rooms[room] != nil
 }
 
-func (r *Roster) token(room, id string) string {
+// token is the student's authority. It carries the join code as well as the id, so a code the teacher reissues ends
+// the authority of every device that held the old one (ADR-127).
+func (r *Roster) token(room, id, code string) string {
 	mac := hmac.New(sha256.New, r.secret)
 	mac.Write([]byte(room))
 	mac.Write([]byte{0})
 	mac.Write([]byte(id))
+	mac.Write([]byte{0})
+	mac.Write([]byte(code))
 	return hex.EncodeToString(mac.Sum(nil)[:16])
 }
 
@@ -169,7 +173,7 @@ func (r *Roster) student(room, token string) *RosterEntry {
 	}
 	for index := range entry.entries {
 		item := &entry.entries[index]
-		if hmac.Equal([]byte(r.token(room, item.ID)), []byte(token)) {
+		if hmac.Equal([]byte(r.token(room, item.ID, item.Code)), []byte(token)) {
 			return item
 		}
 	}
@@ -233,6 +237,12 @@ func (r *Roster) ServeHTTP(w http.ResponseWriter, req *http.Request, authorized 
 		r.view(w, room)
 	case action == "join" && req.Method == http.MethodPost:
 		r.join(w, req, room)
+	case action == "rotate" && req.Method == http.MethodPost:
+		if !authorized(req) {
+			writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "the teacher token is needed to reissue a code"})
+			return
+		}
+		r.rotate(w, req, room)
 	default:
 		http.NotFound(w, req)
 	}
@@ -292,10 +302,36 @@ func (r *Roster) publish(w http.ResponseWriter, req *http.Request, room string) 
 		http.Error(w, "this gateway holds as many rolls as it can", http.StatusInsufficientStorage)
 		return
 	}
+	// a name already on the roll keeps its id and its code, so removing one child or adding one does not invalidate
+	// the code every other child has written down (ADR-127)
+	keep := map[string]*RosterEntry{}
+	if previous := r.rooms[room]; previous != nil {
+		for index := range previous.entries {
+			item := &previous.entries[index]
+			keep[strings.ToLower(item.Name)] = item
+		}
+	}
+	used := map[string]bool{}
+	for _, name := range names {
+		if kept := keep[strings.ToLower(name)]; kept != nil {
+			used[kept.Code] = true
+		}
+	}
 	entry := &roomRoster{byID: map[string]*RosterEntry{}, byCode: map[string]*RosterEntry{}, at: r.now().UnixMilli()}
 	for index, name := range names {
-		code := r.uniqueCode(entry)
-		item := RosterEntry{ID: "st_" + strconv.Itoa(index+1), Name: name, Code: code, Roll: index + 1}
+		item := RosterEntry{Name: name, Roll: index + 1}
+		if kept := keep[strings.ToLower(name)]; kept != nil {
+			item.ID = kept.ID
+			item.Code = kept.Code
+		} else {
+			code := makeRosterCode()
+			for attempt := 0; attempt < 64 && used[code]; attempt++ {
+				code = makeRosterCode()
+			}
+			used[code] = true
+			item.ID = "st_" + strconv.Itoa(index+1)
+			item.Code = code
+		}
 		entry.entries = append(entry.entries, item)
 	}
 	for index := range entry.entries {
@@ -309,6 +345,60 @@ func (r *Roster) publish(w http.ResponseWriter, req *http.Request, room string) 
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "room": room, "students": len(entry.entries), "entries": entry.entries})
+}
+
+// rotate mints a new join code for one student and keeps their id and roll number. The old code stops working, and
+// so does every token minted from it.
+func (r *Roster) rotate(w http.ResponseWriter, req *http.Request, room string) {
+	body, err := io.ReadAll(io.LimitReader(req.Body, 400))
+	if err != nil {
+		http.Error(w, "the request is too large", http.StatusRequestEntityTooLarge)
+		return
+	}
+	var incoming struct {
+		Name string `json:"name"`
+	}
+	if err := json.Unmarshal(body, &incoming); err != nil {
+		http.Error(w, "a reissue needs JSON with a name", http.StatusBadRequest)
+		return
+	}
+	name, ok := normaliseStudentName(incoming.Name)
+	if !ok {
+		http.Error(w, "that name is empty", http.StatusBadRequest)
+		return
+	}
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	entry := r.rooms[room]
+	if entry == nil {
+		http.Error(w, "this room has no roll", http.StatusNotFound)
+		return
+	}
+	var target *RosterEntry
+	for index := range entry.entries {
+		if strings.EqualFold(entry.entries[index].Name, name) {
+			target = &entry.entries[index]
+			break
+		}
+	}
+	if target == nil {
+		http.Error(w, "that name is not on the roll", http.StatusNotFound)
+		return
+	}
+	code := makeRosterCode()
+	for attempt := 0; attempt < 64 && entry.byCode[code] != nil; attempt++ {
+		code = makeRosterCode()
+	}
+	delete(entry.byCode, target.Code)
+	target.Code = code
+	entry.byCode[code] = target
+	entry.at = r.now().UnixMilli()
+	if err := r.saveLocked(); err != nil {
+		http.Error(w, "the new code could not be saved", http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "room": room, "entry": *target})
 }
 
 func (r *Roster) uniqueCode(entry *roomRoster) string {
@@ -372,7 +462,7 @@ func (r *Roster) join(w http.ResponseWriter, req *http.Request, room string) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"studentId": student.ID,
 		"name":      student.Name,
-		"token":     r.token(room, student.ID),
+		"token":     r.token(room, student.ID, student.Code),
 	})
 }
 

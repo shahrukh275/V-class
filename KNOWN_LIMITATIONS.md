@@ -101,6 +101,9 @@ Real limits of the code in this repository today, not roadmap wishes.
    - A connector (`engine/connectors.ts`, ADR-112/124) joins **two** selected objects with an arrow that follows
      them, straight or as an elbow that turns once, and it can carry a short caption. There is no curved routing, no
      router that dodges a third object, and no arrow between three or more objects.
+   - A roll can be edited: removing a name or adding one keeps every other child's code, and **🔄** reissues one code
+     (the old code and the token minted from it stop working, ADR-127). What is still missing: a per-student QR sheet, a
+     bulk reissue (the whole class at once), and any record of *why* a code was reissued.
    - A die, a spinner, a fraction bar and a clock are ordinary board objects (ADR-113). The roll **animates for
      about a second** in the panel (ADR-123) and then writes the result the class watched; the animation is
      presentation state, so a reloaded class shows the result and never the roll. There is no physics, no

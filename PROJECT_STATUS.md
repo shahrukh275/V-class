@@ -1,3 +1,27 @@
+## Milestone 81 — A code can be reissued, and a roll edit keeps the class's cards
+
+Verified locally on 2027-01-02: **1250 web tests in 121 files** (1241 green here; the 9 `session-store` cases need a
+built Rust server), **77 Go gateway tests** (`go test ./...`, `go vet` clean), **88 Rust workspace tests**
+(`cargo +stable test`), `tsc --noEmit` clean, `vite build` green, `check-free` and `check-languages` green.
+
+- **A re-publish keeps the codes of the children who stay** (ADR-127). Both writers (`Roster.publish` in Go,
+  `LocalRoster::publish` in Rust) match a name against the roll already stored, case-insensitively, and keep that
+  entry's id and code; only a new name is minted. Measured: publish `রহিম, করিম, জবা` → republish `রহিম, জবা, নতুন`
+  leaves `রহিম` and `জবা` on their old codes, gives `নতুন` a fresh one, and the removed child's code answers 404 on
+  `/join`. Before this, a single removal re-minted every code in the class.
+- **`POST /api/gateway/roster/{room}/rotate`** reissues one student's code: teacher token only, id and roll number
+  kept, 404 for a room with no roll and for a name that is not on it. The gateway and the Rust LAN server answer the
+  same route, so a LAN class can retire a code too.
+- **The token carries the code** — `HMAC(secret, room|id|code)` instead of `room|id` — so a reissue is a revocation:
+  the old code stops joining *and* the token minted from it stops naming anybody. Measured in Go: after a rotate the
+  old token's `/attendance/…/present` answers 401; in Rust `name_for` with the old token errors.
+- **The panel**: every row of `RosterPanel` now carries 🔄 (reissue, asks the server) and ✕ (remove, publishes the
+  shorter list); the last name cannot be removed, because a roll with no names is refused.
+
+**Not verified.** A reissue on a real class of thirty devices (the tests use two students), and a phone that holds an
+identity when its code is reissued — it keeps its stored token, so the next write answers 401 and the student has to
+join with the new code; the panel says so in the hint, but no real device walked that path.
+
 ## Milestone 80 — A connector turns a corner, a cubic answers itself, and a logo fills a shape
 
 Verified locally on 2027-01-02: **1246 web tests in 121 files** (1237 green here; the 9 `session-store` cases need a

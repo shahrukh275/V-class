@@ -200,6 +200,41 @@ export async function publishRosterToGateway(names: string[]): Promise<Roster | 
   return roster;
 }
 
+/**
+ * Reissue one student's join code (ADR-127). The server mints it, keeps the id and the roll number, and ends the
+ * authority of the old code and of every token minted from it — so a code that leaked can be taken out of use.
+ * Returns the roll with the new code, or null when there is no gateway to ask.
+ */
+export async function rotateRosterCode(name: string): Promise<Roster | null> {
+  const target = gateway();
+  if (!target) return null;
+  const response = await fetch(`${target.base}/api/gateway/roster/${encodeURIComponent(target.room)}/rotate`, {
+    method: 'POST',
+    headers: teacherHeaders(),
+    body: JSON.stringify({ name }),
+  });
+  const body = (await response.json().catch(() => ({}))) as { entry?: RosterEntry; error?: string };
+  if (!response.ok || !body.entry) {
+    throw new Error(body.error ?? `reissue failed (${response.status})`);
+  }
+  const current = loadRoster(target.room);
+  if (!current) return null;
+  const roster: Roster = {
+    ...current,
+    entries: current.entries.map((entry) => (entry.id === body.entry!.id ? { ...entry, code: body.entry!.code } : entry)),
+  };
+  saveRoster(roster);
+  return roster;
+}
+
+/**
+ * Take one student off the roll by publishing the list without them. A name that stays keeps its code (ADR-127), so
+ * removing one child does not invalidate the code every other child has written down.
+ */
+export function removeFromRoster(roster: Roster, name: string): Roster {
+  return { ...roster, entries: roster.entries.filter((entry) => entry.name !== name) };
+}
+
 /** Claim a code on the gateway: it answers this student's name and a token, and nothing else about the class. */
 export async function joinViaGateway(rawCode: string): Promise<StudentIdentity | null> {
   const target = gateway();

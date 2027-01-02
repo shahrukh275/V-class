@@ -53,6 +53,7 @@ Status words: **full** = works and is tested here; **partial** = works with a do
 | Dice / spinner / fraction bar / clock | **full** | **full** | **full** | `engine/manipulatives.ts`, `ManipulativesPanel` | ordinary board objects; the ~1 s roll is presentation state and the result is one text block (ADR-113/123) |
 | Class roll with join codes, one row per student (gradebook) | **done** | **done** | **done** | `src/roster.ts`, `src/gradebook.ts`, `components/RosterPanel.tsx`, `components/GradebookPanel.tsx`, `services/gateway/roster.go`, `crates/vclass-server/src/local_roster.rs` | the roll is a join code, not an account (ADR-116/117/118/120) |
 | A student write is named by the roll, not by a typed name | — | **done** | **done** | `Roster.nameFor` (Go and Rust), `x-vclass-student` in `attendance.ts` | the code is a bearer secret; the roll is per server |
+| Edit the roll: remove a name, add a latecomer, reissue one code | — | **done** | **done** | `Roster.publish`/`rotate` (Go and Rust), `rotateRosterCode` in `src/roster.ts`, 🔄/✕ in `RosterPanel` | a re-publish keeps every other child's code and a reissue ends the old code **and** the token minted from it (ADR-127); there is no bulk reissue and no per-student QR sheet |
 | Accounts / MFA / RBAC / audit | **missing** | **missing** | **missing** | schema only | deliberately token-scoped in the MVP; ids live in unused SQL |
 | Fleet store for quiz/feed | — | — | **missing** | gateway `--data` | one dir per gateway process, not shared |
 

@@ -11,7 +11,9 @@ import {
   makeJoinCode,
   normaliseCode,
   parseNameList,
+  removeFromRoster,
   rosterCsv,
+  rotateRosterCode,
   saveIdentity,
   saveRoster,
 } from '../src/roster';
@@ -286,5 +288,66 @@ describe('the gradebook panel (ADR-118)', () => {
     const panel = fs.readFileSync('src/components/GradebookPanel.tsx', 'utf8');
     expect(panel).toContain('gradebookCsv');
     expect(panel).toContain('classAverage');
+  });
+});
+
+describe('a roll that is edited keeps the codes of the children who stay', () => {
+  it('removing one name leaves every other code alone', () => {
+    const built = buildRoster('r', ['রহিম', 'করিম', 'জবা']);
+    const trimmed = removeFromRoster(built.roster, 'করিম');
+    expect(trimmed.entries.map((entry) => entry.name)).toEqual(['রহিম', 'জবা']);
+    expect(trimmed.entries[0].code).toBe(built.roster.entries[0].code);
+    expect(trimmed.entries[1].code).toBe(built.roster.entries[2].code);
+    // the source roll is untouched: the panel replaces it, never mutates it
+    expect(built.roster.entries).toHaveLength(3);
+  });
+
+  it('a reissue asks the server and swaps only that code', async () => {
+    const built = buildRoster('s_a_rot', ['রহিম', 'করিম']);
+    saveRoster(built.roster);
+    const calls: { url: string; body: unknown }[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo, init?: RequestInit) => {
+      calls.push({ url: String(input), body: init?.body });
+      return new Response(JSON.stringify({ ok: true, entry: { ...built.roster.entries[0], code: 'ZZZZZZ' } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    localStorage.setItem('vclass.relay', JSON.stringify({ base: 'https://school.example', room: 's_a_rot' }));
+
+    const rotated = await rotateRosterCode('রহিম');
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe('https://school.example/api/gateway/roster/s_a_rot/rotate');
+    expect(JSON.parse(String(calls[0].body))).toEqual({ name: 'রহিম' });
+    expect(rotated?.entries[0].code).toBe('ZZZZZZ');
+    expect(rotated?.entries[1].code).toBe(built.roster.entries[1].code);
+    // the browser's own copy is updated too, so a reload shows the new code
+    expect(loadRoster('s_a_rot')?.entries[0].code).toBe('ZZZZZZ');
+    vi.unstubAllGlobals();
+  });
+
+  it('a refused reissue throws rather than showing a code that does not work', async () => {
+    saveRoster(buildRoster('s_a_rot2', ['রহিম']).roster);
+    localStorage.setItem('vclass.relay', JSON.stringify({ base: 'https://school.example', room: 's_a_rot2' }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(JSON.stringify({ error: 'that name is not on the roll' }), {
+          status: 404,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ),
+    );
+    await expect(rotateRosterCode('কেউ নেই')).rejects.toThrow('not on the roll');
+    vi.unstubAllGlobals();
+  });
+
+  it('the panel offers a reissue and a remove on every row', () => {
+    const fs = require('node:fs') as typeof import('node:fs');
+    const panel = fs.readFileSync('src/components/RosterPanel.tsx', 'utf8');
+    expect(panel).toContain('rotateRosterCode');
+    expect(panel).toContain('removeFromRoster');
+    expect(panel).toContain('publishRosterToGateway(trimmed');
   });
 });
