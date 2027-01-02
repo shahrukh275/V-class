@@ -4076,3 +4076,26 @@ TypeScript-only row because the parity harness samples `x > 0`, where `ln(3x−2
 would have hidden the printer defect instead of fixing it — the same missing bracket appears in any subtracted sum);
 simplifying at print time in `writeOutcome` (the object's stored LaTeX is what every window, the export and the replay
 agree on, so the fix belongs in `latex`).
+
+### ADR-151 — A power spoken as a word is read as a power
+
+**Context.** A Bengali teacher does not say `x^(2/3)`; they say **"x এর ২/৩ ঘাত"**, **"x এর পাওয়ার ২"**, **"x এর
+বর্গ"**, **"x এর ঘন"**, **"x এর বর্গমূল"**. The reader only understood `^` and the English words around a written
+expression, so the integral of a spoken fractional power was refused — the one gap ADR-149 left behind. The old
+`spokenMath` could not close it either: it normalises numbers and operators, not the word order of a Bengali power
+("base এর exponent ঘাত").
+
+**Decision.** `spoken.ts` gains `spokenPower`, a pure rewrite that runs **before** the maths extractor
+(`extractCalculusExpression`, `extractExpression`). It reads the exponent on either side of the word
+(`২/৩ ঘাত` and `পাওয়ার ২`), the English forms (`x squared`, `x cubed`, `x to the power 2`, `x power 3`) and the two
+named roots, and it converts Bengali digits on the way. A word is rewritten **only behind a maths token** — a bracket
+group, a letter run or a number — so `বর্গক্ষেত্রের ক্ষেত্রফল` and `বর্গের বাহুর দৈর্ঘ্য ৫ সেমি` come back untouched.
+Anything it does not recognise is left as it was, and the parser still refuses what it cannot read.
+
+**Consequences.** `x এর ২/৩ ঘাত এর যোগজ নির্ণয় করো` writes `3x^{5/3}/5`, `x এর বর্গ এর অন্তরীকরণ` writes `= 2x`,
+`x এর বর্গমূল এর যোগজ` writes `2x^{3/2}/3 + C` — all through the real `Classroom.say` path, not the engine alone.
+`tests/spoken-power.test.ts` (6) pins the forms, the two prose refusals and the three board lines.
+
+**Rejected alternatives.** Teaching `symbolic.parse` to read Bengali words (the parser is deliberately notation-only —
+a grammar in the parser would make every future expression rule pay for prose); rewriting inside `spokenMath` (it is
+used for sizes, plot expressions and dictation, and a power rewrite there would touch sentences that are not maths).

@@ -332,6 +332,43 @@ export function spokenNumbers(raw: string): string {
   return out;
 }
 
+const POWER_BASE = String.raw`(\([^()]*\)|[a-z](?:\w*)?(?:\([^()]*\))?|\d+(?:\.\d+)?)`;
+const POWER_EXPONENT = String.raw`(\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)?|\([^()]*\))`;
+const POWER_WORD_BN = String.raw`(?:ঘাত|পাওয়ার|পাওয়ার)`;
+const POWER_WORD_EN = String.raw`(?:to\s+the\s+power(?:\s+of)?|raised\s+to(?:\s+the\s+power(?:\s+of)?)?|power)`;
+
+/**
+ * A power spoken as a word, which is how a Bengali teacher says it: "x এর ২/৩ ঘাত", "x এর পাওয়ার ২",
+ * "x to the power 2", "x এর বর্গ", "x এর ঘন", "x এর বর্গমূল" → `x^(2/3)`, `x^(2)`, `x^(2)`, `x^(3)`, `sqrt(x)`.
+ *
+ * The base has to be a maths token in front of the word, so prose such as "বর্গক্ষেত্রের ক্ষেত্রফল" is left alone: a
+ * word is only rewritten when a letter, a number or a bracket group names what is raised. Anything this function does
+ * not recognise comes back untouched, and the caller still refuses an expression it cannot parse.
+ */
+export function spokenPower(raw: string): string {
+  let out = raw.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
+  const power = (base: string, exponent: string): string => `${base}^(${exponent.replace(/\s+/g, '')})`;
+  out = out.replace(new RegExp(`${POWER_BASE}\\s*এর\\s*বর্গমূল`, 'giu'), (_m, base: string) => `sqrt(${base})`);
+  out = out.replace(new RegExp(`${POWER_BASE}\\s*এর\\s*বর্গ(?!মূল)`, 'giu'), (_m, base: string) => power(base, '2'));
+  out = out.replace(new RegExp(`${POWER_BASE}\\s*এর\\s*ঘন`, 'giu'), (_m, base: string) => power(base, '3'));
+  out = out.replace(
+    new RegExp(`${POWER_BASE}\\s*এর\\s*${POWER_EXPONENT}\\s*${POWER_WORD_BN}`, 'giu'),
+    (_m, base: string, exponent: string) => power(base, exponent),
+  );
+  // the word can also come first: "x এর পাওয়ার ২", "x এর ঘাত ৩"
+  out = out.replace(
+    new RegExp(`${POWER_BASE}\\s*এর\\s*${POWER_WORD_BN}\\s*${POWER_EXPONENT}`, 'giu'),
+    (_m, base: string, exponent: string) => power(base, exponent),
+  );
+  out = out.replace(
+    new RegExp(`${POWER_BASE}\\s+${POWER_WORD_EN}\\s*(?:of\\s+)?${POWER_EXPONENT}`, 'giu'),
+    (_m, base: string, exponent: string) => power(base, exponent),
+  );
+  out = out.replace(new RegExp(`${POWER_BASE}\\s+squared\\b`, 'giu'), (_m, base: string) => power(base, '2'));
+  out = out.replace(new RegExp(`${POWER_BASE}\\s+cubed\\b`, 'giu'), (_m, base: string) => power(base, '3'));
+  return out;
+}
+
 export function spokenMath(raw: string): SpokenMath {
   const original = raw.trim();
   if (!original) return { text: original, converted: false };

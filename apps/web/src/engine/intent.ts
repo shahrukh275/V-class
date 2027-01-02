@@ -3,7 +3,7 @@ import { limitFromSentence, limitInput } from './math/limits';
 import { seriesFromSentence } from './math/series';
 import { nounOf } from './nouns';
 import { detectScience } from './science';
-import { spokenMath, spokenNumbers } from './spoken';
+import { spokenMath, spokenNumbers, spokenPower } from './spoken';
 import type { Action, FigureKind, Lang, ShapeKind, WritingState } from './types';
 
 /**
@@ -247,7 +247,7 @@ const CALCULUS_VERB =
 function extractCalculusExpression(raw: string): string | null {
   // a Bengali teacher says "x sin x এর যোগজ": the genitive particle is not part of the expression. It is stripped
   // here rather than in MATH_NOISE, because "৮০ এর ২৫%" needs its `এর` to read as a percentage
-  const withoutVerb = raw
+  const withoutVerb = spokenPower(raw)
     .replace(CALCULUS_VERB, ' ')
     .replace(MATH_NOISE, ' ')
     .replace(/(^|\s)এর(\s|$)/gu, ' ')
@@ -260,7 +260,7 @@ function extractCalculusExpression(raw: string): string | null {
 
 /** Pulls an expression out of a sentence like "2x+3=7 সমাধান করি". */
 export function extractExpression(text: string): string | null {
-  const stripped = text.replace(MATH_NOISE, ' ').replace(/\s+/g, ' ').trim();
+  const stripped = spokenPower(text).replace(MATH_NOISE, ' ').replace(/\s+/g, ' ').trim();
   if (!/[0-9x]/i.test(stripped)) return null;
   if (!/[=+\-*/^%]/.test(stripped)) return null;
   return stripped;

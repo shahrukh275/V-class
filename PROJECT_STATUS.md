@@ -1,3 +1,15 @@
+## Milestone 103 — A power spoken as a word
+
+Verified on 2027-01-02: **1459 web tests in 140 files** (tsc clean), **93 Python tests** (1 skipped), **91 Go test
+functions**, **96 Rust workspace tests**.
+
+- **ADR-151.** `spokenPower` reads `x এর ২/৩ ঘাত`, `x এর পাওয়ার ২`, `x এর বর্গ`, `x এর ঘন`, `x এর বর্গমূল`,
+  `x squared`, `x cubed`, `x to the power 2` and `x power 3` before the maths extractor, on either side of the word,
+  and only behind a maths token so prose (`বর্গক্ষেত্রের ক্ষেত্রফল`) is untouched.
+- Through the real `Classroom.say` path: `x এর ২/৩ ঘাত এর যোগজ` writes `3x^{5/3}/5`, `x এর বর্গ এর অন্তরীকরণ` writes
+  `= 2x`, `x এর বর্গমূল এর যোগজ` writes `2x^{3/2}/3 + C`.
+- `tests/spoken-power.test.ts` (6) pins the forms, the prose refusals and the three board lines.
+
 ## Milestone 102 — The ln integral printed a wrong sign
 
 Verified on 2027-01-02: **1453 web tests in 139 files** (tsc clean), **93 Python tests** (1 skipped), **91 Go test
