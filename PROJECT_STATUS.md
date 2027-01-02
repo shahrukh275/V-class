@@ -1,3 +1,16 @@
+## Milestone 95 — The HSC integrals, and the sign bug under them
+
+Verified on 2027-01-02: **1381 web tests in 130 files**, **93 Python tests (1 skipped)**, 91 Go tests, 65 Rust tests —
+all green.
+
+- **ADR-143.** `∫ sec u`, `∫ csc u` and `∫ √(a²−u²)` are answered offline; `squareWithConstant` reports which side the
+  constant is on, which fixes `∫ 1/(9−x²)` (it printed the reciprocal ratio, so its sign was wrong) and stops dropping
+  the coefficient of `9 − 4x²` (`∫ 1/(9−4x²)` is now `(1/12) ln((2x+3)/(3−2x))`). `−a²−u²` is refused.
+- **`services/ai/tests/test_integral_parity.py`** differentiates each offline antiderivative with SymPy and asserts the
+  integrand comes back, plus an exact check at three points and the orientation test.
+- Tests: `apps/web/tests/integral-table.test.ts` grew 4 cases (sec/csc at a linear rate, the semicircle, both
+  orientations of the difference of squares, and the refusals).
+
 ## Milestone 94 — The first trigonometry identity, offline, and a Python suite that finally runs
 
 Verified on 2027-01-02: **1377 web tests in 130 files**, **90 Python tests (1 skipped)**, 91 Go tests, 65 Rust tests —

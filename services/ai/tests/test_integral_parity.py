@@ -1,0 +1,54 @@
+"""The offline integral table, checked by differentiating it back (ADR-143).
+
+`apps/web/src/engine/math/symbolic.ts` writes an antiderivative with no Python running, and the fastest way to find a
+wrong one is to differentiate it: `d/dx(answer) == integrand`. That is what caught the sign bug in the
+`a² − u²` logarithm, which had been printing the reciprocal ratio since ADR-139.
+"""
+
+import sympy as sp
+
+x = sp.Symbol("x", real=True)
+
+# (the integrand the teacher said, the antiderivative the offline engine writes)
+TABLE = [
+    ("sec(x)", sp.log(sp.sec(x) + sp.tan(x))),
+    ("csc(x)", sp.log(sp.csc(x) - sp.cot(x))),
+    ("sec(2*x)", sp.log(sp.sec(2 * x) + sp.tan(2 * x)) / 2),
+    ("sqrt(9 - x**2)", x * sp.sqrt(9 - x**2) / 2 + sp.Integer(9) * sp.asin(x / 3) / 2),
+    ("sqrt(9 - 4*x**2)", x * sp.sqrt(9 - 4 * x**2) / 2 + sp.Integer(9) * sp.asin(2 * x / 3) / 4),
+    ("1/(9 - x**2)", sp.log((x + 3) / (3 - x)) / 6),
+    ("1/(x**2 - 9)", sp.log((x - 3) / (x + 3)) / 6),
+    ("1/(9 - 4*x**2)", sp.log((2 * x + 3) / (3 - 2 * x)) / 12),
+    ("1/(9 + 4*x**2)", sp.atan(2 * x / 3) / 6),
+    ("1/sqrt(9 - x**2)", sp.asin(x / 3)),
+    ("1/(4 + x**2)", sp.atan(x / 2) / 2),
+    ("tan(x)", -sp.log(sp.cos(x))),
+    ("ln(x)", x * sp.log(x) - x),
+    ("sin(x)**2", x / 2 - sp.sin(2 * x) / 4),
+]
+
+
+def test_every_offline_antiderivative_differentiates_back():
+    for integrand, answer in TABLE:
+        # localdict keeps the assumption `x` real, or the two sides hold different symbols and never cancel
+        given = sp.sympify(integrand, locals={"x": x})
+        # a sec/csc logarithm leaves 1/cos − 1/cos until trigsimp + cancel fold it, so simplify alone is not enough
+        difference = sp.simplify(sp.cancel(sp.trigsimp(sp.diff(answer, x) - given)))
+        assert difference == 0, f"d/dx of {answer} is not {integrand} (off by {difference})"
+
+
+def test_the_answers_are_exact_at_a_sample_of_points():
+    for integrand, answer in TABLE:
+        given = sp.lambdify(x, sp.sympify(integrand, locals={"x": x}), "math")
+        derivative = sp.lambdify(x, sp.diff(answer, x), "math")
+        # inside the domain of every entry: |x| < 1 keeps 9 − 4x² and 9 − x² positive
+        for point in (0.1, 0.4, 0.7):
+            assert abs(given(point) - derivative(point)) < 1e-9, f"{integrand} differs at x={point}"
+
+
+def test_the_orientation_of_the_difference_of_squares():
+    # ∫1/(9−x²) has the opposite sign of ∫1/(x²−9); the two used to print the same ratio
+    over_nine = sp.log((x + 3) / (3 - x)) / 6
+    over_square = sp.log((x - 3) / (x + 3)) / 6
+    assert sp.simplify(sp.diff(over_nine, x) + sp.diff(over_square, x)) == 0
+    assert sp.simplify(sp.diff(over_nine, x) - 1 / (9 - x**2)) == 0

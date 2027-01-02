@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { runMath } from '../src/engine/math';
 import { integrate, latex, parse } from '../src/engine/math/symbolic';
 
 const tex = (src: string, v = 'x') => latex(integrate(parse(src).expr, v));
@@ -27,5 +28,48 @@ describe('the integral table reaches past the plain school forms', () => {
   it('refuses a constant that has no exact root, instead of approximating it', () => {
     expect(() => integrate(parse('1/(2+x^2)').expr, 'x')).toThrow();
     expect(() => integrate(parse('1/(x^2+2)').expr, 'x')).toThrow();
+  });
+});
+
+describe('the integral table at the HSC edge (ADR-143)', () => {
+  const board = (src: string) => {
+    const result = runMath('integral', src);
+    if (!result.ok) throw new Error(`refused: ${src}`);
+    return result.outcome.resultLatex;
+  };
+
+  it('sec and csc integrate to a logarithm, at any linear rate', () => {
+    expect(board('sec(x)')).toBe(
+      '\\int \\sec\\left(x\\right)\\,dx = \\ln\\left(\\sec\\left(x\\right) + \\tan\\left(x\\right)\\right) + C',
+    );
+    expect(board('csc(x)')).toBe(
+      '\\int \\csc\\left(x\\right)\\,dx = \\ln\\left(\\csc\\left(x\\right) - \\cot\\left(x\\right)\\right) + C',
+    );
+    // ∫ sec(2x) dx = (1/2) ln(sec 2x + tan 2x): the rate divides the answer
+    expect(board('sec(2x)')).toContain('\\frac{\\ln\\left(\\sec\\left(2\\,x\\right) + \\tan\\left(2\\,x\\right)\\right)}{2}');
+  });
+
+  it('the semicircle integral keeps its radius and absorbs its coefficient', () => {
+    expect(tex('sqrt(9-x^2)')).toBe(
+      '\\frac{x\\,\\left(-x^{2} + 9\\right)^{\\frac{1}{2}}}{2} + \\frac{9\\,\\arcsin\\left(\\frac{x}{3}\\right)}{2}',
+    );
+    // 9 − 4x² is a² − (2x)², so the arcsin takes 2x/3 and the radicand keeps its 4
+    expect(tex('sqrt(9-4x^2)')).toBe(
+      '\\frac{x\\,\\left(-4\\,x^{2} + 9\\right)^{\\frac{1}{2}} + \\frac{9\\,\\arcsin\\left(\\frac{2\\,x}{3}\\right)}{2}}{2}',
+    );
+  });
+
+  it('a² − u² and u² − a² differ by the sign of the log, and both are right', () => {
+    // the orientation this branch used to get backwards: ∫1/(9−x²) = (1/6) ln((x+3)/(3−x))
+    expect(tex('1/(9-x^2)')).toBe('\\frac{\\ln\\left(\\frac{x + 3}{-x + 3}\\right)}{6}');
+    expect(tex('1/(x^2-9)')).toBe('\\frac{\\ln\\left(\\frac{x - 3}{x + 3}\\right)}{6}');
+    // the coefficient belongs inside u: (1/12) ln((2x+3)/(3−2x)), not (1/6) ln((x+3)/(3−x))
+    expect(tex('1/(9-4x^2)')).toBe('\\frac{\\ln\\left(\\frac{2\\,x + 3}{-2\\,x + 3}\\right)}{12}');
+  });
+
+  it('refuses the shapes it does not own, so the maths service answers them', () => {
+    expect(() => integrate(parse('sqrt(9+x^2)').expr, 'x')).toThrow();
+    expect(() => integrate(parse('1/(-9-x^2)').expr, 'x')).toThrow();
+    expect(() => integrate(parse('e^(x^2)').expr, 'x')).toThrow();
   });
 });

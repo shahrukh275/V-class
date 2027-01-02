@@ -213,7 +213,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-1377 tests in 130 files (all green here; the `session-store` cases need a built Rust server):
+1381 tests in 130 files (all green here; the `session-store` cases need a built Rust server):
 
 | File | Tests | Covers |
 |---|---|---|

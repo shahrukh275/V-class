@@ -3814,3 +3814,35 @@ still escalates.
 to be matched by a second intent pattern and would keep the old path broken); doing the rewrite on strings (the exact
 tree already exists and a string rewrite cannot tell `sin(x)^2` from `sin(x^2)`); full `trigsimp` parity (that is
 SymPy's job and a school table is what is needed offline).
+
+### ADR-143 — The HSC edge of the integral table, and a sign bug it exposed
+
+**Context.** ADR-139 gave the offline engine `∫ 1/(a²+u²)`, `∫ 1/√(a²−u²)` and `∫ 1/(u²−a²)`, and claimed the last one
+covered the difference of squares. It did not: the branch is reached from **either** orientation, and it printed
+`(1/2a) ln((u−a)/(u+a))` — correct for `u² − a²`, the reciprocal and therefore the wrong sign for `a² − u²`. So
+`∫ 1/(9 − x²)` answered `(1/6) ln((x−3)/(x+3))`, which differentiates to `1/(x²−9)`. Two further school integrals were
+missing entirely: `∫ sec u` and `∫ csc u`, and the semicircle `∫ √(a²−u²)`.
+
+**Decision.** `integrate` in `symbolic.ts` gains three exact forms, and `squareWithConstant` reports the orientation it
+found:
+
+| integral | answer | note |
+|---|---|---|
+| `∫ sec u du` | `(1/a) ln(sec u + tan u)` | `a` is the rate of a linear `u` |
+| `∫ csc u du` | `(1/a) ln(csc u − cot u)` | |
+| `∫ √(a²−u²) du` | `(u/2)√(a²−u²) + (a²/2) arcsin(u/a)` | the radicand is the base, printed once |
+| `∫ 1/(a²−u²) du` | `(1/2a) ln((a+u)/(a−u))` | **fixed**: was the reciprocal ratio |
+| `∫ 1/(u²−a²) du` | `(1/2a) ln((u−a)/(u+a))` | unchanged |
+
+`squareWithConstant` also stops dropping a coefficient on the subtractive side: `9 − 4x²` is `a = 3, u = 2x`, so
+`∫ 1/(9 − 4x²)` is `(1/12) ln((2x+3)/(3−2x))` and not `(1/6) ln((x+3)/(3−x))`. `−a² − u²` is now refused (it is the
+negative of a sum, not a difference of squares).
+
+**Consequences.** `∫ sec x`, `∫ csc x`, `∫ √(9−x²)`, `∫ √(9−4x²)`, `∫ 1/(9−x²)` and `∫ 1/(9−4x²)` are answered on the
+board offline; `∫ √(a²+u²)`, `∫ 1/(−a²−u²)` and `∫ e^{x²}` still refuse and escalate. `services/ai/tests/
+test_integral_parity.py` differentiates every offline antiderivative with SymPy and asserts it is the integrand — a check
+that would have caught the sign bug the moment it was written, and the reason it is now a test rather than a comment.
+
+**Rejected alternatives.** Printing `ln|·|` (the modulus is not in the tree; the note on the step says where it belongs);
+special-casing `9 − x²` in the caller (the orientation belongs where the square is read); answering
+`∫ √(a²+u²)` with an approximation (a wrong line on a board is worse than "this needs the maths service").

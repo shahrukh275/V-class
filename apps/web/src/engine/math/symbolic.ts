@@ -524,7 +524,7 @@ function exactSquareRoot(value: Frac): Frac | null {
  * square coefficient (so `9 − 4x²` reads as `a = 3`, `u = 2x`). The inverse-function and log integrals below all need
  * this shape, and refusing an inexact constant (`2 + x²` needs `\sqrt2`) keeps every answer exact.
  */
-function squareWithConstant(terms: Expr[]): { u: Expr; a: Frac; sign: 1 | -1 } | null {
+function squareWithConstant(terms: Expr[]): { u: Expr; a: Frac; sign: 1 | -1; a2First: boolean } | null {
   const constantTerm = terms.find((term) => term.k === 'num');
   const squared = (expr: Expr): Expr | null => {
     if (expr.k === 'pow' && expr.exp.k === 'num' && expr.exp.v.equals(new Frac(2))) return expr.base;
@@ -546,14 +546,22 @@ function squareWithConstant(terms: Expr[]): { u: Expr; a: Frac; sign: 1 | -1 } |
   const direct = squared(rest[0]);
   if (direct) {
     // `a² + u²` when the constant is added, `u² − a²` when it is written as a negative number
-    return { u: direct, a, sign: constantTerm.v.isNegative() ? -1 : 1 };
+    return { u: direct, a, sign: constantTerm.v.isNegative() ? -1 : 1, a2First: false };
   }
   if (rest[0].k === 'mul') {
-    const negative = rest[0].factors.some((factor) => factor.k === 'num' && factor.v.isNegative());
-    const positive = rest[0].factors.find((factor) => !(factor.k === 'num' && factor.v.isNegative()));
-    const inner = positive ? squared(positive) : null;
-    if (!negative || !inner) return null;
-    return { u: inner, a, sign: -1 };
+    // `a² − k·g²` is `a² − (√k·g)²`: the coefficient is absorbed into u, exactly as it is on the additive side.
+    // Dropping it instead (the old shape of this branch) turned 1/(9 − 4x²) into 1/(9 − x²).
+    const numeric = rest[0].factors.filter((factor) => factor.k === 'num');
+    const others = rest[0].factors.filter((factor) => factor.k !== 'num');
+    if (others.length !== 1) return null;
+    // `−a² − u²` is the negative of a sum, not a difference of squares
+    if (constantTerm.v.isNegative()) return null;
+    const product = numeric.reduce((acc, factor) => acc.mul((factor as { v: Frac }).v), Frac.ONE);
+    if (!product.isNegative()) return null;
+    const inner = squared(others[0]);
+    const root = exactSquareRoot(product.neg());
+    if (!inner || !root) return null;
+    return { u: mul(num(root), inner), a, sign: -1, a2First: true };
   }
   return null;
 }
@@ -627,9 +635,21 @@ export function integrate(expr: Expr, v: string): Expr {
       const overA = (u: Expr) => (split.a.equals(Frac.ONE) ? u : mul(num(Frac.ONE.div(split.a)), u));
       if (split.sign === 1 && expr.exp.v.equals(new Frac(-1))) return mul(scale, num(Frac.ONE.div(split.a)), call('atan', overA(split.u)));
       if (split.sign === -1 && expr.exp.v.equals(new Frac(-1, 2))) return mul(scale, call('asin', overA(split.u)));
+      // ∫ √(a²−u²) du = (u/2)√(a²−u²) + (a²/2) arcsin(u/a): the HSC standard, and the circle's area falls out of it
+      if (split.sign === -1 && expr.exp.v.equals(new Frac(1, 2))) {
+        // the radicand is the base itself (`a² − u²`), so the root is printed exactly once and keeps the coefficient
+        const root = power(expr.base, num(new Frac(1, 2)));
+        const halfU = mul(num(new Frac(1, 2)), split.u, root);
+        const halfA = mul(num(split.a.mul(split.a).div(new Frac(2))), call('asin', overA(split.u)));
+        return mul(scale, add(halfU, halfA));
+      }
       if (split.sign === -1 && expr.exp.v.equals(new Frac(-1))) {
-        // the modulus of the log is not in the tree: the board prints the quotient and the note says so
-        const ratio = mul(add(split.u, num(split.a.neg())), power(add(split.u, num(split.a)), num(-1)));
+        // ∫ 1/(a²−u²) = (1/2a) ln((a+u)/(a−u)) and ∫ 1/(u²−a²) = (1/2a) ln((u−a)/(u+a)): the two differ by a sign of
+        // the log, so the orientation decides it. The modulus is not in the tree, so the board prints the quotient and
+        // the note says where |·| belongs.
+        const ratio = split.a2First
+          ? mul(add(split.u, num(split.a)), power(add(num(split.a), mul(num(-1), split.u)), num(-1)))
+          : mul(add(split.u, num(split.a.neg())), power(add(split.u, num(split.a)), num(-1)));
         return mul(scale, num(Frac.ONE.div(split.a.mul(new Frac(2)))), call('ln', ratio));
       }
     }
@@ -656,6 +676,10 @@ export function integrate(expr: Expr, v: string): Expr {
       // prints ln(cos u) and the note says where the modulus would be
       if (expr.name === 'tan') return mul(scale, num(-1), call('ln', call('cos', expr.arg)));
       if (expr.name === 'cot') return mul(scale, call('ln', call('sin', expr.arg)));
+      // ∫ sec u du = ln(sec u + tan u) and ∫ csc u du = ln(csc u − cot u): the modulus is not in the tree, so the
+      // board prints the same line a textbook writes without it and the note says where it belongs
+      if (expr.name === 'sec') return mul(scale, call('ln', add(call('sec', expr.arg), call('tan', expr.arg))));
+      if (expr.name === 'csc') return mul(scale, call('ln', add(call('csc', expr.arg), mul(num(-1), call('cot', expr.arg)))));
       if (expr.name === 'ln') {
         // ∫ ln(u) du = u ln u − u
         return mul(scale, add(mul(expr.arg, call('ln', expr.arg)), mul(num(-1), expr.arg)));
