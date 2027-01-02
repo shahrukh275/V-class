@@ -1,3 +1,23 @@
+## Milestone 109 — Three equations, and one of them was answering a wrong number
+
+Verified on 2027-01-02: **1530 web tests in 147 files** (1521 green, 9 skipped for a built Rust server), `tsc --noEmit`
+clean.
+
+- **ADR-158.** `1/(x-2) = 3` answered **x = 1/5** — a wrong green number — because the intent read the *normalised* sentence,
+  whose bracket stripping had already turned it into `1/ x-2 = 3`. A solve sentence is now read from the raw text, and the
+  answer is `x = 7/3`.
+- **A rational equation** is cross-multiplied and a root that zeroes a denominator is rejected *before* the equation is
+  evaluated (evaluating there is a division by zero): `(x²−4)/(x−2) = 0` → `x = −2`, with `x = 2` shown as excluded.
+- **A radical equation** squares the side that *is* the root (`sqrt u` is `u^(1/2)` in the tree), then keeps only a root
+  that satisfies the original two sides exactly: `√(x+3) = x−3` → `x = 6`, printing that `x = 1` was extraneous;
+  `√(2x+3) = x` → `x = 3`; `√(x+1) = −1` → no solution. `√(x+3) = x−3` used to complain about "s, q, r, t".
+- **A biquadratic** is a quadratic in `u = x²`: `x⁴−5x²+4 = 0` → `x = ±1, ±2`; `x⁴+2x²+1 = 0` → no real root. A quartic
+  with an odd power still escalates.
+- The polynomial reader refuses a function name with "this equation needs the maths service" instead of reporting the
+  letters of `sqrt`/`sin` as unknowns; `rationalRoots` moved to `poly.ts` to keep the new module out of an import cycle.
+- `apps/web/tests/algebra-equations.test.ts` (13) pins every case; `ai-service.test.ts`'s escalation example is now
+  `x⁴ − x + 1 = 0` (a biquadratic is answered, so it was no longer a refusal).
+
 ## Milestone 108 — A function without a bracket is a function, and a square by name answers
 
 Verified on 2027-01-02: **1517 web tests in 146 files** (1508 green, 9 skipped for a built Rust server), `tsc --noEmit`

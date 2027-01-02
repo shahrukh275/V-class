@@ -1,7 +1,8 @@
 import { Frac } from './fraction';
 import { depressCubic, realCubicRoots, rootLatex } from './cubic';
-import { add, deg, isZeroPoly, mul, polyFrom, polyToLatex, scale, sub, toIntegerCoeffs, type Poly } from './poly';
+import { add, deg, mul, polyFrom, polyToLatex, rationalRoots, scale, sub, type Poly } from './poly';
 import { MathError, parseEquation, parseExpression } from './parser';
+import { solveBiquadratic, solveRadicalEquation, solveRationalEquation } from './algebra';
 import { solveRadixEquation } from './radix';
 import { simplifyTrig } from './trig';
 
@@ -22,6 +23,13 @@ export function solveEquation(src: string, v = 'x'): MathOutcome {
   // a radix equation (`2^x = 8`) is not a polynomial: it is solved by matching the base, before the polynomial path refuses
   const radix = solveRadixEquation(src, v);
   if (radix) return radix;
+  // three shapes the polynomial path cannot read at all: a fraction, a root, and `x⁴` with no odd power (ADR-158)
+  const rational = solveRationalEquation(src);
+  if (rational) return rational;
+  const radical = solveRadicalEquation(src);
+  if (radical) return radical;
+  const biquadratic = solveBiquadratic(src);
+  if (biquadratic) return biquadratic;
   const out = solveEquationSteps(src, v);
   const steps = out.steps.filter((step, i, all) => i === 0 || step.latex !== all[i - 1].latex);
   return { ...out, steps };
@@ -129,52 +137,6 @@ function divideByRoot(p: Poly, root: Frac): Poly {
     carry = value.mul(root);
   }
   return polyFrom(out);
-}
-
-/** All rational roots of a polynomial with integer coefficients, via the rational root theorem. */
-export function rationalRoots(p: Poly): Frac[] {
-  if (isZeroPoly(p)) return [];
-  const conv = toIntegerCoeffs(p);
-  if (!conv) return [];
-  let coeffs = conv.coeffs;
-  // factor out x^k (root 0)
-  const roots: Frac[] = [];
-  let shift = 0;
-  while (coeffs.length > 1 && coeffs[0] === 0n) {
-    coeffs = coeffs.slice(1);
-    shift++;
-  }
-  for (let i = 0; i < shift; i++) roots.push(Frac.ZERO);
-  if (coeffs.length < 2) return roots;
-  const a0 = coeffs[0] < 0n ? -coeffs[0] : coeffs[0];
-  const an = coeffs[coeffs.length - 1] < 0n ? -coeffs[coeffs.length - 1] : coeffs[coeffs.length - 1];
-  for (const pDiv of divisors(a0)) {
-    for (const qDiv of divisors(an)) {
-      for (const sign of [1n, -1n]) {
-        const cand = new Frac(sign * pDiv, qDiv);
-        if (evalAt(coeffs, cand).isZero() && !roots.some((r) => r.equals(cand))) roots.push(cand);
-      }
-    }
-  }
-  return roots;
-}
-
-function divisors(n: bigint): bigint[] {
-  if (n === 0n) return [1n];
-  const out: bigint[] = [];
-  for (let i = 1n; i * i <= n && i <= 10_000n; i++) {
-    if (n % i === 0n) {
-      out.push(i);
-      if (i !== n / i) out.push(n / i);
-    }
-  }
-  return out.length ? out : [1n];
-}
-
-function evalAt(coeffs: bigint[], x: Frac): Frac {
-  let acc = Frac.ZERO;
-  for (let i = coeffs.length - 1; i >= 0; i--) acc = acc.mul(x).add(new Frac(coeffs[i]));
-  return acc;
 }
 
 export function factorPolynomial(src: string, v = 'x'): MathOutcome {

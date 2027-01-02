@@ -200,7 +200,9 @@ describe('the activity list tells the truth about an escalated sentence', () => 
 describe('a maths action the local engine refuses is escalated too', () => {
   it('solves a Bengali quartic sentence the fast engine could not read', async () => {
     const c = new Classroom();
-    const intent = vi.fn(() => Promise.resolve({ kind: 'MATH', op: 'solve', input: 'x^4 - 5x^2 + 4 = 0' }));
+    // a quartic with an odd power has no substitution the offline engine owns (a *biquadratic* is answered since
+    // ADR-158, so `x^4 - 5x^2 + 4 = 0` is no longer an escalation)
+    const intent = vi.fn(() => Promise.resolve({ kind: 'MATH', op: 'solve', input: 'x^4 - x + 1 = 0' }));
     c.setAiService({
       intent,
       math: vi.fn(() =>
@@ -208,22 +210,22 @@ describe('a maths action the local engine refuses is escalated too', () => {
           op: 'solve',
           title: 'সমাধান',
           steps: [
-            { latex: 'x^{4} - 5 x^{2} + 4 = 0', note: 'given' },
-            { latex: 'x = -2, x = -1, x = 1, x = 2', note: 'roots' },
+            { latex: 'x^{4} - x + 1 = 0', note: 'given' },
+            { latex: 'x = -1.2207, x = 0.7245 - 0.4606i', note: 'roots' },
           ],
-          resultLatex: 'x = -2, x = -1, x = 1, x = 2',
+          resultLatex: 'x = -1.2207, x = 0.7245 - 0.4606i',
         }),
       ),
     });
 
-    // a quartic is outside the offline engine's degree, so this is a real escalation, not a cubic it can now answer
-    const sentence = 'x^4 - 5x^2 + 4 = 0 এর সমাধান করো';
+    // an odd-powered quartic is outside the offline engine, so this is a real escalation
+    const sentence = 'x^4 - x + 1 = 0 এর সমাধান করো';
     const { escalated, results } = await c.sayWithAi(sentence);
 
     expect(escalated).toBe(true);
     expect(intent).toHaveBeenCalledWith(sentence);
     expect(results[0].ok).toBe(true);
-    expect(results[0].message).toContain('x = -2, x = -1, x = 1, x = 2');
+    expect(results[0].message).toContain('x = -1.2207');
     expect(c.getMathEngine()).toBe('sympy');
     expect(c.log.filter((entry) => entry.transcript === sentence)).toHaveLength(1);
   });

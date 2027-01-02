@@ -373,6 +373,17 @@ sees in sync.
 - **`x·ln(ax+b)` answers; `√x·eˣ` refuses on purpose** (ADR-152). The by-parts ln entry takes a shifted argument by
   substituting `u = ax + b`, but only for the **first power** of `x`; `x²·ln(ax+b)` still refuses because the honest
   answer is a long sum. `∫√x·eˣ` is not elementary (SymPy: `√x·eˣ + i√π·erf(i√x)/2`) — never "fix" that refusal.
+- **Three equations ride in front of the polynomial path** (ADR-158): `engine/math/algebra.ts` answers a **rational**
+  equation (cross-multiply, then reject a root that zeroes a denominator *before* evaluating it), a **radical** equation
+  (square the side that *is* the root — `sqrt u` is `u^(1/2)` in the tree — then keep only a root that satisfies the
+  original two sides exactly, printing the extraneous one and why) and a **biquadratic** (`u = x²`, `x = ±√u` only for an
+  exact square). `solveEquation` tries radix → rational → radical → biquadratic → polynomial. A root that is not rational
+  or a printed surd throws so SymPy answers. The reader refuses a function name in an equation with "this equation needs
+  the maths service" and `lettersOf` does not count the letters of `sqrt`/`sin`/`ln` as unknowns.
+- **A solve sentence is read from the raw text** (ADR-158). `extractExpression` runs on the normalised sentence, which has
+  no brackets left: `1/(x-2) = 3` became `1/ x-2 = 3` and the engine answered `x = 1/5` — a wrong green number. The solve
+  op now tries `extractSystem(raw) ?? extractCalculusExpression(raw) ?? …`. `rationalRoots` lives in `poly.ts`, not
+  `solver.ts`, so `algebra.ts` does not import in a circle.
 - **A function written without a bracket is a function** (ADR-157). `symbolic.ts` `tokenize` splits a run of letters only
   when it *contains* a function name, so `xlnx` is `x·ln x` and `sinx` is `sin x`, while `foo` and `xy` still refuse as
   `unknown name`; `Reader.parseLooseArgument` reads the argument as the product of atoms after the name, stops at the next

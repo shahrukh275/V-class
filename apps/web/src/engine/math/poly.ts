@@ -108,6 +108,52 @@ function gcdBig(a: bigint, b: bigint): bigint {
   return x === 0n ? 1n : x;
 }
 
+/** All rational roots of a polynomial with integer coefficients, via the rational root theorem. */
+export function rationalRoots(p: Poly): Frac[] {
+  if (isZeroPoly(p)) return [];
+  const conv = toIntegerCoeffs(p);
+  if (!conv) return [];
+  let coeffs = conv.coeffs;
+  // factor out x^k (root 0)
+  const roots: Frac[] = [];
+  let shift = 0;
+  while (coeffs.length > 1 && coeffs[0] === 0n) {
+    coeffs = coeffs.slice(1);
+    shift++;
+  }
+  for (let i = 0; i < shift; i++) roots.push(Frac.ZERO);
+  if (coeffs.length < 2) return roots;
+  const a0 = coeffs[0] < 0n ? -coeffs[0] : coeffs[0];
+  const an = coeffs[coeffs.length - 1] < 0n ? -coeffs[coeffs.length - 1] : coeffs[coeffs.length - 1];
+  for (const pDiv of divisors(a0)) {
+    for (const qDiv of divisors(an)) {
+      for (const sign of [1n, -1n]) {
+        const cand = new Frac(sign * pDiv, qDiv);
+        if (evalAt(coeffs, cand).isZero() && !roots.some((r) => r.equals(cand))) roots.push(cand);
+      }
+    }
+  }
+  return roots;
+}
+
+function divisors(n: bigint): bigint[] {
+  if (n === 0n) return [1n];
+  const out: bigint[] = [];
+  for (let i = 1n; i * i <= n && i <= 10_000n; i++) {
+    if (n % i === 0n) {
+      out.push(i);
+      if (i !== n / i) out.push(n / i);
+    }
+  }
+  return out.length ? out : [1n];
+}
+
+function evalAt(coeffs: bigint[], x: Frac): Frac {
+  let acc = Frac.ZERO;
+  for (let i = coeffs.length - 1; i >= 0; i--) acc = acc.mul(x).add(new Frac(coeffs[i]));
+  return acc;
+}
+
 export function divBig(a: bigint, b: bigint): { q: bigint; r: bigint } {
   const q = a / b;
   return { q, r: a - q * b };

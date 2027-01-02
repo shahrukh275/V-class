@@ -524,7 +524,9 @@ export function parseUtterance(raw: string, ctx: ParseContext): ParseResult {
           : op === 'percent'
             ? extractPercent(raw)
             : op === 'solve'
-              ? (extractSystem(raw) ?? extractCalculusExpression(text) ?? extractExpression(text))
+              ? // the raw sentence keeps the brackets: `(x-1)/(x+1) = 2` must not become `x-1 / x+1 = 2`,
+                // which quietly answered x = 1/5 instead of x = 7/3 for `1/(x-2) = 3` (ADR-158)
+                (extractSystem(raw) ?? extractCalculusExpression(raw) ?? extractCalculusExpression(text) ?? extractExpression(text))
               : op === 'derivative' || op === 'integral'
               ? extractCalculusExpression(text)
               : // the raw sentence keeps the brackets: `sin(x)^2 + cos(x)^2` must not become `sin x ^2`

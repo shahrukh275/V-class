@@ -10,7 +10,7 @@ the room trail, and 44.1 kHz being resampled in JavaScript.
 
 | Suite | Command | Result on 2027-01-02 |
 |---|---|---|
-| web | `npm test` in `apps/web` | **146 files, 1517 tests** (1508 green, 9 skipped: they need a built Rust server) |
+| web | `npm test` in `apps/web` | **147 files, 1530 tests** (1521 green, 9 skipped: they need a built Rust server) |
 | gateway | `go test ./...` in `services/gateway` | **93 tests**, `go vet` clean (local Go 1.24.6) |
 | Rust | `cargo test --workspace` | **103 tests** (core + server) |
 | Python | `python3 -m pytest -q` in `services/ai` | **95 passed, 1 skipped** — all of them run now that `sympy` and `pytest` are installed here |
@@ -87,10 +87,13 @@ too: a claim without a test or a run is either listed under **(গ)** or not mad
   own token, so `x ln x`, `sin²x`, `ln x / x` and `1/(x ln x)` are read as the textbook writes them, and the same reading
   gives `∫x² ln x dx`, `simplify sin²x + cos²x = 1`, `1 − cos²x = sin²x` and the series limits
   `(sin x − x)/x³ = −1/6`, `(tan x − x)/x³ = 1/3`, `(x − sin x)/x³ = 1/6` offline.
+  ADR-158 answers the three equations a Class 9 class asks: a **rational** equation (`1/(x-2) = 3` → `x = 7/3`, which
+  used to answer `1/5` because the extractor had dropped the brackets), a **radical** equation (`√(x+3) = x−3` → `x = 6`,
+  with the extraneous `x = 1` printed and rejected) and a **biquadratic** (`x⁴−5x²+4 = 0` → `x = ±1, ±2`).
   Still escalated to the SymPy sidecar: `e^{x²}`, a shifted `ln` inside a product, a repeated irreducible quadratic, a
-  general trig identity (`sin²x − cos²x`), a shifted expansion (`e^{x+1}`), a rootless cubic, a rational equation
-  (`(x−1)/(x+1) = 2`), a radical equation and a quartic. A word in a calculus sentence is dropped, not multiplied into
-  the expression (ADR-157).
+  general trig identity (`sin²x − cos²x`), a shifted expansion (`e^{x+1}`), a rootless cubic, a quartic with an odd power
+  (`x⁴ − x + 1`), a rational equation with two fractions per side, a radical equation with two roots. A word in a
+  calculus sentence is dropped, not multiplied into the expression (ADR-157).
 
 ### খ৫ Features added late in this cycle
 - **Page sorter** (`PageSorterPanel`): a row drags onto another row to move a page, `↑`/`↓` move one step, 🗑 deletes

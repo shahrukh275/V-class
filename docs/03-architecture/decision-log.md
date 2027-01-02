@@ -4338,3 +4338,58 @@ form; asking her to say "ln of x" is asking her to talk to the parser); splittin
 (the regex cannot tell `sin x cos x` from `sin(x·cos x)`, and the parser can); teaching `square`/`cubed` only as words
 (a dictation of algebra drops them — the reason the rewrite exists); guessing a value for the side when none was spoken
 (the ADR-154 rule: the engine asks rather than invents one).
+
+## ADR-158 — Three equations a class asks and the polynomial path could not read
+
+**Context.** `solveEquation` was a polynomial solver with two doorways in front of it (a radix equation and, since
+ADR-140, a base match), so three ordinary Class 9 lines fell through it: `1/(x-2) = 3` answered *"division by a variable
+expression is not supported in this build"*, `√(x+3) = x−3` answered *"one variable at a time (found s, q, r, t)"* — the
+letters of the word `sqrt` reported as unknown variables — and `x⁴ − 5x² + 4 = 0` answered *"equations above degree 3 are
+outside the current engine scope"*. Worse, the one rational line the engine did accept was **wrong**: `1/(x-2) = 3` came
+out as `x = 1/5`, because the intent extractor ran on the *normalised* sentence, whose bracket stripping had already
+turned it into `1/ x-2 = 3`, and the engine then solved `1/x − 2 = 3` faithfully. A wrong green number is the worst
+failure this product can have, so the bracket loss is part of this decision.
+
+**Decision.**
+- **`engine/math/algebra.ts`** owns the three shapes, all exact, all verified before they are printed:
+  - **rational** — each side is read as `num/den` over exact coefficients (`asRational`, from the symbolic tree, so
+    nesting and powers are handled by one function). Cross-multiply, solve the polynomial, and reject a root that makes
+    either denominator zero **before** evaluating the equation, because evaluating at that root is itself a division by
+    zero. A root that survives must satisfy the unsquared equation exactly.
+  - **radical** — the side that *is* the root (`sqrt u` is stored as `u^(1/2)`; the tree has no `sqrt` node) is squared;
+    the polynomial is solved; each candidate is substituted into the **original** two sides and only an exact match is
+    kept, so `√(x+3) = x−3` answers `x = 6` and prints why `x = 1` was thrown away. A radical line in another shape
+    (`√(x)+1 = 0`, two roots) throws *"this radical equation needs the maths service"* instead of a letter list.
+  - **biquadratic** — a quartic with no odd power becomes a quadratic in `u = x²`, each `u` gives `x = ±√u` only when `u`
+    is an exact square, a negative `u` says "no real root", and every root is substituted back into the quartic.
+- **A root that is not rational or a printed surd throws**, so the SymPy sidecar answers (quadratic discriminant with an
+  irrational root, cubic with no rational root, `u` that is not a perfect square). No approximation is printed.
+- **The intent reads a solve sentence from the raw text**, as the calculus and plot extractors already did (ADR-145):
+  `extractExpression` works on the normalised sentence, which has no brackets left. `1/(x-2) = 3` is now solved as
+  written, and `(x−1)/(x+1) = 2` keeps its brackets.
+- **The polynomial reader says what it means.** `parseEquationWithVar` throws *"this equation needs the maths service"*
+  when the line contains a function name, and its letter scan (`lettersOf`) no longer counts the letters of `sqrt`, `sin`,
+  `cos`, `ln`, `log`, `exp` as unknowns.
+- **`rationalRoots` moved from `solver.ts` to `poly.ts`**, where the rest of the polynomial arithmetic lives, so the new
+  module can use it without a circular import.
+
+**Consequences.** `1/(x-2) = 3` answers `x = 7/3` (it answered `1/5`), `(x+2)/(x−1) = 3` answers `x = 5/2`,
+`(x²−4)/(x−2) = 0` answers `x = −2` and prints that `x = 2` is excluded, `√(x+3) = x−3` answers `x = 6` with the
+extraneous `x = 1` shown and rejected, `√(2x+3) = x` answers `x = 3`, `√(x+1) = −1` answers "no solution",
+`x⁴−5x²+4 = 0` answers `x = ±1, ±2` and `x⁴+2x²+1 = 0` answers "no real root". Each one is written as an answer script
+(the cross-multiplied line, the squared line, the `u = x²` substitution) and pinned by
+`apps/web/tests/algebra-equations.test.ts` (13). The escalation test in `ai-service.test.ts` had used a *biquadratic* as
+its example of something the engine cannot do, so it now uses `x⁴ − x + 1 = 0`, which genuinely has no substitution the
+engine owns.
+
+**Not claimed.** A rational equation with two fractions per side, a radical equation with two roots or a root inside a
+product, a quartic with an odd power and a denominator that cancels to a removable singularity (`(x²−4)/(x−2)` is
+solved, but the hole at `x = 2` is *reported*, not graphed) are all still outside the engine. Nothing here is a
+computer-algebra system: the shape must match, and a shape that does not match escalates.
+
+**Rejected alternatives.** Solving a rational equation by multiplying both sides in the tree and hoping the symbolics
+simplify (the engine has no general equation simplifier, and a denominator is not a factor to cancel blindly); accepting
+the polynomial's roots without substitution (that is exactly how `x = 1` would have been printed for `√(x+3) = x−3`);
+answering a biquadratic numerically when `u` is not a perfect square (ADR-125 already refused to print an unverified
+number); changing `normaliseUtterance` to keep brackets (it also feeds prose matching, where a bracket is noise — the
+extractor is the place that needs the raw text).

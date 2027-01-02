@@ -167,9 +167,17 @@ class Parser {
   }
 }
 
+/** The letters of an expression that name an unknown: a function name (`sqrt`, `sin`, …) is not one. */
+const FUNCTION_WORDS = ['sqrt', 'sinh', 'cosh', 'tanh', 'sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'log', 'ln', 'exp'];
+export function lettersOf(src: string): string[] {
+  let rest = src.toLowerCase();
+  for (const word of FUNCTION_WORDS) rest = rest.split(word).join(' ');
+  return new Set(rest.match(/[a-z]/g) ?? []).size === 0 ? [] : [...new Set(rest.match(/[a-z]/g) ?? [])];
+}
+
 /** The unknown used by an expression or equation; 'x' when there is none. */
 export function variableOf(src: string): string {
-  const letters = new Set((normalizeMathInput(src).match(/[a-zA-Z]/g) ?? []).map((c) => c.toLowerCase()));
+  const letters = new Set(lettersOf(normalizeMathInput(src)));
   if (letters.size === 0) return 'x';
   return [...letters][0];
 }
@@ -189,13 +197,20 @@ export function parseExpression(src: string): Poly {
 }
 
 export function parseEquationWithVar(src: string): { lhs: Poly; rhs: Poly; v: string } {
-  const parts = normalizeMathInput(src).split('=');
+  // an equation with a function in it is not a polynomial: saying so is better than reporting the letters of "sin" as
+  // unknown variables (`found s, i`), and the caller can escalate to the maths service (ADR-158)
+  const normalised = normalizeMathInput(src);
+  if (FUNCTION_WORDS.some((word) => new RegExp(`(^|[^a-z])${word}\\s*[(a-z0-9]`).test(normalised.toLowerCase()))) {
+    throw new MathError('this equation needs the maths service');
+  }
+  const parts = normalised.split('=');
   if (parts.length !== 2) throw new MathError('an equation needs exactly one "="');
   const [l, r] = parts;
   if (!l.trim() || !r.trim()) throw new MathError('both sides of the equation are required');
   // both sides must be read as the same unknown; "y = 3x + 1" silently became "y = 3y + 1" when each
-  // side picked its own letter, so the letter count is decided from the whole equation first
-  const letters = new Set((normalizeMathInput(src).match(/[a-zA-Z]/g) ?? []).map((c) => c.toLowerCase()));
+  // side picked its own letter, so the letter count is decided from the whole equation first — and the letters of a
+  // function name are not unknowns, which is why `sqrt(x+3) = x-3` used to complain about "s, q, r, t"
+  const letters = new Set(lettersOf(normalizeMathInput(src)));
   if (letters.size > 1) throw new MathError(`one variable at a time (found ${[...letters].join(', ')})`);
   const v = [...letters][0] ?? 'x';
   const left = parseExpressionWithVar(l);
