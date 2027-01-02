@@ -1,3 +1,19 @@
+## Milestone 97 — The calculus a board writes, read literally
+
+Verified on 2027-01-02: **1400 web tests in 133 files** (tsc clean), 93 Python tests (1 skipped) — all green.
+
+- **ADR-145.** Integration by parts on the school table (`x^n e^{au}`, `x^n sin/cos au`, `x^n ln(ax)`), the
+  `e^u sin u` / `e^u cos u` pair and `sin u cos u` by the double angle — all exact rationals, all differentiated
+  back by SymPy in `services/ai/tests/test_integral_parity.py`.
+- `x sin x`, `sin x`, `cos 2x` and the spoken function names are read as a board writes them; `sin x^2` is never
+  re-bracketed by guess.
+- `lim x→0 sin(x)/x` — the arrow-first form every board uses — parses, and `sin(x)/x`, `(1-cos x)/x²`,
+  `(2x+1)/(3x-5)` at ∞ answer exactly.
+- `differentiate x ln x` prints `ln x + 1`, not `ln x + x/x`; the activity line reads `∫ x e^x dx = x e^x - e^x + C`
+  instead of LaTeX source.
+- Tests: `apps/web/tests/by-parts.test.ts` (7), `apps/web/tests/spoken-calculus.test.ts` (6), plus the extended
+  `tests/integral-parity.test.ts`… (see `services/ai/tests/test_integral_parity.py`).
+
 ## Milestone 96 — An inequality is drawn as a shaded half-plane
 
 Verified on 2027-01-02: **1387 web tests in 131 files**, 93 Python tests (1 skipped), 91 Go tests, 65 Rust tests — all

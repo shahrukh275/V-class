@@ -48,6 +48,12 @@ export function plainFromLatex(latex: string): string {
   // exponents first: SymPy writes x^{3}, which would otherwise break the fraction pattern
   return latex
     .replace(/\\text\{([^{}]*)\}/g, '$1')
+    // an operator the activity list reads aloud stops looking like source: ∫, ∞, →, and the function names
+    .replace(/\\int/g, '∫')
+    .replace(/\\infty/g, '∞')
+    .replace(/\\to/g, '→')
+    .replace(/\\lim/g, 'lim')
+    .replace(/\\(sinh|cosh|tanh|arcsin|arccos|arctan|sin|cos|tan|cot|sec|csc|ln|log|exp)/g, '$1')
     .replace(/\\mathrm\{([^{}]*)\}/g, '$1')
     .replace(/\^\{([^{}]*)\}/g, '^$1')
     .replace(/_\{([^{}]*)\}/g, '_$1')

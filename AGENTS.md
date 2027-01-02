@@ -338,6 +338,14 @@ sees in sync.
 - **A dictated maths line is written as mathematics.** `math/dictate.ts` renders fractions, products and
   leading `=` lines (`1/f = 1/v + 1/c`, `f = v*c/(v+c)`, `= 2*3/(2+3)`) as LaTeX; prose stays text and
   prose lines still merge into one text block (acceptance tests pin both).
+- **The calculus a board writes is read literally** (ADR-145): `x sin x` → `x*sin(x)`, `sin x` → `sin(x)`,
+  `cos 2x` → `cos(2x)` (never `sin x^2`), and `lim x→0 f(x)` is read with the arrow first. `symbolic.ts` answers by
+  parts for `x^n e^{au}`, `x^n sin/cos au`, `x^n ln(ax)` (a `ln(ax+b)` shift is refused), plus the `e^u sin u`,
+  `e^u cos u` and `sin u cos u` products. `differentiate` cancels only a factor with its own reciprocal (`ln x + 1`,
+  not `ln x + x/x`). The expression for every maths op is read from the **raw** sentence: normalisation drops
+  brackets, and `sin(x)^2 + cos(x)^2` became `sin x ^2`. The Bengali `এর` is stripped inside the calculus extractor
+  only — putting it in `MATH_NOISE` broke `৮০ এর ২৫%`. `plainFromLatex` maps `\int`/`\infty`/`\to`/`\lim` and the
+  function names, so no activity message shows LaTeX source.
 - **An inequality is a plot with one extra field** (ADR-144): `plotFunction('y < x^2 - 1')` keeps the sampled boundary
   curve and stores `inequality`, `PlotBody` fills the half-plane and dashes a strict boundary, and the caption prints
   `≤`/`≥` while the stored op stays ASCII. Do not add a `region` object type and do not evaluate the inequality in the
@@ -539,7 +547,7 @@ sees in sync.
   `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
-- **Verified**: 1387 web tests in 131 files, 93 Python tests (1 skipped), 91 Go tests, 65 Rust tests (all green here on 2027-01-02), 84 Pytest cases / 1 skipped (`services/ai`, with `sympy` installed), 89 Go gateway tests
+- **Verified**: 1400 web tests in 133 files, 93 Python tests (1 skipped), 91 Go tests, 65 Rust tests (all green here on 2027-01-02), 84 Pytest cases / 1 skipped (`services/ai`, with `sympy` installed), 89 Go gateway tests
   (`go test ./...` in `services/gateway`) and 88 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
@@ -561,8 +569,8 @@ sees in sync.
   the gateway shards rooms across Rust processes but its quiz/register/feed snapshot is one directory per
   gateway, not a shared fleet store (a LAN class keeps its own book and feed beside its classroom file); the register and the quiz answers are link-scoped with self-declared
   names, so neither is identity, proctoring or a subject gradebook; the offline maths engine covers polynomials, linear/quadratic equations, pairs of linear equations and
-  exact calculus through its own table (cubics, matrices, vectors, limits, series, general trig identities and
-  any integral outside that table still need `services/ai` running), graphs are polynomials only (an inequality shades a half-plane, but a vertical boundary and a two-line region are refused), and Tauri is not built
+  exact calculus through its own table including by parts (cubics, matrices, vectors, limits, series and general
+  trig identities are offline too; `x/(1+x^3)`, `e^{x^2}` and a shifted `ln` still need `services/ai` running), graphs are polynomials only (an inequality shades a half-plane, but a vertical boundary and a two-line region are refused), the offline integral table now covers by parts but still not `x/(1+x^3)` or a shifted `ln`, and Tauri is not built
   (ADR-019). The exam camera gate and local teacher recording are UI/device features, not proctoring or a
   cloud recording store. Keep this list in `apps/web/README.md` current whenever a gap closes.
 
@@ -572,7 +580,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 1387 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 1400 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 

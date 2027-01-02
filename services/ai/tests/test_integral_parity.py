@@ -25,6 +25,18 @@ TABLE = [
     ("tan(x)", -sp.log(sp.cos(x))),
     ("ln(x)", x * sp.log(x) - x),
     ("sin(x)**2", x / 2 - sp.sin(2 * x) / 4),
+    # integration by parts (ADR-145)
+    ("x*exp(x)", x * sp.exp(x) - sp.exp(x)),
+    ("x*exp(2*x)", x * sp.exp(2 * x) / 2 - sp.exp(2 * x) / 4),
+    ("x**2*exp(x)", x**2 * sp.exp(x) - 2 * (x * sp.exp(x) - sp.exp(x))),
+    ("x*sin(x)", -x * sp.cos(x) + sp.sin(x)),
+    ("x*cos(2*x)", x * sp.sin(2 * x) / 2 + sp.cos(2 * x) / 4),
+    ("x**2*sin(x)", -(x**2) * sp.cos(x) + 2 * (x * sp.sin(x) + sp.cos(x))),
+    ("x*log(x)", x**2 * sp.log(x) / 2 - x**2 / 4),
+    ("x**2*log(x)", x**3 * sp.log(x) / 3 - x**3 / 9),
+    ("exp(x)*sin(x)", sp.exp(x) * (sp.sin(x) - sp.cos(x)) / 2),
+    ("exp(x)*cos(x)", sp.exp(x) * (sp.sin(x) + sp.cos(x)) / 2),
+    ("sin(x)*cos(x)", -sp.cos(2 * x) / 4),
 ]
 
 

@@ -69,9 +69,12 @@ describe('the offline engine integrates beyond polynomials', () => {
   });
 
   it('refuses an integral outside its table so the maths service can answer', () => {
-    expect(() => D('x*sin(x)')).toThrow(/maths service/);
-    const result = runMath('integral', 'x*sin(x)');
+    // `x*sin(x)` used to be the example here; integration by parts now answers it (ADR-145), so the example is
+    // one the table genuinely does not own
+    expect(() => D('x/(1+x^3)')).toThrow(/maths service/);
+    const result = runMath('integral', 'x/(1+x^3)');
     expect(result.ok).toBe(false);
+    expect(() => D('e^(x^2)')).toThrow(/maths service/);
   });
 
   it('writes the whole step on the board for an integral the engine owns', () => {
@@ -172,7 +175,7 @@ describe('the integral table owns tan and cot', () => {
   });
 
   it('still refuses what is outside the table', () => {
-    const { expr, v } = parse('x*sin(x)');
+    const { expr, v } = parse('sqrt(1+x^3)');
     expect(() => integrate(expr, v)).toThrow();
   });
 });

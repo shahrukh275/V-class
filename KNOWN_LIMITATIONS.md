@@ -190,6 +190,11 @@ Real limits of the code in this repository today, not roadmap wishes.
   answers synonym/antonym/degree for a curated word list and সন্ধি/সমাস for curated words, in bn/en/mixed.
   Voice change, narration and degree of an arbitrary sentence are not attempted; an unknown word is
   refused, not guessed.
+- **Integration by parts is a small table, not an engine.** `x^n e^{au}`, `x^n sin/cos au` (`n ≤ 4`), `x^n ln(ax)`,
+  `e^{au} sin/cos au` and `sin u cos u` are answered offline with exact rationals (ADR-145). `∫x/(1+x³)`,
+  `∫√(1+x³)`, `∫e^{x²}`, `∫ln(2x+1)` and a repeated-parts product need the SymPy sidecar.
+- **A spoken maths line keeps its brackets only for the ops that read the raw sentence.** `sin(x)^2 + cos(x)^2` is
+  read correctly; a phrase the extractor cannot parse still refuses rather than guessing (ADR-145).
 - **A graph is a polynomial, and an inequality shades one half-plane.** The plot engine samples a polynomial of degree
   ≤ 6 exactly; `y < f(x)` / `y ≥ f(x)` shades the side it keeps and dashes a strict boundary (ADR-144). There is no
   vertical boundary (`x < 3` is refused), no region between two curves, and no logarithm/exponential graph offline.

@@ -121,7 +121,7 @@ const SYSTEM =
 
 /** Keeps commas, so "x + y = 5, x - y = 1" survives as two equations instead of one run-on. */
 const SYSTEM_NOISE =
-  /(সমাধান|সমীকরণ|দুই|দুটি|দুইটি|চলক|অজ্ঞাত|জোড়|solve|simultaneous|system|equations?|pair|of|kar|kori|করো|করি|কর|দাও|এবার|এই|তা|টা|টি|লিখি|লিখে|নিই|লেখা)/giu;
+  /(সমাধান|সমীকরণ|দুই|দুটি|দুইটি|চলক|অজ্ঞাত|জোড়|solve|simultaneous|system|equations?|pair|of|kar|kori|করো|করি|কর|দাও|এবার|এই|তা|টা|টি|লিখি|লিখে|নিই|লেখা|নির্ণয়)/giu;
 
 export function extractSystem(text: string): string | null {
   const cleaned = text
@@ -176,9 +176,9 @@ function bothSidesAction(text: string): Extract<Action, { kind: 'MATH' }> | null
 }
 
 const MATH = {
-  limit: /(সীমা|লিমিট|limit)/iu,
+  limit: /(সীমা|লিমিট|\blim(?:it)?\b)/iu,
   derivative: /(অন্তরীকরণ|অবকলন|differentiate|derivative|d\s*\/\s*dx)/iu,
-  integral: /(সমাকলন|integrate|integral|antiderivative)/iu,
+  integral: /(সমাকলন|যোগজ|integrate|integral|antiderivative)/iu,
   solve: /(সমাধান|solve)/u,
   simplify: /(সরল|simplify)/u,
   factor: /(উৎপাদক|factorise|factorize|factor)/u,
@@ -193,7 +193,7 @@ const MATH = {
 } as const;
 
 const MATH_NOISE =
-  /(অন্তরীকরণ|অবকলন|differentiate|derivative|d\s*\/\s*dx|সমাকলন|integrate|integral|antiderivative|সমাধান|সরল|উৎপাদক|বিস্তার|মান বের|হিসাব|solve|simplify|factorise|factorize|factor|expand|evaluate|calculate|করো|করি|কর|দাও|এবার|এই|টা|টি|সমীকরণ|equation|গড়|mean|average|মধ্যমা|median|প্রচুরক|mode|গসাগু|গ\.সা\.গু|লসাগু|ল\.সা\.গু|gcd|gcf|hcf|lcm|percentage|percent|লিখি|লিখে|নিই|লেখা)/giu;
+  /(অন্তরীকরণ|অবকলন|differentiate|derivative|d\s*\/\s*dx|সমাকলন|যোগজ|integrate|integral|antiderivative|সমাধান|সরল|উৎপাদক|বিস্তার|মান বের|হিসাব|solve|simplify|factorise|factorize|factor|expand|evaluate|calculate|করো|করি|কর|দাও|এবার|এই|টা|টি|সমীকরণ|equation|গড়|mean|average|মধ্যমা|median|প্রচুরক|mode|গসাগু|গ\.সা\.গু|লসাগু|ল\.সা\.গু|gcd|gcf|hcf|lcm|percentage|percent|লিখি|লিখে|নিই|লেখা|নির্ণয়)/giu;
 
 /** Whole-number list after removing the verb ("১২ আর ১৮-এর গসাগু"). */
 function extractPercent(text: string): string | null {
@@ -207,18 +207,54 @@ function extractNumberList(text: string): string | null {
 }
 
 /** Calculus may be a bare variable ("differentiate x"), which the generic extractor rejects. */
+/**
+ * `x sin x` is how a board writes x·sin x, so a variable followed by a function name is multiplied out. Without
+ * this the parser reads the run together as one name (`xsinx`) and refuses the line.
+ */
+const FUNCTION_NAMES: Record<string, string> = {
+  sine: 'sin',
+  cosine: 'cos',
+  tangent: 'tan',
+  cotangent: 'cot',
+  secant: 'sec',
+  cosecant: 'csc',
+  logarithm: 'log',
+  exponential: 'exp',
+};
+const FUNCTION_WORD = /\b(sinh|cosh|tanh|arcsin|arccos|arctan|sin|cos|tan|cot|sec|csc|ln|log|exp|sqrt)\b/giu;
+
+function closeFunctions(text: string): string {
+  const named = text.replace(/\b(sine|cosine|tangent|cotangent|secant|cosecant|logarithm|exponential)\b/giu, (word) =>
+    FUNCTION_NAMES[word.toLowerCase()] ?? word,
+  );
+  return (
+    named
+      // `x sin x` → `x*sin x`
+      .replace(new RegExp(`\\b([a-z])\\s+(${FUNCTION_WORD.source.slice(3, -4)})`, 'giu'), '$1*$2')
+      // `sin x` → `sin(x)` and `cos 2x` → `cos(2x)`, but never `sin x^2` (a lookahead stops at an exponent)
+      .replace(new RegExp(`\\b(${FUNCTION_WORD.source.slice(3, -4)})\\s+([a-z0-9]{1,2})(?=$|\\s)`, 'giu'), '$1($2)')
+  );
+}
+
 /** The verbs that name a calculus question; they are stripped so only the expression is left. */
 const CALCULUS_VERB =
-  /(অন্তরীকরণ|অবকলন|সমাকলন|differentiate|derivative|antiderivative|integrate|integral|d\s*\/\s*dx)/giu;
+  /(অন্তরীকরণ|অবকলন|সমাকলন|যোগজ|differentiate|derivative|antiderivative|integrate|integral|d\s*\/\s*dx)/giu;
 
 /**
  * The expression a calculus sentence names. It is read from the raw sentence, not from the normalised
  * text, because normalisation drops brackets and `ln(x^2+1)` is not `ln x^2+1`.
  */
 function extractCalculusExpression(raw: string): string | null {
-  const withoutVerb = raw.replace(CALCULUS_VERB, ' ').replace(MATH_NOISE, ' ').replace(/\s+/g, ' ').trim();
+  // a Bengali teacher says "x sin x এর যোগজ": the genitive particle is not part of the expression. It is stripped
+  // here rather than in MATH_NOISE, because "৮০ এর ২৫%" needs its `এর` to read as a percentage
+  const withoutVerb = raw
+    .replace(CALCULUS_VERB, ' ')
+    .replace(MATH_NOISE, ' ')
+    .replace(/(^|\s)এর(\s|$)/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   const spoken = spokenMath(withoutVerb);
-  const text = (spoken.converted ? spoken.text : withoutVerb).replace(/\s+/g, ' ').trim();
+  const text = closeFunctions((spoken.converted ? spoken.text : withoutVerb).replace(/\s+/g, ' ').trim());
   return /[0-9x]/i.test(text) ? text : null;
 }
 
@@ -469,7 +505,8 @@ export function parseUtterance(raw: string, ctx: ParseContext): ParseResult {
             ? extractPercent(text)
             : op === 'derivative' || op === 'integral'
               ? extractCalculusExpression(text)
-              : extractExpression(text) ?? null;
+              : // the raw sentence keeps the brackets: `sin(x)^2 + cos(x)^2` must not become `sin x ^2`
+                (extractCalculusExpression(raw) ?? extractExpression(text)) ?? null;
       return done([{ kind: 'MATH', op, input }], input ? 0.95 : 0.85, `math:${op}${input ? '' : ' (uses last equation)'}`, 'action');
     }
   }

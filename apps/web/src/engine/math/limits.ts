@@ -53,9 +53,10 @@ export function parseLimitTarget(raw: string): LimitTarget | null {
   return value ? { kind: 'at', value } : null;
 }
 
-const LIMIT_VERB = /(সীমা|লিমিট|limit)/iu;
+// `lim` is how a teacher writes it on the board, so it counts as the verb too
+const LIMIT_VERB = /(সীমা|লিমিট|\blim(?:it)?\b)/iu;
 const LIMIT_AT = /(?:->|→|tends\s+to|এর\s+দিকে|যায়|x\s*=\s*)/iu;
-const LIMIT_NOISE = /(সীমা|লিমিট|limit|এর|এক্স|of|as|when|যখন|নির্ণয়|করো|কর|খুঁজে|বের)/giu;
+const LIMIT_NOISE = /(সীমা|লিমিট|\blim(?:it)?\b|এর|এক্স|of|as|when|যখন|নির্ণয়|করো|কর|খুঁজে|বের)/giu;
 
 /** A spoken limit: "x^2 + 1 এর লিমিট x = 2", "limit of x^2/x as x tends to infinity". */
 export function limitFromSentence(raw: string): LimitQuestion | null {
@@ -72,11 +73,38 @@ export function limitFromSentence(raw: string): LimitQuestion | null {
     .replace(/\s+[A-Za-z]$/, '')
     .trim();
   const right = raw.slice(marker.index + marker[0].length);
-  const target = parseLimitTarget(/^[^,;]*/.exec(right)?.[0] ?? '');
-  if (!left || !target) return null;
+
+  const wholeTarget = parseLimitTarget(/^[^,;]*/.exec(right)?.[0] ?? '');
+  // `lim x→0 …` leaves the variable being approached in `left`, and then the remainder is not a bare target
+  if (left && !(/^[A-Za-z]$/.test(left) && !wholeTarget)) {
+    const target = wholeTarget;
+    if (!target) return null;
+    try {
+      const { v } = parse(left);
+      return { expr: left, target, v };
+    } catch {
+      return null;
+    }
+  }
+
+  // `lim x→0 sin(x)/x` puts the arrow first and the expression after it, which is how a board writes it. The
+  // target is the leading number (or ∞) and the expression is what follows it.
+  const tokens = right.trim().split(/\s+/);
+  let target: LimitTarget | null = null;
+  let used = 0;
+  for (let count = 1; count <= Math.min(tokens.length, 2) && !target; count++) {
+    const parsed = parseLimitTarget(tokens.slice(0, count).join(' '));
+    if (parsed) {
+      target = parsed;
+      used = count;
+    }
+  }
+  if (!target) return null;
+  const expression = tokens.slice(used).join(' ').trim();
+  if (!expression) return null;
   try {
-    const { v } = parse(left);
-    return { expr: left, target, v };
+    const { v } = parse(expression);
+    return { expr: expression, target, v };
   } catch {
     return null;
   }

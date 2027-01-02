@@ -421,7 +421,7 @@ const DERIVATIVES: Partial<Record<FnName, (u: Expr) => Expr>> = {
 };
 
 /** d/dv of an expression, exactly, with the product, quotient, power and chain rules. */
-export function differentiate(expr: Expr, v: string): Expr {
+function differentiateRaw(expr: Expr, v: string): Expr {
   switch (expr.k) {
     case 'num':
     case 'const':
@@ -429,12 +429,12 @@ export function differentiate(expr: Expr, v: string): Expr {
     case 'var':
       return num(expr.name === v ? Frac.ONE : Frac.ZERO);
     case 'add':
-      return add(...expr.terms.map((term) => differentiate(term, v)));
+      return add(...expr.terms.map((term) => differentiateRaw(term, v)));
     case 'mul': {
       // product rule, one term per factor
       const pieces: Expr[] = [];
       expr.factors.forEach((factor, index) => {
-        const derivative = differentiate(factor, v);
+        const derivative = differentiateRaw(factor, v);
         if (constantValue(derivative) !== null && constantValue(derivative)!.isZero()) return;
         pieces.push(mul(...expr.factors.map((other, otherIndex) => (otherIndex === index ? derivative : other))));
       });
@@ -443,28 +443,64 @@ export function differentiate(expr: Expr, v: string): Expr {
     case 'pow': {
       // d/dv e^g = e^g · g', which is the chain rule without the ln(e) factor the general rule brings
       if (expr.base.k === 'const' && expr.base.name === 'e') {
-        const inner = differentiate(expr.exp, v);
+        const inner = differentiateRaw(expr.exp, v);
         if (constantValue(inner)?.isZero()) return num(Frac.ZERO);
         return mul(expr, inner);
       }
       if (!dependsOn(expr.exp, v)) {
-        const inner = differentiate(expr.base, v);
+        const inner = differentiateRaw(expr.base, v);
         if (constantValue(inner) !== null && constantValue(inner)!.isZero()) return num(Frac.ZERO);
         return mul(expr.exp, power(expr.base, add(expr.exp, num(-1))), inner);
       }
       // f^g = e^{g ln f}:  d/dv = f^g (g' ln f + g f'/f)
-      const left = mul(differentiate(expr.exp, v), call('ln', expr.base));
-      const right = mul(expr.exp, power(expr.base, num(-1)), differentiate(expr.base, v));
+      const left = mul(differentiateRaw(expr.exp, v), call('ln', expr.base));
+      const right = mul(expr.exp, power(expr.base, num(-1)), differentiateRaw(expr.base, v));
       return mul(expr, add(left, right));
     }
     case 'fn': {
       const rule = DERIVATIVES[expr.name];
       // log base 10 needs an irrational factor, which this exact engine does not print
       if (!rule) throw new Error(`${expr.name} needs the maths service`);
-      const inner = differentiate(expr.arg, v);
+      const inner = differentiateRaw(expr.arg, v);
       return mul(rule(expr.arg), inner);
     }
+    default:
+      throw new Error(`${'unexpected node'} needs the maths service`);
   }
+}
+
+/**
+ * A derivative is printed as a board writes it: `x·(1/x)` is `1`, not `x/x` (ADR-145). Only the reciprocal of a
+ * factor that is present verbatim is cancelled, so nothing is changed beyond a pair that is exactly 1.
+ */
+function cancelInverseFactors(expr: Expr): Expr {
+  if (expr.k === 'add') return add(...expr.terms.map(cancelInverseFactors));
+  if (expr.k !== 'mul') return expr;
+  const factors = expr.factors.map(cancelInverseFactors);
+  const dropped = new Set<number>();
+  const inverseOf = (candidate: Expr, other: Expr): boolean =>
+    candidate.k === 'pow' &&
+    candidate.exp.k === 'num' &&
+    candidate.exp.v.equals(new Frac(-1)) &&
+    latex(candidate.base) === latex(other);
+  for (let i = 0; i < factors.length; i++) {
+    if (dropped.has(i)) continue;
+    for (let j = i + 1; j < factors.length; j++) {
+      if (dropped.has(j)) continue;
+      if (inverseOf(factors[j], factors[i]) || inverseOf(factors[i], factors[j])) {
+        dropped.add(i);
+        dropped.add(j);
+        break;
+      }
+    }
+  }
+  const kept = factors.filter((_, index) => !dropped.has(index));
+  return kept.length ? mul(...kept) : num(Frac.ONE);
+}
+
+/** The derivative, with the reciprocal pairs a board would cancel already cancelled. */
+export function differentiate(expr: Expr, v: string): Expr {
+  return cancelInverseFactors(differentiateRaw(expr, v));
 }
 
 // ---------------------------------------------------------------- integral
@@ -567,6 +603,95 @@ function squareWithConstant(terms: Expr[]): { u: Expr; a: Frac; sign: 1 | -1; a2
 }
 
 /**
+ * Integration by parts, on the four shapes a school meets (ADR-145): `x^n e^{au}`, `x^n sin au`, `x^n cos au`
+ * and `x^n ln x` (`n ≤ 4`). The recursion is the textbook one in exact rationals, so the board prints
+ * `x e^x − e^x`; anything outside it returns null and the caller refuses rather than guessing.
+ */
+function byParts(expr: Expr, v: string): Expr | null {
+  if (expr.k !== 'mul') return null;
+  let coefficient = Frac.ONE;
+  let degree: number | null = null;
+  let fn: { name: string; arg: Expr } | null = null;
+  for (const factor of expr.factors) {
+    if (factor.k === 'num') {
+      coefficient = coefficient.mul(factor.v);
+      continue;
+    }
+    if (factor.k === 'var' && factor.name === v && degree === null) {
+      degree = 1;
+      continue;
+    }
+    if (
+      factor.k === 'pow' &&
+      factor.base.k === 'var' &&
+      factor.base.name === v &&
+      factor.exp.k === 'num' &&
+      factor.exp.v.d === 1n &&
+      factor.exp.v.n > 0n &&
+      factor.exp.v.n <= 4n &&
+      degree === null
+    ) {
+      degree = Number(factor.exp.v.n);
+      continue;
+    }
+    if (factor.k === 'pow' && factor.base.k === 'const' && factor.base.name === 'e' && fn === null) {
+      fn = { name: 'exp', arg: factor.exp };
+      continue;
+    }
+    if (factor.k === 'fn' && fn === null) {
+      fn = { name: factor.name, arg: factor.arg };
+      continue;
+    }
+    return null;
+  }
+  if (degree === null || !fn) return null;
+  const line = linearForm(fn.arg, v);
+  if (!line || line.a.isZero()) return null;
+
+  const target = fn;
+  const x = variable(v);
+  const rate = line.a;
+  /** every term carries 1/a, because d/dx of the inner argument is a */
+  const overA = (e: Expr) => mul(num(Frac.ONE.div(rate)), e);
+
+  const expPower = (n: number): Expr =>
+    n === 0
+      ? overA(call('exp', target.arg))
+      : add(
+          overA(mul(power(x, num(n)), call('exp', target.arg))),
+          mul(num(-1), overA(mul(num(n), expPower(n - 1)))),
+        );
+  const sinPower = (n: number): Expr =>
+    n === 0
+      ? overA(mul(num(-1), call('cos', target.arg)))
+      : add(
+          overA(mul(num(-1), power(x, num(n)), call('cos', target.arg))),
+          overA(mul(num(n), cosPower(n - 1))),
+        );
+  const cosPower = (n: number): Expr =>
+    n === 0
+      ? overA(call('sin', target.arg))
+      : add(
+          overA(mul(power(x, num(n)), call('sin', target.arg))),
+          mul(num(-1), overA(mul(num(n), sinPower(n - 1)))),
+        );
+
+  if (target.name === 'exp') return mul(num(coefficient), expPower(degree));
+  if (target.name === 'sin') return mul(num(coefficient), sinPower(degree));
+  if (target.name === 'cos') return mul(num(coefficient), cosPower(degree));
+  if (target.name === 'ln') {
+    // ∫ x^n ln(ax) dx = x^{n+1} ln(ax)/(n+1) − x^{n+1}/(n+1)²: a shift would change nothing but the table entry, so
+    // only ln(ax) and ln(x) are answered
+    if (!line.b.isZero()) return null;
+    const k = new Frac(BigInt(degree + 1));
+    const first = mul(num(coefficient.div(k)), power(x, num(k)), call('ln', target.arg));
+    const second = mul(num(coefficient.div(k.mul(k))), num(-1), power(x, num(k)));
+    return add(first, second);
+  }
+  return null;
+}
+
+/**
  * ∫ f dv for the table a school actually writes on the board. Anything else throws, so the caller can
  * say "this needs the maths service" instead of printing a wrong antiderivative.
  */
@@ -578,12 +703,45 @@ export function integrate(expr: Expr, v: string): Expr {
   if (expr.k === 'mul' && expr.factors.length === 2 && expr.factors.every((factor) => factor.k === 'fn')) {
     const [first, second] = expr.factors as [{ k: 'fn'; name: string; arg: Expr }, { k: 'fn'; name: string; arg: Expr }];
     const pair = [first.name, second.name].sort().join(' ');
+    // ∫ sin u cos u du = −cos 2u/4a: the double angle turns the product into the table entry (ADR-145)
+    if ((pair === 'cos sin' || pair === 'cos cos' || pair === 'sin sin') && latex(first.arg) === latex(second.arg)) {
+      const line = linearForm(first.arg, v);
+      if (line && !line.a.isZero()) {
+        if (pair === 'cos sin') {
+          const doubled = mul(num(new Frac(2)), first.arg);
+          return mul(num(Frac.ONE.div(line.a.mul(new Frac(4)))), num(-1), call('cos', doubled));
+        }
+        // ∫ sin²u du and ∫ cos²u du are already in the table, so let the square branch below answer them
+      }
+    }
     if ((pair === 'sec tan' || pair === 'cot csc') && latex(first.arg) === latex(second.arg)) {
       const line = linearForm(first.arg, v);
       if (line && !line.a.isZero()) {
         const scale = num(Frac.ONE.div(line.a));
         if (pair === 'sec tan') return mul(scale, call('sec', first.arg));
         return mul(scale, num(-1), call('csc', first.arg));
+      }
+    }
+  }
+  // ∫ e^u sin u du = e^u (sin u − cos u)/2a and ∫ e^u cos u du = e^u (sin u + cos u)/2a (ADR-145): the pair a
+  // Class 12 board always asks, and the only product of two different functions answered without parts recursion
+  if (expr.k === 'mul' && expr.factors.length === 2) {
+    const expFactor = expr.factors.find(
+      (factor) => factor.k === 'pow' && factor.base.k === 'const' && factor.base.name === 'e',
+    );
+    const trigFactor = expr.factors.find((factor) => factor.k === 'fn');
+    if (expFactor && expFactor.k === 'pow' && trigFactor && trigFactor.k === 'fn') {
+      const name = trigFactor.name;
+      if ((name === 'sin' || name === 'cos') && latex(trigFactor.arg) === latex(expFactor.exp)) {
+        const line = linearForm(expFactor.exp, v);
+        if (line && !line.a.isZero()) {
+          const scaled = mul(num(Frac.ONE.div(line.a.mul(new Frac(2)))), expFactor);
+          const pair =
+            name === 'sin'
+              ? add(call('sin', trigFactor.arg), mul(num(-1), call('cos', trigFactor.arg)))
+              : add(call('sin', trigFactor.arg), call('cos', trigFactor.arg));
+          return mul(scaled, pair);
+        }
       }
     }
   }
@@ -594,6 +752,8 @@ export function integrate(expr: Expr, v: string): Expr {
       (dependsOn(factor, v) ? dependent : independent).push(factor);
     }
     if (dependent.length === 1) return mul(...independent, integrate(dependent[0], v));
+    const parts = byParts(expr, v);
+    if (parts) return parts;
     throw new Error('this integral needs the maths service');
   }
   if (expr.k === 'var' && expr.name === v) return mul(num(new Frac(1, 2)), power(variable(v), num(2)));

@@ -3873,3 +3873,45 @@ scope and are refused with a bilingual message.
 **Rejected alternatives.** A new `region` object type (a `plot` with one extra field means every existing tool keeps
 working); shading in the renderer by evaluating the inequality (the renderer would then disagree with the saved file);
 drawing the boundary through `shape-recognize` (that is a chalk guess, not a graph).
+
+### ADR-145 — The calculus a board actually writes
+
+**Context.** Four ordinary classroom lines failed, and each failure had a different cause:
+
+1. `∫ x e^x dx`, `∫ x sin x dx`, `∫ x² ln x dx` — products — had no entry, so the engine refused and the class
+   waited for the SymPy sidecar (or, offline, for nothing);
+2. `x sin x` was read as one identifier (`xsinx`) and refused, because the extractor kept the spacing the teacher
+   spoke and the parser only knew brackets;
+3. `lim x→0 sin(x)/x`, the form written on every board, was refused: the limit reader expected the expression
+   *before* the arrow and the point after it, so the arrow-first form left an empty expression;
+4. the activity list read back LaTeX source (`Integral: \int x e^x dx`), and a derivative printed `ln(x) + x/x`.
+
+**Decision.**
+
+- `symbolic.ts` gains `byParts`, tried before the refusal in the product branch: `x^n e^{au}`, `x^n sin au`,
+  `x^n cos au` by the textbook recursion, `x^n ln(ax)` by its closed form, all in exact `Frac`, `n ≤ 4`. A shift in
+  the `ln` argument (`ln(ax+b)`) is refused, because the closed form does not hold for it.
+- Two products of different functions are answered without recursion: `e^u sin u`, `e^u cos u` (the `2a` pair) and
+  `sin u cos u = −cos 2u/4a` by the double angle.
+- `differentiate` cancels a factor with its own reciprocal, so the board shows `ln x + 1`, not `ln x + x/x`. Only an
+  exact reciprocal pair is dropped, nothing else is simplified.
+- `intent.ts` closes up what a board leaves implicit: `x sin x` → `x*sin(x)`, `sin x` → `sin(x)`, `cos 2x` →
+  `cos(2x)` (a lookahead stops at `^`, so `sin x^2` is never re-bracketed by guess), and the spoken names
+  `sine/cosine/tangent/secant/cosecant/logarithm` map to their symbols. `যোগজ` joins the integral verbs.
+- The expression for **every** maths op is now read from the raw sentence, not the normalised one, because
+  normalisation drops brackets and `sin(x)^2 + cos(x)^2` became `sin x ^2 + cos x ^2`. The Bengali genitive `এর` is
+  stripped inside the calculus extractor only — in `MATH_NOISE` it broke `৮০ এর ২৫%`, and a test caught that.
+- `limitFromSentence` reads both word orders. When the arrow comes first the leading number (or `∞`) is the point
+  and the rest is the expression; a bare variable left of the arrow names the approach, not the expression.
+- `plainFromLatex` maps `\int`, `\infty`, `\to`, `\lim` and the function names, so the activity line reads
+  `∫ x e^x dx = …` and never LaTeX source.
+
+**Consequences.** The offline engine answers the by-parts integrals and the four standard limits a Class 11–12 board
+writes, by voice, in Bengali and English, and prints them the way a teacher reads them. `x/(1+x³)`, `√(1+x³)`,
+`e^{x²}`, `∫ln(2x+1)` and repeated-parts products still escalate to SymPy. Every new answer is differentiated back
+by SymPy in `services/ai/tests/test_integral_parity.py` (by parts included), and the refusal examples in
+`tests/symbolic-calculus.test.ts` were moved to shapes the table genuinely does not own.
+
+**Rejected alternatives.** A general integration engine (that is SymPy, and it must stay optional); letting the
+parser accept adjacency itself (a wrong reading of `sin x^2` would be silent); simplifying derivatives fully
+(`x²/x` is left alone: the guide's rule is one exact cancellation, not a rewrite the teacher cannot follow).
