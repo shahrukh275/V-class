@@ -8,8 +8,8 @@ gaps close — a gap that has closed must not stay on this list.
 
 | Suite | Command | Result on 2027-01-02 |
 |---|---|---|
-| web | `npm test` in `apps/web` | **125 files, 1324 tests** — 1315 passed, 9 skipped (`session-store` needs a built Rust server) |
-| gateway | `go test ./...` in `services/gateway` | **82 tests** in 20 files, `go vet` clean (local Go 1.24.6) |
+| web | `npm test` in `apps/web` | **126 files, 1337 tests** — 1328 passed, 9 skipped (`session-store` needs a built Rust server) |
+| gateway | `go test ./...` in `services/gateway` | **89 tests**, `go vet` clean (local Go 1.24.6) |
 | Rust | `cargo test --workspace` | **88 tests** (core + server) |
 | Python | `python3 -m pytest -q` in `services/ai` | **84 passed, 1 skipped** — all of them run now that `sympy` and `pytest` are installed here |
 
@@ -76,8 +76,10 @@ too: a claim without a test or a run is either listed under **(গ)** or not mad
 - **Board**: groups nest inside the id path; a group with a locked member refuses to move; a rubber band replaces the
   selection unless Shift adds (ADR-095); a connector is a straight arrow (no elbow, no curve, ADR-112/124).
 - **Offline maths** covers polynomials, linear/quadratic/cubic-with-rational-root, pairs and triples of linear
-  equations, exact calculus through its own table, 0/0 limits by cancellation, and an infinite GP. Anything outside that
-  table — an integral of a product, a trig identity, a series, a rootless cubic — still needs the SymPy sidecar.
+  equations, exact calculus through its own table (now including `sin²u`, `cos²u`, `sec²u`, `csc²u`, `1/(1+u²)` and
+  `1/√(1−u²)`), 0/0 limits by cancellation, an infinite GP, and since ADR-134 the five Maclaurin series a school asks for.
+  Still escalated to the SymPy sidecar: an integral of a product, a general trig identity, a shifted expansion
+  (`e^{x+1}`), a rootless cubic.
 
 ### খ৫ Features added late in this cycle
 - **Page sorter** (`PageSorterPanel`): a row drags onto another row to move a page, `↑`/`↓` move one step, 🗑 deletes

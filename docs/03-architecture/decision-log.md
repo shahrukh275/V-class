@@ -3583,3 +3583,48 @@ have held.
 
 **Rejected alternatives.** Checking contrast visually in a screenshot (a human cannot see 4.4 against 4.5, and it is not
 a test); measuring only the board text (the chrome has its own palette, which is still unmeasured — recorded as a gap).
+
+### ADR-134 — The offline engine writes series, and knows more integrals
+
+**Context.** The offline maths engine covered polynomials, equations, cubics with a rational root, triples, exact
+calculus and 0/0 limits by cancellation, but a *series* was refused outright and the integral table stopped at `tan`,
+`cot` and `ln`. Those are Class 9–12 board questions (`e^x` and `sin x` to n terms, `∫1/(1+x²)`, `∫sin²x`), so a class
+without the Python sidecar could not answer them.
+
+**Decision.** `engine/math/series.ts` owns the Maclaurin table: `e^u`, `sin u`, `cos u`, `ln(1+u)` and `1/(1−u)`, all
+with exact `Frac` coefficients ("terms" counts the terms the board writes, not the slots), ascending order as a textbook
+prints it, a claimed verb (`series|maclaurin|taylor|ধারা|শ্রেণি`) that runs **before** the plain expand verb, and a
+refusal for anything shifted (`e^{x+1}`) or absent from the table (`tan x`, `sqrt(1+x)`) so SymPy still gets it.
+`integrate()` gains `sin²u`, `cos²u`, `sec²u`, `csc²u`, `1/(1+u²)` → `arctan`, `1/√(1−u²)` → `arcsin`, including the
+scaled forms (`1+4x²` is `1+(2x)²` when the coefficient is a perfect square).
+
+**Consequences.** A school with no sidecar answers the common expansion questions, and the engine still refuses rather
+than guessing. The exponent of a shifted argument is deliberately not expanded: that is binomial work, and a wrong
+coefficient on a board is worse than an escalation.
+
+**Rejected alternatives.** Using `expand` for a series (it writes a polynomial in no order and cannot express "…");
+approximating with floats (a board must show `1/6`, not `0.1667`); adding `series` to the AI prompt first (the engine is
+deterministic and testable, and the sidecar is optional).
+
+### ADR-135 — One ceiling on the public gateway
+
+**Context.** The gateway is the only public door. Nothing limited how fast a client could ask: a single machine could
+open thousands of connections to `/api/classroom/.../state`, each of which is an SSE stream held by a shard, and the
+panel work that reads `/api/gateway/store` or the quiz API was equally unbounded. The Rust server's own limits are per
+publisher and per frame, not per client.
+
+**Decision.** `services/gateway/ratelimit.go` is a token bucket per client (default **120/s, burst 240**, from
+`VCLASS_RATE_PER_SECOND`/`VCLASS_RATE_BURST`, `0` disables it for a benchmark). The key is the **teacher token** when one
+is presented — so one school behind one address is not throttled by its neighbour — and the socket address otherwise.
+`X-Forwarded-For` is deliberately ignored: a client that reaches the gateway directly can set it, and a header a client
+chooses is not a key. The map holds a short hash of a token, never the token, is capped at 4096 clients, and prunes the
+buckets that are already full again. A refusal is `429` with `Retry-After: 1` and a bilingual message; `/api/gateway/health`
+is exempt because it is what a dead-shard probe reads.
+
+**Consequences.** An abuser is throttled without touching a class: 120 requests a second is far above a student's audio
+(40 frames/s) and a teacher's typing. The ceiling is per gateway process, so a fleet needs the same setting on each one;
+it is a protection, not a quota, and it is not a substitute for per-student authentication.
+
+**Rejected alternatives.** Limiting inside the Rust shard (the gateway already fans every request through one place, and
+the shard's loopback trust means it sees the gateway as one peer); a fixed window counter (a burst at a window edge
+allows double the rate); keying by `X-Forwarded-For` (spoofable when the gateway is exposed directly).

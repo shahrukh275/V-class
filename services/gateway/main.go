@@ -62,6 +62,7 @@ type gateway struct {
 	sfu           *SFU
 	turn          *TURN
 	licences      *licenceBook
+	limiter       *rateLimiter
 }
 
 func main() {
@@ -155,7 +156,7 @@ func New(cfg Config) (*gateway, error) {
 	// The mark sheet is derived, so it holds no rows of its own: it reads the register, the homework book
 	// and the live quiz through these three pointers.
 	marks.Attach(register, homework, assessment)
-	g := &gateway{shards: map[string]*shard{}, teacherShards: map[string]string{}, assessment: assessment, register: register, feed: feed, hands: hands, homework: homework, roster: NewRosterAt(cfg.DataDir), classStore: NewClassStoreAt(classStoreDir(cfg.DataDir)), marks: marks, sfu: NewSFUFromEnv(), turn: NewTURNFromEnv(), licences: newLicenceBook(cfg.RoutesFile)}
+	g := &gateway{shards: map[string]*shard{}, teacherShards: map[string]string{}, assessment: assessment, register: register, feed: feed, hands: hands, homework: homework, roster: NewRosterAt(cfg.DataDir), classStore: NewClassStoreAt(classStoreDir(cfg.DataDir)), marks: marks, sfu: NewSFUFromEnv(), turn: NewTURNFromEnv(), licences: newLicenceBook(cfg.RoutesFile), limiter: rateLimitFromEnv(os.Getenv)}
 	// the roll decides whether a room's student writes need a token (ADR-117)
 	register.roster = g.roster
 	assessment.roster = g.roster
@@ -219,6 +220,10 @@ func newShard(config ShardConfig) (*shard, error) {
 }
 
 func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	// one ceiling for every public door. Health is exempt: it is the cheap answer a dead-shard probe reads.
+	if r.URL.Path != "/api/gateway/health" && g.limited(w, r) {
+		return
+	}
 	if strings.HasPrefix(r.URL.Path, "/api/gateway/room/") {
 		g.feed.ServeHTTP(w, r, func(req *http.Request) bool {
 			_, ok := g.authorizedShard(req)

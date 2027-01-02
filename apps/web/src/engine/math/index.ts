@@ -1,6 +1,7 @@
 import { advancedMath } from './advanced';
 import { derivative, integral } from './calculus';
 import { limit } from './limits';
+import { seriesFromText } from './series';
 import { Frac } from './fraction';
 import { normalizeMathInput, variableOf } from './parser';
 import {
@@ -105,6 +106,8 @@ export function runMath(op: MathOp, input: string, xValue?: number): MathResult 
         return { ok: true, outcome: integral(src) };
       case 'limit':
         return { ok: true, outcome: limit(src) };
+      case 'series':
+        return { ok: true, outcome: seriesFromText(src) };
       case 'det':
       case 'inverse':
       case 'rank':

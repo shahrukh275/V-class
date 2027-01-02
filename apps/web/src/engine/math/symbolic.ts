@@ -503,6 +503,50 @@ function collect(expr: Expr): Expr {
   return expr;
 }
 
+/** √c for a positive rational whose numerator and denominator are both perfect squares, else null. */
+function exactSquareRoot(value: Frac): Frac | null {
+  const root = (n: bigint): bigint | null => {
+    if (n < 0n) return null;
+    let guess = BigInt(Math.floor(Math.sqrt(Number(n))));
+    if (guess < 0n) guess = 0n;
+    while (guess * guess > n) guess -= 1n;
+    while ((guess + 1n) * (guess + 1n) <= n) guess += 1n;
+    return guess * guess === n ? guess : null;
+  };
+  const top = root(value.n);
+  const bottom = root(value.d);
+  return top !== null && bottom !== null ? new Frac(top, bottom) : null;
+}
+
+/** `1 + u²` or `1 − u²` split into the `u` and which sign, so the inverse-function integrals can be recognised. */
+function oneAndSquare(terms: Expr[]): { u: Expr; sign: 1 | -1 } | null {
+  const one = terms.find((term) => term.k === 'num' && term.v.equals(Frac.ONE));
+  const rest = terms.find((term) => term !== one);
+  if (!one || !rest) return null;
+  // `u²` or `c·u²` with c a perfect square: 1+4x² is 1+(2x)², so the inverse-function integral still applies
+  const squared = (expr: Expr): Expr | null => {
+    if (expr.k === 'pow' && expr.exp.k === 'num' && expr.exp.v.equals(new Frac(2))) return expr.base;
+    if (expr.k === 'mul') {
+      const square = expr.factors.find((factor) => factor.k === 'pow' && factor.exp.k === 'num' && factor.exp.v.equals(new Frac(2)));
+      const rest = expr.factors.filter((factor) => factor !== square);
+      if (!square || square.k !== 'pow') return null;
+      if (rest.length !== 1 || rest[0].k !== 'num' || rest[0].v.n <= 0n) return null;
+      const root = exactSquareRoot(rest[0].v);
+      return root ? mul(num(root), square.base) : null;
+    }
+    return null;
+  };
+  const direct = squared(rest);
+  if (direct) return { u: direct, sign: 1 };
+  if (rest.k === 'mul') {
+    const negative = rest.factors.some((factor) => factor.k === 'num' && factor.v.isNegative());
+    const positive = rest.factors.find((factor) => !(factor.k === 'num' && factor.v.isNegative()));
+    const inner = positive ? squared(positive) : null;
+    if (negative && inner) return { u: inner, sign: -1 };
+  }
+  return null;
+}
+
 /**
  * ∫ f dv for the table a school actually writes on the board. Anything else throws, so the caller can
  * say "this needs the maths service" instead of printing a wrong antiderivative.
@@ -525,6 +569,39 @@ export function integrate(expr: Expr, v: string): Expr {
     const line = linearForm(expr.exp, v);
     if (line && !line.a.isZero()) return mul(num(Frac.ONE.div(line.a)), expr);
     throw new Error('this integral needs the maths service');
+  }
+  // ∫ sin²u du = u/2 − sin2u/4 and ∫ cos²u du = u/2 + sin2u/4: the double-angle form, exact
+  if (expr.k === 'pow' && expr.exp.k === 'num' && expr.exp.v.equals(new Frac(2)) && expr.base.k === 'fn') {
+    const inner = expr.base;
+    if (inner.name === 'sin' || inner.name === 'cos') {
+      const line = linearForm(inner.arg, v);
+      if (line && !line.a.isZero()) {
+        const half = mul(num(Frac.ONE.div(new Frac(2).mul(line.a))), inner.arg);
+        // both squares swing on sin 2u: ∫sin²u = u/2 − sin2u/4 and ∫cos²u = u/2 + sin2u/4
+        const swing = mul(num(Frac.ONE.div(new Frac(4).mul(line.a))), call('sin', mul(num(new Frac(2)), inner.arg)));
+        return inner.name === 'sin' ? add(half, mul(num(-1), swing)) : add(half, swing);
+      }
+      throw new Error('this integral needs the maths service');
+    }
+    // ∫ sec²u du = (1/a) tan u and ∫ csc²u du = −(1/a) cot u
+    if (inner.name === 'sec' || inner.name === 'csc') {
+      const line = linearForm(inner.arg, v);
+      if (line && !line.a.isZero()) {
+        const scale = mul(num(Frac.ONE.div(line.a)), call(inner.name === 'sec' ? 'tan' : 'cot', inner.arg));
+        return inner.name === 'sec' ? scale : mul(num(-1), scale);
+      }
+      throw new Error('this integral needs the maths service');
+    }
+  }
+  // ∫ 1/(1+u²) du = arctan u and ∫ 1/√(1−u²) du = arcsin u — written as a power of a sum, which no other branch takes
+  if (expr.k === 'pow' && expr.exp.k === 'num' && expr.base.k === 'add') {
+    const split = oneAndSquare(expr.base.terms);
+    const line = split ? linearForm(split.u, v) : null;
+    if (split && line && !line.a.isZero()) {
+      const scale = num(Frac.ONE.div(line.a));
+      if (split.sign === 1 && expr.exp.v.equals(new Frac(-1))) return mul(scale, call('atan', split.u));
+      if (split.sign === -1 && expr.exp.v.equals(new Frac(-1, 2))) return mul(scale, call('asin', split.u));
+    }
   }
   if (expr.k === 'pow') {
     const exponent = constantValue(expr.exp);

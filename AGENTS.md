@@ -50,6 +50,16 @@ sees in sync.
   and any `fn` node with a bilingual "SymPy লাগবে" and `runMathActionWithAi` escalates; never approximate. The intent
   claims a sentence only when a point is found, so "এর সীমা" in prose stays prose. `constantValue` in `symbolic.ts`
   returns `null` for a reciprocal power (it used to throw while printing `x^(1/2)`).
+- **The offline engine writes series too, and knows more integrals** (ADR-134): `engine/math/series.ts` owns the Maclaurin
+  table (`e^u`, `sin u`, `cos u`, `ln(1+u)`, `1/(1−u)`) with exact `Frac` coefficients in ascending order, counts *written*
+  terms, and refuses a shifted argument (`e^{x+1}`) or anything off the table so SymPy still gets it. The verb
+  (`series|maclaurin|taylor|ধারা|শ্রেণি`) is matched **before** the plain expand verb. `integrate()` also owns `sin²u`,
+  `cos²u`, `sec²u`, `csc²u`, `1/(1+u²)` → `arctan` and `1/√(1−u²)` → `arcsin`, with the perfect-square scaled forms.
+- **The public gateway has one ceiling** (`services/gateway/ratelimit.go`, ADR-135): a token bucket per client, 120/s
+  burst 240 (`VCLASS_RATE_PER_SECOND`/`VCLASS_RATE_BURST`, `0` disables), keyed by the **teacher token** when present and
+  by socket address otherwise. `X-Forwarded-For` is ignored on purpose — a client that reaches the gateway directly can
+  set it. The map holds a short token hash, is capped at 4096 clients, and `/api/gateway/health` is exempt because it is
+  what a dead-shard probe reads. A refusal is 429 + `Retry-After: 1`.
 - **The offline engine differentiates and integrates beyond polynomials** (ADR-099):
   `engine/math/symbolic.ts` is an exact expression tree (`BigInt` `Frac`) with a Pratt parser and
   `differentiate`/`integrate`/`latex`; `calculus.ts` keeps the polynomial path and falls back to it. It owns
@@ -497,8 +507,8 @@ sees in sync.
   `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
-- **Verified**: 1324 web tests in 125 files (the 9 `session-store` cases are skipped without a built Rust server;
-  1315 ran green here on 2027-01-02), 84 Pytest cases / 1 skipped (`services/ai`, with `sympy` installed), 82 Go gateway tests
+- **Verified**: 1337 web tests in 126 files (the 9 `session-store` cases are skipped without a built Rust server;
+  1328 ran green here on 2027-01-02), 84 Pytest cases / 1 skipped (`services/ai`, with `sympy` installed), 89 Go gateway tests
   (`go test ./...` in `services/gateway`) and 88 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
@@ -531,7 +541,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 1324 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 1337 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 

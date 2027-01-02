@@ -1,5 +1,6 @@
 import { looksMathematical } from './math';
 import { limitFromSentence, limitInput } from './math/limits';
+import { seriesFromSentence } from './math/series';
 import { nounOf } from './nouns';
 import { detectScience } from './science';
 import { spokenMath, spokenNumbers } from './spoken';
@@ -422,6 +423,20 @@ export function parseUtterance(raw: string, ctx: ParseContext): ParseResult {
     // only a sentence that really names a point is claimed; "এর সীমা" in ordinary prose stays prose
     if (question) {
       return done([{ kind: 'MATH', op: 'limit', input: limitInput(question) }], 0.95, 'math:limit', 'action');
+    }
+  }
+
+  // 6y2. a series before the calculus verbs: "e^x এর ধারা" is an expansion, and "বিস্তার" would otherwise be read as
+  //      the plain expand verb, which writes four terms in no order the teacher asked for
+  if (/(series|maclaurin|taylor|ধারা|শ্রেণি)/iu.test(text)) {
+    const question = seriesFromSentence(raw);
+    if (question) {
+      return done(
+        [{ kind: 'MATH', op: 'series', input: `${question.source} to ${question.terms} terms` }],
+        0.94,
+        'math:series',
+        'action',
+      );
     }
   }
 

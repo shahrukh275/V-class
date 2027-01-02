@@ -1,3 +1,19 @@
+## Milestone 88 — The offline engine writes series, and the gateway has a ceiling
+
+Verified on 2027-01-02: **1337 web tests in 126 files** (1328 green here; 9 `session-store` cases need a built Rust
+server), **89 Go gateway tests** (`go vet` + `go test ./...` green), `tsc --noEmit` clean.
+
+- **Maclaurin series without Python** (ADR-134). `engine/math/series.ts` writes `e^u`, `sin u`, `cos u`, `ln(1+u)` and
+  `1/(1−u)` with exact fractions in ascending order, counts written terms, understands `to 5 terms`, `n=6`, `৪ পদ`, and
+  refuses a shifted argument or a function outside the table. The verb is claimed before the plain expand verb, so
+  `e^x এর ধারা` is an expansion and `বিস্তার করো x^2` stays a polynomial expansion.
+- **More of the integral table** (ADR-134): `sin²u`, `cos²u`, `sec²u`, `csc²u`, `∫1/(1+u²)=arctan u`,
+  `∫1/√(1−u²)=arcsin u`, including `1/(1+4x²)` through the perfect-square root.
+- **A ceiling on the public gateway** (ADR-135): a per-client token bucket (120/s, burst 240, env-tunable, `0` off),
+  keyed by the teacher token when present and the socket address otherwise, `X-Forwarded-For` ignored, the map capped at
+  4096 clients and holding only a short token hash, `/api/gateway/health` exempt, a refusal is `429` + `Retry-After: 1`.
+  Seven Go tests pin the burst, the refill, client isolation, the map ceiling, the key choice and the 429 body.
+
 ## Milestone 87 — The board's legibility is measured
 
 Verified on 2027-01-02: **1324 web tests in 125 files**, `tsc --noEmit` clean, `vite build` green.

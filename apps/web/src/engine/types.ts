@@ -246,6 +246,7 @@ export type Action =
         | 'derivative'
         | 'integral'
         | 'limit'
+        | 'series'
         | 'add'
         | 'subtract'
         | 'multiply'

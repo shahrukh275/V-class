@@ -176,3 +176,30 @@ describe('the integral table owns tan and cot', () => {
     expect(() => integrate(expr, v)).toThrow();
   });
 });
+
+describe('the integral table owns the squared and inverse-function forms', () => {
+  it('integrates sin²u and cos²u by the double angle', () => {
+    expect(D('sin(x)^2')).toBe('\\frac{x}{2} - \\frac{\\sin\\left(2\\,x\\right)}{4}');
+    expect(D('cos(x)^2')).toBe('\\frac{x}{2} + \\frac{\\sin\\left(2\\,x\\right)}{4}');
+    // a scaled argument divides by the slope: ∫cos²2x dx = x/2 + sin4x/8
+    expect(D('cos(2x)^2')).toBe('\\frac{x}{2} + \\frac{\\sin\\left(4\\,x\\right)}{8}');
+  });
+
+  it('integrates sec²u and csc²u to tan and −cot', () => {
+    expect(D('sec(x)^2')).toBe('\\tan\\left(x\\right)');
+    expect(D('csc(x)^2')).toBe('-\\cot\\left(x\\right)');
+  });
+
+  it('integrates 1/(1+u²) to arctan and 1/√(1−u²) to arcsin', () => {
+    expect(D('1/(1+x^2)')).toBe('\\arctan\\left(x\\right)');
+    expect(D('1/sqrt(1-x^2)')).toBe('\\arcsin\\left(x\\right)');
+    expect(D('1/(1+4x^2)')).toContain('\\arctan');
+  });
+
+  it('refuses 1/(1−u²) and a squared function outside the table', () => {
+    const first = parse('1/(1-x^2)');
+    expect(() => integrate(first.expr, first.v)).toThrow();
+    const second = parse('tan(x)^2');
+    expect(() => integrate(second.expr, second.v)).toThrow();
+  });
+});
