@@ -34,6 +34,14 @@ sees in sync.
   `<data>.assessment.json` and survive a restart. `AssessmentPanel` picks the gateway when one is
   configured and the local server otherwise, so the same panel works online and offline. A local quiz is
   link-scoped, not identity or proctoring.
+- **A 0/0 limit is cancelled, not refused** (ADR-130). `limits.ts` reads the expression as a pair of polynomials
+  (`splitPolys`) and, while both sides vanish at the point, divides each by `x − a` with synthetic division on exact
+  coefficients (`divideByRoot`, at most six times), then substitutes again — so `(x²−1)/(x−1) @ 1` is 2 and
+  `x²/x @ 0` is 0. A reciprocal of a constant is a coefficient, not a factor. A non-polynomial pair (`sin(x)/x`) or a
+  form that is still 0/0 is refused exactly as before, and a plain `1/x @ 0` has nothing to cancel and stays refused.
+  `∫tan u du = −ln(cos u)/a` and `∫cot u du = ln(sin u)/a` are in the table (no modulus in the tree, the note says so),
+  and `gp-inf:a=…,r=…` sums a geometric series to infinity with `অসীমে বিচ্যুত · diverges` when `|r| ≥ 1`;
+  `fields`/`parseFields` read `r=1/2` as a fraction.
 - **Limits are exact offline too** (ADR-128). `engine/math/limits.ts` answers a limit **at a point** by exact
   substitution (`Frac`, so `x^2+1` at `-1/2` is `5/4`) and **at ±∞** by comparing degrees (polynomial parity decides
   `±∞`; a rational is `0`, the leading ratio, or `±∞`). `1/x` is `x^-1`, so a product is split into top and bottom
@@ -476,8 +484,8 @@ sees in sync.
   `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
-- **Verified**: 1283 web tests in 123 files (the 9 `session-store` cases are skipped without a built Rust server;
-  1274 ran green here on 2027-01-02), 78 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
+- **Verified**: 1295 web tests in 123 files (the 9 `session-store` cases are skipped without a built Rust server;
+  1286 ran green here on 2027-01-02), 78 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
   SymPy), 77 Go gateway tests
   (`go test ./...` in `services/gateway`) and 88 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
@@ -511,7 +519,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 1283 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 1295 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 

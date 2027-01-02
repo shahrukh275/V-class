@@ -155,3 +155,24 @@ describe('higher maths on the board and in the registry', () => {
     expect(describeAction({ kind: 'SCIENCE', op: 'higher', input: 'trig:sin:30' }, 'en')).toContain('higher');
   });
 });
+
+describe('an infinite geometric series', () => {
+  it('adds up when the ratio shrinks', () => {
+    expect(outcome('gp-inf:a=1,r=1/2').resultLatex).toContain('2');
+    expect(outcome('gp-inf:a=2,r=1/3').resultLatex).toContain('3');
+    expect(outcome('gp-inf:a=3,r=0').resultLatex).toContain('3');
+  });
+
+  it('says it diverges instead of printing a number when |r| is 1 or more', () => {
+    expect(outcome('gp-inf:a=1,r=1').resultLatex).toContain('বিচ্যুত');
+    expect(outcome('gp-inf:a=1,r=-2').resultLatex).toContain('বিচ্যুত');
+  });
+
+  it('needs both a and r', () => {
+    expect(higherMath('gp-inf:a=1').ok).toBe(false);
+  });
+
+  it('is claimed by a spoken sentence', () => {
+    expect(first('গুণোত্তর ধারার অসীম যোগফল a=1 r=1/2')).toMatchObject({ op: 'higher', input: 'gp-inf:a=1,r=0.5' });
+  });
+});

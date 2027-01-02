@@ -157,3 +157,22 @@ describe('a calculus question is written on the real board', () => {
     expect(lines.join('\n')).toContain('+ C');
   });
 });
+
+describe('the integral table owns tan and cot', () => {
+  it('integrates tan u as −ln(cos u), scaled by the inner slope', () => {
+    expect(D('tan(x)')).toContain('\\ln');
+    expect(D('tan(x)')).toContain('-');
+    // the inner slope becomes the divisor of the logarithm
+    expect(D('tan(2x)')).toContain('\\frac');
+    expect(D('tan(2x)')).toContain('2\\,x');
+  });
+
+  it('integrates cot u as ln(sin u)', () => {
+    expect(D('cot(x)')).toBe('\\ln\\left(\\sin\\left(x\\right)\\right)');
+  });
+
+  it('still refuses what is outside the table', () => {
+    const { expr, v } = parse('x*sin(x)');
+    expect(() => integrate(expr, v)).toThrow();
+  });
+});

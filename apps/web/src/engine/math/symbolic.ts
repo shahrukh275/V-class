@@ -544,6 +544,10 @@ export function integrate(expr: Expr, v: string): Expr {
       const scale = num(Frac.ONE.div(line.a));
       if (expr.name === 'sin') return mul(scale, num(-1), call('cos', expr.arg));
       if (expr.name === 'cos') return mul(scale, call('sin', expr.arg));
+      // ∫ tan u du = −ln|cos u| and ∫ cot u du = ln|sin u|: the absolute value is not in the tree, so the board
+      // prints ln(cos u) and the note says where the modulus would be
+      if (expr.name === 'tan') return mul(scale, num(-1), call('ln', call('cos', expr.arg)));
+      if (expr.name === 'cot') return mul(scale, call('ln', call('sin', expr.arg)));
       if (expr.name === 'ln') {
         // ∫ ln(u) du = u ln u − u
         return mul(scale, add(mul(expr.arg, call('ln', expr.arg)), mul(num(-1), expr.arg)));

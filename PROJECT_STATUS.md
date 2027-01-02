@@ -1,3 +1,22 @@
+## Milestone 84 — The maths table takes a 0/0 limit, tan/cot and an infinite series
+
+Verified locally on 2027-01-02: **1295 web tests in 123 files** (1286 green here; the 9 `session-store` cases need a
+built Rust server), `tsc --noEmit` clean, `vite build` green, `check-free` and `check-languages` green.
+
+- **A 0/0 limit is cancelled, not refused** (ADR-130). The expression is read as a pair of polynomials and, while both
+  sides vanish at the point, each is divided by `x − a` with synthetic division on exact coefficients: `(x²−1)/(x−1) @ 1`
+  is 2, `(x²−9)/(x²−x−6) @ 3` is `6/5`, `x²/x @ 0` is 0, and the board prints the `0/0` line, the cancelled fraction and
+  the value. A non-polynomial pair (`sin(x)/x`), a fractional power, a form that stays 0/0, and a plain `1/x @ 0` are
+  still refused — the last one has nothing to cancel.
+- **`∫tan u du = −ln(cos u)/a` and `∫cot u du = ln(sin u)/a`** join the integral table; the note says the modulus is not
+  in the tree, so the board prints the plain logarithm.
+- **A geometric series sums to infinity** (`gp-inf:a=…,r=…`): `a/(1−r)` when `|r| < 1`, and `অসীমে বিচ্যুত · diverges`
+  otherwise — never a number for a divergent series. `fields`/`parseFields` read `r=1/2` as a fraction, so a teacher can
+  say a ratio the way it is written.
+
+**Not verified.** Nothing here was compared against a textbook key or a real class; the tests pin the identities, the
+refusals and the spoken sentence, not a pupil's answer sheet.
+
 ## Milestone 83 — A card that joins and names the child
 
 Verified locally on 2027-01-02: **1283 web tests in 123 files** (1274 green here; the 9 `session-store` cases need a

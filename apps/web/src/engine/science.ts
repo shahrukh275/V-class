@@ -850,11 +850,15 @@ function detectDefine(raw: string): ScienceIntent | null {
   return { op: 'define', input: cleaned };
 }
 
+/** `a=2`, `r=1/2`, `d=-3`; a fraction is read as the number it names, because a ratio is written as one. */
 function parseFields(text: string): Record<string, number> {
   const out: Record<string, number> = {};
-  const re = /([a-z])\s*=\s*(-?\d+(?:\.\d+)?)/gi;
+  const re = /([a-z])\s*=\s*(-?\d+(?:\.\d+)?(?:\s*\/\s*\d+)?)/gi;
   let m: RegExpExecArray | null;
-  while ((m = re.exec(text)) !== null) out[m[1].toLowerCase()] = Number(m[2]);
+  while ((m = re.exec(text)) !== null) {
+    const [top, bottom] = m[2].split('/');
+    out[m[1].toLowerCase()] = bottom ? Number(top) / Number(bottom) : Number(top);
+  }
   return out;
 }
 
@@ -878,7 +882,12 @@ function detectHigher(text: string): ScienceIntent | null {
     if (f.a === undefined || f.d === undefined || n === undefined) return null;
     return { op: 'higher', input: `${sum ? 'ap-sum' : 'ap-term'}:a=${f.a},d=${f.d},n=${n}` };
   }
-  if (/(গুণোত্তর\s*ধারা|\bgp\b|geometric\s*progression)/i.test(text)) {
+  if (/(গুণোত্তর\s*ধারা|\bgp\b|geometric\s*(?:progression|series))/i.test(text)) {
+    // an infinite sum needs no n, and only its a and r decide whether it has a value at all
+    if (/(অসীম|infinite)/i.test(text) && n === undefined) {
+      if (f.a === undefined || f.r === undefined) return null;
+      return { op: 'higher', input: `gp-inf:a=${f.a},r=${f.r}` };
+    }
     if (f.a === undefined || f.r === undefined || n === undefined) return null;
     return { op: 'higher', input: `${sum ? 'gp-sum' : 'gp-term'}:a=${f.a},r=${f.r},n=${n}` };
   }

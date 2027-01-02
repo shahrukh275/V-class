@@ -32,9 +32,9 @@ describe('a limit the offline engine owns', () => {
     expect(answer('1/x @ 4')).toBe('1/4');
   });
 
-  it('a zero divisor at the point refuses and says SymPy is needed', () => {
-    expect(refusal('x^2/x @ 0')).toContain('SymPy');
+  it('a plain division by zero still refuses, because there is no 0/0 to cancel', () => {
     expect(refusal('1/x @ 0')).toContain('SymPy');
+    expect(refusal('(x+1)/(x-1) @ 1')).toContain('SymPy');
   });
 
   it('a polynomial at infinity is its dominant term', () => {
@@ -150,5 +150,38 @@ describe('the polynomial shape a degree comparison needs', () => {
       deg: 1,
       lead: expect.objectContaining({ n: 3n }),
     });
+  });
+});
+
+describe('a 0/0 form is cancelled, not refused', () => {
+  it('cancels the shared factor of a rational function', () => {
+    expect(answer('(x^2-1)/(x-1) @ 1')).toBe('2');
+    expect(answer('(x^2-4)/(x-2) @ 2')).toBe('4');
+    expect(answer('(x^3-1)/(x-1) @ 1')).toBe('3');
+    expect(answer('x^2/x @ 0')).toBe('0');
+    expect(answer('(x^2-9)/(x^2-x-6) @ 3')).toBe('6/5');
+  });
+
+  it('cancels at a point that is not a whole number', () => {
+    expect(answer('(x^2-1/4)/(x-1/2) @ 1/2')).toBe('1');
+  });
+
+  it('shows the 0/0 step and the cancelled fraction on the board', () => {
+    const result = limit('(x^2-1)/(x-1) @ 1');
+    const tex = result.steps.map((step) => step.latex).join(' | ');
+    expect(tex).toContain('\\frac{0}{0}');
+    expect(tex).toContain('x + 1');
+    expect(result.steps.some((step) => /কাটা হলো|cancelled/.test(step.note ?? ''))).toBe(true);
+  });
+
+  it('a form that is not a pair of polynomials is still refused', () => {
+    expect(refusal('sin(x)/x @ 0')).toContain('SymPy');
+    expect(refusal('(x^(1/2)-1)/(x-1) @ 1')).toContain('SymPy');
+  });
+
+  it('a limit that stays 0/0 after cancelling is refused rather than divided', () => {
+    // (x^2 - 2x + 1)/(x^2 - 1) at 1 is 0/0 and cancels once; a genuine 1/0 is not cancelled at all
+    expect(answer('(x^2-2x+1)/(x^2-1) @ 1')).toBe('0');
+    expect(refusal('(x+1)/(x^2-1) @ 1')).toContain('SymPy');
   });
 });

@@ -6,7 +6,7 @@
  */
 
 import { Frac } from './fraction';
-import { latex, num, parse, power, type Expr } from './symbolic';
+import { add, latex, mul, num, parse, power, variable, type Expr } from './symbolic';
 import type { MathOutcome } from './solver';
 
 export type LimitTarget = { kind: 'at'; value: Frac } | { kind: 'inf'; sign: 1 | -1 };
@@ -232,6 +232,152 @@ function rationalShape(expr: Expr, v: string): { top: Shape; bottom: Shape } | n
   return { top, bottom };
 }
 
+/** A polynomial in one variable as coefficients by degree; `[a, b, c]` is `a + bx + cx²`. */
+type Poly = Frac[];
+
+/** Above this the cancellation is refused: a class writes cubics on a board, not a degree-9 factorisation. */
+const MAX_LIMIT_DEGREE = 8;
+
+function trimPoly(p: Poly): Poly {
+  const out = [...p];
+  while (out.length > 1 && out[out.length - 1].isZero()) out.pop();
+  return out;
+}
+
+function polyAdd(a: Poly, b: Poly): Poly {
+  const out: Poly = [];
+  for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
+    out.push((a[i] ?? Frac.ZERO).add(b[i] ?? Frac.ZERO));
+  }
+  return trimPoly(out);
+}
+
+function polyMul(a: Poly, b: Poly): Poly {
+  const out: Poly = Array.from({ length: a.length + b.length - 1 }, () => Frac.ZERO);
+  a.forEach((x, i) => {
+    b.forEach((y, j) => {
+      out[i + j] = out[i + j].add(x.mul(y));
+    });
+  });
+  return trimPoly(out);
+}
+
+function polyOf(expr: Expr, v: string): Poly | null {
+  switch (expr.k) {
+    case 'num':
+      return [expr.v];
+    case 'var':
+      return expr.name === v ? [Frac.ZERO, Frac.ONE] : null;
+    case 'add': {
+      let total: Poly = [Frac.ZERO];
+      for (const term of expr.terms) {
+        const p = polyOf(term, v);
+        if (!p) return null;
+        total = polyAdd(total, p);
+        if (total.length > MAX_LIMIT_DEGREE + 1) return null;
+      }
+      return total;
+    }
+    case 'mul': {
+      let total: Poly = [Frac.ONE];
+      for (const factor of expr.factors) {
+        const p = polyOf(factor, v);
+        if (!p) return null;
+        total = polyMul(total, p);
+        if (total.length > MAX_LIMIT_DEGREE + 1) return null;
+      }
+      return total;
+    }
+    case 'pow': {
+      if (expr.exp.k !== 'num' || !expr.exp.v.isInteger()) return null;
+      const k = Number(expr.exp.v.n);
+      if (k > MAX_LIMIT_DEGREE || k < -MAX_LIMIT_DEGREE) return null;
+      const base = polyOf(expr.base, v);
+      if (!base) return null;
+      // a reciprocal of a constant is a coefficient (`1/4`), not a factor to cancel
+      if (k < 0) return base.length === 1 && !base[0].isZero() ? [Frac.ONE.div(base[0].pow(-k))] : null;
+      let total: Poly = [Frac.ONE];
+      for (let i = 0; i < k; i += 1) {
+        total = polyMul(total, base);
+        if (total.length > MAX_LIMIT_DEGREE + 1) return null;
+      }
+      return total;
+    }
+    default:
+      return null;
+  }
+}
+
+function polyEval(p: Poly, x: Frac): Frac {
+  let total = Frac.ZERO;
+  for (let i = p.length - 1; i >= 0; i -= 1) total = total.mul(x).add(p[i]);
+  return total;
+}
+
+/** Synthetic division by `x − root`; null when the factor does not come out even. */
+function divideByRoot(p: Poly, root: Frac): Poly | null {
+  const n = p.length - 1;
+  if (n < 1) return null;
+  const quotient: Poly = Array.from({ length: n }, () => Frac.ZERO);
+  let carry = Frac.ZERO;
+  for (let i = n; i >= 1; i -= 1) {
+    carry = p[i].add(carry.mul(root));
+    quotient[i - 1] = carry;
+  }
+  return p[0].add(carry.mul(root)).isZero() ? trimPoly(quotient) : null;
+}
+
+function polyExpr(p: Poly, v: string): Expr {
+  const terms: Expr[] = [];
+  for (let i = p.length - 1; i >= 0; i -= 1) {
+    const c = p[i];
+    if (c.isZero()) continue;
+    if (i === 0) terms.push(num(c));
+    else if (i === 1) terms.push(mul(num(c), variable(v)));
+    else terms.push(mul(num(c), power(variable(v), num(i))));
+  }
+  return terms.length ? add(...terms) : num(Frac.ZERO);
+}
+
+/** The numerator and denominator of a product as polynomials, so a common factor can be divided out. */
+function splitPolys(expr: Expr, v: string): { top: Poly; bottom: Poly } | null {
+  const factors = expr.k === 'mul' ? expr.factors : [expr];
+  let top: Poly = [Frac.ONE];
+  let bottom: Poly = [Frac.ONE];
+  for (const factor of factors) {
+    const inverted = negativePower(factor);
+    const p = inverted !== null ? polyOf(power(inverted.base, num(-inverted.k)), v) : polyOf(factor, v);
+    if (!p) return null;
+    if (inverted) bottom = polyMul(bottom, p);
+    else top = polyMul(top, p);
+    if (top.length > MAX_LIMIT_DEGREE + 1 || bottom.length > MAX_LIMIT_DEGREE + 1) return null;
+  }
+  return { top, bottom };
+}
+
+/**
+ * The 0/0 form, cancelled by the factor both sides share at the point: `(x²−1)/(x−1)` → `x+1`. Both sides
+ * vanishing at `a` means `x − a` divides each one, which is exactly the cancellation a class does by hand, and
+ * it is done with synthetic division on exact coefficients so nothing is approximated. A form that is still
+ * 0/0 afterwards, or that is not a pair of polynomials, is refused.
+ */
+function cancelAt(expr: Expr, v: string, at: Frac): { top: Poly; bottom: Poly; cuts: number } | null {
+  const split = splitPolys(expr, v);
+  if (!split) return null;
+  let { top, bottom } = split;
+  let cuts = 0;
+  while (cuts < 6 && polyEval(bottom, at).isZero() && polyEval(top, at).isZero()) {
+    const nextTop = divideByRoot(top, at);
+    const nextBottom = divideByRoot(bottom, at);
+    if (!nextTop || !nextBottom) return null;
+    top = nextTop;
+    bottom = nextBottom;
+    cuts += 1;
+  }
+  if (cuts === 0 || polyEval(bottom, at).isZero()) return null;
+  return { top, bottom, cuts };
+}
+
 const signOf = (value: Frac): 1 | -1 | 0 => (value.isZero() ? 0 : value.isNegative() ? -1 : 1);
 
 function targetLatex(target: LimitTarget): string {
@@ -254,15 +400,34 @@ export function limit(src: string): MathOutcome {
   ];
 
   if (question.target.kind === 'at') {
-    const value = substitute(expr, v, question.target.value);
-    steps.push({ latex: `${pretty} = ${value.toString()}`, note: `${v} = ${question.target.value.toString()} বসালে` });
+    const at = question.target.value;
+    const title = `সীমা · limit (${v} → ${at.toString()})`;
+    let value: Frac;
+    try {
+      value = substitute(expr, v, at);
+    } catch (error) {
+      // a 0/0 form is the one refusal the engine can still take: cancel the shared factor, then substitute again
+      const cancelled = cancelAt(expr, v, at);
+      if (!cancelled) throw error;
+      const topLatex = latex(polyExpr(cancelled.top, v));
+      const bottomLatex = latex(polyExpr(cancelled.bottom, v));
+      const reduced = `\\frac{${topLatex}}{${bottomLatex}}`;
+      value = polyEval(cancelled.top, at).div(polyEval(cancelled.bottom, at));
+      steps.push({ latex: `${pretty} = \\frac{0}{0}`, note: `${v} = ${at.toString()} বসালে ০/০ · the 0/0 form` });
+      steps.push({
+        latex: `\\lim_{${v} \\to ${targetLatex(question.target)}} ${reduced}`,
+        note:
+          cancelled.cuts === 1
+            ? 'গুণনীয়ক কাটা হলো · the common factor is cancelled'
+            : `${cancelled.cuts} বার কাটা হলো · cancelled ${cancelled.cuts} times`,
+      });
+      steps.push({ latex: `= ${value.toString()}`, note: `${v} = ${at.toString()} বসালে` });
+      steps.push({ latex: value.toString(), note: 'limit' });
+      return { op: 'limit', title, steps, resultLatex: value.toString() };
+    }
+    steps.push({ latex: `${pretty} = ${value.toString()}`, note: `${v} = ${at.toString()} বসালে` });
     steps.push({ latex: value.toString(), note: 'limit' });
-    return {
-      op: 'limit',
-      title: `সীমা · limit (${v} → ${question.target.value.toString()})`,
-      steps,
-      resultLatex: value.toString(),
-    };
+    return { op: 'limit', title, steps, resultLatex: value.toString() };
   }
 
   const shape = rationalShape(expr, v);

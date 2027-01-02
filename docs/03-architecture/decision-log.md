@@ -3483,3 +3483,35 @@ own browser last made, and the code is still a bearer secret — anyone who read
 server, so the student page could not tell the share from the code); a bulk `POST /rotate {all:true}` (a second
 authority path to keep in step); auto-claiming whenever a code is in the URL, even if the device already has a name (a
 student who opens a friend's card would silently become the friend).
+
+### ADR-130 — The offline table takes a 0/0 limit, tan/cot and an infinite series
+
+**Context.** ADR-128 gave the offline engine a limit at a point and at ±∞, and refused the 0/0 form with "SymPy লাগবে".
+That is the form a Class 9–12 class meets most often — `(x²−1)/(x−1)` as `x → 1` — and it needs nothing that `Frac` and
+synthetic division cannot do. Two smaller holes sat beside it: `∫ tan u du` and `∫ cot u du` were outside the integral
+table, and a geometric series could only be summed to `n` terms, never to infinity.
+
+**Decision.**
+
+1. **A 0/0 limit is cancelled.** `limits.ts` reads the expression as a pair of polynomials in the variable
+   (`splitPolys`), and while **both** sides vanish at the point it divides each by `x − a` (`divideByRoot`, synthetic
+   division on exact coefficients), up to six times. When the denominator no longer vanishes it substitutes again, so
+   `(x²−1)/(x−1) @ 1` is 2, `(x²−9)/(x²−x−6) @ 3` is `6/5`, `x²/x @ 0` is 0, and the board shows the `0/0` line, the
+   cancelled fraction and then the value. A reciprocal of a constant is a coefficient (`1/4`), not a factor to cancel.
+   Anything that is not a polynomial pair (`sin(x)/x`, a fractional power) or that is still 0/0 afterwards is refused
+   exactly as before, and so is a plain division by zero (`1/x @ 0`), because there is nothing to cancel.
+2. **`tan` and `cot` are in the integral table.** `∫ tan u du = −ln(cos u)/a` and `∫ cot u du = ln(sin u)/a` for a linear
+   inner argument, built from the same `linearForm` scale the rest of the table uses. The tree has no absolute value, so
+   the board prints the logarithm without a modulus — the note says where the modulus belongs.
+3. **A geometric series can be summed to infinity.** `higher.ts` gains `gp-inf:a=…,r=…`: `S∞ = a/(1−r)` when `|r| < 1`,
+   and `অসীমে বিচ্যুত · diverges` when it is not — a divergent series never gets a number. `fields`/`parseFields` now read
+   a fraction (`r=1/2`), because a ratio is written as one, and the spoken sentence "গুণোত্তর ধারার অসীম যোগফল a=1 r=1/2"
+   reaches it.
+
+**Consequences.** The commonest calculus limit and three common integrals no longer need a Python sidecar, and the board
+shows the cancellation a teacher would write by hand. The limits stay honest: the cancellation is a factoring step, not an
+approximation, and a form outside the polynomial pair is refused rather than sampled.
+
+**Rejected alternatives.** A numeric probe for 0/0 (it answers with a plausible lie); L'Hôpital's rule (it needs
+differentiation and a "still 0/0" loop with its own failure modes); treating a divergent series as `∞` with no words (a
+class needs to be told the series has no sum); a `tan`/`cot` integral without the inner slope (wrong for `tan 2x`).

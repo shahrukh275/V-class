@@ -26,11 +26,15 @@ function digits(text: string): string {
   return text.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
 }
 
+/** `a=2`, `r=1/2`, `d=-3`; a fraction is read as the number it names, because a ratio is written as one. */
 function fields(rest: string): Record<string, number> {
   const out: Record<string, number> = {};
-  const re = /([a-z])\s*=\s*(-?\d+(?:\.\d+)?)/gi;
+  const re = /([a-z])\s*=\s*(-?\d+(?:\.\d+)?(?:\s*\/\s*\d+)?)/gi;
   let m: RegExpExecArray | null;
-  while ((m = re.exec(digits(rest))) !== null) out[m[1].toLowerCase()] = Number(m[2]);
+  while ((m = re.exec(digits(rest))) !== null) {
+    const [top, bottom] = m[2].split('/');
+    out[m[1].toLowerCase()] = bottom ? Number(top) / Number(bottom) : Number(top);
+  }
   return out;
 }
 
@@ -209,6 +213,41 @@ function gpSum(rest: string): HigherResult {
   };
 }
 
+function gpInfinite(rest: string): HigherResult {
+  const f = fields(rest);
+  const { a, r } = f;
+  if (a === undefined || r === undefined) {
+    return { ok: false, error: 'an infinite GP needs a and r' };
+  }
+  if (Math.abs(r) >= 1) {
+    return {
+      ok: true,
+      outcome: {
+        op: 'higher',
+        title: 'Infinite GP sum',
+        steps: [
+          { latex: 'S_{\\infty} = \\frac{a}{1-r}', note: 'formula, only when |r| < 1' },
+          { latex: `|r| = ${fmt(Math.abs(r))} \\ge 1`, note: 'the terms do not shrink to zero' },
+        ],
+        resultLatex: '\\text{অসীমে বিচ্যুত · diverges}',
+      },
+    };
+  }
+  const value = a / (1 - r);
+  return {
+    ok: true,
+    outcome: {
+      op: 'higher',
+      title: 'Infinite GP sum',
+      steps: [
+        { latex: 'S_{\\infty} = \\frac{a}{1-r}', note: 'formula' },
+        { latex: `S_{\\infty} = \\frac{${fmt(a)}}{1 - ${fmt(r)}}`, note: 'substitution' },
+      ],
+      resultLatex: `S_{\\infty} = ${fmt(value)}`,
+    },
+  };
+}
+
 function npr(rest: string): HigherResult {
   const [nRaw, rRaw] = rest.split(':');
   const n = Number(nRaw);
@@ -301,6 +340,8 @@ export function higherMath(spec: string): HigherResult {
       return gpTerm(rest);
     case 'gp-sum':
       return gpSum(rest);
+    case 'gp-inf':
+      return gpInfinite(rest);
     case 'npr':
       return npr(rest);
     case 'ncr':
