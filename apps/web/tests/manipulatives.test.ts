@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { buildManipulative, clockHands, clockLabel, rollDice, rollDie, spinWheel } from '../src/engine/manipulatives';
+import {
+  buildManipulative,
+  clockHands,
+  clockLabel,
+  diceRandom,
+  rollDice,
+  rollDie,
+  rollFrames,
+  spinFaces,
+  spinRandom,
+  spinWheel,
+} from '../src/engine/manipulatives';
 import { Classroom } from '../src/engine/classroom';
 
 const fixed = (value: number) => () => value;
@@ -66,6 +77,33 @@ describe('a manipulative on the classroom board', () => {
 
     expect(classroom.board.undo()).toBe(true);
     expect(classroom.board.live()).toHaveLength(0);
+  });
+
+  it('the die the class watched is the die written on the board', () => {
+    const frames = rollFrames(2, 8, fixed(0.62));
+    expect(frames).toHaveLength(8);
+    expect(frames.every((frame) => frame.length === 2)).toBe(true);
+    expect(frames.every((frame) => frame.every((face) => face >= 1 && face <= 6))).toBe(true);
+    const landed = frames[frames.length - 1];
+
+    const [line] = buildManipulative('dice', 0, 0, { count: 2, random: diceRandom(landed) });
+    expect(line.text).toContain(landed.join(' + '));
+    expect(line.text).toContain(String(landed[0] + landed[1]));
+  });
+
+  it('a spinner plays a path of faces and stops on the one it writes', () => {
+    const faces = ['১', '২', '৩', '৪'];
+    const path = spinFaces(faces, 6, fixed(0.7));
+    expect(path).toHaveLength(6);
+    expect(path.every((face) => faces.includes(face))).toBe(true);
+    const landed = path[path.length - 1];
+    const [line] = buildManipulative('spinner', 0, 0, { faces, random: spinRandom(faces, landed) });
+    expect(line.text).toContain(landed);
+  });
+
+  it('an empty face list has nothing to land on', () => {
+    expect(spinFaces([], 4, fixed(0.5))).toEqual(['', '', '', '']);
+    expect(spinRandom([], '১')()).toBeGreaterThanOrEqual(0);
   });
 
   it('the panel is mounted', () => {

@@ -983,6 +983,14 @@ export class Board {
     return this.redoStack.length > 0;
   }
 
+  /**
+   * How many undo steps are held. The page seams live on the classroom rather than on the board, so a page
+   * edit records them against this depth and follows undo without guessing which entry was taken back.
+   */
+  get historyDepth(): number {
+    return this.undoStack.length;
+  }
+
   undo(): boolean {
     const entry = this.undoStack.pop();
     if (!entry) return false;

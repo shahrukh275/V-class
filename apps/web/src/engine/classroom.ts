@@ -1,11 +1,21 @@
 import { addStroke, parseAnnotations, type AnnotationStroke, type InkPoint } from './annotate';
 import { readRoom, saveRoom } from './rooms';
-import { addBreak, cleanBreaks, pagesOf, removeBreak, swapPages, type BoardPage } from './pages';
+import { addBreak, cleanBreaks, movePagePlan, pagesOf, removeBreak, type BoardPage } from './pages';
 import { buildManipulative, rotationsOf, type Manipulative, type ManipulativeOptions } from './manipulatives';
 import { isPhotoDataUrl } from './avatar-photo';
 import { dropBookText } from './book-text';
 import { Board, type AlignMode, type DistributeAxis, type NewObjectInput } from './board';
-import { BUILTIN_TEMPLATES, bnDigit, learnDigit, loadTaught, recogniseDigit } from './handwriting';
+import {
+  BUILTIN_LETTERS,
+  BUILTIN_TEMPLATES,
+  bnDigit,
+  learnDigit,
+  learnLetter,
+  loadTaught,
+  loadTaughtLetters,
+  recogniseDigit,
+  recogniseLetter,
+} from './handwriting';
 import { commandToAction, matchCommands, type CustomCommand } from './commands';
 import { isCancel, isConfirm, parseUtterance, type ParseResult } from './intent';
 import { spokenMath } from './spoken';
@@ -133,6 +143,12 @@ export class Classroom {
   room = 'classroom';
   /** y lines that cut the written page into pages (ADR-110). */
   pageBreaks: number[] = [];
+  /**
+   * A page edit changes the seams, and the seams are not part of the board's own history. Each edit is recorded
+   * against the board depth it sits at, so undo and redo take the seams with them instead of leaving a seam
+   * cutting through a block.
+   */
+  private seamSteps: { depth: number; before: number[]; after: number[] }[] = [];
   /** what the class is called and which paper it is, shown on the student screen (ADR-063) */
   title = '';
   subject = '';
@@ -418,31 +434,57 @@ export class Classroom {
     const guess = recogniseDigit([obj.stroke.points], templates);
     if (!guess) return null;
     const text = options.bengali === false ? String(guess.digit) : bnDigit(guess.digit);
-    // one history entry for the swap: the erase records it, and the digit joins without a second entry, so a
-    // single undo brings the teacher's ink back
-    this.board.eraseIds([id]);
+    if (!this.swapStrokeForText(obj, text, 72, 90, 110)) return null;
+    return { digit: guess.digit, text };
+  }
+
+  /**
+   * Read a hand-written capital off the board. It is the digit reader with the letter alphabet, because a
+   * single upright stroke is a `1` or an `I` and only the teacher knows which — and it refuses the same way,
+   * leaving the ink when the hand does not clearly match one capital.
+   */
+  readLetter(id: string): { letter: string; text: string } | null {
+    const obj = this.board.live().find((item) => item.id === id);
+    if (!obj || obj.type !== 'stroke' || !obj.stroke) return null;
+    const guesses = [...BUILTIN_LETTERS, ...loadTaughtLetters(this.room)];
+    const guess = recogniseLetter([obj.stroke.points], guesses);
+    if (!guess) return null;
+    if (!this.swapStrokeForText(obj, guess.letter, 84, 110, 120)) return null;
+    return { letter: guess.letter, text: guess.letter };
+  }
+
+  /** Replace a chalk stroke with the text it was read as, as **one** history entry: one undo returns the ink. */
+  private swapStrokeForText(obj: BoardObject, text: string, fontSize: number, w: number, h: number): boolean {
+    this.board.eraseIds([obj.id]);
     const added = this.board.add(
       {
         type: 'text',
         text,
-        style: { fontSize: 72 },
+        style: { fontSize },
         x: obj.geometry.x,
         y: obj.geometry.y,
-        w: 90,
-        h: 110,
+        w,
+        h,
       },
       false,
     );
-    if (!added) return null;
+    if (!added) return false;
     this.emit();
-    return { digit: guess.digit, text };
+    return true;
   }
 
-  /** Teach the recogniser this stroke as `digit`, so the teacher's own hand is recognised next time. */
-  teachHandwriting(id: string, digit: number): boolean {
+  /**
+   * Teach the recogniser this stroke as `symbol` — a digit `0`–`9` or a capital `A`–`Z` — so the teacher's own
+   * hand is recognised next time.
+   */
+  teachHandwriting(id: string, symbol: number | string): boolean {
     const obj = this.board.live().find((item) => item.id === id);
     if (!obj || obj.type !== 'stroke' || !obj.stroke) return false;
-    learnDigit(this.room, digit, [obj.stroke.points]);
+    if (typeof symbol === 'number') {
+      learnDigit(this.room, symbol, [obj.stroke.points]);
+      return true;
+    }
+    learnLetter(this.room, symbol, [obj.stroke.points]);
     return true;
   }
 
@@ -1561,10 +1603,18 @@ export class Classroom {
       }
       case 'UNDO': {
         const ok = this.board.undo();
+        if (ok) {
+          this.followSeams('undo');
+          this.emit();
+        }
         return { ok, action, message: ok ? 'undo' : 'nothing to undo' };
       }
       case 'REDO': {
         const ok = this.board.redo();
+        if (ok) {
+          this.followSeams('redo');
+          this.emit();
+        }
         return { ok, action, message: ok ? 'redo' : 'nothing to redo' };
       }
       case 'MOVE': {
@@ -2001,12 +2051,14 @@ export class Classroom {
   }
 
   /**
-   * Put page `index + 1` above page `index`. Every object of both pages moves as one undo step, and the break
-   * between them stays where the seam lands.
+   * Move a page to another slot. Dragging page four onto the first row is the same as three swaps, but it is
+   * one gesture and one undo step: every object of every page moves by the distance between its old and its
+   * new top, and the seams keep their order.
    */
-  movePageUp(index: number): boolean {
-    const plan = swapPages(this.pageBreaks, index, this.pagesBottom());
+  movePage(from: number, to: number): boolean {
+    const plan = movePagePlan(this.pageBreaks, from, to, this.pagesBottom());
     if (!plan) return false;
+    const seams = [...this.pageBreaks];
     const moved = this.board.updateMany(
       this.board.live().map((object) => object.id),
       (object) => {
@@ -2015,12 +2067,79 @@ export class Classroom {
       },
       'move page',
     );
-    this.pageBreaks = plan.breaks;
     if (moved.length === 0) return false;
-    this.board.scrollTo(plan.breaks[Math.max(0, index - 1)] ?? 0);
+    this.pageBreaks = plan.breaks;
+    this.recordSeams(seams);
+    this.board.refreshConnectors();
+    this.board.scrollTo(plan.breaks[to - 1] ?? 0);
     this.selection = [];
     this.emit();
     return true;
+  }
+
+  /**
+   * Put page `index + 1` above page `index`. Every object of both pages moves as one undo step, and the break
+   * between them stays where the seam lands.
+   */
+  movePageUp(index: number): boolean {
+    return this.movePage(index, index + 1);
+  }
+
+  /**
+   * Throw a page away: its blocks are erased, its two seams are dropped and the pages below rise by its height,
+   * all in **one** undo step, so a page deleted by mistake comes back with one tap. The only page on the board
+   * is refused — that is "clear the board", a different, louder action.
+   */
+  deletePage(index: number): boolean {
+    const pages = this.pages();
+    const page = pages.find((entry) => entry.index === index);
+    if (!page || pages.length < 2) return false;
+    const height = page.to - page.from;
+    if (height <= 0) return false;
+    const seams = [...this.pageBreaks];
+
+    this.board.checkpoint('delete page');
+    this.board.updateMany(
+      this.board.live().map((object) => object.id),
+      (object) => {
+        const y = object.geometry.y;
+        if (y >= page.from && y < page.to) return { deleted: true };
+        if (y >= page.to) return { geometry: { ...object.geometry, y: Math.max(0, Math.round(y - height)) } };
+        return {};
+      },
+      'delete page',
+      false,
+    );
+    this.pageBreaks = cleanBreaks(this.pageBreaks)
+      .filter((seam) => seam !== page.from && seam !== page.to)
+      .map((seam) => (seam > page.to ? seam - height : seam));
+    this.recordSeams(seams);
+    this.board.refreshConnectors();
+    this.board.scrollTo(this.pageBreaks[Math.max(0, index - 1)] ?? 0);
+    this.selection = [];
+    this.emit();
+    return true;
+  }
+
+  /** Remember a seam change beside the board history entry it belongs to, so undo can take it back too. */
+  private recordSeams(before: number[]): void {
+    this.seamSteps = this.seamSteps
+      .filter((step) => step.depth <= this.board.historyDepth)
+      .concat({ depth: this.board.historyDepth, before, after: [...this.pageBreaks] })
+      .slice(-100);
+  }
+
+  /** Follow the board a step in either direction and restore the seams that step carried. */
+  private followSeams(direction: 'undo' | 'redo'): void {
+    const depth = this.board.historyDepth;
+    if (direction === 'undo') {
+      const undone = this.seamSteps.filter((step) => step.depth > depth);
+      if (undone.length === 0) return;
+      this.pageBreaks = [...undone[0].before];
+      return;
+    }
+    const redone = this.seamSteps.find((step) => step.depth === depth);
+    if (redone) this.pageBreaks = [...redone.after];
   }
 
   /** Bring a page into view. */

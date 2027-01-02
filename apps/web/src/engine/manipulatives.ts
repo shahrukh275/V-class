@@ -127,3 +127,36 @@ export function rotationsOf(inputs: BuiltInput[]): number[] {
     return typeof input.rotationHint === 'number' ? input.rotationHint : 0;
   });
 }
+
+/**
+ * What a die shows while it tumbles. The last frame is the result the class sees, so the board can be written
+ * with exactly those faces instead of a second, invisible roll (ADR-113 amendment).
+ */
+export function rollFrames(count: number, frames = 10, random: () => number = Math.random): number[][] {
+  const dice = whole(count, 1, 1, 6);
+  const length = Math.max(2, Math.round(frames));
+  return Array.from({ length }, () => Array.from({ length: dice }, () => rollDie(random)));
+}
+
+/** What a spinner passes on its way round; the last frame is where it stops. */
+export function spinFaces(faces: string[], frames = 10, random: () => number = Math.random): string[] {
+  const options = faces.filter((face) => face.trim().length > 0);
+  const length = Math.max(2, Math.round(frames));
+  return Array.from({ length }, () => spinWheel(options, random));
+}
+
+/** The randomness a die needs so that `buildManipulative` writes exactly the faces the class watched. */
+export function diceRandom(faces: number[]): () => number {
+  let at = 0;
+  return () => {
+    const face = Math.min(6, Math.max(1, Math.round(faces[at++] ?? 1)));
+    return (face - 0.5) / 6;
+  };
+}
+
+/** The randomness a spinner needs to stop on the face the class watched. */
+export function spinRandom(faces: string[], picked: string): () => number {
+  const options = faces.filter((face) => face.trim().length > 0);
+  const at = Math.max(0, options.indexOf(picked));
+  return () => (at + 0.5) / Math.max(1, options.length);
+}

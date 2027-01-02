@@ -12,7 +12,7 @@ device joins over the LAN; with the Go gateway, a class can run across the inter
 ```bash
 npm install
 npm run dev        # http://localhost:12000
-npm test         # 1073 unit tests, 102 files (engine, intent, maths, science, board, smart-board tools, selection, offline gate, sync, replay, relay revision, lipsync, visemes, rig3d, rtc, assessment, room feed)
+npm test         # 1216 unit tests, 118 files (engine, intent, maths, science, board, smart-board tools, selection, offline gate, sync, replay, relay revision, lipsync, visemes, rig3d, rtc, assessment, room feed)
 npm run build      # production build + offline shell (service worker)
 npm run preview    # serve the build
 ```
@@ -213,7 +213,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-1205 tests in 118 files (1205 green here; the 9 `session-store` cases are skipped without a built Rust server):
+1216 tests in 118 files (1216 green here; the 9 `session-store` cases are skipped without a built Rust server):
 
 | File | Tests | Covers |
 |---|---|---|

@@ -2451,10 +2451,23 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194
 .page-sorter .page-thumb svg { width: 132px; height: 84px; border-radius: 6px; background: rgba(0, 0, 0, 0.28); }
 .page-sorter .page-label { position: absolute; left: 4px; bottom: 2px; font-size: 11px; padding: 0 5px; border-radius: 6px; background: rgba(0, 0, 0, 0.55); color: #fff; }
 .page-sorter .page-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.page-sorter .page-row { cursor: grab; }
+.page-sorter .page-row.dragging { opacity: 0.45; cursor: grabbing; }
+.page-sorter .page-row.drop { outline: 2px dashed var(--accent, #3aa0ff); outline-offset: 2px; }
 .page-sorter .page-count { font-size: 12px; opacity: 0.75; }
 
 /* Manipulatives (ADR-113): one row per tool, so the panel never grows a horizontal strip. */
 .manipulatives .manip-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+/* the die and the wheel move before they answer, so the class sees the roll happen */
+.manipulatives .manip-tumble { font-size: 26px; letter-spacing: 4px; margin: 0 0 8px; color: var(--accent, #3aa0ff); animation: manip-shake 180ms linear infinite; }
+@keyframes manip-shake {
+  0% { transform: translateY(0) rotate(-6deg); }
+  50% { transform: translateY(-3px) rotate(6deg); }
+  100% { transform: translateY(0) rotate(-6deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .manipulatives .manip-tumble { animation: none; }
+}
 .manipulatives .manip-row .chip { min-width: 34px; }
 
 /* The class roll (ADR-116): roll number, name and join code on one line each. */

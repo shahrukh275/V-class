@@ -3259,3 +3259,59 @@ limits stay the same as the gateway's: a code is a bearer secret, the roll is pe
 join is a link-scoped claim rather than an account.
 **Rejected alternatives.** A second LAN-only API shape (the web would need two paths and the parity would drift);
 storing a session per student (lost on restart); trusting the share ticket as identity (one link, many students).
+
+## ADR-121 — A page can be dragged to another row, and a page can be thrown away
+**Context.** ADR-110 made a page a break line on the tall board, and the sorter could only trade a page with the one
+below it (`↑`) or drop a seam. A teacher who wrote page four first had to press `↑` three times, and a page written by
+mistake could only be emptied block by block — the seam stayed, so the sorter still counted it.
+**Decision.** `pages.ts` gains `movePagePlan(breaks, from, to, bottom)`: the pages keep their heights, only the order
+changes, and it answers the new seams plus a `shift(y)` for every object. `Classroom.movePage(from, to)` applies that
+shift to every object in **one** `updateMany`, so a drag from row four to row one is one undo step instead of three.
+`Classroom.deletePage(index)` erases the page's blocks, drops its two seams and pulls the pages below up by its height,
+also in one step. The sorter is now a drag-and-drop list (`draggable` rows, a dashed drop target) with `↑`, `↓` and
+`🗑` for the same moves without a pointer.
+**Consequences.** The seams are not part of the board's own history, so `Board.historyDepth` was added and a page edit
+records `{depth, before, after}` beside it; `Classroom` follows undo and redo and restores the seams that step carried.
+Without that, undoing a page move left a seam cutting through a block. Deleting the only page is refused — that is
+"clear the board", a different action with its own confirmation.
+**Rejected alternatives.** Re-implementing the sorter as one swap per row (three undos for one gesture); making seams a
+board object (every existing board path — duster, export, snapshot — would need a special case); dropping the seam on
+delete but keeping the blocks (the sorter would still show an empty page the teacher thought they had removed).
+
+## ADR-122 — A hand-written capital becomes a capital, in its own alphabet
+**Context.** ADR-119 reads a single hand-written **digit** with the $P point-cloud matcher. A teacher writing `A` on the
+board still got ink, and the honest question was whether to put the 26 capitals into the same list as the ten digits.
+**Decision.** The matcher is split into `pickGlyph(cloud, templates, tune)` and two thin callers: `recogniseDigit`
+(unchanged alphabet, unchanged thresholds) and `recogniseLetter` over `BUILTIN_LETTERS`, 26 plain capitals drawn in the
+same 0..1 box. The alphabets stay **separate**, because one upright stroke is a `1` in one list and an `I` in the
+other and only the teacher knows which they are writing; `Classroom.readLetter(id)` is the letter path and
+`ObjectTools` offers **🅰 অক্ষর পড়ো · Read letter** next to the digit button. Letters weigh two extra cues: a template
+that needs a very different number of pen lifts is pushed away by `0.02` (`E` against `F`, a ring `O` against a `Q`),
+and the ambiguity margin is `0.012` instead of the digits' `0.02`, because 26 capitals crowd a small box — an `O` and a
+`C` that closes on the right differ by a few points. `learnLetter`/`loadTaughtLetters`/`clearTaughtLetters` keep the
+teacher's own hand per room in `vclass.handwriting.letters.<room>`, and `teachHandwriting(id, symbol)` now takes a digit
+**or** a capital.
+**Consequences.** `C`, `K`, `H`, `V`, `L`, `T`, `O` and the rest are read from chalk without speech, and a taught
+capital wins over the built-in shape exactly as a taught digit does. What this is **not**: handwriting recognition. One
+capital at a time, no lower case, no words, and **no accuracy on real hands is measured** — the built-in shapes and the
+tests were drawn by the same hand, so a real classroom will refuse more often than the test suite suggests. A trained
+model would slot in behind the same call.
+**Rejected alternatives.** One shared alphabet of 36 glyphs (every `1`/`I`, `0`/`O`, `5`/`S`, `2`/`Z` pair becomes a
+coin toss the matcher refuses); a second matcher library (a download, a licence review, and the same lack of data);
+lower case as well (more shapes that differ by one ascender, with no measured benefit).
+
+## ADR-123 — The die tumbles before it answers
+**Context.** ADR-113 builds the manipulatives as ordinary board objects, and a roll wrote `🎲 3 + 5 = 8` in one go. The
+class saw a result appear; nothing rolled, so the die was a random-number display rather than a die.
+**Decision.** `manipulatives.ts` gains `rollFrames(count, frames, random)` and `spinFaces(faces, frames, random)`: the
+frames a die or a wheel passes through, with the **last** frame as the result. `diceRandom(faces)` and
+`spinRandom(faces, picked)` hand the builder exactly the randomness that writes those faces, so the face the class
+watched is the face on the board instead of a second, invisible roll. `ManipulativesPanel` plays the frames with a
+timer chain (~1 s, 60 ms then 90 ms apart), disables both buttons while it plays, shows the frames in a live region, and
+clears its timers on unmount; `prefers-reduced-motion` keeps the frames and drops the shake.
+**Consequences.** A roll is a moment in the lesson rather than a number, and the board still receives one ordinary text
+object, so one undo removes it and nothing new rides in the snapshot. The animation is presentation state only: a
+reloaded class shows the result, never the roll. It is a short local animation, not a physics simulation.
+**Rejected alternatives.** Animating board objects frame by frame (each frame would be a history entry, or a special
+case that the duster, export and replay would have to learn); a CSS 3-D cube (a new visual language for one control,
+and the result would still need a second roll to reach the board).

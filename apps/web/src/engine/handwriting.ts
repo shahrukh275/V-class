@@ -29,11 +29,39 @@ export interface DigitGuess {
   margin: number;
 }
 
+/** A capital letter is the same matcher with a different alphabet (ADR-119 amendment). */
+export interface LetterTemplate {
+  letter: string;
+  strokes: Stroke[];
+  source: 'builtin' | 'taught';
+}
+
+export interface LetterGuess {
+  letter: string;
+  confidence: number;
+  margin: number;
+}
+
+/** The capitals this device can read. Digits and letters never share a list: `1` is not an `I`. */
+export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('') as readonly string[];
+
 const RESAMPLE = 32;
 /** A best match worse than this is not a digit at all. */
 const MAX_DISTANCE = 0.22;
 /** A best match that is not this much better than the runner-up is ambiguous. */
 const MIN_MARGIN = 0.02;
+/**
+ * Capitals are told apart partly by how many pen lifts they take (`E` against `F`, a ring `O` against a `Q`
+ * with its tail), so a template that needs a very different number of strokes is pushed away a little. Digits
+ * get no such push, because a `4` is commonly drawn in one stroke or three.
+ */
+const LETTER_STROKE_PENALTY = 0.02;
+/**
+ * Twenty-six capitals crowd one small box, so two of them can be nearer together than two digits ever are (an
+ * `O` and a `C` that closes on the right differ by a few points). The letters therefore weigh a closer runner-up
+ * as a match, while still refusing a hand that sits between two capitals.
+ */
+const LETTER_MIN_MARGIN = 0.012;
 
 export const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'] as const;
 
@@ -116,12 +144,16 @@ export function cloudDistance(a: Pt[], b: Pt[]): number {
 /** The template cloud for a stroke set, cached by identity of the input array. */
 const cloudCache = new WeakMap<Stroke[], Pt[]>();
 
-export function templateCloud(template: Template): Pt[] {
-  const cached = cloudCache.get(template.strokes);
+export function cloudFor(strokes: Stroke[]): Pt[] {
+  const cached = cloudCache.get(strokes);
   if (cached) return cached;
-  const cloud = normalise(template.strokes);
-  cloudCache.set(template.strokes, cloud);
+  const cloud = normalise(strokes);
+  cloudCache.set(strokes, cloud);
   return cloud;
+}
+
+export function templateCloud(template: Template): Pt[] {
+  return cloudFor(template.strokes);
 }
 
 function line(x1: number, y1: number, x2: number, y2: number, steps = 12): Pt[] {
@@ -171,29 +203,106 @@ export const BUILTIN_TEMPLATES: Template[] = [
 ];
 
 /**
- * The best digit for a stroke set, or null when nothing is close enough or two digits tie.
- * `templates` is the built-in set plus whatever this device has been taught.
+ * The best glyph for a stroke set, or null when nothing is close enough or two glyphs tie. The alphabet is the
+ * caller's: digits and capitals are matched separately, because the same stroke is a `1` or an `I` depending on
+ * what the teacher is writing.
  */
-export function recogniseDigit(strokes: Stroke[], templates: Template[] = BUILTIN_TEMPLATES): DigitGuess | null {
-  const cloud = normalise(strokes);
+function pickGlyph(
+  cloud: Pt[],
+  templates: { symbol: string; strokes: Stroke[] }[],
+  tune: { strokeCount: number; strokePenalty?: number; minMargin?: number },
+): { symbol: string; distance: number; margin: number } | null {
   if (cloud.length < 4) return null;
+  const penalty = tune.strokePenalty ?? 0;
   const scored = templates
-    .map((template) => ({ digit: template.digit, distance: cloudDistance(cloud, templateCloud(template)) }))
+    .map((template) => ({
+      symbol: template.symbol,
+      distance: cloudDistance(cloud, cloudFor(template.strokes)) + penalty * Math.abs(tune.strokeCount - template.strokes.length),
+    }))
     .filter((entry) => Number.isFinite(entry.distance))
     .sort((a, b) => a.distance - b.distance);
   if (scored.length === 0) return null;
   const [best, second] = scored;
   if (best.distance > MAX_DISTANCE) return null;
   const margin = second ? second.distance - best.distance : MAX_DISTANCE;
-  if (second && second.digit !== best.digit && margin < MIN_MARGIN) return null;
+  if (second && second.symbol !== best.symbol && margin < (tune.minMargin ?? MIN_MARGIN)) return null;
+  return { symbol: best.symbol, distance: best.distance, margin };
+}
+
+/** The best digit for a stroke set, or null when nothing is close enough or two digits tie. */
+export function recogniseDigit(strokes: Stroke[], templates: Template[] = BUILTIN_TEMPLATES): DigitGuess | null {
+  const best = pickGlyph(
+    normalise(strokes),
+    templates.map((template) => ({ symbol: String(template.digit), strokes: template.strokes })),
+    { strokeCount: strokes.length },
+  );
+  if (!best) return null;
   return {
-    digit: best.digit,
+    digit: Number(best.symbol),
     confidence: Math.max(0, Math.min(1, 1 - best.distance / MAX_DISTANCE)),
-    margin,
+    margin: best.margin,
   };
 }
 
+/** The best capital for a stroke set, or null when the hand is not close to a letter or two letters tie. */
+export function recogniseLetter(strokes: Stroke[], templates: LetterTemplate[] = BUILTIN_LETTERS): LetterGuess | null {
+  const best = pickGlyph(
+    normalise(strokes),
+    templates.map((template) => ({ symbol: template.letter, strokes: template.strokes })),
+    { strokeCount: strokes.length, strokePenalty: LETTER_STROKE_PENALTY, minMargin: LETTER_MIN_MARGIN },
+  );
+  if (!best) return null;
+  return {
+    letter: best.symbol,
+    confidence: Math.max(0, Math.min(1, 1 - best.distance / MAX_DISTANCE)),
+    margin: best.margin,
+  };
+}
+
+/**
+ * The capitals, drawn in the same 0..1 box with y growing downward and a natural width (a stem sits at x≈0.1,
+ * a bowl reaches x≈0.6). They live in a list of their own: a single upright stroke is an `I` here and a `1` in
+ * the digit list, and only the teacher knows which one they are writing.
+ */
+function capital(letter: string, strokes: Stroke[]): LetterTemplate {
+  return { letter, strokes, source: 'builtin' };
+}
+
+const PI = Math.PI;
+
+export const BUILTIN_LETTERS: LetterTemplate[] = [
+  capital('A', [line(0.05, 1, 0.35, 0), line(0.35, 0, 0.65, 1), line(0.17, 0.66, 0.53, 0.66)]),
+  capital('B', [line(0.1, 0, 0.1, 1), arc(0.1, 0.26, 0.28, 0.26, -PI / 2, PI / 2), arc(0.1, 0.74, 0.32, 0.26, -PI / 2, PI / 2)]),
+  capital('C', [arc(0.42, 0.5, 0.3, 0.5, PI * 0.4, PI * 1.6)]),
+  capital('D', [line(0.1, 0, 0.1, 1), arc(0.1, 0.5, 0.5, 0.5, -PI / 2, PI / 2)]),
+  capital('E', [line(0.1, 0, 0.1, 1), line(0.1, 0, 0.55, 0), line(0.1, 0.5, 0.5, 0.5), line(0.1, 1, 0.55, 1)]),
+  capital('F', [line(0.1, 0, 0.1, 1), line(0.1, 0, 0.55, 0), line(0.1, 0.5, 0.5, 0.5)]),
+  capital('G', [
+    [...arc(0.42, 0.5, 0.3, 0.5, PI * 0.36, PI * 1.6), ...line(0.7, 0.52, 0.44, 0.52), ...line(0.7, 0.52, 0.7, 0.78)],
+  ]),
+  capital('H', [line(0.1, 0, 0.1, 1), line(0.6, 0, 0.6, 1), line(0.1, 0.5, 0.6, 0.5)]),
+  capital('I', [line(0.3, 0, 0.3, 1)]),
+  capital('J', [[...line(0.45, 0, 0.45, 0.66), ...arc(0.28, 0.66, 0.17, 0.34, 0, PI)]]),
+  capital('K', [line(0.1, 0, 0.1, 1), line(0.55, 0, 0.1, 0.55), line(0.1, 0.55, 0.6, 1)]),
+  capital('L', [line(0.1, 0, 0.1, 1), line(0.1, 1, 0.55, 1)]),
+  capital('M', [line(0.05, 1, 0.05, 0), line(0.05, 0, 0.35, 0.6), line(0.35, 0.6, 0.65, 0), line(0.65, 0, 0.65, 1)]),
+  capital('N', [line(0.1, 1, 0.1, 0), line(0.1, 0, 0.6, 1), line(0.6, 1, 0.6, 0)]),
+  capital('O', [arc(0.35, 0.5, 0.3, 0.5, 0, PI * 2)]),
+  capital('P', [line(0.1, 0, 0.1, 1), arc(0.1, 0.28, 0.32, 0.28, -PI / 2, PI / 2)]),
+  capital('Q', [arc(0.35, 0.5, 0.3, 0.5, 0, PI * 2), line(0.42, 0.74, 0.68, 1)]),
+  capital('R', [line(0.1, 0, 0.1, 1), arc(0.1, 0.28, 0.3, 0.28, -PI / 2, PI / 2), line(0.18, 0.56, 0.6, 1)]),
+  capital('S', [arc(0.38, 0.3, 0.26, 0.3, PI, PI * 2), arc(0.36, 0.7, 0.24, 0.3, 0, PI)]),
+  capital('T', [line(0.05, 0, 0.65, 0), line(0.35, 0, 0.35, 1)]),
+  capital('U', [line(0.1, 0, 0.1, 0.68), line(0.6, 0, 0.6, 0.68), arc(0.35, 0.68, 0.25, 0.32, 0, PI)]),
+  capital('V', [line(0.05, 0, 0.35, 1), line(0.35, 1, 0.65, 0)]),
+  capital('W', [line(0.05, 0, 0.2, 1), line(0.2, 1, 0.35, 0.35), line(0.35, 0.35, 0.5, 1), line(0.5, 1, 0.65, 0)]),
+  capital('X', [line(0.1, 0, 0.6, 1), line(0.6, 0, 0.1, 1)]),
+  capital('Y', [line(0.1, 0, 0.35, 0.5), line(0.6, 0, 0.35, 0.5), line(0.35, 0.5, 0.35, 1)]),
+  capital('Z', [line(0.1, 0, 0.6, 0), line(0.6, 0, 0.1, 1), line(0.1, 1, 0.6, 1)]),
+];
+
 const TAUGHT_KEY = 'vclass.handwriting.taught';
+const TAUGHT_LETTER_KEY = 'vclass.handwriting.letters';
 
 interface TaughtRecord {
   digit: number;
@@ -237,6 +346,54 @@ export function learnDigit(room: string, digit: number, strokes: Stroke[]): Temp
 export function clearTaught(room: string): void {
   try {
     localStorage.removeItem(`${TAUGHT_KEY}.${room}`);
+  } catch {
+    // nothing to clear when storage is unavailable
+  }
+}
+
+interface TaughtLetterRecord {
+  letter: string;
+  strokes: Stroke[];
+}
+
+/** The capitals this device has been taught, per classroom. Like the digits, they never leave the device. */
+export function loadTaughtLetters(room: string): LetterTemplate[] {
+  try {
+    const raw = localStorage.getItem(`${TAUGHT_LETTER_KEY}.${room}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as TaughtLetterRecord[];
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((record) => typeof record?.letter === 'string' && LETTERS.includes(record.letter) && Array.isArray(record?.strokes))
+      .map((record) => ({ letter: record.letter, strokes: record.strokes, source: 'taught' as const }));
+  } catch {
+    return [];
+  }
+}
+
+/** Remember a stroke as this capital, and answer the templates the device now holds for it. */
+export function learnLetter(room: string, letter: string, strokes: Stroke[]): LetterTemplate[] {
+  const wanted = letter.trim().toUpperCase();
+  if (!LETTERS.includes(wanted)) return loadTaughtLetters(room);
+  const clean = strokes.map((stroke) => resample(stroke)).filter((stroke) => stroke.length >= 2);
+  if (clean.length === 0) return loadTaughtLetters(room);
+  const kept = loadTaughtLetters(room).filter((template) => template.letter !== wanted);
+  const next = [...kept, { letter: wanted, strokes: clean, source: 'taught' as const }];
+  try {
+    localStorage.setItem(
+      `${TAUGHT_LETTER_KEY}.${room}`,
+      JSON.stringify(next.map((template) => ({ letter: template.letter, strokes: template.strokes }))),
+    );
+  } catch {
+    // storage can be blocked; the letter is still recognised against the built-in shapes
+  }
+  return next;
+}
+
+/** Forget the taught capitals, back to the built-in twenty-six. */
+export function clearTaughtLetters(room: string): void {
+  try {
+    localStorage.removeItem(`${TAUGHT_LETTER_KEY}.${room}`);
   } catch {
     // nothing to clear when storage is unavailable
   }

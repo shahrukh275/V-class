@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addBreak, cleanBreaks, pageAt, pagesOf, removeBreak, swapPages } from '../src/engine/pages';
+import { addBreak, cleanBreaks, movePagePlan, pageAt, pagesOf, removeBreak, swapPages } from '../src/engine/pages';
 import { Classroom } from '../src/engine/classroom';
 
 const box = (y: number, h = 40) => ({ geometry: { y, h } });
@@ -46,6 +46,24 @@ describe('pages over a scrolling board', () => {
   it('refuses a swap that has nothing under it to trade with', () => {
     expect(swapPages([], 0, 1200)).toBeNull();
     expect(swapPages([400], 5, 1200)).toBeNull();
+  });
+
+  it('moves a page past two neighbours and keeps every block where its page now starts', () => {
+    // page one 0..400, page two 400..900, page three 900..1200 — page one goes to the bottom
+    const plan = movePagePlan([400, 900], 0, 2, 1200);
+    expect(plan).not.toBeNull();
+    expect(plan!.breaks).toEqual([500, 800]);
+    expect(plan!.shift(100)).toBe(800);
+    expect(plan!.shift(500)).toBe(-400);
+    expect(plan!.shift(1000)).toBe(-400);
+    expect(plan!.shift(1500)).toBe(0);
+  });
+
+  it('refuses a page move to the slot it is already in, or off either end', () => {
+    expect(movePagePlan([400], 0, 0, 1200)).toBeNull();
+    expect(movePagePlan([400], 0, 4, 1200)).toBeNull();
+    expect(movePagePlan([400], -1, 0, 1200)).toBeNull();
+    expect(movePagePlan([], 1, 0, 1200)).toBeNull();
   });
 });
 
@@ -99,6 +117,50 @@ describe('the sorter on a real classroom', () => {
     const line = classroom.addPageBreak();
     expect(line).toBe(1660);
     expect(classroom.pages().map((page) => page.count)).toEqual([3, 0]);
+  });
+
+  it('drags a page onto another row, and one undo puts the blocks and the seams back', () => {
+    const classroom = fresh();
+    classroom.addPageBreak(720);
+    const before = classroom.board.live().map((object) => ({ id: object.id, y: object.geometry.y }));
+
+    expect(classroom.movePage(0, 1)).toBe(true);
+    expect(classroom.pageBreaks).toEqual([928]);
+    const after = classroom.board.live().map((object) => ({ id: object.id, y: object.geometry.y }));
+    const first = after.find((object) => object.id === before[0].id)!;
+    expect(first.y).toBe(1028);
+
+    expect(classroom.apply({ kind: 'UNDO' }).ok).toBe(true);
+    expect(classroom.pageBreaks).toEqual([720]);
+    expect(classroom.board.live().map((object) => ({ id: object.id, y: object.geometry.y }))).toEqual(before);
+  });
+
+  it('deletes a page with its seams, and undo brings the page back whole', () => {
+    const classroom = fresh();
+    classroom.addPageBreak(720);
+    classroom.addPageBreak(1250);
+    const before = classroom.board.live().map((object) => ({ id: object.id, y: object.geometry.y }));
+    expect(classroom.pages().map((page) => page.count)).toEqual([1, 1, 1]);
+
+    expect(classroom.deletePage(1)).toBe(true);
+    expect(classroom.pageBreaks).toEqual([]);
+    expect(classroom.board.live().map((object) => object.geometry.y)).toEqual([100, 1070]);
+
+    expect(classroom.apply({ kind: 'UNDO' }).ok).toBe(true);
+    expect(classroom.pageBreaks).toEqual([720, 1250]);
+    expect(classroom.board.live().map((object) => ({ id: object.id, y: object.geometry.y }))).toEqual(before);
+
+    expect(classroom.apply({ kind: 'REDO' }).ok).toBe(true);
+    expect(classroom.pageBreaks).toEqual([]);
+    expect(classroom.board.live().map((object) => object.geometry.y)).toEqual([100, 1070]);
+  });
+
+  it('refuses to delete the only page, or a page that is not there', () => {
+    const classroom = fresh();
+    expect(classroom.deletePage(0)).toBe(false);
+    classroom.addPageBreak(720);
+    expect(classroom.deletePage(7)).toBe(false);
+    expect(classroom.pages()).toHaveLength(2);
   });
 
   it('brings a page onto the screen', () => {

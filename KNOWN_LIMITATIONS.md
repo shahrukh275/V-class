@@ -76,13 +76,32 @@ Real limits of the code in this repository today, not roadmap wishes.
    selection, one object **and a whole multi-selection** has a **rotate handle** to drag (ADR-037, ADR-095 —
    a group turns by a delta, so a line already tilted keeps its angle), and a multi-selection can be **aligned**
    (left / centre / right / top / middle / bottom) or **distributed** with even gaps (ADR-040). What is still
-   present: local PNG/JPEG/WebP image import (2 MB cap, data URL only), PDF import through the platform `PdfRenderer` in the APK or PDF.js 2.16 in a browser (20 MB input, up to 12 pages, each rendered to a JPEG), a table object, SVG and PNG export, and Print / PDF through the browser print dialog. absent: live PDF text selection/search and matrix objects.
+   present: local PNG/JPEG/WebP image import (2 MB cap, data URL only), PDF import through the platform `PdfRenderer` in the APK or PDF.js 2.16 in a browser (20 MB input, up to 12 pages, each rendered to a JPEG), a table object, SVG and PNG export, and Print / PDF through the browser print dialog. A PDF page's words can be
+   searched and **selected in place** on the teacher's device (ADR-100 — the text boxes are painted over the page
+   picture and never ride the snapshot), and a scanned page has no words at all. Absent: matrix objects.
    Grouping/ungrouping, locking and front/back are in (ADR-045); a real number line (`shape: numberline`,
    ticks -5..5) is drawn by the default command. Groups nest now (`g2/g1`, ADR-108): grouping a selection that
    already holds groups adds a level, a click chooses the outermost group and one ungroup peels one level; a
    group with a locked member still refuses to move as a whole. Dragging any member of a selection moves the whole block (ADR-076); a rubber band
    replaces the selection unless Shift is held as it starts, and tapping a selected member does not collapse
    the selection to that one object (that is the trade-off that keeps a drag from dropping the rest).
+8a. **Handwriting, pages and manipulatives are classroom aids, not engines.**
+   - `engine/handwriting.ts` reads **one** hand-written glyph: a digit `0`–`9` (ADR-119) or a capital `A`–`Z`
+     (ADR-122). The matcher is $P point-cloud matching against built-in shapes plus the teacher's own taught
+     strokes; it refuses rather than guesses when two glyphs tie. There is no lower case, no words, no
+     Devanagari word recognition, and **no accuracy on real hands is measured** — the built-in shapes and the
+     tests were drawn by the same hand, so a real classroom will refuse more often than the suite suggests.
+   - Pages are **seams on one tall board**, not separate documents (ADR-110/121). Moving a page to another row
+     or deleting one is one undo step, and `Classroom` restores the seams that step carried, but a page has no
+     name, no per-page paper size and no per-page export; deleting the only page is refused (use "clear the
+     board").
+   - A connector (`engine/connectors.ts`, ADR-112) joins **two** selected objects with one straight arrow that
+     follows them; there is no elbow or curved routing, no label on the arrow, and no arrow between three or more
+     objects.
+   - A die, a spinner, a fraction bar and a clock are ordinary board objects (ADR-113). The roll **animates for
+     about a second** in the panel (ADR-123) and then writes the result the class watched; the animation is
+     presentation state, so a reloaded class shows the result and never the roll. There is no physics, no
+     persistent die and no sound.
 9. **Deletions of custom commands do not replicate** between devices (no tombstones).
 
 ## Money, hosting and the phone

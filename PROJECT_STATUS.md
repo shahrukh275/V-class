@@ -1,3 +1,28 @@
+## Milestone 79 — a page that moves, a capital that is read, and a die that tumbles
+
+Verified locally on 2027-01-02: **1216 web tests in 118 files** (9 `session-store` cases skipped without a built Rust
+server; 1216 green here), `tsc --noEmit` clean.
+
+- **Pages can be dragged and deleted** (`engine/pages.ts`, `Classroom.movePage`/`deletePage`, `PageSorterPanel`,
+  ADR-121): `movePagePlan` reorders the page blocks and answers a shift per object, so dragging page four to the first
+  row is one `updateMany` and one undo step. `deletePage` erases the page, drops its two seams and pulls the pages
+  below up, also in one step, and refuses the only page. Because seams are not part of the board history, a
+  `{depth, before, after}` journal plus the new `Board.historyDepth` make undo and redo restore the seams they belong
+  to — measured: move → undo returns `pageBreaks` to `[720]` and every block to its old y; delete → undo → redo walks
+  the seams `[] ↔ [720, 1250]`.
+- **A hand-written capital is read** (`engine/handwriting.ts`, ADR-122): `pickGlyph` is shared, `recogniseLetter`
+  carries 26 built-in capitals in an alphabet of their own, `Classroom.readLetter` swaps the chalk for the letter in
+  one history entry, and `ObjectTools` gained **🅰 অক্ষর পড়ো · Read letter** plus capitals in the teach picker.
+  Measured on synthetic strokes: a ring scores `O` 0.069 against `C` 0.089, a `V` 0.049 against `W` 0.069, a `K` 0.020
+  against `R` 0.044. Real hands are not measured.
+- **The die tumbles** (`engine/manipulatives.ts`, ADR-123): `rollFrames`/`spinFaces` give the frames and
+  `diceRandom`/`spinRandom` make the builder write the face the class watched, so the board can never disagree with
+  the animation. The panel plays ~1 s of frames, disables both buttons, clears timers on unmount, and drops the shake
+  under `prefers-reduced-motion`.
+- **Docs corrected**: AGENTS.md and `apps/web/README.md` carry the real test counts (1216 / 118), `KNOWN_LIMITATIONS`
+  no longer says PDF text selection is absent (ADR-100), and the parity matrix gained rows for handwriting, pages and
+  manipulatives.
+
 ## Milestone 78 — hand-written digits, and a roll for the LAN class
 
 Verified locally on 2027-01-01: **1205 web tests in 118 files**, `tsc --noEmit` clean, **54 Rust tests**

@@ -65,6 +65,48 @@ export function removeBreak(breaks: unknown, index: number): number[] {
   return lines.filter((_, position) => position !== index);
 }
 
+export interface PageMovePlan {
+  breaks: number[];
+  /** how far an object at this y has to move to follow its page */
+  shift: (y: number) => number;
+}
+
+/**
+ * Move a page to another slot — one block past its neighbours instead of only trading with the one below.
+ * The pages keep their heights and only the order changes, so the last seam still ends at `bottom` and no
+ * object is lost: every object of page `p` moves by the distance between its old and its new top.
+ */
+export function movePagePlan(breaks: unknown, from: number, to: number, bottom: number): PageMovePlan | null {
+  const seams = cleanBreaks(breaks);
+  const lines = seams.filter((edge) => edge < bottom);
+  const count = lines.length + 1;
+  if (!Number.isInteger(from) || !Number.isInteger(to)) return null;
+  if (from < 0 || from >= count || to < 0 || to >= count || from === to) return null;
+  const tops = [0, ...lines];
+  const heights = tops.map((top, index) => (index + 1 < count ? tops[index + 1] : bottom) - top);
+  if (heights.some((height) => height <= 0)) return null;
+
+  const order = tops.map((_, index) => index);
+  const [moved] = order.splice(from, 1);
+  order.splice(to, 0, moved);
+  const newTops = new Map<number, number>();
+  let cursor = 0;
+  for (const page of order) {
+    newTops.set(page, cursor);
+    cursor += heights[page];
+  }
+  const next = order.slice(0, count - 1).map((page) => newTops.get(page)! + heights[page]);
+
+  return {
+    breaks: next.concat(seams.filter((edge) => edge >= bottom)),
+    shift: (y: number) => {
+      const page = tops.findIndex((top, index) => y >= top && y < (index + 1 < count ? tops[index + 1] : bottom));
+      if (page < 0) return 0;
+      return newTops.get(page)! - tops[page];
+    },
+  };
+}
+
 /**
  * Swap two adjacent pages. Page `index` and page `index + 1` trade places, so every object of the upper page
  * drops by the lower page's height and every object of the lower one rises by the upper page's height. Only the

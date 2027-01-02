@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Classroom } from '../engine/classroom';
 import { READ_RATES, readObjects } from '../engine/read-aloud';
+import { LETTERS } from '../engine/handwriting';
 
 const INKS = ['#12263a', '#c2261f', '#1d7dfa', '#0a7d43', '#b45309'];
 const HIGHLIGHT = '#fde68a';
@@ -60,25 +61,46 @@ export function ObjectTools({ classroom }: { classroom: Classroom }) {
           >
             ✍ অঙ্ক পড়ো · Read digit
           </button>
+          <button
+            className="chip"
+            title="হাতে লেখা বড় হাতের অক্ষর পড়ো · read the selected chalk as a capital letter"
+            onClick={() => {
+              const stroke = objects.find((object) => object?.type === 'stroke');
+              if (!stroke) return;
+              const read = classroom.readLetter(stroke.id);
+              setNote(read ? `পড়া হয়েছে · read as ${read.text}` : 'বুঝতে পারিনি · not sure, the ink stays');
+            }}
+          >
+            🅰 অক্ষর পড়ো · Read letter
+          </button>
           <select
             className="chip"
             defaultValue=""
-            title="এই হাতের লেখাটা কোন অঙ্ক, শেখাও · teach the recogniser this stroke"
+            title="এই হাতের লেখাটা কোন অঙ্ক বা অক্ষর, শেখাও · teach the recogniser this stroke"
             onChange={(event) => {
-              const digit = Number(event.target.value);
+              const value = event.target.value;
               event.target.value = '';
               const stroke = objects.find((object) => object?.type === 'stroke');
-              if (!stroke || !Number.isInteger(digit)) return;
-              const ok = classroom.teachHandwriting(stroke.id, digit);
-              setNote(ok ? `শেখানো হয়েছে · taught ${digit}` : 'শেখানো গেল না · could not teach');
+              if (!stroke || value === '') return;
+              const ok = classroom.teachHandwriting(stroke.id, /^[0-9]$/.test(value) ? Number(value) : value);
+              setNote(ok ? `শেখানো হয়েছে · taught ${value}` : 'শেখানো গেল না · could not teach');
             }}
           >
             <option value="">✎ শেখাও · Teach…</option>
-            {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((digit) => (
-              <option key={digit} value={digit}>
-                {digit}
-              </option>
-            ))}
+            <optgroup label="অঙ্ক · digits">
+              {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((digit) => (
+                <option key={digit} value={digit}>
+                  {digit}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="অক্ষর · letters">
+              {LETTERS.map((letter) => (
+                <option key={letter} value={letter}>
+                  {letter}
+                </option>
+              ))}
+            </optgroup>
           </select>
         </>
       )}

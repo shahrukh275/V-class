@@ -48,6 +48,9 @@ Status words: **full** = works and is tested here; **partial** = works with a do
 | PDF words: search, select, copy | **full** | **full** | **full** | `book-text.ts`, `BookBody` | the index is local to the teacher's device; a scan has no words (ADR-100) |
 | Recording store, students watch a past class | **full** | **full** | **download only** | `local_recordings.rs`, `src/recordings.ts` | link-scoped, not a private archive; 512 MB/file, 40/room, no fleet store, WebM not remuxed (ADR-101) |
 | TURN / SFU media tier | — | not needed | **partial** | `deploy/media`, `engine/sfu.ts` | coturn loopback relay and HMAC credential verified (20/20 packets, 0 lost); public coturn, LiveKit join and load test still missing |
+| A hand-written digit or capital becomes board text | **full** | **full** | **full** | `engine/handwriting.ts`, `ObjectTools` | one glyph at a time, $P matcher over built-in shapes plus the teacher's own; refuses when unsure, and no real-hand accuracy is measured (ADR-119/122) |
+| Pages: cut, drag to another row, delete | **full** | **full** | **full** | `engine/pages.ts`, `PageSorterPanel` | a page is a seam on one tall board, not a document; a move or a delete is one undo step and takes its seams with it (ADR-110/121) |
+| Dice / spinner / fraction bar / clock | **full** | **full** | **full** | `engine/manipulatives.ts`, `ManipulativesPanel` | ordinary board objects; the ~1 s roll is presentation state and the result is one text block (ADR-113/123) |
 | Class roll with join codes, one row per student (gradebook) | **done** | **done** | **done** | `src/roster.ts`, `src/gradebook.ts`, `components/RosterPanel.tsx`, `components/GradebookPanel.tsx`, `services/gateway/roster.go`, `crates/vclass-server/src/local_roster.rs` | the roll is a join code, not an account (ADR-116/117/118/120) |
 | A student write is named by the roll, not by a typed name | — | **done** | **done** | `Roster.nameFor` (Go and Rust), `x-vclass-student` in `attendance.ts` | the code is a bearer secret; the roll is per server |
 | Accounts / MFA / RBAC / audit | **missing** | **missing** | **missing** | schema only | deliberately token-scoped in the MVP; ids live in unused SQL |
@@ -87,7 +90,8 @@ The licence column matches `docs/01-discovery/licensing-matrix.md`.
    with 0 divergence, and one strict-NAT description in `KNOWN_LIMITATIONS.md`.
 
 **P1 — remove the surprises**
-3. LAN quiz: the same paper/answer API on the Rust relay, so mode B is not missing a shipped feature.
+3. ~~LAN quiz: the same paper/answer API on the Rust relay~~ — done (`local_assessment.rs`, ADR-090); LAN homework,
+   the feed and the roll followed (ADR-092/096/120).
 4. ~~Argon2id for share passwords~~ — done; scrypt kept for verification of old links.
 5. Offline guarantee test: load the app with `--offline`, reload, assert the board still renders
    (service worker), so mode A cannot regress silently.

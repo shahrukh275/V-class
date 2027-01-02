@@ -419,6 +419,29 @@ sees in sync.
   `Classroom.readHandwriting(id)` swaps the chalk for a Bengali digit in **one** history entry and refuses an ambiguous
   stroke; `teachHandwriting` records the teacher's own hand. Single digits only — this is not handwriting recognition and
   no real-hand accuracy is measured.
+- **A hand-written capital can become a capital** (`engine/handwriting.ts`, ADR-122): the matcher is now
+  `pickGlyph` with two thin callers — `recogniseDigit` (the ten digits, unchanged thresholds) and `recogniseLetter`
+  over `BUILTIN_LETTERS`, 26 plain capitals. The alphabets stay **separate** because one upright stroke is a `1` in one
+  list and an `I` in the other. Letters weigh a stroke-count penalty (`0.02`, which is what tells a ring `O` from a `Q`
+  with its tail) and a closer ambiguity margin (`0.012`) than the digits use. `Classroom.readLetter(id)` swaps the chalk
+  for the capital in one history entry, `learnLetter`/`loadTaughtLetters`/`clearTaughtLetters` keep the teacher's own
+  hand in `vclass.handwriting.letters.<room>`, `teachHandwriting(id, symbol)` takes a digit **or** a capital, and
+  `ObjectTools` has **🅰 অক্ষর পড়ো · Read letter**. One capital at a time, no lower case, no words, and **no real-hand
+  accuracy is measured** — the built-in shapes and the tests were drawn by the same hand.
+- **A page can be dragged to another row, and thrown away** (`engine/pages.ts`, `PageSorterPanel`, ADR-121):
+  `movePagePlan(breaks, from, to, bottom)` keeps the page heights and only changes the order, `Classroom.movePage`
+  applies its `shift(y)` to every object in one `updateMany` (one undo, not one per row), and `Classroom.deletePage`
+  erases the page, drops its two seams and pulls the pages below up — also in one step. Deleting the only page is
+  refused (that is "clear the board"). Seams are **not** part of the board's history, so `Board.historyDepth` and a
+  `{depth, before, after}` journal in `Classroom` keep undo/redo honest: without them an undone page move left a seam
+  cutting through a block. The sorter is a drag-and-drop list with `↑`, `↓` and `🗑` for the same moves without a
+  pointer.
+- **The die tumbles before it answers** (`engine/manipulatives.ts`, `ManipulativesPanel`, ADR-123): `rollFrames` and
+  `spinFaces` give the frames the class watches, and `diceRandom`/`spinRandom` hand the builder exactly the randomness
+  that writes the **last** frame, so the face on the board is the face the class saw (never a second invisible roll).
+  The panel plays ~1 s of frames, disables both buttons while it plays, clears its timers on unmount, and
+  `prefers-reduced-motion` keeps the frames but drops the shake. Presentation only: a reloaded class shows the result,
+  not the roll.
 - **An offline class has a roll too** (`crates/vclass-server/src/local_roster.rs`, ADR-120): the Rust server answers the
   gateway's `/api/gateway/roster/{room}` contract with six-character codes (`ABCDEFGHJKMNPQRSTUVWXYZ23456789` — no
   `0/O/1/I/L`), local tokens `HMAC-SHA256(secret, room|id)`, a secret at `<data>.roster-secret` and a snapshot at
@@ -433,8 +456,8 @@ sees in sync.
   `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
-- **Verified**: 1073 web tests in 102 files (the `session-store` cases need a built Rust server; all 1073
-  ran green here on 2027-01-01), 78 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
+- **Verified**: 1216 web tests in 118 files (the 9 `session-store` cases are skipped without a built Rust server;
+  all 1216 ran green here on 2027-01-02), 78 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
   SymPy), 61 Go gateway tests
   (`go test ./...` in `services/gateway`) and 66 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
@@ -468,7 +491,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 1205 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 1216 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 
