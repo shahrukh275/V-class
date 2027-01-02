@@ -3915,3 +3915,40 @@ by SymPy in `services/ai/tests/test_integral_parity.py` (by parts included), and
 **Rejected alternatives.** A general integration engine (that is SymPy, and it must stay optional); letting the
 parser accept adjacency itself (a wrong reading of `sin x^2` would be silent); simplifying derivatives fully
 (`x²/x` is left alone: the guide's rule is one exact cancellation, not a rewrite the teacher cannot follow).
+
+### ADR-146 — The accessibility audit is a test, not a promise
+
+**Context.** Every purchase checklist this project has been shown asks for an accessibility audit, and the honest
+answer was "it has never been done". A full WCAG audit needs a person with a screen reader and a real device. What can
+be proven here is narrower and still useful: **no control a keyboard or screen-reader user reaches first is
+unnamed.**
+
+**Decision.** `apps/web/tests/a11y.test.ts` renders twenty-one panels server-side with a real `Classroom` and checks
+four rules on the produced HTML:
+
+1. every `<button>` and `<a>` has an accessible name — text, `aria-label`, a resolvable `aria-labelledby`, or `title`;
+2. every `input`/`select`/`textarea` (not `type=hidden`) has a label — `aria-label`, `title`, `aria-labelledby`, a
+   `label[for]`, or a wrapping `<label>`;
+3. every `<img>` carries an `alt` attribute, and a source scan covers the components the render list cannot reach;
+4. no positive `tabindex`.
+
+The file also carries a **canary**: deliberately broken markup must produce violations, so a green run cannot mean the
+checker looked at nothing.
+
+**Consequences.** A new panel that ships an icon-only button with no name, or a text field with no label, fails
+`npm test` in the same commit that adds it. What this does *not* claim: colour contrast beyond the board palette test
+that already exists, focus order, live-region behaviour for the activity list, keyboard traps, or a screen-reader
+walkthrough. Those still need the real audit, and the ADR does not pretend otherwise.
+
+**Rejected alternatives.** `axe-core` (a real dependency and still no human walkthrough — the four rules catch the
+regressions this codebase actually produces); auditing the built page in a browser (needs a server in CI for a check
+that static markup already answers).
+
+### ADR-146 amendment — a stored card link is untrusted input
+
+Writing the card-QR round-trip test (`tests/roster-card-qr.test.ts`) found a real defect: `withCode` appended a query
+to whatever string it was given, so a `javascript:` base became `javascript:alert(1)?code=ABCDEF`. In the app the base
+comes from `lastShareLink()` (`localStorage`), which is not a trust boundary the code should lean on. `withCode` now
+refuses a base that is not `http:`/`https:`, and `rosterCardLink` returns null in that case — the card prints the code
+without a QR instead of handing out a script URL. The round trip is now also pinned: card link → `parseShareTarget` →
+same room, same share id, same code, with the share id still in the fragment and the code in the query.

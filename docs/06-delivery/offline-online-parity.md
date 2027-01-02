@@ -64,6 +64,7 @@ Status words: **full** = works and is tested here; **partial** = works with a do
 | Hand a student their code on paper, or on a card they scan | **done** | **done** | **done** | `RosterPanel` card sheet + `rosterCardLink` (ADR-129) | the QR joins the class and names the child; it points at the link this browser last made (24 h), and the code is still a bearer secret |
 | A reissued code says why it was reissued | — | **done** | **done** | `rotate_with_reason` (Rust), `rotate` (Go), `RosterPanel` (ADR-141) | the reason is a note on the card for the teacher, not a log or evidence |
 | Edit the roll: remove a name, add a latecomer, reissue one code | — | **done** | **done** | `Roster.publish`/`rotate` (Go and Rust), `rotateRosterCode` in `src/roster.ts`, 🔄/✕ in `RosterPanel` | a re-publish keeps every other child's code and a reissue ends the old code **and** the token minted from it (ADR-127); there is no bulk reissue and no per-student QR sheet |
+| Accessibility: every panel's controls have accessible names | **done** | **done** | **done** | `apps/web/tests/a11y.test.ts` (ADR-146) | names and labels only; contrast beyond the board palette, focus order and a screen-reader walkthrough are still open (ADR-146) |
 | Accounts / MFA / RBAC / audit | **missing** | **missing** | **missing** | schema only | deliberately token-scoped in the MVP; ids live in unused SQL |
 | Fleet store for quiz/feed | — | — | **missing** | gateway `--data` | one dir per gateway process, not shared |
 

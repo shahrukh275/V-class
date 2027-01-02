@@ -110,6 +110,10 @@ export function shareUrl(token: string, base?: string, params?: Record<string, s
  */
 export function withCode(url: string, code: string): string {
   const parsed = new URL(url);
+  // a stored link is untrusted input: adding a query to `javascript:` or `data:` would hand a card a script URL
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error('a card link must be an http(s) class link · কার্ডের লিংক http(s) হতে হবে');
+  }
   parsed.searchParams.set('code', code);
   return parsed.toString();
 }

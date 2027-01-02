@@ -338,6 +338,14 @@ sees in sync.
 - **A dictated maths line is written as mathematics.** `math/dictate.ts` renders fractions, products and
   leading `=` lines (`1/f = 1/v + 1/c`, `f = v*c/(v+c)`, `= 2*3/(2+3)`) as LaTeX; prose stays text and
   prose lines still merge into one text block (acceptance tests pin both).
+- **The accessibility audit is a test** (ADR-146): `apps/web/tests/a11y.test.ts` renders 21 panels with a real
+  `Classroom` and fails on an unnamed `button`/`a`, an unlabelled `input`/`select`/`textarea`, an `<img>` without
+  `alt`, or a positive `tabindex`; it carries a canary so a green run means the checker saw something, and a source
+  scan covers the components it cannot render. A new icon-only control needs `title` or `aria-label`. It is not a
+  WCAG certificate: contrast, focus order, live regions and a screen-reader walkthrough are still unmeasured.
+- **A card link is untrusted, even from `localStorage`** (ADR-146 amendment): `withCode` throws for a non-http(s)
+  base, so `rosterCardLink` returns null and the sheet prints the code without a QR. The round trip card →
+  `parseShareTarget` → same room/share/code is pinned by `tests/roster-card-qr.test.ts`.
 - **The calculus a board writes is read literally** (ADR-145): `x sin x` → `x*sin(x)`, `sin x` → `sin(x)`,
   `cos 2x` → `cos(2x)` (never `sin x^2`), and `lim x→0 f(x)` is read with the arrow first. `symbolic.ts` answers by
   parts for `x^n e^{au}`, `x^n sin/cos au`, `x^n ln(ax)` (a `ln(ax+b)` shift is refused), plus the `e^u sin u`,
@@ -547,7 +555,7 @@ sees in sync.
   `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
-- **Verified**: 1400 web tests in 133 files, 93 Python tests (1 skipped), 91 Go tests, 65 Rust tests (all green here on 2027-01-02), 84 Pytest cases / 1 skipped (`services/ai`, with `sympy` installed), 89 Go gateway tests
+- **Verified**: 1427 web tests in 135 files, 93 Python tests (1 skipped), 91 Go tests, 65 Rust tests (all green here on 2027-01-02), 84 Pytest cases / 1 skipped (`services/ai`, with `sympy` installed), 89 Go gateway tests
   (`go test ./...` in `services/gateway`) and 88 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
@@ -580,7 +588,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 1400 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 1427 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 

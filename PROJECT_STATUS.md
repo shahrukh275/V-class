@@ -1,3 +1,15 @@
+## Milestone 98 — The accessibility audit, and a card link that cannot be a script
+
+Verified on 2027-01-02: **1427 web tests in 135 files** (tsc clean), 93 Python tests (1 skipped), all green.
+
+- **ADR-146.** `apps/web/tests/a11y.test.ts` renders 21 panels with a real `Classroom` and fails on an unnamed
+  button or link, an unlabelled field, an `<img>` without `alt`, or a positive `tabindex`. All 21 pass today, and a
+  canary proves the checker catches deliberate breakage.
+- **ADR-146 amendment.** The card-QR round trip test found that `withCode` appended a query to any string, so
+  `javascript:alert(1)` became `javascript:alert(1)?code=ABCDEF`. It now refuses a non-http(s) base, and
+  `rosterCardLink` returns null (the sheet prints the code without a QR).
+- Tests: `tests/a11y.test.ts` (24 cases), `tests/roster-card-qr.test.ts` (3).
+
 ## Milestone 97 — The calculus a board writes, read literally
 
 Verified on 2027-01-02: **1400 web tests in 133 files** (tsc clean), 93 Python tests (1 skipped) — all green.

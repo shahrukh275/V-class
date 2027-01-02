@@ -190,6 +190,10 @@ Real limits of the code in this repository today, not roadmap wishes.
   answers synonym/antonym/degree for a curated word list and সন্ধি/সমাস for curated words, in bn/en/mixed.
   Voice change, narration and degree of an arbitrary sentence are not attempted; an unknown word is
   refused, not guessed.
+- **The accessibility audit is a names-and-labels check, not a WCAG certificate.** `tests/a11y.test.ts` proves every
+  button, link and field in 21 panels has an accessible name and that no picture lacks an `alt` (ADR-146). Colour
+  contrast beyond the board palette, focus order, live-region behaviour, keyboard traps and a real screen-reader
+  walkthrough are **not** measured, and no school should be told otherwise.
 - **Integration by parts is a small table, not an engine.** `x^n e^{au}`, `x^n sin/cos au` (`n ≤ 4`), `x^n ln(ax)`,
   `e^{au} sin/cos au` and `sin u cos u` are answered offline with exact rationals (ADR-145). `∫x/(1+x³)`,
   `∫√(1+x³)`, `∫e^{x²}`, `∫ln(2x+1)` and a repeated-parts product need the SymPy sidecar.
