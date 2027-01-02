@@ -1,3 +1,18 @@
+## Milestone 107 — A three-unknown system works in the classroom, and no engine error escapes
+
+Verified on 2027-01-02: **1486 web tests in 144 files** (tsc clean), **93 Python tests** (1 skipped, sympy 1.14
+installed for this run). Go and Rust toolchains are absent from this sandbox today, so their suites were not re-run.
+
+- **ADR-155.** `solve x+y+z=6, x-y+z=2, 2x+y-z=1` **threw out of `Classroom.say`**: `extractSystem` returned only the
+  first two equations, so the pair solver got a `z` and threw. It now keeps three, and `solveThree` answers
+  `x = 1, y = 2, z = 3` in English and Bengali — the engine test passed all along, only the app path was broken.
+- `runMathAction` catches any engine throw and answers `maths engine: …`, so the next defect of this kind asks a
+  question instead of breaking the teacher's window.
+- `y=x^2-4 এর গ্রাফ আঁকো` was refused as "not an expression"; the `y = …`/`f(x) = …` form now plots its right side,
+  while `x+y=4` is still refused.
+- `tests/system-and-errors.test.ts` (6) pins the intent input, both languages, the pair path, the no-throw contract
+  and the plot form.
+
 ## Milestone 106 — Physics stops answering a question it was not asked
 
 Verified on 2027-01-02: **1480 web tests in 143 files** (tsc clean), **93 Python tests** (1 skipped), **91 Go test

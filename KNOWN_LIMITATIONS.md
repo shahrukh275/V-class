@@ -202,6 +202,9 @@ Real limits of the code in this repository today, not roadmap wishes.
 - **A fractional power is answered, but not every fractional-power shape.** `∫x^(p/q)`, `∫(ax+b)^(p/q)` and
   `d/dx x^(p/q)` are exact and reduced (ADR-149). `∫x^(1/2)·e^x dx`-style products, a fractional power of a
   **non-linear** base (`(x²+1)^(1/2)`) and an irrational exponent still refuse.
+- **A three-unknown system must be spoken as three comma-separated equations.** `solve x+y+z=6, x-y+z=2, 2x+y-z=1`
+  works (ADR-155); a system that mixes a `z` into two lines only is refused as a pair ("maths engine: … not z").
+  A "মূল নির্ণয় করো" (find the roots) sentence is not a solve verb yet — say "সমাধান করো".
 - **A physics sentence that names a value outside the matched formula is refused.** `find v u=30 f=10` does not
   answer (say the formula: "lens …"), because the formula it matched does not use `u`. Standard angles cover
   0/30/45/60/90/120/135/150/180/270/360 only; anything else (`sin 20`) is refused rather than approximated.

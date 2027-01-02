@@ -2291,6 +2291,20 @@ export class Classroom {
 
   runMathAction(op: Extract<Action, { kind: 'MATH' }>['op'], input: string | null): ActionResult {
     const action: Action = { kind: 'MATH', op, input };
+    try {
+      return this.runMathActionUnsafe(op, action, input);
+    } catch (error) {
+      // an engine that throws must ask a question, never break the teacher's window: a system with a `z` used to
+      // escape `say()` as an exception (ADR-155)
+      return { ok: false, action, message: `maths engine: ${(error as Error).message}` };
+    }
+  }
+
+  private runMathActionUnsafe(
+    op: Extract<Action, { kind: 'MATH' }>['op'],
+    action: Action,
+    input: string | null,
+  ): ActionResult {
     const three = op === 'solve' && input ? splitThree(input) : null;
     if (three) return this.writeOutcome(solveThree(three[0], three[1], three[2]), action);
     const pair = input ? splitPair(input) : op === 'solve' ? this.lastEquationPair() : null;

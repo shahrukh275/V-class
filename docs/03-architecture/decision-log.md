@@ -4187,3 +4187,34 @@ answers *something* when the sentence is genuinely ambiguous — a refusal that 
 deriving a second-quadrant value from the reference angle at run time (a sign computed on the fly is exactly the
 mistake the table exists to prevent); accepting a decimal only in the percentage path (the normaliser is used by many
 readers, so the fix belongs at the single call site that needs precision).
+
+### ADR-155 — A spoken system keeps every equation, and an engine error never escapes `say`
+
+**Context.** A third probe pass — this time the *classroom* path rather than the engines — found a defect the
+engine's own tests could not see:
+
+- **`solve x+y+z=6, x-y+z=2, 2x+y-z=1` threw out of `Classroom.say`.** `splitThree` works and `solveThree` is
+  correct (its unit test passes), but the sentence never carried three equations: `extractSystem` ended with
+  `return \`${parts[0]}, ${parts[1]}\`` — it kept the **first two** parts and dropped the rest. The pair solver then
+  received a `z` and threw a `MathError`, which escaped `runMathAction` and `say`. A teacher's window would break on a
+  question the engine claims to answer, and two-unknown systems worked only because they never mention `z`.
+- **`y=x^2-4 এর গ্রাফ আঁকো` was refused** ("plot a single expression, not an equation"), although that is exactly how
+  a class writes the curve it wants drawn.
+
+**Decision.**
+- `extractSystem` keeps up to **three** equations (`parts.slice(0, 3).join(', ')`), so `splitThree` sees the third
+  line and `solveThree` runs; a two-line system is unchanged.
+- `runMathAction` wraps its work in a `try`/`catch` and turns any thrown engine error into a bilingual refusal
+  (`maths engine: …`). This is defence in depth: the next engine that throws must ask a question, not close the
+  window.
+- `plotFunction` accepts the `y = …` and `f(x) = …` forms of a function and plots its right-hand side; any other
+  equation still refuses rather than drawing one side of it.
+
+**Consequences.** `solve x+y+z=6, x-y+z=2, 2x+y-z=1` answers `x = 1, y = 2, z = 3` in English and Bengali, and
+`solve x+y=1, z=3` answers *"maths engine: this system solver works with x and y, not z"* instead of throwing.
+`y=x^2-4` plots `x² − 4`; `x+y=4` is still refused. `tests/system-and-errors.test.ts` (6) pins the intent input, both
+language paths, the pair path, the no-throw contract and the plot form.
+
+**Rejected alternatives.** Making `solveThree` accept two equations and a constant (a different, weaker claim);
+letting the exception reach the React error boundary (the teacher loses the board for a sentence-level problem);
+plotting `x+y=4` by solving it for `y` (that silently picks one variable to be y).

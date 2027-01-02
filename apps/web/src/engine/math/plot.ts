@@ -151,6 +151,10 @@ export function plotFunction(src: string): PlotResult {
       },
     };
   }
+  // a class writes the curve as "y = x^2 - 4"; only the y (or f(x)) form is a function, so any other equation still
+  // refuses rather than drawing one side of it (ADR-155)
+  const asFunction = /^\s*(?:y|f\s*\(\s*x\s*\))\s*=\s*(.+)$/iu.exec(source);
+  if (asFunction && !asFunction[1].includes('=')) return plotFunction(asFunction[1]);
   if (source.includes('=')) return { ok: false, error: 'plot a single expression such as x^2 - 4, not an equation' };
   if (/[<>≤≥]/u.test(source)) {
     return { ok: false, error: 'an inequality needs y on the left, such as y < x^2 - 1' };

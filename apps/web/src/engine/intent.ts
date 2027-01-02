@@ -134,7 +134,8 @@ export function extractSystem(text: string): string | null {
     .map((part) => part.trim())
     .filter((part) => part.includes('='));
   if (parts.length < 2) return null;
-  return `${parts[0]}, ${parts[1]}`;
+  // every equation is kept: a three-unknown system lost its third line here, and the solver then threw on `z` (ADR-155)
+  return parts.slice(0, 3).join(', ');
 }
 
 
@@ -505,7 +506,9 @@ export function parseUtterance(raw: string, ctx: ParseContext): ParseResult {
           ? extractNumberList(text)
           : op === 'percent'
             ? extractPercent(raw)
-            : op === 'derivative' || op === 'integral'
+            : op === 'solve'
+              ? (extractSystem(raw) ?? extractCalculusExpression(text) ?? extractExpression(text))
+              : op === 'derivative' || op === 'integral'
               ? extractCalculusExpression(text)
               : // the raw sentence keeps the brackets: `sin(x)^2 + cos(x)^2` must not become `sin x ^2`
                 (extractCalculusExpression(raw) ?? extractExpression(text)) ?? null;
