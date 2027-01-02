@@ -1,3 +1,16 @@
+## Milestone 104 — A shifted log in a product, and a refusal that was right
+
+Verified on 2027-01-02: **1463 web tests in 141 files** (tsc clean), **93 Python tests** (1 skipped), **91 Go test
+functions**, **96 Rust workspace tests**.
+
+- **ADR-152.** `∫x·ln(ax+b)` now answers through `u = ax + b`
+  (`(1/a²)[(u²/2)ln u − u²/4 − b·u·ln u + b·u]`), which the audit list had as a SymPy case. Three new rows in
+  `services/ai/tests/test_integral_parity.py` are differentiated back by SymPy.
+- The list's other "gap", `∫√x·eˣ`, is **not** a gap: SymPy returns a complex `erf`, so the refusal is the correct
+  answer and the documentation now says so.
+- `tests/shifted-log-product.test.ts` (4) pins both answers, the unchanged unshifted entries, both refusals and the
+  spoken path.
+
 ## Milestone 103 — A power spoken as a word
 
 Verified on 2027-01-02: **1459 web tests in 140 files** (tsc clean), **93 Python tests** (1 skipped), **91 Go test

@@ -202,6 +202,9 @@ Real limits of the code in this repository today, not roadmap wishes.
 - **A fractional power is answered, but not every fractional-power shape.** `∫x^(p/q)`, `∫(ax+b)^(p/q)` and
   `d/dx x^(p/q)` are exact and reduced (ADR-149). `∫x^(1/2)·e^x dx`-style products, a fractional power of a
   **non-linear** base (`(x²+1)^(1/2)`) and an irrational exponent still refuse.
+- **A shifted log answers the first power only.** `∫x·ln(ax+b)` is exact; `∫x²·ln(ax+b)` still refuses (the honest
+  answer is a long sum), and `∫√x·eˣ` refuses because it has **no elementary antiderivative** (SymPy returns a
+  complex `erf`) — that refusal is correct, not a gap.
 - **Partial fractions cover the textbook cases, not every rational function.** Two or three linear factors, a repeated
   linear factor inside a product, one irreducible quadratic and an improper fraction are answered exactly, with surds
   printed as surds (ADR-147). A **repeated** irreducible quadratic (`1/(x²+1)²`), an **irrational** root (`1/(x²−2)`), a

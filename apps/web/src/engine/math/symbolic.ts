@@ -718,13 +718,23 @@ function byParts(expr: Expr, v: string): Expr | null {
   if (target.name === 'sin') return mul(num(coefficient), sinPower(degree));
   if (target.name === 'cos') return mul(num(coefficient), cosPower(degree));
   if (target.name === 'ln') {
-    // ∫ x^n ln(ax) dx = x^{n+1} ln(ax)/(n+1) − x^{n+1}/(n+1)²: a shift would change nothing but the table entry, so
-    // only ln(ax) and ln(x) are answered
-    if (!line.b.isZero()) return null;
-    const k = new Frac(BigInt(degree + 1));
-    const first = mul(num(coefficient.div(k)), power(x, num(k)), call('ln', target.arg));
-    const second = mul(num(coefficient.div(k.mul(k))), num(-1), power(x, num(k)));
-    return add(first, second);
+    // ∫ x^n ln(ax) dx = x^{n+1} ln(ax)/(n+1) − x^{n+1}/(n+1)²
+    if (line.b.isZero()) {
+      const k = new Frac(BigInt(degree + 1));
+      const first = mul(num(coefficient.div(k)), power(x, num(k)), call('ln', target.arg));
+      const second = mul(num(coefficient.div(k.mul(k))), num(-1), power(x, num(k)));
+      return add(first, second);
+    }
+    // A shifted log needs the substitution u = ax + b: ∫x ln(ax+b) dx = (1/a²)[(u²/2)ln u − u²/4 − b·u·ln u + b·u].
+    // Only the first power is written; a higher power turns into a long sum that is not a school answer (ADR-152).
+    if (degree !== 1) return null;
+    const u = target.arg;
+    const a2 = rate.mul(rate);
+    const scale = (value: Frac): Expr => mul(num(coefficient.mul(value.div(a2))), power(u, num(2)), call('ln', u));
+    const square = mul(num(coefficient.mul(Frac.ONE.div(a2.mul(new Frac(4)))).neg()), power(u, num(2)));
+    const logTerm = mul(num(coefficient.mul(line.b.neg()).div(a2)), u, call('ln', u));
+    const plain = mul(num(coefficient.mul(line.b).div(a2)), u);
+    return add(scale(new Frac(1, 2)), square, logTerm, plain);
   }
   return null;
 }

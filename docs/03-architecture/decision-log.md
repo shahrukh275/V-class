@@ -4099,3 +4099,26 @@ Anything it does not recognise is left as it was, and the parser still refuses w
 **Rejected alternatives.** Teaching `symbolic.parse` to read Bengali words (the parser is deliberately notation-only —
 a grammar in the parser would make every future expression rule pay for prose); rewriting inside `spokenMath` (it is
 used for sizes, plot expressions and dictation, and a power rewrite there would touch sentences that are not maths).
+
+### ADR-152 — `x·ln(ax+b)` is answered by the substitution, and `√x·eˣ` is refused on purpose
+
+**Context.** The audit list's last calculus line was "an integral outside the table escalates". Probing it found
+`∫x·ln(2x+1) dx` refused while `∫x·ln(2x) dx` answered, because the by-parts entry only took an **unshifted** log
+(`ln(ax)`, `ln(x)`). It also found `∫√x·eˣ dx` refused, which is **correct**: SymPy gives `√x·eˣ + i√π·erf(i√x)/2`, so
+the antiderivative is not elementary. The refusal was right; the documentation was not, because the list called it a gap.
+
+**Decision.** The ln by-parts entry takes the first power of `x` with a shifted argument: with `u = ax + b`,
+
+    ∫ x ln(ax+b) dx = (1/a²)[ (u²/2) ln u − u²/4 − b·u ln u + b·u ]
+
+in exact rationals, which is the form the board prints. A higher power of `x` with a shift still refuses (the honest
+answer is a long sum, not a school line), and the unshifted entries are untouched.
+
+**Consequences.** `∫x·ln(2x+1)`, `∫x·ln(x+1)` and `∫2x·ln(3x+1)` answer, and SymPy differentiates all three back
+(`services/ai/tests/test_integral_parity.py`, three new rows). `tests/shifted-log-product.test.ts` (4) pins the two
+answers, the unchanged unshifted entries, both refusals (`x²·ln(2x+1)`, `√x·eˣ`) and the spoken path. One older
+assertion that pinned `x*ln(2x+1)` as refused was updated in `tests/by-parts.test.ts`.
+
+**Rejected alternatives.** Implementing the general `x^n ln(ax+b)` sum (correct, but it prints a four-term sum for `n = 2`
+and six for `n = 3` — the board stops being readable); leaving the gap and calling it a SymPy case (it is a one-line
+substitution, and the pattern `x·ln(ax+b)` is exactly what a Class 9–10 paper asks).

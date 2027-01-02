@@ -66,6 +66,25 @@ TABLE = [
     ("(3*x+2)**(2/3)", (3 * x + 2)**(sp.Rational(5, 3)) / 5),
     # a log of a shifted argument: the printer used to lose the brackets and print "− 2x + 1" (ADR-150)
     ("ln(2*x+1)", ((2 * x + 1) * sp.log(2 * x + 1) - (2 * x + 1)) / 2),
+    # x·ln(ax+b): the shifted by-parts rule, written exactly as the offline engine prints it (ADR-152)
+    (
+        "x*ln(2*x+1)",
+        (2 * x + 1) ** 2 * sp.log(2 * x + 1) / 8
+        - (2 * x + 1) ** 2 / 16
+        - (2 * x + 1) * sp.log(2 * x + 1) / 4
+        + (2 * x + 1) / 4,
+    ),
+    (
+        "x*ln(x+1)",
+        (x + 1) ** 2 * sp.log(x + 1) / 2 - (x + 1) ** 2 / 4 - (x + 1) * sp.log(x + 1) + x + 1,
+    ),
+    (
+        "2*x*ln(3*x+1)",
+        (3 * x + 1) ** 2 * sp.log(3 * x + 1) / 9
+        - (3 * x + 1) ** 2 / 18
+        - 2 * (3 * x + 1) * sp.log(3 * x + 1) / 9
+        + 2 * (3 * x + 1) / 9,
+    ),
     ("ln(x+1)", (x + 1) * sp.log(x + 1) - (x + 1)),
 ]
 

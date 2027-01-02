@@ -89,3 +89,6 @@ whisper.cpp binary and Whisper weights are MIT, but no weights ship here.
 ```bash
 cd services/ai && python3 -m pytest -q      # 57 tests; test_science.py needs no SymPy
 ```
+
+> The test harness needs `pytest` **and** `sympy`: `pip install pytest sympy`. Without them the whole suite fails to
+> import, which is an environment gap, not a code failure.
