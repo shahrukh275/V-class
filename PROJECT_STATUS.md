@@ -1,3 +1,8 @@
+> **Milestone numbering.** This file carries two series: the newest entries at the top run 81 → 71, and an older
+> block below them runs 87 → 59, so a number can appear twice (76–80 do). Read the date and the heading, not the
+> number, and add a new milestone **at the top** with the next number in the top series. Renumbering the whole file
+> would rewrite 40 headings and every cross-reference, so it has not been done.
+
 ## Milestone 81 — A code can be reissued, and a roll edit keeps the class's cards
 
 Verified locally on 2027-01-02: **1250 web tests in 121 files** (1241 green here; the 9 `session-store` cases need a

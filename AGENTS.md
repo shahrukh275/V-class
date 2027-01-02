@@ -904,8 +904,17 @@ cargo build --release -p vclass-server
 ./target/release/vclass-server --root apps/web/dist --app --data /tmp/vclass-check/class.sqlite
 ```
 
-Toolchains available in this workspace as of 2026-12-31: Node 24, Python 3.13, Docker 29, Rust 1.101
-and Go 1.26 (CI scans the standard library with 1.26; `go.mod` still targets the 1.24 language).
+Toolchains in CI as of 2026-12-31: Node 24, Python 3.13, Docker 29, Rust 1.101 and Go 1.26 (CI scans the
+standard library with 1.26; `go.mod` still targets the 1.24 language). A **fresh agent sandbox may ship with
+Node and Python only** — Go and Rust were both missing on 2027-01-02, so install them before claiming a Go or
+Rust test run:
+
+```bash
+curl -sSLo /tmp/go.tgz https://go.dev/dl/go1.24.6.linux-amd64.tar.gz && tar -C /tmp -xzf /tmp/go.tgz   # /tmp/go/bin/go
+sh -c 'curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal'
+rustup toolchain install stable   # the lockfile needs 1.88+; 1.85 fails on icu/rusqlite, use `cargo +stable`
+```
+
 The PostgreSQL client is **not** installed — install it before
 running the schema check. Go code lives in `services/gateway`; there is no `services/api` or
 `services/rt` in the shipped tree.
