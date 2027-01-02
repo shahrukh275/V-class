@@ -24,7 +24,7 @@ describe('a rational equation is cross-multiplied (ADR-158)', () => {
 
   it('keeps the brackets the teacher wrote', () => {
     // the extractor used to flatten `1/(x-2) = 3` into `1/ x-2 = 3`, which answered 1/5
-    const ctx = { lang: 'bn' as const, hasBoardContent: false, lastEquation: null, hasSelection: false, writingState: 'idle' as const };
+    const ctx = { lang: 'bn' as const, hasBoardContent: false, lastEquation: null, hasSelection: false, writingState: 'IDLE' as const };
     const intent = parseUtterance('সমাধান করো 1/(x-2) = 3', ctx);
     expect(intent.actions[0]).toMatchObject({ kind: 'MATH', op: 'solve', input: '1/(x-2) = 3' });
     expect(lines('সমাধান করো 1/(x-2) = 3').some((line) => line.includes('\\frac{7}{3}'))).toBe(true);
@@ -92,5 +92,31 @@ describe('the other equations still answer the same way', () => {
     // `sqrt`, `sin` and `cos` were reported as variables s, q, r, t
     expect(() => solveEquation('sin(x) = 0.5')).toThrow(/maths service|one variable/);
     expect(() => solveEquation('sin(x) = 0.5')).not.toThrow(/found s, i/);
+  });
+});
+
+describe('the answer reaches the student board, not only the engine', () => {
+  const cases: [string, string][] = [
+    ['সমাধান করো 1/(x-2) = 3', 'ভগ্নাংশ সমীকরণ · rational equation'],
+    ['সমাধান করো sqrt(x+3) = x-3', 'মূলদ সমীকরণ · radical equation'],
+    ['সমাধান করো x^4-5x^2+4=0', 'দ্বিচক্র সমীকরণ · biquadratic'],
+    ['সমাধান করো log(x) + log(x-3) = 1', 'লগারিদমিক সমীকরণ · logarithmic equation'],
+  ];
+
+  it('paints every answer script the teacher hears', async () => {
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { BoardLayer } = await import('../src/components/BoardLayer');
+    for (const [sentence, title] of cases) {
+      const classroom = new Classroom();
+      expect(classroom.say(sentence).results[0]?.ok).toBe(true);
+      // a student reads words, never LaTeX source, and the mathematics is typeset by KaTeX
+      for (const object of classroom.board.live()) expect(object.text ?? '').not.toContain('\\');
+      const html = renderToStaticMarkup(
+        createElement(BoardLayer, { objects: classroom.board.live(), selected: [], interactive: false }),
+      );
+      expect(html).toContain('katex');
+      expect(html).toContain(title);
+    }
   });
 });

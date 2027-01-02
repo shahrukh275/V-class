@@ -494,7 +494,10 @@ sees in sync.
 - **The student board prints mathematics, not LaTeX.** `BoardLayer` renders `obj.latex` through KaTeX in
   `displayMode`, so `1/f = 1/v + 1/c` reaches a student as stacked fractions like an NCTB page. The activity
   list shows `obj.text` (the line the teacher said); never put LaTeX source in a user-facing message, and keep
-  an equation line 96 tall so a display-mode fraction cannot collide with the next line.
+  an equation line 96 tall so a display-mode fraction cannot collide with the next line. `writeOutcome` therefore
+  writes `plainFromLatex(resultLatex)` into the answer object's `text` **and** `label` (ADR-160) — an answer of
+  `x = \frac{7}{3}` used to reach the activity list as source. A test renders `BoardLayer` and asserts no live
+  object's `text` holds a backslash.
 - **A dictation verb is not board content.** `লিখো`/`লেখো`/`write`/`note down` at the start of a sentence is
   stripped before dictation (`লিখো আমরা জানি` → `আমরা জানি`); without that the verb itself was written.
 - **Monthly licence + one VPS** (`services/gateway/licence.go`, `deploy/vps/`, ADR-071/072): a licence is a

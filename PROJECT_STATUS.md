@@ -1,3 +1,16 @@
+## Milestone 111 — The answer object was printing LaTeX source
+
+Verified on 2027-01-02: **1538 web tests in 148 files** (1529 green, 9 skipped for a built Rust server), `tsc --noEmit`
+clean; Go `go vet` + `go test ./...` green, Rust `cargo +stable test --workspace` 103 tests green, Python 99 (1 skipped).
+
+- **ADR-160.** `writeOutcome` wrote `text: outcome.resultLatex`, so the green answer object showed LaTeX **source** to the
+  activity list and in its label: `x = \frac{7}{3}` instead of `x = 7/3`, `x = -2 \;\text{or}\; x = -1` instead of
+  `x = -2 or x = -1`. The board was right (`obj.latex` is typeset); the words were not. Both branches and the physics
+  trend statement now use `plainFromLatex` for `text`/`label` and keep `latex` typeset.
+- **The rendered-board check grows teeth.** `tests/algebra-equations.test.ts` now renders `BoardLayer` for a rational, a
+  radical, a biquadratic and a logarithmic answer, asserts each title reaches the student's screen, and asserts **no live
+  object's `text` holds a backslash** — that assertion is what caught this defect.
+
 ## Milestone 110 — A sum of logarithms, and SymPy checks every equation answer
 
 Verified on 2027-01-02: **1537 web tests in 148 files** (1528 green, 9 skipped for a built Rust server),

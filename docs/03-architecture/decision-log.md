@@ -4429,3 +4429,26 @@ with, proving `1/(x−2) = 3` is `7/3` and that `1/5` belongs to the bracket-dro
 **Not claimed.** Logs of a variable base (`log_2 x = 3` is read by the radix reader only when the base is a literal),
 `ln` equations beyond `ln x = 0`, a log inside a product or on both sides, and any equation whose root is irrational are
 still outside the offline engine.
+
+## ADR-160 — An answer object's `text` is words, never LaTeX source
+
+**Context.** `writeOutcome` built the green answer object with `text: outcome.resultLatex`, so every answer whose LaTeX
+is not plain ASCII reached the user as source: a rational answer showed `x = \frac{7}{3}` in the activity list and in the
+object's label, a biquadratic showed `x = -2 \;\text{or}\; x = -1`, and the physics trend statement showed
+`\text{the value of } f\text{ is } 1.2`. The board itself was correct — `BoardLayer` typesets `obj.latex` with KaTeX —
+but `obj.text` is what the activity list, a plain renderer and any export that reads the words show, and the repository's
+own invariant (and `AGENTS.md`) says no LaTeX source may reach a user-facing message.
+
+**Decision.** The answer object (both branches of `writeOutcome`, and the physics/chemistry trend statement) writes
+`plainFromLatex(resultLatex)` into `text` and into `label`, while `latex` keeps the typeset form. The derived statement's
+`latex` still uses the raw result, because that string is typeset, not read.
+
+**Consequences.** The activity list and the answer label read `x = 7/3`, `no real solution`, `x = -2 or x = -1`, while the
+board still paints the fraction and the `\text{or}`. `apps/web/tests/algebra-equations.test.ts` asserts that no live
+board object's `text` holds a backslash for a rational, a radical, a biquadratic and a logarithmic answer, and that each
+title still reaches the rendered `BoardLayer` (which closes the "an answer is only tested in the engine, never on the
+student's screen" row of the gap audit for these shapes).
+
+**Rejected alternatives.** Letting the activity list read `obj.latex` (it would then need a LaTeX-to-text pass at render
+time, in every view, and a message would still be built from LaTeX); dropping `latex` and keeping only text (the board
+would lose the stacked fractions a student needs — ADR from the smart-board work kept `displayMode` KaTeX on purpose).

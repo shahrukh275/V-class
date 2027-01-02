@@ -2422,11 +2422,13 @@ export class Classroom {
       }
       if (!factor && !onBoard.has(resultLine)) {
         onBoard.add(resultLine);
+        // `text` is the line the activity list and a student's plain view show, so it is the words, not the LaTeX
+        // source: an answer of `x = \frac{7}{3}` used to reach them as `x = \frac{7}{3}` (ADR-160)
         const answer = add({
           type: 'equation',
-          text: outcome.resultLatex,
+          text: plainFromLatex(outcome.resultLatex),
           latex: resultLine,
-          label: `${bn ? 'উত্তর' : 'Answer'}: ${outcome.resultLatex}`,
+          label: `${bn ? 'উত্তর' : 'Answer'}: ${plainFromLatex(outcome.resultLatex)}`,
           style: { ink: '#0b6b3a', fontSize: 32, underline: true },
         });
         if (answer) lastId = answer.id;
@@ -2454,14 +2456,17 @@ export class Classroom {
         // The sentence a student writes last: "f-এর মান 1.2 cm".
         const eq = outcome.resultLatex.indexOf('=');
         if (eq > 0 && !this.board.full) {
+          // the statement stays LaTeX (it is typeset), but the words a list shows do not
           const target = outcome.resultLatex.slice(0, eq).trim();
           const value = outcome.resultLatex.slice(eq + 1).trim();
+          const plainTarget = plainFromLatex(target);
+          const plainValue = plainFromLatex(value);
           const statement = bn
             ? `${target}\\text{-এর মান } ${value}`
             : `\\text{the value of } ${target}\\text{ is } ${value}`;
           add({
             type: 'equation',
-            text: bn ? `${target}-এর মান ${value}` : `the value of ${target} is ${value}`,
+            text: bn ? `${plainTarget}-এর মান ${plainValue}` : `the value of ${plainTarget} is ${plainValue}`,
             latex: statement,
             label: bn ? 'উত্তর' : 'Answer',
             style: { ink: '#0b6b3a', fontSize: 26 },
@@ -2494,9 +2499,9 @@ export class Classroom {
       }
       const answer = add({
         type: 'equation',
-        text: outcome.resultLatex,
+        text: plainFromLatex(outcome.resultLatex),
         latex: outcome.resultLatex,
-        label: `${bn ? 'উত্তর' : 'Answer'}: ${outcome.resultLatex}`,
+        label: `${bn ? 'উত্তর' : 'Answer'}: ${plainFromLatex(outcome.resultLatex)}`,
         style: { ink: '#0b6b3a', fontSize: 32, underline: true },
       });
       if (answer) lastId = answer.id;

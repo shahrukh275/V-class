@@ -10,7 +10,7 @@ the room trail, and 44.1 kHz being resampled in JavaScript.
 
 | Suite | Command | Result on 2027-01-02 |
 |---|---|---|
-| web | `npm test` in `apps/web` | **148 files, 1537 tests** (1521 green, 9 skipped: they need a built Rust server) |
+| web | `npm test` in `apps/web` | **148 files, 1538 tests** (1521 green, 9 skipped: they need a built Rust server) |
 | gateway | `go test ./...` in `services/gateway` | **93 tests**, `go vet` clean (local Go 1.24.6) |
 | Rust | `cargo test --workspace` | **103 tests** (core + server) |
 | Python | `python3 -m pytest -q` in `services/ai` | **95 passed, 1 skipped** — all of them run now that `sympy` and `pytest` are installed here |
