@@ -112,7 +112,10 @@ function constantValue(expr: Expr): Frac | null {
       const base = constantValue(expr.base);
       const exponent = constantValue(expr.exp);
       if (base === null || exponent === null || !exponent.isInteger()) return null;
-      return base.pow(Number(exponent.n));
+      const k = Number(exponent.n);
+      // a reciprocal power is not a constant here: the caller prints it as a fraction
+      if (k < 0) return null;
+      return base.pow(k);
     }
     default:
       return null;

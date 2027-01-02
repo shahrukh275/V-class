@@ -245,6 +245,7 @@ export type Action =
         | 'percent'
         | 'derivative'
         | 'integral'
+        | 'limit'
         | 'add'
         | 'subtract'
         | 'multiply'

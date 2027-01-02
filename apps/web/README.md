@@ -213,7 +213,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-1250 tests in 121 files (1241 green here; the 9 `session-store` cases are skipped without a built Rust server):
+1268 tests in 122 files (1259 green here; the 9 `session-store` cases are skipped without a built Rust server):
 
 | File | Tests | Covers |
 |---|---|---|
@@ -236,6 +236,7 @@ npm test
 | `classroom.test.ts` | 60 | dictation, commands, erase, undo, persistence, sliding board, "solve it" against the teacher's own problem, simultaneous equations |
 | `math.test.ts` | 30 | parser and solver: signs, fractions, no duplicated steps, cubic roots |
 | `calculus.test.ts` | 6 | exact polynomial derivative/integral, constant of integration, bn/en/mixed intent |
+| `limits.test.ts` | 18 | a limit at a point (exact substitution), a rational at ±∞ by degree, `0/0`, π and fractional powers refused, bn/en/mixed sentence reading, the intent names `op: limit` |
 | `recordings.test.ts` | 7 | the recording client: URLs, readable sizes, the token header, a Bengali name, refusals |
 | `book-text.test.ts` | 6 | the book index: whitespace, page order, short query, hit cap, broken entry, size cap |
 | `pdf-extract.test.ts` | 1 | a real PDF through PDF.js: the words come back in page order |

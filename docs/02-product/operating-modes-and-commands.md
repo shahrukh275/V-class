@@ -202,7 +202,7 @@ never silently executed).
 | `MATH.EQUATION.SQUARE_BOTH_SIDES` | উভয় পাশে বর্গ করো | square both sides | SymPy |
 | `MATH.CALC.DIFFERENTIATE` | অন্তরীকরণ করো | differentiate | SymPy |
 | `MATH.CALC.INTEGRATE` | সমাকলন করো | integrate | SymPy |
-| `MATH.CALC.LIMIT` | লিমিট বের করো | find the limit | SymPy |
+| `MATH.CALC.LIMIT` | লিমিট বের করো · `x^2 + 1 এর লিমিট x = 2` | find the limit (`limit of x^2/x as x tends to infinity`) | engine (substitution, degree comparison); SymPy for 0/0, π/e, `fn` |
 | `MATH.PLOT.FUNCTION` | গ্রাফ আঁকো | plot the graph | Matplotlib/engine |
 | `MATH.GEOM.TRIANGLE` | ত্রিভুজ আঁকো | draw a triangle | Geometry |
 | `MATH.GEOM.CIRCLE` | বৃত্ত আঁকো | draw a circle | Geometry |

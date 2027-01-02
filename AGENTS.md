@@ -34,6 +34,14 @@ sees in sync.
   `<data>.assessment.json` and survive a restart. `AssessmentPanel` picks the gateway when one is
   configured and the local server otherwise, so the same panel works online and offline. A local quiz is
   link-scoped, not identity or proctoring.
+- **Limits are exact offline too** (ADR-128). `engine/math/limits.ts` answers a limit **at a point** by exact
+  substitution (`Frac`, so `x^2+1` at `-1/2` is `5/4`) and **at ±∞** by comparing degrees (polynomial parity decides
+  `±∞`; a rational is `0`, the leading ratio, or `±∞`). `1/x` is `x^-1`, so a product is split into top and bottom
+  first. `limitFromSentence` reads bn/en/mixed ("x^2 + 1 এর লিমিট x = 2", "limit of x^2/x as x tends to infinity",
+  "1/x এর সীমা x → 0") and the engine form is `"<expr> @ <target>"`. It **refuses** `0/0`, `π`/`e`, a fractional power
+  and any `fn` node with a bilingual "SymPy লাগবে" and `runMathActionWithAi` escalates; never approximate. The intent
+  claims a sentence only when a point is found, so "এর সীমা" in prose stays prose. `constantValue` in `symbolic.ts`
+  returns `null` for a reciprocal power (it used to throw while printing `x^(1/2)`).
 - **The offline engine differentiates and integrates beyond polynomials** (ADR-099):
   `engine/math/symbolic.ts` is an exact expression tree (`BigInt` `Frac`) with a Pratt parser and
   `differentiate`/`integrate`/`latex`; `calculus.ts` keeps the polynomial path and falls back to it. It owns
@@ -459,8 +467,8 @@ sees in sync.
   `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
-- **Verified**: 1250 web tests in 121 files (the 9 `session-store` cases are skipped without a built Rust server;
-  1241 ran green here on 2027-01-02), 78 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
+- **Verified**: 1268 web tests in 122 files (the 9 `session-store` cases are skipped without a built Rust server;
+  1259 ran green here on 2027-01-02), 78 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
   SymPy), 77 Go gateway tests
   (`go test ./...` in `services/gateway`) and 88 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
@@ -494,7 +502,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 1250 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 1268 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 

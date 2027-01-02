@@ -3414,3 +3414,38 @@ already carries the whole list); keeping `room ‖ id` in the token and marking 
 persist, snapshot and migrate, for one bit of information the code already carries); reissuing by re-publishing with a
 marker name (the client would have to invent a roll, and a roll is a teacher's list, not a patch format); letting the
 browser mint codes (the browser cannot sign a token, so the code and the authority would come from different places).
+
+### ADR-128 — The offline engine takes a limit by substitution or by degree
+
+**Context.** A limit was the one school topic the offline engine always handed to the SymPy sidecar (ADR-018). Most of
+the limits a Class 9–12 class actually says out loud are not the hard ones: a polynomial at a point, a rational whose
+divisor does not vanish there, and a polynomial or rational as `x → ±∞`. Those three need nothing beyond exact `Frac`
+arithmetic, and asking for Python on a phone to answer them is a needless dependency.
+
+**Decision.** `engine/math/limits.ts` owns the deterministic cases behind the existing `limit` op:
+
+1. **At a point.** Substitute exactly. The expression tree is walked with `Frac`, so `x^2 + 1` at `-1/2` is `5/4`, not
+   a decimal. A divisor that lands on zero, a fractional power, `π`/`e`, a `fn` node or a second unknown is **refused**
+   with a message that says SymPy is needed — never approximated and never silently wrong.
+2. **At ±∞.** Compare degrees. A polynomial's leading term and its parity decide `±∞`; a rational with a smaller top
+   degree is `0`, an equal one is the ratio of leading coefficients, a larger one is `±∞`. `1/x` is read as `x^-1`, so a
+   product is split into its top and bottom before the comparison.
+3. **Reading the question.** `limitFromSentence` accepts bn/en/mixed — "x^2 + 1 এর লিমিট x = 2", "limit of x^2/x as x
+   tends to infinity", "1/x এর সীমা x → 0" — and the answer script starts with `\lim_{x \to 2}` so the board shows the
+   question, the substitution (or the degree comparison) and the value. The intent claims the sentence **only** when a
+   point is found; "এর সীমা" inside ordinary prose stays prose.
+4. **The engine form is `"<expr> @ <target>"`**, which `parseLimitQuestion` also accepts, so a sentence and a re-say of
+   the same question produce the same input.
+
+**Consequences.** A class on a phone now gets limits on polynomials and rationals with no Python, and the SymPy path is
+still there for `0/0`, `sin x / x`, `ln`, fractional powers and anything with `π`. The refusal messages are bilingual
+because they are shown to a teacher, not logged.
+
+Fixed on the way: `symbolic.ts`'s `constantValue` threw "negative exponent is not supported in this build" while printing
+`x^(1/2)`, because it called `Frac.pow(-1)` for a reciprocal power; it now answers `null` and the printer renders the
+fraction.
+
+**Rejected alternatives.** Answering a decimal approximation for the refused cases (the class would write a number the
+board cannot defend); a numeric `ε → 0` probe (it "answers" `0/0` with a plausible-looking lie); factoring a numerator and
+denominator to cancel a `0/0` (a real CAS step, and the sidecar already does it); letting the intent claim every sentence
+that says "সীমা" (a false positive that turns prose into a question).

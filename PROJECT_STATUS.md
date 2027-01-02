@@ -1,3 +1,26 @@
+## Milestone 82 — The offline engine takes a limit
+
+Verified locally on 2027-01-02: **1268 web tests in 122 files** (1259 green here; the 9 `session-store` cases need a
+built Rust server), 77 Go gateway tests, 88 Rust workspace tests, `tsc --noEmit` clean, `vite build` green,
+`check-free` and `check-languages` green.
+
+- **A limit is answered without Python** (ADR-128). `engine/math/limits.ts` substitutes exactly at a point
+  (`x^2 + 1` at `-1/2` → `5/4`, `(x+1)/(x-1)` at 3 → `2`) and compares degrees at ±∞ (`1/x` → `0`,
+  `(2x²+1)/(x²-3)` → `2`, `x³/x²` → `∞`, the same at `-∞` → `-∞`, `x²-3x` at `-∞` → `∞`). Before this, every limit
+  was handed to the SymPy sidecar.
+- **It refuses what it cannot do exactly**: a divisor that is zero at the point (`x^2/x @ 0`, `1/x @ 0`), a
+  fractional power, π/e, and any `fn` node (`sin(x)/x @ 0`, `ln(x) @ 1`) answer a bilingual "SymPy লাগবে" and
+  `runMathActionWithAi` escalates. No decimal is ever written for a case the engine does not own.
+- **A teacher can say it three ways** — "x^2 + 1 এর লিমিট x = 2", "limit of x^2/x as x tends to infinity",
+  "1/x এর সীমা x → 0" — and the answer script opens with `\lim_{x \to 2}`. The intent claims the sentence **only**
+  when a point is found, so "এর সীমা" in ordinary prose is still prose (tested).
+- **A bug found on the way**: `symbolic.ts`'s `constantValue` threw "negative exponent is not supported in this build"
+  while printing `x^(1/2)`, because it called `Frac.pow(-1)`. It now answers `null` and the fraction prints.
+
+**Not verified.** A real classroom sentence ("এই রাশিটির সীমা নির্ণয় করো যখন x দুইয়ের দিকে যায়" is not a form the
+reader accepts), and the write path of a limit answer on a student device — the tests exercise the engine and the
+intent, not a live SSE session.
+
 > **Milestone numbering.** This file carries two series: the newest entries at the top run 81 → 71, and an older
 > block below them runs 87 → 59, so a number can appear twice (76–80 do). Read the date and the heading, not the
 > number, and add a new milestone **at the top** with the next number in the top series. Renumbering the whole file

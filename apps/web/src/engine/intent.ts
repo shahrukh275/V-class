@@ -1,4 +1,5 @@
 import { looksMathematical } from './math';
+import { limitFromSentence, limitInput } from './math/limits';
 import { nounOf } from './nouns';
 import { detectScience } from './science';
 import { spokenMath, spokenNumbers } from './spoken';
@@ -174,6 +175,7 @@ function bothSidesAction(text: string): Extract<Action, { kind: 'MATH' }> | null
 }
 
 const MATH = {
+  limit: /(সীমা|লিমিট|limit)/iu,
   derivative: /(অন্তরীকরণ|অবকলন|differentiate|derivative|d\s*\/\s*dx)/iu,
   integral: /(সমাকলন|integrate|integral|antiderivative)/iu,
   solve: /(সমাধান|solve)/u,
@@ -412,6 +414,16 @@ export function parseUtterance(raw: string, ctx: ParseContext): ParseResult {
   // 7. both-sides algebra before the generic maths verbs: "উভয় পাশে ২ দিয়ে গুণ করো" names an operand
   const both = bothSidesAction(text);
   if (both) return done([both], both.input ? 0.95 : 0.9, `math:${both.op} both sides`, 'action');
+
+  // 6y. a limit before the calculus verbs and the science pack: "x^2 এর লিমিট x = 2" names a limit, and
+  //     "limit ... x tends to infinity" must not be read as an evaluate
+  if (MATH.limit.test(text)) {
+    const question = limitFromSentence(raw);
+    // only a sentence that really names a point is claimed; "এর সীমা" in ordinary prose stays prose
+    if (question) {
+      return done([{ kind: 'MATH', op: 'limit', input: limitInput(question) }], 0.95, 'math:limit', 'action');
+    }
+  }
 
   // 6z. calculus before the science pack: "differentiate sin(2x)" is a derivative, and the higher-maths
   //     table would otherwise read the "sin 2" inside it as a standard angle
