@@ -4048,3 +4048,31 @@ LaTeX a student sees, the shapes that must not change (`∫x^-1 = ln x`, `∫x^-
 **Rejected alternatives.** Treating `1/2` as a constant everywhere (that would let a reciprocal power collapse inside
 `1/x`, which the printer relies on); rewriting the printer to simplify exponents at display time (the board would then
 hold one tree and show another — the object's stored LaTeX is what every window and every export agrees on).
+
+### ADR-150 — A negated sum keeps its brackets, and `∫ln(ax+b)` stops printing a wrong sign
+
+**Context.** The audit list said "series and integrals outside the table escalate to SymPy". Probing the table found
+something worse than a refusal: a **wrong answer**. `∫ln(2x+1) dx` printed
+
+    ((2x+1)·ln(2x+1) − 2x + 1) / 2
+
+but the correct antiderivative is `((2x+1)·ln(2x+1) − (2x+1))/2`. The rule itself was right — it builds
+`u·ln u − u` — and the **printer** was wrong: `latex` splits a term into a coefficient and a rest, and when the rest was
+a sum it wrote `-` and then the sum **without brackets**, so `−(2x+1)` became `−2x+1`. Every negated sum with a
+constant term was affected (`−ln(x+1)`, a subtracted bracket in a by-parts answer, and so on), which is the worst kind
+of defect in a teaching board: a plausible line that is not true.
+
+**Decision.** `latex`'s `add` case wraps a negated sum in `\left( … \right)` when the coefficient's magnitude is 1 (a
+bare `−(sum)`), and `latexProduct` does the same when a lone factor is a sum. A numeric coefficient separates itself
+already, so `−2(x+1)` keeps its single pair — that is also the form the existing by-parts tests pinned, so nothing else
+moved.
+
+**Consequences.** `∫ln(2x+1)`, `∫ln(x+1)`, `∫ln(3x−2)` and `−∫ln(x+1)` are correct on the board and in the export.
+`tests/negated-sum.test.ts` (4) pins the printer rule, the three log answers, the wrapped negation and the spoken path;
+two new rows in `services/ai/tests/test_integral_parity.py` are differentiated back by SymPy (`ln(3x−2)` stays a
+TypeScript-only row because the parity harness samples `x > 0`, where `ln(3x−2)` is undefined).
+
+**Rejected alternatives.** Teaching the ln rule to emit `u·ln u − u` as `u·(ln u − 1)` (a different textbook form, but it
+would have hidden the printer defect instead of fixing it — the same missing bracket appears in any subtracted sum);
+simplifying at print time in `writeOutcome` (the object's stored LaTeX is what every window, the export and the replay
+agree on, so the fix belongs in `latex`).

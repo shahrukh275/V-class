@@ -64,6 +64,9 @@ TABLE = [
     ("x**(-1/2)", 2 * sp.sqrt(x)),
     ("(2*x+1)**(1/2)", (2 * x + 1)**(sp.Rational(3, 2)) / 3),
     ("(3*x+2)**(2/3)", (3 * x + 2)**(sp.Rational(5, 3)) / 5),
+    # a log of a shifted argument: the printer used to lose the brackets and print "− 2x + 1" (ADR-150)
+    ("ln(2*x+1)", ((2 * x + 1) * sp.log(2 * x + 1) - (2 * x + 1)) / 2),
+    ("ln(x+1)", (x + 1) * sp.log(x + 1) - (x + 1)),
 ]
 
 

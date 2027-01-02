@@ -213,7 +213,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-1449 tests in 138 files (all green here; the `session-store` cases need a built Rust server):
+1453 tests in 139 files (all green here; the `session-store` cases need a built Rust server):
 
 | File | Tests | Covers |
 |---|---|---|
@@ -251,6 +251,7 @@ npm test
 | `science.test.ts` | 57 | physics + maths formulas (all symbols), chemical balancing incl. parentheses, molar mass, bilingual glossary, bn/en/mixed intent, board integration |
 | `ai-science.test.ts` | 3 | the Python `/science` route: accepts a shaped outcome, rejects 502 and malformed data |
 | `grammar.test.ts` | 15 | English/Bangla grammar: synonym, antonym, degree, সন্ধি, সমাস; bn/en/mixed phrasing; unknown words refused; board write |
+| `negated-sum.test.ts` | 4 | a negated sum keeps its brackets (ADR-150), which is what made `∫ln(2x+1)` print `− 2x + 1` |
 | `fractional-powers.test.ts` | 6 | a fractional power is exact and reduced (ADR-149): `d/dx x^(1/2)`, `d/dx (3x+2)^(2/3)`, `∫x^(2/3)`, `∫1/√x`, `∫(2x+1)^(1/2)`, the shapes that must not change, and the spoken verb |
 | `connector-curve.test.ts` | 5 | the curved connector (ADR-148): the same box and points as the elbow, the bow away from the straight line, the head's tangent, the `Q` path on the board, and a move followed in every route |
 | `partial-fractions.test.ts` | 10 | a rational integrand split into partial fractions (ADR-147): two linear factors, a repeated factor, a zero root behind which the rest hides, a cubic with an arctan and a surd, an irreducible quadratic, an improper fraction, the refusals, and the line through the maths verb |

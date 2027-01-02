@@ -942,6 +942,8 @@ function wrap(expr: Expr): string {
 }
 
 function latexProduct(factors: Expr[]): string {
+  // a sum under a single factor needs its brackets: -(2x + 1), never -2x + 1
+  if (factors.length === 1 && factors[0].k === 'add') return `\\left(${latex(factors[0])}\\right)`;
   // a leading negative number is a minus sign, never "-1\," followed by the rest
   const lead = factors[0];
   if (lead && lead.k === 'num' && lead.v.isNegative()) {
@@ -1004,8 +1006,11 @@ export function latex(expr: Expr): string {
         const negative = coefficient.isNegative();
         const magnitude = negative ? coefficient.neg() : coefficient;
         const body = latex(mul(num(magnitude), rest));
-        if (index === 0) out += negative ? `-${body}` : body;
-        else out += ` ${negative ? '-' : '+'} ${body}`;
+        // a negated sum keeps its brackets: −(2x + 1), never −2x + 1. A numeric coefficient already separates itself,
+        // so only a bare −(sum) needs them: −2(x + 1) reads correctly without a second pair.
+        const shown = rest.k === 'add' && magnitude.equals(Frac.ONE) ? `\\left(${body}\\right)` : body;
+        if (index === 0) out += negative ? `-${shown}` : shown;
+        else out += ` ${negative ? '-' : '+'} ${shown}`;
       });
       return out;
     }

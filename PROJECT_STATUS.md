@@ -1,3 +1,15 @@
+## Milestone 102 — The ln integral printed a wrong sign
+
+Verified on 2027-01-02: **1453 web tests in 139 files** (tsc clean), **93 Python tests** (1 skipped), **91 Go test
+functions**, **96 Rust workspace tests**.
+
+- **ADR-150.** Probing "integrals outside the table" found a wrong answer rather than a refusal: `∫ln(2x+1) dx` printed
+  `((2x+1)ln(2x+1) − 2x + 1)/2`. The rule built `u·ln u − u` correctly; `latex` dropped the brackets around a negated
+  sum, so `−(2x+1)` became `−2x + 1`. `latex`'s `add` case and `latexProduct` now wrap a lone negated sum.
+- `tests/negated-sum.test.ts` (4) pins the printer, `∫ln(2x+1)`, `∫ln(x+1)`, `∫ln(3x−2)`, `−∫ln(x+1)` and the spoken
+  path; two rows in `services/ai/tests/test_integral_parity.py` are differentiated back by SymPy.
+- Every negated sum in a by-parts answer was affected, so this closes a class of defects, not one line.
+
 ## Milestone 101 — A fractional power is exact, reduced and integrable
 
 Verified on 2027-01-02, every suite run in this sandbox: **1449 web tests in 138 files** (tsc clean), **93 Python tests**
