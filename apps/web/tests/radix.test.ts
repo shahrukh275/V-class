@@ -22,6 +22,19 @@ describe('a radix equation is solved by matching the base', () => {
     expect(() => solveEquation('x^(3/2) = 8')).toThrow();
   });
 
+  it('turns a logarithm equation back into a power', () => {
+    expect(answer('log2(x) = 3')).toBe('x = 8');
+    expect(answer('log_3(x+1) = 2')).toBe('x = 8');
+    expect(answer('log(x) = 2')).toBe('x = 100');
+    expect(answer('log_2(2x) = -1')).toBe('x = 1/4');
+    expect(answer('ln(x) = 0')).toBe('x = 1');
+  });
+
+  it('refuses a logarithm without an exact answer', () => {
+    expect(() => solveEquation('log2(x) = 1/2')).toThrow();
+    expect(() => solveEquation('ln(x) = 2')).toThrow();
+  });
+
   it('is reachable through the maths panel op', () => {
     const result = runMath('solve', '2^x = 8');
     expect(result.ok).toBe(true);

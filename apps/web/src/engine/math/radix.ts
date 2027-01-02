@@ -132,6 +132,53 @@ function fractional(left: string, right: string, v: string): Match | null {
 }
 
 /**
+ * `log_a(mx+c) = k` (and its `ln` and plain `log` spellings), turned back into a power: the argument is `a^k`, which
+ * leaves the same linear equation as an exponential. `log` without a base is base 10, which is what a Bengali school
+ * writes; `ln` has no exact answer except `ln x = 0 → 1`, because `e^k` is not a `Frac`.
+ */
+function logarithmic(left: string, right: string, v: string): Match | null {
+  const body = left.trim();
+  const match = /^(ln|log)\s*_?\s*(\d+)?\s*\(?([^)]*)\)?$/u.exec(body);
+  if (!match) return null;
+  const name = match[1];
+  const base = name === 'ln' ? null : match[2] ? rationalLiteral(match[2]) : new Frac(10);
+  const argument = linearIn(match[3], v);
+  if (!argument) return null;
+  const value = rationalLiteral(right);
+  if (!value || !value.isInteger()) return { kind: 'refuse' };
+  const k = Number(value.n);
+  // e^k is irrational for every k except 0, so only `ln x = 0` is exact offline
+  if (!base) {
+    if (k !== 0) return { kind: 'refuse' };
+    const solution = Frac.ONE.sub(argument.b).div(argument.a);
+    const steps: MathOutcome['steps'] = [
+      { latex: `${body.replace(/\s+/g, '')} = 0`, note: 'given' },
+      { latex: `${match[3].trim()} = e^{0} = 1`, note: 'লগের সংজ্ঞা · the definition of the logarithm' },
+      { latex: `${v} = ${solution.toString()}`, note: 'উত্তর · answer' },
+    ];
+    return {
+      kind: 'outcome',
+      outcome: { op: 'solve', title: `সমাধান · solve (${v} = ?)`, steps, resultLatex: `${v} = ${solution.toString()}` },
+    };
+  }
+  if (!usableBase(base)) return { kind: 'refuse' };
+  const raised = k < 0 ? Frac.ONE.div(base.pow(-k)) : base.pow(k);
+  const solution = raised.sub(argument.b).div(argument.a);
+  const steps: MathOutcome['steps'] = [
+    { latex: `${body.replace(/\s+/g, '')} = ${value.toString()}`, note: 'given' },
+    {
+      latex: `${match[3].trim()} = ${base.toString()}^{${value.toString()}} = ${raised.toString()}`,
+      note: 'লগের সংজ্ঞা · the definition of the logarithm',
+    },
+    { latex: `${v} = ${solution.toString()}`, note: 'উত্তর · answer' },
+  ];
+  return {
+    kind: 'outcome',
+    outcome: { op: 'solve', title: `সমাধান · solve (${v} = ?)`, steps, resultLatex: `${v} = ${solution.toString()}` },
+  };
+}
+
+/**
  * The outcome for a radix equation, or `null` when the equation is not one of these shapes (so the polynomial solver
  * still sees it). A shape that *is* one of them but whose answer is not a `Frac` (`2^x = 3`) throws rather than
  * printing an approximation.
@@ -146,7 +193,7 @@ export function solveRadixEquation(src: string, v = 'x'): MathOutcome | null {
     [left, right],
     [right, left],
   ]) {
-    const found = exponential(a, b, v) ?? fractional(a, b, v);
+    const found = exponential(a, b, v) ?? fractional(a, b, v) ?? logarithmic(a, b, v);
     if (!found) continue;
     if (found.kind === 'outcome') return found.outcome;
     refused = true;
