@@ -492,8 +492,7 @@ sees in sync.
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
 - **Verified**: 1304 web tests in 124 files (the 9 `session-store` cases are skipped without a built Rust server;
-  1295 ran green here on 2027-01-02), 78 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
-  SymPy), 77 Go gateway tests
+  1295 ran green here on 2027-01-02), 84 Pytest cases / 1 skipped (`services/ai`, with `sympy` installed), 82 Go gateway tests
   (`go test ./...` in `services/gateway`) and 88 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
@@ -642,6 +641,7 @@ npm run build    # production build + TypeScript service worker (sw/sw.ts → pu
 | Add a dependency or model | `docs/01-discovery/licensing-matrix.md` |
 | Money | `docs/05-infrastructure/cost-model.md` (+ `.csv` for unit prices) |
 | What to build next | `docs/06-delivery/roadmap.md` |
+| What is missing, partial or unverified (audited 2027-01-02) | `docs/06-delivery/gap-audit.md` |
 | Offline vs online parity, and the free fix for each gap | `docs/06-delivery/offline-online-parity.md` |
 
 ## Known traps (learned the hard way, keep them)

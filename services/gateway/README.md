@@ -85,6 +85,23 @@ control plane; it does not by itself scale camera video (see the limits below).
 - Relay state/audio/RTC still carry the Rust token or the student ticket; the gateway injects the Rust
   token only after its own teacher check.
 
+## The class book (saved lessons)
+
+One saved classroom per room, so a lesson written on a laptop opens on the classroom PC (ADR-131):
+
+| Method | Path | Who |
+|---|---|---|
+| `PUT` / `POST` | `/api/gateway/store/{room}` | teacher |
+| `GET` | `/api/gateway/store/{room}` | teacher |
+| `DELETE` | `/api/gateway/store/{room}` | teacher |
+
+The body is the document the Lesson menu writes to a file — `{app:'v-class', version:1, exportedAt,
+sessions[]}` — and anything else is a 400. A book is capped at 8 MB, kept at `<data>/store/<room>.json`
+when `--data` is set (atomic write, 0o600), and read back untouched so the browser's `importSessions` stays
+the only validator. A room with no book answers 404. A student never reads this route: the room's share
+ticket is not enough. It is a deliberate save and fetch, not a live sync — the last save wins and the copy
+is one file per room on one gateway's disk, so it is not a fleet store.
+
 ## Quiz/exam API
 
 The assessment service lives beside the proxy:

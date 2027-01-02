@@ -1,7 +1,7 @@
 ## Milestone 85 — The class book on the teacher's own server
 
 Verified locally on 2027-01-02: **1304 web tests in 124 files** (1295 green here; the 9 `session-store` cases need a
-built Rust server), **84 Go gateway tests** (`go vet` + `go test ./...` green with a local Go 1.24.6), `tsc --noEmit`
+built Rust server), **82 Go gateway tests** (`go vet` + `go test ./...` green with a local Go 1.24.6), `tsc --noEmit`
 clean, `vite build` green, `check-free` and `check-languages` green.
 
 - **The gateway keeps one class book per room** (ADR-131). `PUT`/`GET`/`DELETE /api/gateway/store/{room}` needs the

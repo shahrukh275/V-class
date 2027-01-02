@@ -140,12 +140,15 @@ Real limits of the code in this repository today, not roadmap wishes.
    school's address with the monthly token, which arrives in the URL fragment. It inherits the device's
    WebView. It has been run on an Android 11 (API 30) x86_64 emulator here, not on a physical phone, so echo
    cancellation, the camera over TURN and behaviour on a low-end device are unmeasured. PDF pages use the
-   platform `PdfRenderer` through `PdfBridge`; PDF.js 2.16 is the browser fallback. The APK is signed with the debug
-   key: a school can install it by hand, but Google Play needs an upload keystore, a release build and a
-   store listing (a one-off developer account), none of which exist. A phone can join by scanning the
+   platform `PdfRenderer` through `PdfBridge`; PDF.js 2.16 is the browser fallback. The APK that ships here is signed with the
+   debug key: a school can install it by hand. `.github/workflows/android.yml` also builds a **school-signed** release
+   APK when the keystore secrets are set, but none is set in this repository, and Google Play would still need an
+   upload keystore, a release build and a store listing (a one-off developer account). A phone can join by scanning the
    teacher's QR at `?view=join` where the browser ships the barcode API (Chrome and the Android WebView),
-   and by pasting the link everywhere else; the APK's own paste screen has no camera button yet. There is
-   no push notification. The offline copy keeps the lesson that is on the board, lists every saved lesson
+   and by pasting the link everywhere else; the APK's own paste screen has no camera button yet. A student's
+   device shows a **browser notification** while the page is open — a quiz opened, an exam (with the camera reminder),
+   the roll opened, a newly set task (`engine/notify.ts`, the `NotifyBell` in the student top bar, ADR-099) — but there
+   is **no server push**: no VAPID key and no service-worker push, so a closed page hears nothing. The offline copy keeps the lesson that is on the board, lists every saved lesson
    with a search box, and can save or reopen one as a `.vclass.json` file — but that list is flat, not
    grouped by room, and a recording is downloaded as a file rather than streamed from a server that is not
    there.
