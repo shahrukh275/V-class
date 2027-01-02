@@ -67,7 +67,7 @@ pub async fn sessions(
         );
     };
     if method == Method::GET {
-        let mut store = store.lock().unwrap();
+        let store = store.lock().unwrap();
         return match store.list() {
             Ok(sessions) => json_response(StatusCode::OK, &json!({"sessions": sessions}), &[]),
             Err(e) => store_error(e),
@@ -123,7 +123,7 @@ pub async fn session(
     if method != Method::GET {
         return error(StatusCode::METHOD_NOT_ALLOWED, "method not allowed");
     }
-    let mut store = store.lock().unwrap();
+    let store = store.lock().unwrap();
     match store.load(&id) {
         Ok(Some((session, snapshot, tape))) => json_response(
             StatusCode::OK,
@@ -139,7 +139,7 @@ pub async fn verify(State(ctx): State<Ctx>, Path(id): Path<String>) -> Response 
     let Some(store) = &ctx.0.store else {
         return error(StatusCode::SERVICE_UNAVAILABLE, "no classroom store");
     };
-    let mut store = store.lock().unwrap();
+    let store = store.lock().unwrap();
     match store.verify(&id) {
         Ok(report) => json_response(StatusCode::OK, &json!({"report": report}), &[]),
         Err(e) => store_error(e),
@@ -177,7 +177,7 @@ pub async fn commands(
         return error(StatusCode::FORBIDDEN, "only the teacher may read or change the command book");
     }
     if method == Method::GET {
-        let mut store = store.lock().unwrap();
+        let store = store.lock().unwrap();
         return match store.list_commands() {
             Ok(commands) => json_response(StatusCode::OK, &json!({"commands": commands}), &[]),
             Err(e) => store_error(e),
@@ -221,7 +221,7 @@ pub async fn command_history(
     if !may_write(&headers, addr, &ctx.0.token) {
         return error(StatusCode::FORBIDDEN, "only the teacher may read the command book");
     }
-    let mut store = store.lock().unwrap();
+    let store = store.lock().unwrap();
     match store.command_history(50) {
         Ok(changes) => json_response(StatusCode::OK, &json!({"changes": changes}), &[]),
         Err(e) => store_error(e),

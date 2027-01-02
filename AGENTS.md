@@ -373,6 +373,19 @@ sees in sync.
 - **`x·ln(ax+b)` answers; `√x·eˣ` refuses on purpose** (ADR-152). The by-parts ln entry takes a shifted argument by
   substituting `u = ax + b`, but only for the **first power** of `x`; `x²·ln(ax+b)` still refuses because the honest
   answer is a long sum. `∫√x·eˣ` is not elementary (SymPy: `√x·eˣ + i√π·erf(i√x)/2`) — never "fix" that refusal.
+- **A function written without a bracket is a function** (ADR-157). `symbolic.ts` `tokenize` splits a run of letters only
+  when it *contains* a function name, so `xlnx` is `x·ln x` and `sinx` is `sin x`, while `foo` and `xy` still refuse as
+  `unknown name`; `Reader.parseLooseArgument` reads the argument as the product of atoms after the name, stops at the next
+  function (`sin x cos x`) and at `/`, and a power after the name binds to the call (`sin²x` is `sin(x)²`, `sin x^2` is
+  `sin(x²)`). With that, `∫x ln x dx`, `∫x² ln x dx`, `∫ln x/x dx`, `∫1/(x ln x) dx`, `simplify sin²x + cos²x`,
+  `1 − cos²x` and `lim (sin x − x)/x³ = −1/6` all answer offline. A calculus sentence also drops its prose: "with respect
+  to x"/"এর সাপেক্ষে" is stripped and any word of 3+ letters that is not a function name is removed, because those letters
+  used to be multiplied into the board. `tests/loose-functions.test.ts` pins it.
+- **A square asked for by name answers, and a spoken name+number is a value** (ADR-157). The science pack has
+  `square-area` (A = a², `বাহু`/`side`, m², both directions); `namedValues` reads "বাহু ৫", "side 5", "radius 3" for the
+  **matched formula's own variables only** (`key=value` wins), and `detectPhysics` accepts keyword + a spoken value with no
+  find verb. `area of a square with side 5` used to be dictated as `areaofa²withside5` because the word "square" was
+  rewritten to `^2`; that rewrite is now skipped before a preposition or `root`.
 - **A spoken power is a power** (ADR-151). `spokenPower` in `spoken.ts` rewrites `x এর ২/৩ ঘাত`, `x এর পাওয়ার ২`,
   `x এর বর্গ`, `x এর ঘন`, `x এর বর্গমূল`, `x squared`, `x cubed`, `x to the power 2` and `x power 3` before the maths
   extractor runs, and only behind a maths token so `বর্গক্ষেত্রের ক্ষেত্রফল` is untouched. Keep it out of

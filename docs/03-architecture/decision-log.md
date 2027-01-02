@@ -4284,3 +4284,57 @@ still a wrong number in green); refusing `√(u²±a²)` altogether (it is in th
 archyperbolic forms at run time from the log (a second derivation is a second place to be wrong); writing every audit
 event including each check-in (unreadable, and the register is already the record); resampling 44.1 kHz by nearest-sample
 decimation (aliases a voice into a whistle — the reason the rate was refused in the first place).
+
+## ADR-157 — A function written without brackets is a function, and a square asked for by name answers
+
+**Context.** The board writes mathematics the way a textbook prints it, not the way a parser wants it: `sin x`, `ln x`,
+`sin²x`, `x ln x`, `1/(x ln x)`. The offline engine's reader demanded a bracket after a function name, and its tokeniser
+glued a run of letters into one name, so all of those arrived as `xlnx` / `lnx` and were **refused**. The refusal was not
+harmless: `∫x ln x dx`, `∫3x ln x dx`, `∫x² ln x dx`, `∫ln x / x dx` and `∫1/(x ln x) dx` are in the integral table the
+product already promises (ADR-145/156), `simplify sin²x + cos²x = 1` is the identity ADR-142 promises, and
+`lim (sin x − x)/x³` is exactly the series case ADR-138 promises — every one of them escalated to SymPy for a missing
+pair of brackets. Two more defects turned up in the same probe: `differentiate ln(3x+1) with respect to x` wrote the
+sentence's own letters onto the board as a product (`d/dw(ln(3x+1)·w·i·t·h·r·e·s·p·e·c·t·t·o·x)`), and
+`area of a square with side 5` was dictated as `areaofa²withside5` — prose printed as mathematics because the word
+"square" was rewritten to `^2` and the string compacted into something notation-shaped. The Class 9 area list also had a
+hole: circle, rectangle and triangle were in the science pack, **square was not**, and neither `বর্গের ক্ষেত্রফল বাহু ৫`
+nor its English form was understood.
+
+**Decision.**
+- **A function name inside a run of letters is its own token**, and its argument is the product of atoms after it
+  (`symbolic.ts` `tokenize` + `Reader.parseLooseArgument`). The run is split **only** when it contains a function name, so
+  `foo`, `xy` and other words still reach the teacher as `unknown name` instead of silently becoming a product of
+  letters. The longest name wins (`sinh`, not `sin`·`h`), a loose argument stops at the next function (`sin x cos x` is
+  `sin(x)·cos(x)`, not `sin(x·cos x)`), a `/` ends it (`sin x / 2` is `sin(x)/2`), and a power after the name binds to
+  the call (`sin^2 x` is `sin(x)²`, while `sin x^2` is `sin(x²)`).
+- **A calculus sentence drops its prose.** "with respect to x", "with regard to", "w.r.t." and "এর সাপেক্ষে" are stripped
+  before the expression is read, and any word of three letters or more that is not a function name is removed from the
+  expression, so a sentence's own words can never be multiplied into the board.
+- **The science pack owns the square**: `square-area` (`A = a²`, side `বাহু`/`side`, unit m², both directions). It carries
+  `SOLVED`/`SOLVED_PLAIN` entries, so the answer script reads "আমরা জানি, A = a² · A = 5·5 · = 25 m²".
+- **A quantity spoken as a name and a number is a value** (`namedValues`): "বাহু ৫", "side 5", "radius 3",
+  "দৈর্ঘ্য ৪ প্রস্থ ৫" are read for the **matched formula's own variables only**, `key=value` always wins, and such a
+  value is enough to make a keyword sentence a question (`detectPhysics`: keyword + a value, with or without a find verb).
+  A keyword with no value still asks for the missing field by name.
+- **"square" in a sentence stays a word**: the `square → ^2` rewrite (needed for "a square plus b square") is skipped when
+  a preposition or `root` follows it, so a prose sentence is dictated as prose.
+
+**Consequences.** `∫x ln x dx` answers `x²ln x/2 − x²/4`, `∫x² ln x dx` answers `x³ln x/3 − x³/9`, `∫ln x/x dx` answers
+`ln²x/2`, `∫1/(x ln x) dx` answers `ln(ln x)`; `simplify sin²x + cos²x` answers 1 and `1 − cos²x` answers `sin²x`;
+`lim (sin x − x)/x³ = −1/6`, `(tan x − x)/x³ = 1/3`, `(x − sin x)/x³ = 1/6`; `বর্গের ক্ষেত্রফল বাহু ৫` and
+`area of a square with side 5` both answer 25 m²; `differentiate ln(3x+1) with respect to x` answers `3/(3x+1)`.
+`apps/web/tests/loose-functions.test.ts` (11) pins every one of those, checking the integrals by differentiating them back
+numerically and the limits numerically; the pinned "names no expression" row in `spoken-power.test.ts` now expects the
+science pack to ask for the missing side (still nothing on the board).
+
+**Not claimed.** This is not a general CAS: `sin^2 x − cos^2 x` is still refused (the pair rule needs equal
+coefficients), a rational equation `(x−1)/(x+1) = 2`, a radical equation and a quartic are still refused, and no
+differential-equation or matrix-expression form is new. Removing a long word from a calculus expression is a rule about
+words, not a grammar: a function name nobody has taught the table still refuses.
+
+**Rejected alternatives.** Requiring the bracket and fixing each caller instead (the teacher speaks and writes the short
+form; asking her to say "ln of x" is asking her to talk to the parser); splitting every letter run into single letters
+(it turned `foo(x)` and prose into products); rewriting `sin x` to `sin(x)` with a regular expression before the parser
+(the regex cannot tell `sin x cos x` from `sin(x·cos x)`, and the parser can); teaching `square`/`cubed` only as words
+(a dictation of algebra drops them — the reason the rewrite exists); guessing a value for the side when none was spoken
+(the ADR-154 rule: the engine asks rather than invents one).

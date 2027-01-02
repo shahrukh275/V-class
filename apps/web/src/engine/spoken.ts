@@ -222,7 +222,9 @@ const LATIN_REPLACEMENTS: Array<[RegExp, string]> = [
   [/\b(?:open bracket|bracket open)\b/giu, ' ( '],
   [/\b(?:close bracket|bracket close)\b/giu, ' ) '],
   [/\bsquared\b/giu, '^2'],
-  [/\bsquare\b/giu, '^2'],
+  // "a square plus b square" is a² + b², but "area of a square with side 5" is a sentence: the word stays a word
+  // when a preposition or the word `root` follows it (ADR-157)
+  [/\bsquare\b(?!\s*(?:root|with|of|and|is|has|can|shape)\b)/giu, '^2'],
   [/\bcubed\b/giu, '^3'],
   [/\bef\b/giu, 'f'],
   [/\bvee\b/giu, 'v'],

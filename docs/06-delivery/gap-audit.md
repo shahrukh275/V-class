@@ -10,7 +10,7 @@ the room trail, and 44.1 kHz being resampled in JavaScript.
 
 | Suite | Command | Result on 2027-01-02 |
 |---|---|---|
-| web | `npm test` in `apps/web` | **145 files, 1506 tests** (1497 green, 9 skipped: they need a built Rust server) |
+| web | `npm test` in `apps/web` | **146 files, 1517 tests** (1508 green, 9 skipped: they need a built Rust server) |
 | gateway | `go test ./...` in `services/gateway` | **93 tests**, `go vet` clean (local Go 1.24.6) |
 | Rust | `cargo test --workspace` | **103 tests** (core + server) |
 | Python | `python3 -m pytest -q` in `services/ai` | **95 passed, 1 skipped** — all of them run now that `sympy` and `pytest` are installed here |
@@ -83,8 +83,14 @@ too: a claim without a test or a run is either listed under **(গ)** or not mad
   ADR-156 closed the two archyperbolic roots (`√(u²±a²)`, answered with the log pair) and added the logarithmic
   derivative (`1/(x ln x)`, `ln x / x`) and `ln((ax+b)^k)`; every printed antiderivative is now differentiated back by
   `tests/integral-correctness.test.ts` and by `services/ai/tests/test_integral_parity.py`.
+  ADR-157 closed the *bracket* gap that made several of those unreachable: a function name inside a run of letters is its
+  own token, so `x ln x`, `sin²x`, `ln x / x` and `1/(x ln x)` are read as the textbook writes them, and the same reading
+  gives `∫x² ln x dx`, `simplify sin²x + cos²x = 1`, `1 − cos²x = sin²x` and the series limits
+  `(sin x − x)/x³ = −1/6`, `(tan x − x)/x³ = 1/3`, `(x − sin x)/x³ = 1/6` offline.
   Still escalated to the SymPy sidecar: `e^{x²}`, a shifted `ln` inside a product, a repeated irreducible quadratic, a
-  general trig identity, a shifted expansion (`e^{x+1}`), a rootless cubic.
+  general trig identity (`sin²x − cos²x`), a shifted expansion (`e^{x+1}`), a rootless cubic, a rational equation
+  (`(x−1)/(x+1) = 2`), a radical equation and a quartic. A word in a calculus sentence is dropped, not multiplied into
+  the expression (ADR-157).
 
 ### খ৫ Features added late in this cycle
 - **Page sorter** (`PageSorterPanel`): a row drags onto another row to move a page, `↑`/`↓` move one step, 🗑 deletes

@@ -7,7 +7,9 @@
 //! honest about not surviving a reboot.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+#[cfg(test)]
+use std::path::Path;
+use std::path::PathBuf;
 
 use axum::body::Body;
 use axum::extract::{ConnectInfo, Path as AxumPath, State};
@@ -480,7 +482,8 @@ pub async fn item(
     }
 }
 
-/// The directory a store writes to, for the health line and the tests.
+/// The directory a store writes to, for the tests.
+#[cfg(test)]
 pub fn store_dir(store: &LocalRecordings) -> &Path {
     &store.dir
 }

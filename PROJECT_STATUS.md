@@ -1,3 +1,25 @@
+## Milestone 108 — A function without a bracket is a function, and a square by name answers
+
+Verified on 2027-01-02: **1517 web tests in 146 files** (1508 green, 9 skipped for a built Rust server), `tsc --noEmit`
+clean, **95 Python tests** (1 skipped, sympy 1.14), **93 Go tests** (`go test ./...` + `go vet`), **103 Rust workspace
+tests** (`cargo +stable test`) — the server binary now builds with **no warnings**.
+
+- **ADR-157.** The offline engine demanded a bracket after a function name, so the way a board writes mathematics —
+  `sin x`, `ln x`, `sin²x`, `x ln x`, `1/(x ln x)` — was refused as one glued name (`xlnx`). A function name inside a
+  run of letters is now its own token and its argument is the product after it, so `∫x ln x dx` answers
+  `x²ln x/2 − x²/4`, `∫x² ln x dx`, `∫ln x/x dx` and `∫1/(x ln x) dx = ln(ln x)` answer, `simplify sin²x + cos²x` answers
+  1, and `lim (sin x − x)/x³ = −1/6` answers from the series — all of them used to need SymPy for a missing bracket.
+- **A sentence's words are no longer mathematics.** `differentiate ln(3x+1) with respect to x` wrote
+  `d/dw(ln(3x+1)·w·i·t·h·r·e·s·p·e·c·t·t·o·x)` on the board; "with respect to"/"এর সাপেক্ষে" is stripped and a word of
+  3+ letters that is not a function name is dropped from the expression.
+- **The science pack owns the square**: `A = a²`, and a value spoken as a name and a number ("বাহু ৫", "side 5",
+  "radius 3") is read for the matched formula's own variables. `বর্গের ক্ষেত্রফল বাহু ৫` and
+  `area of a square with side 5` both answer 25 m²; the English form used to be dictated as `areaofa²withside5`.
+- **Cleanups**: the unused `IntoResponse` import, six needless `mut` lock bindings, an unused `quiz_title` field and two
+  test-only helpers (`#[cfg(test)]`) — the server builds warning-free.
+- `apps/web/tests/loose-functions.test.ts` (11) checks the integrals by differentiating them back and the limits
+  numerically; `spoken-power.test.ts`'s "names no expression" row now expects the pack to ask for the side.
+
 ## Milestone 107 — A three-unknown system works in the classroom, and no engine error escapes
 
 Verified on 2027-01-02: **1486 web tests in 144 files** (tsc clean), **93 Python tests** (1 skipped, sympy 1.14

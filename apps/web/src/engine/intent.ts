@@ -243,6 +243,17 @@ function closeFunctions(text: string): string {
 const CALCULUS_VERB =
   /(অন্তরীকরণ|অবকলন|সমাকলন|যোগজ|differentiate|derivative|antiderivative|integrate|integral|d\s*\/\s*dx)/giu;
 
+/** "with respect to x", "w.r.t. t" and "এর সাপেক্ষে" name the variable, not part of the expression (ADR-157). */
+const RESPECT = /\b(?:with\s+respect\s+to|with\s+regard\s+to|w\.?\s?r\.?\s?t\.?|সাপেক্ষে)\s*([a-z])?/giu;
+
+/** A word of three letters or more that is not a function name is prose, and prose is never part of an expression. */
+const LONG_WORD = /[a-z]{3,}/giu;
+const KEEP_WORD = new Set([
+  'sinh', 'cosh', 'tanh', 'arcsin', 'arccos', 'arctan', 'sin', 'cos', 'tan', 'cot', 'sec', 'csc',
+  'ln', 'log', 'exp', 'sqrt', 'pi', 'sine', 'cosine', 'tangent', 'cotangent', 'secant', 'cosecant',
+  'logarithm', 'exponential',
+]);
+
 /**
  * The expression a calculus sentence names. It is read from the raw sentence, not from the normalised
  * text, because normalisation drops brackets and `ln(x^2+1)` is not `ln x^2+1`.
@@ -252,12 +263,18 @@ function extractCalculusExpression(raw: string): string | null {
   // here rather than in MATH_NOISE, because "৮০ এর ২৫%" needs its `এর` to read as a percentage
   const withoutVerb = spokenPower(raw)
     .replace(CALCULUS_VERB, ' ')
+    .replace(RESPECT, ' ')
     .replace(MATH_NOISE, ' ')
     .replace(/(^|\s)এর(\s|$)/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
   const spoken = spokenMath(withoutVerb);
-  const text = closeFunctions((spoken.converted ? spoken.text : withoutVerb).replace(/\s+/g, ' ').trim());
+  const text = closeFunctions(spoken.converted ? spoken.text : withoutVerb)
+    // "differentiate ln(3x+1) with respect to x" left `with respect to x` in the expression, and the reader turned
+    // those letters into a product of variables: a word that is not a function name is dropped here (ADR-157)
+    .replace(LONG_WORD, (word) => (KEEP_WORD.has(word.toLowerCase()) ? word : ' '))
+    .replace(/\s+/g, ' ')
+    .trim();
   return /[0-9x]/i.test(text) ? text : null;
 }
 

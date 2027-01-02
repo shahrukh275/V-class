@@ -316,10 +316,26 @@ const hasPhysicsKeyword = (text: string): boolean => PHYSICS_FORMULAS.some((f) =
 
 /** True only when there is a real physics intent; plain algebra is left to the maths engine. */
 export function detectPhysics(text: string, raw: string): boolean {
-  if (!FIND_VERB.test(text)) return false;
   const squashed = text.replace(/\s+/g, '');
   const explicit = PHYSICS_FORMULAS.some((f) => squashed.includes(f.plain.replace(/\s+/g, '')));
-  return explicit || countAssignments(raw) > 0 || hasPhysicsKeyword(text);
+  const given = countAssignments(raw) > 0 || countNamedValues(raw) > 0;
+  const keyword = hasPhysicsKeyword(text);
+  // a formula written out is a question on its own, and so is a keyword beside the values it needs — a class says
+  // "বর্গের ক্ষেত্রফল বাহু ৫" with no find verb at all (ADR-157)
+  if (explicit || (keyword && given)) return true;
+  return FIND_VERB.test(text) && (given || keyword);
+}
+
+/**
+ * A value spoken as a name and a number — "বাহু ৫", "radius 7", "side 5" — counts as a value the sentence gave, so
+ * a keyword sentence with no `=` is still a question the pack can answer (ADR-157). Only the words a formula
+ * already carries are counted, so an unrelated number in the sentence changes nothing.
+ */
+function countNamedValues(raw: string): number {
+  const src = scienceNormalise(raw);
+  let total = 0;
+  for (const f of PHYSICS_FORMULAS) total += Object.keys(namedValues(src, f)).length;
+  return total;
 }
 
 /**
@@ -344,6 +360,29 @@ function scanTarget(f: PhysicsFormula, src: string, values: Record<string, numbe
   return candidates.length === 1 ? candidates[0].key : null;
 }
 
+/**
+ * A quantity spoken as a name and a number is a value for the formula's own variable: "বাহু ৫", "side 5",
+ * "ব্যাসার্ধ ৭", "length 4". Only the words the formula itself carries are read, so a stray number in a sentence
+ * cannot become an input the formula never had, and `=` stays the primary form (ADR-157).
+ */
+function namedValues(raw: string, formula: PhysicsFormula): Record<string, number> {
+  const src = raw.toLowerCase();
+  const out: Record<string, number> = {};
+  for (const v of formula.vars) {
+    for (const word of [v.bn, v.en]) {
+      if (!word) continue;
+      const at = src.indexOf(word.toLowerCase());
+      if (at === -1) continue;
+      const after = /^\s*(?:=|:)?\s*(-?\d+(?:\.\d+)?)/u.exec(src.slice(at + word.length));
+      if (after) {
+        out[v.key] = Number(after[1]);
+        break;
+      }
+    }
+  }
+  return out;
+}
+
 export function solvePhysics(raw: string): ScienceResult {
   const src = scienceNormalise(raw);
   const text = src.toLowerCase();
@@ -361,7 +400,8 @@ export function solvePhysics(raw: string): ScienceResult {
   let tied: PhysicsFormula[] = [];
   for (const f of PHYSICS_FORMULAS) {
     if (f.requires && !f.requires.test(text)) continue;
-    const covered = f.vars.filter((v) => v.key in assignments).length;
+    const named = namedValues(src, f);
+    const covered = f.vars.filter((v) => v.key in assignments || v.key in named).length;
     let score = covered * 10;
     if (covered === f.vars.length - 1) score += 15;
     if (squashed.includes(f.plain.replace(/\s+/g, ''))) score += 200;
@@ -387,7 +427,10 @@ export function solvePhysics(raw: string): ScienceResult {
 
   const formula = best;
   const values: Record<string, number> = {};
+  const spoken = namedValues(src, formula);
+  // `=` is what the teacher wrote; a name beside a number is what she said, and it never overrides the written form
   for (const v of formula.vars) if (v.key in assignments) values[v.key] = assignments[v.key];
+  for (const v of formula.vars) if (!(v.key in values) && v.key in spoken) values[v.key] = spoken[v.key];
 
   // `d` for a displacement is how a class writes it; the work formula calls it `s`
   const aliased = new Set<string>(['d']);
@@ -980,6 +1023,18 @@ PHYSICS_FORMULAS.push(
     },
   },
   {
+    id: 'square-area',
+    en: 'Area of a square (A = a²)',
+    bn: 'বর্গের ক্ষেত্রফল (A = a²)',
+    plain: 'A = a*a',
+    vars: [V('A', 'm^2', 'ক্ষেত্রফল', 'area'), V('a', 'm', 'বাহু', 'side')],
+    keyword: /(বর্গের ক্ষেত্রফল|বর্গক্ষেত্রের ক্ষেত্রফল|area of (?:a )?square|square area)/u,
+    solve: {
+      A: (x) => (nums(x, ['a']) ? x.a * x.a : null),
+      a: (x) => (nums(x, ['A']) ? Math.sqrt(Math.max(0, x.A)) : null),
+    },
+  },
+  {
     id: 'rect-area',
     en: 'Area of a rectangle (A = lw)',
     bn: 'আয়তক্ষেত্রের ক্ষেত্রফল (A = lw)',
@@ -1179,6 +1234,7 @@ const SOLVED: Record<string, Record<string, string>> = {
   wave: { v: 'v = f\\lambda', f: 'f = \\frac{v}{\\lambda}', 'λ': '\\lambda = \\frac{v}{f}' },
   period: { T: 'T = \\frac{1}{f}', f: 'f = \\frac{1}{T}' },
   'mech-power': { P: 'P = \\frac{W}{t}', W: 'W = Pt', t: 't = \\frac{W}{P}' },
+  'square-area': { A: 'A = a^{2}', a: 'a = \\sqrt{A}' },
   moles: { n: 'n = \\frac{m}{M}', m: 'm = nM', M: 'M = \\frac{m}{n}' },
   molarity: { C: 'C = \\frac{n}{V}', n: 'n = CV', V: 'V = \\frac{n}{C}' },
 };
@@ -1197,6 +1253,7 @@ const SOLVED_PLAIN: Record<string, Record<string, string>> = {
   potential: { U: 'm*g*h', m: 'U/(g*h)', g: 'U/(m*h)', h: 'U/(m*g)' },
   period: { T: '1/f', f: '1/T' },
   'mech-power': { P: 'W/t', W: 'P*t', t: 'W/P' },
+  'square-area': { A: 'a*a', a: 'A^0.5' },
   moles: { n: 'm/M', m: 'n*M', M: 'm/n' },
   molarity: { C: 'n/V', n: 'C*V', V: 'n/C' },
 };

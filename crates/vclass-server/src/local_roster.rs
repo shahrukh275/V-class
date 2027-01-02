@@ -15,7 +15,7 @@ use std::path::PathBuf;
 use axum::body::Bytes;
 use axum::extract::{ConnectInfo, Path as AxumPath, State};
 use axum::http::{HeaderMap, Method, StatusCode};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use hmac::{Hmac, Mac};
 use rand::Rng;
 use serde::{Deserialize, Serialize};
@@ -356,7 +356,7 @@ pub async fn room_root(
     }
     match method {
         Method::GET => {
-            let mut roster = ctx.0.roster.lock().unwrap();
+            let roster = ctx.0.roster.lock().unwrap();
             json_response(StatusCode::OK, &json!({ "room": room, "entries": roster.entries(&room) }), &[])
         }
         Method::POST => {

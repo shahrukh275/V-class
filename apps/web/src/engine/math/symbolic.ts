@@ -285,10 +285,28 @@ function tokenize(src: string): Token[] {
       continue;
     }
     if (/[a-zA-Z]/.test(ch)) {
-      let j = i;
-      while (j < text.length && /[a-zA-Z]/.test(text[j])) j++;
-      tokens.push({ t: 'name', v: text.slice(i, j).toLowerCase() });
-      i = j;
+      let end = i;
+      while (end < text.length && /[a-zA-Z]/.test(text[end])) end++;
+      const run = text.slice(i, end).toLowerCase();
+      // A run of letters is a variable only when it is one letter, so `xy` and `foo` stay one name and the reader
+      // refuses them. A run that *contains* a function name is split, because `xlnx` is `x·ln x` and `sinx` is
+      // `sin x` — the longest function name wins, so `sinh x` is not `sin·h·x` (ADR-157).
+      if (!FUNCTIONS.some((name) => run.includes(name))) {
+        tokens.push({ t: 'name', v: run });
+        i = end;
+        continue;
+      }
+      while (i < end) {
+        const rest = text.slice(i, end).toLowerCase();
+        const fn = FUNCTIONS.filter((name) => rest.startsWith(name)).sort((a, b) => b.length - a.length)[0];
+        if (fn) {
+          tokens.push({ t: 'name', v: fn });
+          i += fn.length;
+          continue;
+        }
+        tokens.push({ t: 'name', v: text[i].toLowerCase() });
+        i++;
+      }
       continue;
     }
     if (text.startsWith('**', i)) {
@@ -389,6 +407,28 @@ class Reader {
     return token.t === 'op' && token.v === '(';
   }
 
+  private startsFunction(): boolean {
+    const token = this.peek();
+    return Boolean(token && token.t === 'name' && (FUNCTIONS as string[]).includes(token.v));
+  }
+
+  /**
+   * The argument of a function written without brackets: a product of atoms (`2x`, `x^2`), stopping at a
+   * function name so `sin x cos x` is `sin(x)·cos(x)` and not `sin(x·cos x)`.
+   */
+  private parseLooseArgument(): Expr {
+    let arg = this.parsePower();
+    for (;;) {
+      if (this.accept('*')) {
+        arg = mul(arg, this.parsePower());
+      } else if (this.startsAtom() && !this.startsFunction()) {
+        arg = mul(arg, this.parsePower());
+      } else {
+        return arg;
+      }
+    }
+  }
+
   private parseAtom(): Expr {
     const token = this.take();
     if (token.t === 'num') return num(token.v);
@@ -402,10 +442,17 @@ class Reader {
       if (name === 'pi') return { k: 'const', name: 'pi' };
       if (name === 'e') return { k: 'const', name: 'e' };
       if ((FUNCTIONS as string[]).includes(name)) {
-        if (!this.accept('(')) throw new Error(`${name} needs a bracket`);
-        const inner = this.parseSum();
-        if (!this.accept(')')) throw new Error('a bracket is not closed');
-        return call(name as FnName, inner);
+        if (this.accept('(')) {
+          const inner = this.parseSum();
+          if (!this.accept(')')) throw new Error('a bracket is not closed');
+          return call(name as FnName, inner);
+        }
+        // `sin x`, `ln x`, `sin^2 x` are how the board writes a function, not a product of letters (ADR-157)
+        if (this.accept('^')) {
+          const exponent = this.parsePower();
+          return power(call(name as FnName, this.parseLooseArgument()), exponent);
+        }
+        return call(name as FnName, this.parseLooseArgument());
       }
       if (name.length > 1) throw new Error(`unknown name "${name}"`);
       return variable(name);

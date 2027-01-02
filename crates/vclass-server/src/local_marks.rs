@@ -164,7 +164,6 @@ pub struct Inputs<'a> {
     pub roll: &'a [(String, bool)],
     pub assignments: usize,
     pub handed_in: &'a [(String, usize)],
-    pub quiz_title: String,
     pub quiz_questions: usize,
     /// `(student, answered, correct)`
     pub quiz: &'a [(String, usize, usize)],
@@ -399,7 +398,6 @@ fn sheet_body(ctx: &Ctx, room: &str) -> serde_json::Value {
         roll: &roll,
         assignments,
         handed_in: &handed,
-        quiz_title: quiz_title.clone(),
         quiz_questions,
         quiz: &quiz,
     };
@@ -416,12 +414,11 @@ fn sheet_body(ctx: &Ctx, room: &str) -> serde_json::Value {
 }
 
 fn sheet_csv(ctx: &Ctx, room: &str) -> Response {
-    let (rubric, roll, assignments, handed, quiz_title, quiz_questions, quiz) = collect(ctx, room);
+    let (rubric, roll, assignments, handed, _title, quiz_questions, quiz) = collect(ctx, room);
     let inputs = Inputs {
         roll: &roll,
         assignments,
         handed_in: &handed,
-        quiz_title,
         quiz_questions,
         quiz: &quiz,
     };
@@ -480,7 +477,6 @@ mod tests {
             roll: &roll,
             assignments: 0,
             handed_in: &[],
-            quiz_title: String::new(),
             quiz_questions: 0,
             quiz: &[],
         };
@@ -507,7 +503,6 @@ mod tests {
             roll: &roll,
             assignments: 2,
             handed_in: &handed,
-            quiz_title: "Fractions".into(),
             quiz_questions: 4,
             quiz: &quiz,
         };
@@ -534,7 +529,6 @@ mod tests {
             roll: &[],
             assignments: 1,
             handed_in: &[],
-            quiz_title: "Quiz".into(),
             quiz_questions: 2,
             quiz: &quiz,
         };

@@ -46,7 +46,9 @@ describe('a power spoken as a word is read as a power (ADR-151)', () => {
   it('still asks when the sentence names no expression', () => {
     const classroom = new Classroom();
     const said = classroom.say('বর্গক্ষেত্রের ক্ষেত্রফল নির্ণয় করো');
-    expect(said.parse.actions[0]?.kind).toBe('UNKNOWN');
+    // the science pack owns this sentence now, and it asks for the side instead of writing anything (ADR-157)
+    expect(said.parse.actions[0]?.kind).toBe('SCIENCE');
+    expect(said.results[0]?.ok).toBe(false);
     expect(classroom.board.live()).toHaveLength(0);
   });
 });

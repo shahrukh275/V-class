@@ -200,6 +200,7 @@ pub fn resample_to_relay_rate(pcm: &[i16], input_rate: u32) -> Option<Vec<i16>> 
 }
 
 /// The integer-decimation path on its own, kept named for the tests that pin the box filter.
+#[cfg(test)]
 pub fn downsample_to_relay_rate(pcm: &[i16], input_rate: u32) -> Option<Vec<i16>> {
     if input_rate == RELAY_RATE {
         return Some(pcm.to_vec());
