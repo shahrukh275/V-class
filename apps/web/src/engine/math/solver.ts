@@ -3,6 +3,7 @@ import { depressCubic, realCubicRoots, rootLatex } from './cubic';
 import { add, deg, isZeroPoly, mul, polyFrom, polyToLatex, scale, sub, toIntegerCoeffs, type Poly } from './poly';
 import { MathError, parseEquation, parseExpression } from './parser';
 import { solveRadixEquation } from './radix';
+import { simplifyTrig } from './trig';
 
 export interface MathStep {
   latex: string;
@@ -238,7 +239,19 @@ export function factorPolynomial(src: string, v = 'x'): MathOutcome {
 }
 
 export function simplifyExpression(src: string, v = 'x'): MathOutcome {
-  const p = parseExpression(src);
+  let p;
+  try {
+    p = parseExpression(src);
+  } catch (error) {
+    // a line with a sine is not a polynomial: the school identities get one chance before the maths service (ADR-142).
+    // When they do not apply, the original complaint is the one that reaches the teacher, because the line is not a
+    // polynomial in the first place.
+    try {
+      return simplifyTrig(src);
+    } catch {
+      throw error;
+    }
+  }
   return {
     op: 'simplify',
     title: 'Simplification',

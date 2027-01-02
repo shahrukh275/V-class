@@ -192,8 +192,10 @@ Real limits of the code in this repository today, not roadmap wishes.
   refused, not guessed.
 - **Higher/General Maths calculators are a fixed set.** `apps/web/src/engine/higher.ts` covers standard-angle
   trigonometry, exact integer logarithms (a non-integer power is labelled as an approximation), AP/GP
-  term and sum, nPr/nCr and simple probability. Arbitrary angles and general symbolic calculus still need
-  the optional SymPy service.
+  term and sum, nPr/nCr and simple probability. **A trigonometric expression is simplified offline for the school
+  identities** (ADR-142): `sin²x + cos²x = 1`, `1 − cos²x = sin²x`, `sinx/cosx = tanx`, `tanx·cosx = sinx`, and their
+  shared-coefficient and nested forms. What still refuses and needs the optional SymPy service: `sin2x`, a sum of sines,
+  `sec`/`csc`, general angle formulae, arbitrary angles and general symbolic calculus.
 - **Voice/narration/বাচ্য/উক্তি is a curated table.** `apps/web/src/engine/transform.ts` transforms only the
   sentences it lists; an unseen sentence is refused. A general transformer would need a parser and a
   model, and would guess.

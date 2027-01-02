@@ -213,7 +213,7 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-1337 tests in 126 files (1328 green here; the 9 `session-store` cases are skipped without a built Rust server):
+1377 tests in 130 files (all green here; the `session-store` cases need a built Rust server):
 
 | File | Tests | Covers |
 |---|---|---|
@@ -251,6 +251,7 @@ npm test
 | `science.test.ts` | 57 | physics + maths formulas (all symbols), chemical balancing incl. parentheses, molar mass, bilingual glossary, bn/en/mixed intent, board integration |
 | `ai-science.test.ts` | 3 | the Python `/science` route: accepts a shaped outcome, rejects 502 and malformed data |
 | `grammar.test.ts` | 15 | English/Bangla grammar: synonym, antonym, degree, সন্ধি, সমাস; bn/en/mixed phrasing; unknown words refused; board write |
+| `trig.test.ts` | 9 | the school identities offline (ADR-142): sin²+cos² = 1 with any shared coefficient, 1−cos²x = sin²x only when the constant matches, sin/cos = tan, tan·cos = sin, nesting, Bengali digits, the `simplify` verb, and the refusals that keep SymPy in charge |
 | `higher.test.ts` | 27 | trig standard angles, exact/approximate logs, AP/GP term and sum, nPr/nCr, probability, bn/en/mixed detection, board write, refusal |
 | `transform.test.ts` | 10 | English voice/narration and Bangla বাচ্য/উক্তি from the curated table; mixed phrasing; unseen sentences refused; board write |
 | `physics-extra.test.ts` | 16 | momentum, heat (Q=mcΔT), lens (1/f=1/v+1/u), moles (n=m/M), molarity (C=n/V), each solved for its symbols; lens/velocity disambiguation; board write |

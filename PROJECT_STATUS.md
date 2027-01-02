@@ -1,3 +1,17 @@
+## Milestone 94 — The first trigonometry identity, offline, and a Python suite that finally runs
+
+Verified on 2027-01-02: **1377 web tests in 130 files**, **90 Python tests (1 skipped)**, 91 Go tests, 65 Rust tests —
+all green. The Python suite had never run in this sandbox before; `pytest` and `sympy` were installed for it.
+
+- **ADR-142.** `engine/math/trig.ts` answers `sin²x + cos²x = 1` (and `2sin²+2cos² = 2`), `1 − cos²x = sin²x`,
+  `1 − sin²x = cos²x`, `sinx/cosx = tanx` and `tanx·cosx = sinx` from the exact tree; `simplifyExpression` falls back to
+  it only when the polynomial parse throws, and rethrows the polynomial error when no identity applies, so anything
+  else still escalates to SymPy. Bengali digits are folded first.
+- **`services/ai/tests/test_trig_parity.py`**: SymPy confirms every offline identity, checks each one numerically at
+  three angles, and records that a refused line is still legal mathematics.
+- Tests: `apps/web/tests/trig.test.ts` (9 cases: the identities, refusals, nesting, Bengali digits, the `simplify` verb,
+  and that a polynomial still goes through the polynomial path).
+
 ## Milestone 93 — A reissued code says why, in three languages
 
 Verified on 2027-01-02 with the toolchains reinstalled in this sandbox: **1368 web tests in 129 files, 91 Go tests

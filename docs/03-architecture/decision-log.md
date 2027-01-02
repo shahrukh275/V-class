@@ -3775,3 +3775,42 @@ publish/answer/close only, and a school that needs evidence of who did what stil
 **Rejected alternatives.** A mandatory reason (a teacher who just wants a new code would type `x`); a free-text field
 with no cap (a card overflows and the CSV breaks); a separate rotation history table (the card needs *the last* reason,
 and a second book would be a second thing to keep in step across three servers).
+
+### ADR-142 — Three trigonometric identities are answered offline
+
+**Context.** `simplify` was a polynomial action: the first line of every Class 9 trigonometry lesson,
+`sin²x + cos²x = 1`, reached the polynomial parser, failed with "one variable at a time" and (with the SymPy sidecar
+stopped, which is the normal case on a LAN class) was never answered. The sidecar's `trig` op exists, but it is
+optional by design (ADR-018), so the most common identity in the syllabus depended on an optional process.
+
+**Decision.** `engine/math/trig.ts` walks the exact `Expr` tree of `symbolic.ts` and applies **three** identities, each
+of which is exact and each of which a school writes:
+
+| identity | example |
+|---|---|
+| `k·sin²u + k·cos²u = k` | `sin²x + cos²x → 1`, `2sin²x + 2cos²x → 2` |
+| `c − k·cos²u = k·sin²u` when `c = k` (and the same with sin/cos swapped) | `1 − cos²x → sin²x`, `1 − sin²x → cos²x` |
+| `sin u / cos u = tan u`, `tan u · cos u = sin u` | `sinx/cosx → tanx` |
+
+`simplifyExpression` (`solver.ts`) tries the polynomial path first and, only if that throws, gives `simplifyTrig` one
+chance; if the identities shorten nothing, the **original** polynomial complaint is rethrown, so the caller escalates
+to the maths service exactly as before. Bengali digits are folded before parsing, because a teacher dictates `২`.
+
+Rules that keep it honest:
+
+- a pair collapses only when the two coefficients are **equal and non-zero** — `sin² − cos²` has no shorter form;
+- `c − k·cos²` is rewritten only when the constant is **exactly** the coefficient, because `5 − cos²x = 4 + sin²x` is a
+  longer line and not a simplification;
+- the argument must be the same expression on both squares: `sin²x + cos²y` is refused;
+- a rewrite that does not change the printed line is treated as a refusal, so nothing is written twice.
+
+**Consequences.** The five lines above are answered on the board, offline, in one undo step, through the existing
+`simplify` verb (`সরল করো` / `simplify`) — no new op, no intent pattern. `services/ai/tests/test_trig_parity.py` asks
+SymPy to confirm every offline answer, so the maths-truth invariant (#2) is checked against the service on each run.
+Anything outside the three identities (`sin2x`, sums of sines, `sec`/`csc`, general angle formulae) still refuses and
+still escalates.
+
+**Rejected alternatives.** Wiring this as a new `trig` op (the verb a teacher says is "simplify"; a second op would have
+to be matched by a second intent pattern and would keep the old path broken); doing the rewrite on strings (the exact
+tree already exists and a string rewrite cannot tell `sin(x)^2` from `sin(x^2)`); full `trigsimp` parity (that is
+SymPy's job and a school table is what is needed offline).
