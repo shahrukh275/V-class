@@ -3200,3 +3200,20 @@ The gradebook stays a bookkeeping aid, not a gradebook of record.
 **Rejected alternatives.** Storing a session per student (a restart or a second gateway loses it); signing the name
 in a cookie (no binding to the roll); deriving the token from the code (a code is short and guessable, so the token
 must be independent of it).
+
+## ADR-118 — A gradebook panel, and a student token that survives a restart
+**Context.** ADR-116 built the gradebook engine and ADR-117 made the roll authoritative on the gateway, but a teacher
+still could not **see** a student's whole subject in the app, and a gateway restart invalidated every student token
+because the signing key lived in memory.
+**Decision.** `components/GradebookPanel.tsx` shows one row per roll entry — roll number, name, present/absent, mean
+quiz percentage, homework count, and the mean of the parts that exist — with a class average and a CSV download.
+`gradebookInputFromMarks` turns the existing mark sheet (`marks.ts`, which already merges register, quiz and homework)
+into gradebook input, and an `unknown` roll state is **not** counted as absent. With no gateway the panel shows the
+roll alone and says so. `Roster.loadSecret` keeps the token signing key in `<data>/student-secret` (32 bytes, `0600`,
+atomic write), so a token minted before a restart still names the same child; without `--data` the key stays per
+process and a student re-joins with their code.
+**Consequences.** The identity chapter is now usable end to end in the UI: roll → code → token → check-in, quiz and
+homework → one gradebook row → CSV. The panel still says "bookkeeping, not a record of identity" in the UI, because a
+join code is a bearer secret.
+**Rejected alternatives.** A second aggregation pass over the raw quiz/homework APIs (the mark sheet already does it,
+and two derivations would drift); keeping the secret in memory (a restart logged out a whole class mid-lesson).

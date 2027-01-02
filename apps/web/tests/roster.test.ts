@@ -222,3 +222,69 @@ describe('the gateway roll (ADR-117)', () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe('the gradebook panel (ADR-118)', () => {
+  it('turns the class mark sheet into the roll rows', async () => {
+    const { gradebookInputFromMarks, buildGradebook } = await import('../src/gradebook');
+    const roster = buildRoster('room1', ['রফিক', 'সুমি'], fixed(0.4)).roster;
+    const input = gradebookInputFromMarks({
+      room: 'room1',
+      rubric: { quizWeight: 60, homeworkWeight: 40, passPercent: 40 },
+      quiz: { title: 'কুইজ ১', questions: 10 },
+      homework: { of: 4 },
+      class: { students: 2, present: 1 },
+      rows: [
+        {
+          student: 'রফিক',
+          roll: 'present',
+          quiz: { answered: 10, correct: 8, of: 10, percent: 80 },
+          homework: { handedIn: 3, ticked: 2, of: 4, percent: 75 },
+          total: 78,
+          pass: true,
+        },
+        {
+          student: 'সুমি',
+          roll: 'absent',
+          quiz: { answered: 10, correct: 4, of: 10, percent: 40 },
+          homework: { handedIn: 1, ticked: 1, of: 4, percent: 25 },
+          total: 34,
+          pass: false,
+        },
+      ],
+    });
+    const rows = buildGradebook(roster, input);
+    expect(rows[0]).toMatchObject({ name: 'রফিক', present: 1, absent: 0, quizPercent: 80, homeworkDone: 3 });
+    expect(rows[1]).toMatchObject({ name: 'সুমি', present: 0, absent: 1, quizPercent: 40 });
+  });
+
+  it('an unknown roll state is not counted as absent', async () => {
+    const { gradebookInputFromMarks } = await import('../src/gradebook');
+    const input = gradebookInputFromMarks({
+      room: 'r',
+      rubric: { quizWeight: 50, homeworkWeight: 50, passPercent: 40 },
+      quiz: { title: 'q', questions: 1 },
+      homework: { of: 0 },
+      class: { students: 1, present: 0 },
+      rows: [
+        {
+          student: 'রফিক',
+          roll: 'unknown',
+          quiz: { answered: 0, correct: 0, of: 1, percent: null },
+          homework: { handedIn: 0, ticked: 0, of: 0, percent: null },
+          total: null,
+          pass: false,
+        },
+      ],
+    });
+    expect(input.attendance).toHaveLength(0);
+    expect(input.quizzes).toHaveLength(0);
+  });
+
+  it('the panel is mounted in the teacher view and offers a CSV', () => {
+    const fs = require('node:fs') as typeof import('node:fs');
+    expect(fs.readFileSync('src/views/TeacherView.tsx', 'utf8')).toContain('<GradebookPanel');
+    const panel = fs.readFileSync('src/components/GradebookPanel.tsx', 'utf8');
+    expect(panel).toContain('gradebookCsv');
+    expect(panel).toContain('classAverage');
+  });
+});

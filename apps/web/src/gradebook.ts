@@ -1,4 +1,5 @@
 import type { Attendee } from './attendance';
+import type { MarkSheet } from './marks';
 import type { Roster } from './roster';
 
 /**
@@ -86,6 +87,40 @@ export function buildGradebook(roster: Roster, input: GradebookInput = {}): Grad
       overallPercent,
     };
   });
+}
+
+/**
+ * The class's own mark sheet as gradebook input (ADR-118). `marks.ts` already merges the register, the quiz and the
+ * homework per student name; this turns that into the roll's rows so a student sees one line for the whole subject.
+ */
+export function gradebookInputFromMarks(sheet: MarkSheet): GradebookInput {
+  const attendance: Attendee[] = [];
+  const quizzes: QuizResult[] = [];
+  const homework = { studentId: '', name: '', done: 0, of: sheet.homework.of };
+  let handedIn = 0;
+
+  for (const row of sheet.rows) {
+    if (row.roll !== 'unknown') {
+      attendance.push({
+        name: row.student,
+        firstAt: 0,
+        lastAt: 0,
+        present: row.roll === 'present',
+        checked: true,
+      });
+    }
+    if (row.quiz.of > 0 && row.quiz.answered > 0) {
+      quizzes.push({
+        studentId: '',
+        name: row.student,
+        score: row.quiz.correct,
+        of: row.quiz.of,
+        title: sheet.quiz.title,
+      });
+    }
+    handedIn = Math.max(handedIn, row.homework.handedIn);
+  }
+  return { attendance, quizzes, homework: { ...homework, done: handedIn } };
 }
 
 export function gradebookCsv(rows: GradebookRow[]): string {

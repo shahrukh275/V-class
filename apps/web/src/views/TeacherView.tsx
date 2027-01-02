@@ -26,6 +26,7 @@ import { QuestionBankPanel } from '../components/QuestionBankPanel';
 import { PageSorterPanel } from '../components/PageSorterPanel';
 import { ManipulativesPanel } from '../components/ManipulativesPanel';
 import { RosterPanel } from '../components/RosterPanel';
+import { GradebookPanel } from '../components/GradebookPanel';
 import { RoomSwitcher } from '../components/RoomSwitcher';
 import { ReplayPanel } from '../components/ReplayPanel';
 import { SystemCard } from '../components/SystemCard';
@@ -973,6 +974,7 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
           <PageSorterPanel classroom={classroom} />
           <ManipulativesPanel classroom={classroom} />
           <RosterPanel classroom={classroom} room={roomName} />
+          <GradebookPanel room={roomName} />
           <QuestionBankPanel classroom={classroom} />
           <SpeechCard lang={classroom.lang} />
           <div className="panel">

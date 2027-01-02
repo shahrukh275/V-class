@@ -1,3 +1,16 @@
+## Milestone 77 — the gradebook panel, and a token that survives a restart
+
+Verified locally on 2027-01-01: **1191 web tests in 117 files**, `tsc --noEmit` clean, `go build`/`go vet`/`go test`
+green in `services/gateway` (including the restart case).
+
+- **Gradebook panel** (`components/GradebookPanel.tsx`, ADR-118): one row per roll entry — roll number, name,
+  present/absent, mean quiz percentage, homework count, overall — with a class average and a CSV. It reads the class
+  mark sheet through `gradebookInputFromMarks`, and an unknown roll state is not counted as absent.
+- **The student token survives a restart** (`Roster.loadSecret`): the signing key is `<data>/student-secret`
+  (32 bytes, `0600`, atomic write), so a restart no longer logs the class out.
+- **Docs corrected**: the parity matrix now carries the identity rows, the teacher-voice row states that the offline
+  Bengali model is a build artefact, and the stale `1014 tests` line in AGENTS.md is gone.
+
 ## Milestone 76 — the roll on the gateway, and a student token
 
 Verified locally on 2027-01-01: **1188 web tests in 117 files**, `tsc --noEmit` clean, `go test ./...` in

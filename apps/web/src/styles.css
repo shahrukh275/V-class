@@ -2466,3 +2466,11 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 194
 .join-card { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .join-card .join-note { font-size: 12px; opacity: 0.8; }
 .join-card .join-name { font-weight: 600; }
+
+/* The gradebook (ADR-118): one row per student for the whole subject. */
+.gradebook .gradebook-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.gradebook .gradebook-table th { text-align: left; font-weight: 600; opacity: 0.75; padding: 2px 6px; }
+.gradebook .gradebook-table td { padding: 2px 6px; border-top: 1px solid rgba(255, 255, 255, 0.08); font-variant-numeric: tabular-nums; }
+.gradebook .gradebook-roll { text-align: right; opacity: 0.7; }
+.gradebook .gradebook-name { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gradebook .gradebook-total { font-weight: 700; }

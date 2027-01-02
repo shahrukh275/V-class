@@ -27,7 +27,7 @@ Status words: **full** = works and is tested here; **partial** = works with a do
 | Save, autosave, crash restore, replay | **full** | **full** | **full** | `crates/vclass-core/src/store.rs` | — |
 | Import image / PDF, export PNG/SVG, print | **full** | **full** | **full** | `board-export.ts`, `pdfjs-dist` (bundled) | PDF is a rendered JPEG per page, not a live PDF view; the words are kept as a device-local search index (ADR-100), so text cannot be selected in place |
 | App loads with no network at all | **full** | **full** | **full** | `sw/sw.ts` service worker, bundled woff2 | must be loaded once from the local server (or the installed app) |
-| Teacher voice **in** (speech → command) | **missing** | **missing** | **partial** | browser `SpeechRecognition` | the browser API needs the vendor's network service; no bundled model. **The single biggest gap** |
+| Teacher voice **in** (speech → command) | **partial** | **partial** | **partial** | browser `SpeechRecognition`, `services/ai/vclass_ai/asr.py` (ONNX) | the browser API needs the vendor's network service; the offline Bengali ONNX model is a **build artefact** (357 MB int8, `scripts/fetch-asr-model.mjs`), so a fresh checkout has no offline recogniser until it is built, and Bengali WER on real classroom audio is still unmeasured |
 | Typing → command (offline fallback) | **full** | **full** | **full** | `engine/intent.ts` | — |
 | Teacher voice **out** to students | **full** | **full** | **partial** | PCM16/ADPCM over SSE (`relay.rs`) | C needs TURN/SFU for strict NAT |
 | Virtual teacher speaks | **missing** | **missing** | **missing** | none | no TTS model ships; the figure is silent and mimes the teacher (ADR-041/042) |
@@ -48,6 +48,8 @@ Status words: **full** = works and is tested here; **partial** = works with a do
 | PDF words: search, select, copy | **full** | **full** | **full** | `book-text.ts`, `BookBody` | the index is local to the teacher's device; a scan has no words (ADR-100) |
 | Recording store, students watch a past class | **full** | **full** | **download only** | `local_recordings.rs`, `src/recordings.ts` | link-scoped, not a private archive; 512 MB/file, 40/room, no fleet store, WebM not remuxed (ADR-101) |
 | TURN / SFU media tier | — | not needed | **partial** | `deploy/media`, `engine/sfu.ts` | coturn loopback relay and HMAC credential verified (20/20 packets, 0 lost); public coturn, LiveKit join and load test still missing |
+| Class roll with join codes, one row per student (gradebook) | **done** | **missing** | **done** | `src/roster.ts`, `src/gradebook.ts`, `components/RosterPanel.tsx`, `components/GradebookPanel.tsx`, `services/gateway/roster.go` | the roll is a join code, not an account; LAN has no roll yet (ADR-116/117/118) |
+| A student write is named by the roll, not by a typed name | — | **missing** | **done** | `Roster.nameFor` in the gateway, `x-vclass-student` in `attendance.ts` | LAN still trusts the typed name; the code is a bearer secret |
 | Accounts / MFA / RBAC / audit | **missing** | **missing** | **missing** | schema only | deliberately token-scoped in the MVP; ids live in unused SQL |
 | Fleet store for quiz/feed | — | — | **missing** | gateway `--data` | one dir per gateway process, not shared |
 

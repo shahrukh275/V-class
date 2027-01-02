@@ -58,15 +58,33 @@ type Roster struct {
 
 func NewRosterAt(dir string) *Roster {
 	r := &Roster{rooms: map[string]*roomRoster{}, dir: dir, now: time.Now}
-	secret := make([]byte, 32)
-	if _, err := rand.Read(secret); err != nil {
-		secret = []byte("v-class-student-token")
-	}
-	r.secret = secret
+	r.secret = r.loadSecret()
 	if dir != "" {
 		r.load()
 	}
 	return r
+}
+
+// loadSecret keeps the token signing key on disk, so a restart does not log every student out: a token minted
+// before the restart still names the same child. Without a data directory the key is per process.
+func (r *Roster) loadSecret() []byte {
+	path := ""
+	if r.dir != "" {
+		path = filepath.Join(r.dir, "student-secret")
+	}
+	if path != "" {
+		if saved, err := os.ReadFile(path); err == nil && len(saved) >= 32 {
+			return saved
+		}
+	}
+	secret := make([]byte, 32)
+	if _, err := rand.Read(secret); err != nil {
+		copy(secret, []byte(strconv.FormatInt(time.Now().UnixNano(), 10)))
+	}
+	if path != "" {
+		_ = writeFileAtomic(path, secret, 0o600)
+	}
+	return secret
 }
 
 func (r *Roster) load() {
