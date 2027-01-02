@@ -1,3 +1,13 @@
+## Milestone 92 — A radix equation needs no Python
+
+Verified on 2027-01-02: **1363 web tests in 129 files**, all green.
+
+- **ADR-140.** `engine/math/radix.ts` solves `2^x = 8`, `3^(x+1) = 27`, `5^(2x) = 1/25`, `8 = 2^x`, `sqrt x = 5` and
+  `x^(1/2) = 4` offline by matching the base; `solveEquation` asks it before the polynomial path. `2^x = 3` and
+  `x^(3/2) = 8` still refuse and escalate, and the refusal is scoped to a matched shape so `x^2 − 5x + 6 = 0` still
+  takes the polynomial path (a broad guard broke thirteen existing tests first).
+- Five cases in `tests/radix.test.ts`, including the maths-panel op.
+
 ## Milestone 91 — The integral table scales its constants
 
 Verified on 2027-01-02: **1359 web tests in 128 files**, all green; Rust 94, Go 89, Python 86/1 unchanged.

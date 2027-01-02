@@ -2,6 +2,7 @@ import { Frac } from './fraction';
 import { depressCubic, realCubicRoots, rootLatex } from './cubic';
 import { add, deg, isZeroPoly, mul, polyFrom, polyToLatex, scale, sub, toIntegerCoeffs, type Poly } from './poly';
 import { MathError, parseEquation, parseExpression } from './parser';
+import { solveRadixEquation } from './radix';
 
 export interface MathStep {
   latex: string;
@@ -17,6 +18,9 @@ export interface MathOutcome {
 
 /** Solve a single-variable equation of degree ≤ 2. Every step is derived from the engine result. */
 export function solveEquation(src: string, v = 'x'): MathOutcome {
+  // a radix equation (`2^x = 8`) is not a polynomial: it is solved by matching the base, before the polynomial path refuses
+  const radix = solveRadixEquation(src, v);
+  if (radix) return radix;
   const out = solveEquationSteps(src, v);
   const steps = out.steps.filter((step, i, all) => i === 0 || step.latex !== all[i - 1].latex);
   return { ...out, steps };

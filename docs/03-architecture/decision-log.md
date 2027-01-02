@@ -3717,3 +3717,30 @@ absolute value: the board prints `ln((u−a)/(u+a))` and the note says where `|�
 **Rejected alternatives.** A numeric `a` (an irrational constant would make every coefficient a float); a table entry
 per constant (`a=2`, `a=3`, …) instead of the general rule; partial fractions over a general denominator, which is a
 different feature with its own ADR.
+
+### ADR-140 — A radix equation is matched on its base, so `2^x = 8` needs no Python
+
+**Context.** The polynomial solver reads an equation by moving everything onto one side and comparing degrees; an
+exponent that holds the variable (`2^x`, `3^(x+1)`) is not a polynomial, so the engine refused it and escalated. A
+fresh install does not start the SymPy sidecar, which left the most common Class 9–10 exponential exercise unanswered.
+
+**Decision.** `engine/math/radix.ts` reads the two shapes a board writes, straight from the text (the symbolic parser
+refuses a non-constant exponent, so parsing was not an option):
+
+- `a^(mx+c) = b`, solved by writing `b = a^k` with a small integer `k` (|k| ≤ 12) and then solving the linear equation
+  `mx + c = k`;
+- `x^(1/q) = b` and its `sqrt x = b` spelling, solved by one raise to the `q`-th power.
+
+`solveEquation` asks for a radix match **before** the polynomial path. A shape this table owns but whose answer is not
+a `Frac` (`2^x = 3`, `x^(3/2) = 8`) **throws**, so the sidecar still gets it — the engine never prints an
+approximation. The refusal is scoped to a matched shape: an earlier draft threw on any exponent holding the variable,
+which swallowed `x^2 − 5x + 6 = 0` (thirteen tests caught it).
+
+**Consequences.** `2^x = 8 → 3`, `3^(x+1) = 27 → 2`, `5^(2x) = 1/25 → −1`, `8 = 2^x → 3`, `sqrt x = 5 → 25`,
+`x^(1/2) = 4 → 16` are answered offline; the script shows the base match, the equal exponents, then the linear solve.
+`2^x = 3` and `x^(3/2) = 8` refuse and escalate. Logarithms (`log`/`ln` equations) are not in this table yet, because a
+base-carrying logarithm is not in the expression tree.
+
+**Rejected alternatives.** Numeric iteration (an approximation); teaching the symbolic parser symbolic exponents
+(a much larger change that every other branch would have to tolerate); a `radix` op in the panel UI (a teacher says
+"সমাধান করো", so it belongs in `solve`).
