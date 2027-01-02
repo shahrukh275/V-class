@@ -190,6 +190,9 @@ Real limits of the code in this repository today, not roadmap wishes.
   answers synonym/antonym/degree for a curated word list and সন্ধি/সমাস for curated words, in bn/en/mixed.
   Voice change, narration and degree of an arbitrary sentence are not attempted; an unknown word is
   refused, not guessed.
+- **A graph is a polynomial, and an inequality shades one half-plane.** The plot engine samples a polynomial of degree
+  ≤ 6 exactly; `y < f(x)` / `y ≥ f(x)` shades the side it keeps and dashes a strict boundary (ADR-144). There is no
+  vertical boundary (`x < 3` is refused), no region between two curves, and no logarithm/exponential graph offline.
 - **Higher/General Maths calculators are a fixed set.** `apps/web/src/engine/higher.ts` covers standard-angle
   trigonometry, exact integer logarithms (a non-integer power is labelled as an approximation), AP/GP
   term and sum, nPr/nCr and simple probability. **A trigonometric expression is simplified offline for the school

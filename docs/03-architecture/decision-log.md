@@ -3846,3 +3846,30 @@ that would have caught the sign bug the moment it was written, and the reason it
 **Rejected alternatives.** Printing `ln|·|` (the modulus is not in the tree; the note on the step says where it belongs);
 special-casing `9 − x²` in the caller (the orientation belongs where the square is read); answering
 `∫ √(a²+u²)` with an approximation (a wrong line on a board is worse than "this needs the maths service").
+
+### ADR-144 — An inequality is drawn as a half-plane
+
+**Context.** `plotFunction` refused any line with `=` and knew nothing about `<`/`>`, so `y < x² − 1` — an ordinary
+Class 9 board line — was either read as a function (and plotted as if the `<` were decoration) or refused. The
+renderer had no way to say "keep the side below the curve", and a strict boundary is drawn dashed in every textbook.
+
+**Decision.** `plot.ts` gains `readInequality` and one optional field on the stored spec:
+
+- `readInequality('y <= x + 1')` → `{op: '<=', body: 'x + 1'}`; `≤`/`≥` and `=<`/`=>` are normalised, and a line whose
+  left side is not `y` (`x < 3`) returns `null` so the caller refuses it with a reason instead of drawing something
+  else;
+- `plotFunction` routes an inequality through the ordinary polynomial plot, so the boundary is the **same** sampled
+  curve, and stores `inequality: '<' | '<=' | '>' | '>='`;
+- the caption prints what a textbook writes (`y ≥ 2x + 3`), while the stored op stays ASCII for the renderer;
+- `PlotBody` closes the sampled curve back to the window edge and fills that polygon with a translucent ink, drawing the
+  boundary dashed for a strict `<`/`>` and solid for `≤`/`≥`. The renderer still evaluates no mathematics — the points
+  are stored in the snapshot, so a restored lesson draws the same region.
+
+**Consequences.** "plot y < x^2 - 1" / "y ≤ 2x + 3 এর গ্রাফ আঁকো" write a shaded half-plane on the board, offline, as one
+`plot` object — so drag, duster, undo, save, replay and the PNG export already work. The intent path needed no change:
+`extractPlotExpression` keeps the operator. A vertical boundary (`x < 3`) and a region bounded by two lines are out of
+scope and are refused with a bilingual message.
+
+**Rejected alternatives.** A new `region` object type (a `plot` with one extra field means every existing tool keeps
+working); shading in the renderer by evaluating the inequality (the renderer would then disagree with the saved file);
+drawing the boundary through `shape-recognize` (that is a chalk guess, not a graph).

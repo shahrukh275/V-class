@@ -25,6 +25,24 @@ export interface PlotSpec {
   yMax: number;
   /** sampled curve, left to right, in maths coordinates */
   points: Array<[number, number]>;
+  /**
+   * Set when the line drawn is a boundary rather than a function (ADR-144): the renderer fills the half-plane the
+   * inequality keeps, and a strict `<`/`>` boundary is dashed, exactly as a textbook prints it.
+   */
+  inequality?: InequalityOp;
+}
+
+export type InequalityOp = '<' | '<=' | '>' | '>=';
+
+/** `y < x² + 1` read from the teacher's line: which side to keep, and a strict or a closed boundary. */
+export function readInequality(src: string): { op: InequalityOp; body: string } | null {
+  const text = (src ?? '').trim();
+  const match = /^y\s*(<=|>=|≤|≥|<|>|=<|=>)\s*(.+)$/iu.exec(text);
+  if (!match) return null;
+  const raw = match[1].replace('=<', '<=').replace('=>', '>=').replace('≤', '<=').replace('≥', '>=');
+  const body = match[2].trim();
+  if (!body) return null;
+  return { op: raw as InequalityOp, body };
 }
 
 export type PlotResult = { ok: true; plot: PlotSpec } | { ok: false; error: string };
@@ -113,7 +131,30 @@ function quadraticWindow(p: Poly): { yMin: number; yMax: number } {
 export function plotFunction(src: string): PlotResult {
   const source = (src ?? '').trim();
   if (!source) return { ok: false, error: 'no expression to plot' };
+  // a line that starts `y <` (or `y >`) is a half-plane, not a function (ADR-144)
+  const inequality = readInequality(source);
+  if (inequality) {
+    const region = plotFunction(inequality.body);
+    if (!region.ok) return region;
+    return {
+      ok: true,
+      plot: {
+        ...region.plot,
+        expression: source,
+        latex: region.plot.latex,
+        // the board prints ≤ / ≥, the way a textbook writes them; the stored op stays ASCII for the renderer
+        pretty: `y ${inequality.op.replace('<=', '≤').replace('>=', '≥')} ${prettyPoly(
+          parseExpression(inequality.body),
+          region.plot.variable,
+        )}`,
+        inequality: inequality.op,
+      },
+    };
+  }
   if (source.includes('=')) return { ok: false, error: 'plot a single expression such as x^2 - 4, not an equation' };
+  if (/[<>≤≥]/u.test(source)) {
+    return { ok: false, error: 'an inequality needs y on the left, such as y < x^2 - 1' };
+  }
 
   let poly: Poly;
   try {

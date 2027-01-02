@@ -1325,6 +1325,16 @@ function PlotBody({
   const curve = points.map(([px, py], i) => `${i === 0 ? 'M' : 'L'} ${sx(px).toFixed(2)} ${sy(py).toFixed(2)}`).join(' ');
   const allFinite = points.every(([px, py]) => Number.isFinite(px) && Number.isFinite(py));
 
+  // an inequality keeps a half-plane: the boundary is the same sampled curve, closed back to the window edge, and a
+  // strict `<`/`>` boundary is dashed (ADR-144). The renderer still never evaluates mathematics — the points are stored.
+  const keepsAbove = plot.inequality === '>' || plot.inequality === '>=';
+  const shadePath =
+    plot.inequality && allFinite
+      ? `${curve} L ${sx(xMax).toFixed(2)} ${sy(keepsAbove ? yMax : yMin).toFixed(2)} L ${sx(xMin).toFixed(2)} ${sy(
+          keepsAbove ? yMax : yMin,
+        ).toFixed(2)} Z`
+      : null;
+
   return (
     <g className="board-plot" data-plot={plot.expression}>
       <defs>
@@ -1363,7 +1373,27 @@ function PlotBody({
       </text>
 
       <g clipPath={`url(#${clipId})`}>
-        {allFinite && <path d={curve} fill="none" stroke="#1d6fb8" strokeWidth={2.4} strokeLinejoin="round" strokeLinecap="round" />}
+        {shadePath && (
+          <path
+            className="plot-region"
+            d={shadePath}
+            fill="#1d6fb8"
+            fillOpacity={0.18}
+            stroke="none"
+            data-inequality={plot.inequality}
+          />
+        )}
+        {allFinite && (
+          <path
+            d={curve}
+            fill="none"
+            stroke="#1d6fb8"
+            strokeWidth={2.4}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            strokeDasharray={plot.inequality === '<' || plot.inequality === '>' ? '9 6' : undefined}
+          />
+        )}
       </g>
 
       <text x={x + 8} y={y + fontSize + 4} fontSize={fontSize} fill={ink} fontFamily='"VClass Bengali", "Noto Sans Bengali", Inter, system-ui, sans-serif'>

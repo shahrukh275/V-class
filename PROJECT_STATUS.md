@@ -1,3 +1,15 @@
+## Milestone 96 — An inequality is drawn as a shaded half-plane
+
+Verified on 2027-01-02: **1387 web tests in 131 files**, 93 Python tests (1 skipped), 91 Go tests, 65 Rust tests — all
+green.
+
+- **ADR-144.** `readInequality` reads `y <`, `y <=`, `y ≥`, `y =<` from a dictated line, `plotFunction` keeps the same
+  sampled boundary curve and stores `inequality`, and `PlotBody` fills the half-plane with a translucent ink and dashes a
+  strict boundary. "plot y < x^2 - 1" and "y ≤ 2x + 3 এর গ্রাফ আঁকো" both work; one undo removes the graph.
+- A line whose left side is not `y` (`x < 3`) is refused with a bilingual reason rather than drawn wrongly.
+- Tests: `apps/web/tests/inequality-graph.test.ts` (6 cases: the four operator spellings, the caption, the refusal, the
+  spoken path with undo, and the rendered polygon — dashed for `<`, solid for `>=`).
+
 ## Milestone 95 — The HSC integrals, and the sign bug under them
 
 Verified on 2027-01-02: **1381 web tests in 130 files**, **93 Python tests (1 skipped)**, 91 Go tests, 65 Rust tests —
