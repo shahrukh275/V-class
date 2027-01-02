@@ -13,7 +13,7 @@ the room trail, and 44.1 kHz being resampled in JavaScript.
 | web | `npm test` in `apps/web` | **149 files, 1548 tests, 0 skipped** (the nine `session-store` cases run against `target/debug/vclass-server`) |
 | gateway | `go test ./...` in `services/gateway` | **93 tests**, `go vet` clean (local Go 1.24.6) |
 | Rust | `cargo test --workspace` | **103 tests** (core + server) |
-| Python | `python3 -m pytest -q` in `services/ai` | **95 passed, 1 skipped** — all of them run now that `sympy` and `pytest` are installed here |
+| Python | `python3 -m pytest -q` in `services/ai` | **102 passed, 1 skipped** — all of them run now that `sympy` and `pytest` are installed here |
 
 Every row below names the file that decides it. Where a claim was checked by running something, the test file is named
 too: a claim without a test or a run is either listed under **(গ)** or not made at all.
