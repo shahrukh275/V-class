@@ -461,6 +461,13 @@ sees in sync.
   The panel plays ~1 s of frames, disables both buttons while it plays, clears its timers on unmount, and
   `prefers-reduced-motion` keeps the frames but drops the shake. Presentation only: a reloaded class shows the result,
   not the roll.
+- **The class book can live on the teacher's own server** (ADR-131). `crates`' store API is the LAN copy; the **gateway**
+  answers `PUT`/`GET`/`DELETE /api/gateway/store/{room}` for the teacher token and keeps one JSON class book per room
+  (`<data>/store/<room>.json`, 8 MB cap, atomic write), holding exactly the document the Lesson menu writes
+  (`{app:'v-class', version:1, exportedAt, sessions[]}`) so `importSessions` stays the only validator. A room without a
+  book answers 404 and a server with no store answers 404/405, which `cloud-store.ts` reads as "no server store" rather
+  than an error. It is a deliberate save/fetch — **not** a live sync, not a fleet store, last save wins — and the
+  student share ticket can never read it.
 - **A printed card joins *and* names the child** (ADR-129). `rosterCardLink` puts the six-character code in the
   class link's **query** (`withCode`), and `parseShareTarget` re-applies it after rebuilding the link — validated against
   the roll alphabet with **exactly** six characters, because `normaliseCode` would otherwise accept a seven-character
@@ -484,8 +491,8 @@ sees in sync.
   `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
-- **Verified**: 1295 web tests in 123 files (the 9 `session-store` cases are skipped without a built Rust server;
-  1286 ran green here on 2027-01-02), 78 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
+- **Verified**: 1304 web tests in 124 files (the 9 `session-store` cases are skipped without a built Rust server;
+  1295 ran green here on 2027-01-02), 78 Pytest cases / 1 skipped (`services/ai`; the 8 `test_science.py` cases run without
   SymPy), 77 Go gateway tests
   (`go test ./...` in `services/gateway`) and 88 Rust workspace tests (`cargo test`, core + server); teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
@@ -519,7 +526,7 @@ sees in sync.
 cd apps/web
 npm install
 npm run dev      # vite, host 0.0.0.0, strictPort 12000
-npm test         # vitest — 1295 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
+npm test         # vitest — 1304 tests: engine, intent, maths (incl. two-unknown pairs and polynomial calculus), science (physics/maths/chemistry/molar/glossary), board, smart-board tools, handwriting (digits and capitals), pages, manipulatives, replay, share, relay, lipsync, visemes, rig3d, rtc, sfu, assessment, room feed, session store
 npm run build    # production build + TypeScript service worker (sw/sw.ts → public/sw.js) + manifest
 ```
 

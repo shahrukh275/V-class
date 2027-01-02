@@ -5,6 +5,7 @@ import { buildStamp } from '../build-stamp';
 import { downloadLesson, LessonFileError, parseLessonFile, toLessonFile } from '../engine/lesson-file';
 import { runMath } from '../engine/math';
 import { BOARD_HEIGHT, BOARD_WIDTH, type ActionResult } from '../engine/types';
+import { forgetClassBook, loadClassBook, saveClassBook } from '../cloud-store';
 import { BACKUP_MAX_BYTES, deleteSession, exportSessions, importSessions, listSessions, loadResume, loadSession, saveResume, saveSession, storeKind, type StoreKind } from '../persist';
 import { filingLabel, filterLessons, lessonTitle, whenLabel } from '../lessons';
 import { createSyncChannel, type SyncChannel } from '../sync';
@@ -508,6 +509,53 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
       );
     } catch (e) {
       setSavingState(`পুনরুদ্ধার ব্যর্থ · restore failed: ${(e as Error).message}`);
+    }
+  };
+
+  const saveToServer = async () => {
+    try {
+      const backup = await exportSessions();
+      if (backup.sessions.length === 0) {
+        setSavingState('সার্ভারে রাখার মতো সেভ করা ক্লাস নেই · no saved lessons to put on the server');
+        return;
+      }
+      const saved = await saveClassBook(backup);
+      setSavingState(
+        saved
+          ? `সার্ভারে রাখা হয়েছে · ${saved.sessions} lesson(s) on the class server`
+          : 'এই ক্লাসের সার্ভারে রাখার জায়গা নেই · this class has no server store',
+      );
+    } catch (e) {
+      setSavingState(`সার্ভারে রাখা যায়নি · save to server failed: ${(e as Error).message}`);
+    }
+  };
+
+  const takeFromServer = async () => {
+    try {
+      const raw = await loadClassBook();
+      if (!raw) {
+        setSavingState('সার্ভারে কোনো ক্লাস ফাইল নেই · the server has no class book for this class');
+        return;
+      }
+      const result = await importSessions(raw);
+      setSessions(await listSessions());
+      setSavingState(
+        `সার্ভার থেকে নেওয়া হয়েছে · ${result.imported} lesson(s) taken from the server${result.skipped ? `, ${result.skipped} skipped` : ''}`,
+      );
+    } catch (e) {
+      setSavingState(`সার্ভার থেকে আনা যায়নি · take from server failed: ${(e as Error).message}`);
+    }
+  };
+
+  const clearOnServer = async () => {
+    if (!globalThis.confirm?.('সার্ভারের ক্লাস ফাইলটি মুছে ফেলবেন? · delete this class\'s copy from the server?')) return;
+    try {
+      const done = await forgetClassBook();
+      setSavingState(
+        done ? 'সার্ভারের কপি মুছে গেল · the server copy is gone' : 'সার্ভারে কোনো কপি ছিল না · there was no server copy',
+      );
+    } catch (e) {
+      setSavingState(`সার্ভারের কপি মোছা যায়নি · clearing the server copy failed: ${(e as Error).message}`);
     }
   };
 
@@ -1033,6 +1081,15 @@ export function TeacherView({ offline: offlineProp }: { offline?: boolean } = {}
               </button>
               <button onClick={() => backupInput.current?.click()} title="restore lessons from a V-Class backup file">
                 পুনরুদ্ধার · Restore
+              </button>
+              <button onClick={() => void saveToServer()} title="put every saved lesson on this class's own server">
+                ☁ সার্ভারে রাখুন · Save to server
+              </button>
+              <button onClick={() => void takeFromServer()} title="take the lessons this class saved on its server">
+                ☁ সার্ভার থেকে নিন · From server
+              </button>
+              <button onClick={() => void clearOnServer()} title="delete this class's copy from its server">
+                ☁ মুছুন · Clear server
               </button>
               <input
                 ref={backupInput}

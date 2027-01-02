@@ -57,6 +57,7 @@ type gateway struct {
 	hands         *Hands
 	homework      *Homework
 	roster        *Roster
+	classStore    *ClassStore
 	marks         *Marks
 	sfu           *SFU
 	turn          *TURN
@@ -154,7 +155,7 @@ func New(cfg Config) (*gateway, error) {
 	// The mark sheet is derived, so it holds no rows of its own: it reads the register, the homework book
 	// and the live quiz through these three pointers.
 	marks.Attach(register, homework, assessment)
-	g := &gateway{shards: map[string]*shard{}, teacherShards: map[string]string{}, assessment: assessment, register: register, feed: feed, hands: hands, homework: homework, roster: NewRosterAt(cfg.DataDir), marks: marks, sfu: NewSFUFromEnv(), turn: NewTURNFromEnv(), licences: newLicenceBook(cfg.RoutesFile)}
+	g := &gateway{shards: map[string]*shard{}, teacherShards: map[string]string{}, assessment: assessment, register: register, feed: feed, hands: hands, homework: homework, roster: NewRosterAt(cfg.DataDir), classStore: NewClassStoreAt(classStoreDir(cfg.DataDir)), marks: marks, sfu: NewSFUFromEnv(), turn: NewTURNFromEnv(), licences: newLicenceBook(cfg.RoutesFile)}
 	// the roll decides whether a room's student writes need a token (ADR-117)
 	register.roster = g.roster
 	assessment.roster = g.roster
@@ -277,6 +278,13 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if strings.HasPrefix(r.URL.Path, "/api/gateway/attendance/") {
 		g.register.ServeHTTP(w, r, func(req *http.Request) bool {
+			_, ok := g.authorizedShard(req)
+			return ok
+		})
+		return
+	}
+	if strings.HasPrefix(r.URL.Path, "/api/gateway/store/") {
+		g.classStore.ServeHTTP(w, r, func(req *http.Request) bool {
 			_, ok := g.authorizedShard(req)
 			return ok
 		})
@@ -410,6 +418,8 @@ func (g *gateway) needsTeacher(r *http.Request) bool {
 		return true
 	case path == "/api/ai", strings.HasPrefix(path, "/api/ai/"):
 		return true
+	case strings.HasPrefix(path, "/api/gateway/store/"):
+		return true // the class book is the teacher's own lesson, never a student read
 	case path == "/api/share":
 		return true // create/list; /api/share/{id}/info|open are public
 	case strings.HasPrefix(path, "/api/recordings/"):

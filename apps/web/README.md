@@ -213,13 +213,14 @@ fix needs KaTeX 0.19 and is deferred. The critical/moderate advisories in a full
 npm test
 ```
 
-1295 tests in 123 files (1286 green here; the 9 `session-store` cases are skipped without a built Rust server):
+1304 tests in 124 files (1295 green here; the 9 `session-store` cases are skipped without a built Rust server):
 
 | File | Tests | Covers |
 |---|---|---|
 | `handwriting.test.ts` | 14 | digit clouds (0/1/4/7/8), refusal on a tie, a taught stroke wins, read on the board is one undo, teach, non-stroke refused |
 | `roster.test.ts` | 31 | join codes (no 0/O/1/I/L), duplicate-name refusal, storage round-trip, gradebook join, CSV, remove keeps the other codes, a reissue swaps one code and updates the saved copy, a refused reissue throws |
 | `join-card.test.ts` | 4 | a card's code is claimed once from the link, a wrong code writes nothing, a device that already has a name keeps it |
+| `cloud-store.test.ts` | 9 | the class book on the teacher's own server: save, read, forget, the 8 MB cap and the "no server store" 404 |
 | `connectors.test.ts` | 19 | edge anchors, flat/upright boxes, follows a move in one undo, erased end, an elbow that turns once and stays upright, straighten as one undo, caption set and cleared |
 | `cubic.test.ts` | 8 | depress, discriminant as a fraction, the single root of x³+x+1, three roots by trigonometry, a repeated root once, a scaled cubic, refusal, rounded print |
 | `svg-fill.test.ts` | 5 | a plain and a base64 SVG re-encoded, script/handler/outside-link/foreignObject refusal, raster rule, a shape filled and a scripted one refused |

@@ -1,3 +1,23 @@
+## Milestone 85 — The class book on the teacher's own server
+
+Verified locally on 2027-01-02: **1304 web tests in 124 files** (1295 green here; the 9 `session-store` cases need a
+built Rust server), **84 Go gateway tests** (`go vet` + `go test ./...` green with a local Go 1.24.6), `tsc --noEmit`
+clean, `vite build` green, `check-free` and `check-languages` green.
+
+- **The gateway keeps one class book per room** (ADR-131). `PUT`/`GET`/`DELETE /api/gateway/store/{room}` needs the
+  teacher token, refuses anything that is not `{app:'v-class', version:1, exportedAt, sessions[]}`, caps a book at 8 MB
+  and snapshots it to `<data>/store/<room>.json` with an atomic write; a restart reads the books back, and a room with no
+  book answers 404. Five Go tests cover the teacher gate, the shape refusals, the per-room books, the restart and the cap.
+- **The Lesson menu carries it**: ☁ সার্ভারে রাখুন · Save to server, ☁ সার্ভার থেকে নিন · From server and ☁ মুছুন · Clear
+  server, built on `cloud-store.ts` (9 tests). A server with no store — the LAN Rust server, the packed copy — answers
+  404/405 and the panel says "this class has no server store" instead of failing.
+- **Toolchains**: this container had no `cargo`, `go` or `sympy`; a throwaway Go 1.24.6 (`~/.local/go`) and Rust 1.101
+  (`~/.cargo`) install now let the Go and Rust suites run here, and `AGENTS.md` says where they are.
+
+**Not verified.** A real gateway process with `--data` on a VPS, a browser talking to it over TLS, and two devices in
+different places swapping a lesson. The copy is one JSON file per room on one gateway's disk: not a live sync, not a
+fleet store, and the student share ticket can never read it.
+
 ## Milestone 84 — The maths table takes a 0/0 limit, tan/cot and an infinite series
 
 Verified locally on 2027-01-02: **1295 web tests in 123 files** (1286 green here; the 9 `session-store` cases need a

@@ -3515,3 +3515,28 @@ approximation, and a form outside the polynomial pair is refused rather than sam
 **Rejected alternatives.** A numeric probe for 0/0 (it answers with a plausible lie); L'Hôpital's rule (it needs
 differentiation and a "still 0/0" loop with its own failure modes); treating a divergent series as `∞` with no words (a
 class needs to be told the series has no sum); a `tan`/`cot` integral without the inner slope (wrong for `tan 2x`).
+
+### ADR-131 — The class book can live on the teacher's own server
+
+**Context.** A saved class lived in one browser's IndexedDB plus a JSON backup file (ADR-089). A teacher who wrote the
+lesson on a laptop, or whose laptop died, had to carry a file to the classroom PC by hand, while the gateway already kept
+the quiz, the register, the homework book and the feed for a room. The lesson itself was the one thing it did not keep.
+
+**Decision.** The gateway answers `PUT`, `GET` and `DELETE /api/gateway/store/{room}` for the **teacher token** and keeps
+one class book per room: the same document the Lesson menu writes to a file (`{app:'v-class', version:1, exportedAt,
+sessions[]}`), refused unless it has that shape, capped at 8 MB, snapshotted to `<data>/store/<room>.json` (atomic write,
+0o600) and read back untouched so `importSessions` — the one validator — still decides what a lesson is. A room without a
+book answers 404, and a server with no store at all (the LAN Rust server, the packed copy) answers 404/405, which the
+client reads as "this class has no server store" rather than an error. The Lesson menu gains **☁ সার্ভারে রাখুন · Save to
+server**, **☁ সার্ভার থেকে নিন · From server** and **☁ মুছুন · Clear server**.
+
+**Consequences.** A lesson written on one device opens on another, and a school that already runs a gateway needs no new
+service. It is a deliberate save and fetch, **not** a live sync and not a shared fleet store: the book is one JSON file
+per room on one gateway's disk, the last save wins, and the client asks for it only when the teacher taps. The class book
+is the teacher's own material and it carries no student submissions — the register, quiz answers and feed files stay in
+their own books.
+
+**Rejected alternatives.** Syncing every board snapshot into the store (it is a lesson library, not a transport; the
+relay already carries the board); a store reachable with the room's share ticket (a student must never be able to
+download the teacher's whole lesson book); keeping the book beside the classroom file in the Rust server (that already
+exists as the store API — this ADR is about the *online* class).
