@@ -57,6 +57,13 @@ TABLE = [
     ("1/(x*(x+1)**2)", sp.log(x) - sp.log(x + 1) + 1 / (x + 1)),
     ("1/(x**3+2*x**2+x)", sp.log(x) - sp.log(x + 1) + 1 / (x + 1)),
     ("1/(x**2+2*x+1)", -1 / (x + 1)),
+    # a fractional power a class writes as a power rather than as sqrt(…) (ADR-149)
+    ("x**(1/2)", 2 * x**(sp.Rational(3, 2)) / 3),
+    ("x**(2/3)", 3 * x**(sp.Rational(5, 3)) / 5),
+    ("x**(3/2)", 2 * x**(sp.Rational(5, 2)) / 5),
+    ("x**(-1/2)", 2 * sp.sqrt(x)),
+    ("(2*x+1)**(1/2)", (2 * x + 1)**(sp.Rational(3, 2)) / 3),
+    ("(3*x+2)**(2/3)", (3 * x + 2)**(sp.Rational(5, 3)) / 5),
 ]
 
 

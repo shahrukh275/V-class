@@ -1,3 +1,19 @@
+## Milestone 101 — A fractional power is exact, reduced and integrable
+
+Verified on 2027-01-02, every suite run in this sandbox: **1449 web tests in 138 files** (tsc clean), **93 Python tests**
+(1 skipped), **91 Go test functions** (`go test -count=1 ./...`, `go vet` clean), **96 Rust workspace tests**
+(`cargo +stable test --workspace`).
+
+- **ADR-149.** `exactNumber` reads a number-only subtree that includes a reciprocal power, so `1/2` folds:
+  `d/dx x^(1/2)` prints `1/(2√x)` instead of `x^{1/2 − 1}`, `d/dx (3x+2)^(2/3)` prints `2/(3x+2)^{1/3}` instead of
+  `6/3 · …`, and `∫(ax+b)^n dx = (ax+b)^{n+1}/(a(n+1))` answers `∫x^(1/2)`, `∫x^(2/3)`, `∫1/√x` and
+  `∫(2x+1)^(1/2)`, which were refused.
+- `tests/fractional-powers.test.ts` (6) pins the LaTeX, the unchanged shapes (`∫x^-1`, `∫x^-2`, `∫√x`, `d/dx x²`) and
+  the spoken verb.
+- Six fractional rows in `services/ai/tests/test_integral_parity.py` are differentiated back by SymPy.
+- Environment note: the default `cargo` here is 1.85 and cannot build the workspace (the lockfile needs ≥ 1.88); the
+  Rust suite ran on `cargo +stable` (1.101). CI already tracks stable, so this is the sandbox, not the repository.
+
 ## Milestone 100 — A connector can curve; a student board is checked for the answer
 
 Verified on 2027-01-02: **1443 web tests in 137 files** (tsc clean), 93 Python tests (1 skipped), all green.

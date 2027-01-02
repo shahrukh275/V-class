@@ -4017,3 +4017,34 @@ never shown on a student screen" is now answered by a test; the device-level cla
 a diagram legible); storing a Bézier in the object (the plan already rebuilds from the two boxes, and a stored curve
 would go stale the moment one box moves); a browser run for the student check (the render is the part that can regress
 silently).
+
+### ADR-149 — A fractional power is exact, reduced, and integrable
+
+**Context.** Two defects sat behind one audit line, "ভগ্নাংশ-ঘাত needs SymPy":
+
+1. `d/dx x^(1/2)` printed `x^{1/2 − 1}` — an **unreduced exponent** on the board, which is not an answer a student can
+   read. The cause is that the parser reads `1/2` as `1 · 2^-1`, and `constantValue` deliberately refuses a negative
+   power (it keeps the fraction for the printer), so `add(1/2, −1)` never folded. The same folding gap printed
+   `6/3` for `d/dx (3x+2)^(2/3)`.
+2. `∫x^(1/2) dx`, `∫x^(2/3) dx` and `∫1/√x dx` were **refused**, while `∫√x dx` worked — the square-root spelling
+   became a power with an exact exponent, but a power written as a power had no rule.
+
+**Decision.** `engine/math/symbolic.ts` gains `exactNumber`, a reader for a number-only subtree that **does** include a
+reciprocal power, and two users of it:
+
+- `shiftExponent` moves an exponent by an exact amount, so the power rule prints `x^{-1/2}`, not `x^{1/2 − 1}`;
+- `mul` folds a number-only factor into its coefficient, so `3 · 2/3` is `2`;
+- `integrate` gains `∫(ax+b)^n dx = (ax+b)^{n+1}/(a(n+1))` for an exact `n ≠ −1`, which covers `x^(1/2)`, `x^(2/3)`,
+  `x^(3/2)`, `1/√x` and a shifted base such as `(2x+1)^(1/2)`; `n = −1` still goes to the log the table owns.
+
+`constantValue` is untouched: a reciprocal power must still not count as a constant when the engine decides whether a
+term depends on the variable.
+
+**Consequences.** Sixteen new exact answers, all reduced, and SymPy differentiates every one back
+(`services/ai/tests/test_integral_parity.py`, six fractional rows). `apps/web/tests/fractional-powers.test.ts` pins the
+LaTeX a student sees, the shapes that must not change (`∫x^-1 = ln x`, `∫x^-2 = −1/x`, `∫√x`) and the spoken verb
+`x^(1/2) এর যোগজ নির্ণয় করো`.
+
+**Rejected alternatives.** Treating `1/2` as a constant everywhere (that would let a reciprocal power collapse inside
+`1/x`, which the printer relies on); rewriting the printer to simplify exponents at display time (the board would then
+hold one tree and show another — the object's stored LaTeX is what every window and every export agrees on).

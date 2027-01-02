@@ -199,6 +199,9 @@ Real limits of the code in this repository today, not roadmap wishes.
 - **The student board paints a maths answer — proven by a render, not by a device.** `spoken-calculus.test.ts` renders
   the board layer and asserts the KaTeX line and the plain header; a real student phone has still not been watched doing
   it (ADR-148).
+- **A fractional power is answered, but not every fractional-power shape.** `∫x^(p/q)`, `∫(ax+b)^(p/q)` and
+  `d/dx x^(p/q)` are exact and reduced (ADR-149). `∫x^(1/2)·e^x dx`-style products, a fractional power of a
+  **non-linear** base (`(x²+1)^(1/2)`) and an irrational exponent still refuse.
 - **Partial fractions cover the textbook cases, not every rational function.** Two or three linear factors, a repeated
   linear factor inside a product, one irreducible quadratic and an improper fraction are answered exactly, with surds
   printed as surds (ADR-147). A **repeated** irreducible quadratic (`1/(x²+1)²`), an **irrational** root (`1/(x²−2)`), a

@@ -196,8 +196,10 @@ export function mul(...parts: Expr[]): Expr {
       factor.factors.forEach(push);
       return;
     }
-    if (factor.k === 'num') {
-      coefficient = coefficient.mul(factor.v);
+    // a number-only factor folds into the coefficient, so 3 · (2/3) prints 2 rather than 6/3
+    const value = exactNumber(factor);
+    if (value !== null) {
+      coefficient = coefficient.mul(value);
       return;
     }
     factors.push(factor);
@@ -207,6 +209,41 @@ export function mul(...parts: Expr[]): Expr {
   if (!coefficient.equals(Frac.ONE) || factors.length === 0) factors.unshift(num(coefficient));
   if (factors.length === 1) return factors[0];
   return { k: 'mul', factors };
+}
+
+/**
+ * The exact value of a number-only subtree, reciprocal powers included. `1/2` parses as `1 · 2^-1`, which
+ * `constantValue` deliberately refuses (it keeps a fraction for the printer), so an exponent needs its own reader.
+ */
+function exactNumber(expr: Expr): Frac | null {
+  if (expr.k === 'num') return expr.v;
+  if (expr.k === 'mul') {
+    let total = Frac.ONE;
+    for (const factor of expr.factors) {
+      const value = exactNumber(factor);
+      if (value === null) return null;
+      total = total.mul(value);
+    }
+    return total;
+  }
+  if (expr.k === 'pow') {
+    const base = exactNumber(expr.base);
+    const exponent = exactNumber(expr.exp);
+    if (base === null || exponent === null || !exponent.isInteger()) return null;
+    const k = Number(exponent.n);
+    return k >= 0 ? base.pow(k) : Frac.ONE.div(base.pow(-k));
+  }
+  return null;
+}
+
+/**
+ * An exponent moved by an exact amount. `add` folds two numbers only when the value is an integer (a reciprocal power is
+ * not a constant to it), so `x^{1/2}` differentiated would print `x^{1/2 - 1}` — an unreduced exponent on the board. This
+ * folds the arithmetic whenever the exponent is already a number (ADR-149).
+ */
+function shiftExponent(exp: Expr, by: Frac): Expr {
+  const value = exactNumber(exp);
+  return value ? num(value.add(by)) : add(exp, num(by));
 }
 
 export function power(base: Expr, exp: Expr): Expr {
@@ -451,7 +488,7 @@ function differentiateRaw(expr: Expr, v: string): Expr {
       if (!dependsOn(expr.exp, v)) {
         const inner = differentiateRaw(expr.base, v);
         if (constantValue(inner) !== null && constantValue(inner)!.isZero()) return num(Frac.ZERO);
-        return mul(expr.exp, power(expr.base, add(expr.exp, num(-1))), inner);
+        return mul(expr.exp, power(expr.base, shiftExponent(expr.exp, new Frac(-1))), inner);
       }
       // f^g = e^{g ln f}:  d/dv = f^g (g' ln f + g f'/f)
       const left = mul(differentiateRaw(expr.exp, v), call('ln', expr.base));
@@ -776,6 +813,16 @@ function integrateTable(expr: Expr, v: string): Expr {
     const line = linearForm(expr.exp, v);
     if (line && !line.a.isZero()) return mul(num(Frac.ONE.div(line.a)), expr);
     throw new Error('this integral needs the maths service');
+  }
+  // ∫(ax+b)^n dx = (ax+b)^{n+1}/(a(n+1)) for an exact exponent n ≠ −1, which covers every fractional power a class
+  // writes as a power (x^{1/2}, x^{2/3}, 1/√x) — the sqrt(…) spelling was already handled by the sqrt rule (ADR-149)
+  const rationalPower = expr.k === 'pow' ? exactNumber(expr.exp) : null;
+  if (expr.k === 'pow' && rationalPower && !rationalPower.equals(new Frac(-1))) {
+    const line = linearForm(expr.base, v);
+    if (line && !line.a.isZero()) {
+      const next = rationalPower.add(Frac.ONE);
+      return mul(num(Frac.ONE.div(line.a.mul(next))), power(expr.base, num(next)));
+    }
   }
   // ∫ sin²u du = u/2 − sin2u/4 and ∫ cos²u du = u/2 + sin2u/4: the double-angle form, exact
   if (expr.k === 'pow' && expr.exp.k === 'num' && expr.exp.v.equals(new Frac(2)) && expr.base.k === 'fn') {
