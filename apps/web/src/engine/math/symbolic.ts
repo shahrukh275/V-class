@@ -739,6 +739,61 @@ function byParts(expr: Expr, v: string): Expr | null {
   return null;
 }
 
+/** The integrand as a list of `base^exponent` factors, flattening `1/(x·ln x)` into `x^-1 · ln(x)^-1`. */
+function factorPowers(expr: Expr): { base: Expr; exponent: Frac }[] | null {
+  const out: { base: Expr; exponent: Frac }[] = [];
+  const walk = (node: Expr, multiplier: Frac): boolean => {
+    if (node.k === 'mul') {
+      for (const factor of node.factors) if (!walk(factor, multiplier)) return false;
+      return true;
+    }
+    if (node.k === 'pow') {
+      const exponent = exactNumber(node.exp);
+      if (!exponent) return false;
+      // only an integer power may be spread over a product: (x·ln x)^(1/2) is not x^(1/2)·ln(x)^(1/2) for every x
+      if (node.base.k === 'mul' && exponent.isInteger()) return walk(node.base, multiplier.mul(exponent));
+      out.push({ base: node.base, exponent: exponent.mul(multiplier) });
+      return true;
+    }
+    out.push({ base: node, exponent: multiplier });
+    return true;
+  };
+  return walk(expr, Frac.ONE) ? out : null;
+}
+
+/**
+ * ∫ f(ln w)·w′/w dw = F(ln w): the logarithmic-derivative substitution. It answers `1/(x ln x)`,
+ * `1/(x ln²x)` and `ln x / x` — all textbook entries the table used to refuse — and it refuses every shape it does not
+ * own, because the two factors must be exactly `(ax+b)^-1` and `ln(ax+b)^q` with the same argument.
+ */
+function logDerivative(expr: Expr, v: string): Expr | null {
+  const powers = factorPowers(expr);
+  if (!powers) return null;
+  const dependent = powers.filter((entry) => dependsOn(entry.base, v));
+  const constant = powers.filter((entry) => !dependsOn(entry.base, v));
+  if (dependent.length !== 2) return null;
+  const reciprocal = dependent.find((entry) => entry.base.k !== 'fn');
+  const log = dependent.find((entry) => entry.base.k === 'fn' && entry.base.name === 'ln');
+  if (!reciprocal || !log || log.base.k !== 'fn') return null;
+  const line = linearForm(reciprocal.base, v);
+  if (!line || line.a.isZero()) return null;
+  if (!reciprocal.exponent.equals(new Frac(-1))) return null;
+  const inner = linearForm(log.base.arg, v);
+  if (!inner || inner.a.isZero()) return null;
+  // The reciprocal factor must be a constant multiple of the log's argument, because d/dx ln(w) = a/w: `1/(3x·ln 3x)`
+  // (w = 3x, reciprocal base x) is a logarithmic derivative too, while `1/(x·ln(2x+1))` is not (ADR-156).
+  if (!line.a.mul(inner.b).equals(inner.a.mul(line.b))) return null;
+  const ratio = line.a.isZero() ? inner.b.div(line.b) : inner.a.div(line.a);
+  const u = log.base.arg;
+  const ahead = constant.reduce<Expr>((acc, entry) => mul(acc, power(entry.base, num(entry.exponent))), num(1));
+  const scale = num(ratio.div(inner.a));
+  const q = log.exponent;
+  // ∫ ln(w)^-1 /w dw = ln(ln w): the one case the power rule cannot take
+  if (q.equals(new Frac(-1))) return mul(ahead, scale, call('ln', call('ln', u)));
+  const next = q.add(Frac.ONE);
+  return mul(ahead, num(Frac.ONE.div(next)), scale, power(call('ln', u), num(next)));
+}
+
 /**
  * ∫ f dv for the table a school actually writes on the board. Anything else throws, so the caller can
  * say "this needs the maths service" instead of printing a wrong antiderivative.
@@ -761,6 +816,8 @@ function integrateTable(expr: Expr, v: string): Expr {
   const constant = constantValue(expr);
   if (constant !== null) return mul(num(constant), variable(v));
   if (expr.k === 'add') return add(...expr.terms.map((term) => integrate(term, v)));
+  const logRule = logDerivative(expr, v);
+  if (logRule) return logRule;
   // ∫ sec u tan u du = sec u and ∫ csc u cot u du = −csc u: a product of two functions no other branch takes
   if (expr.k === 'mul' && expr.factors.length === 2 && expr.factors.every((factor) => factor.k === 'fn')) {
     const [first, second] = expr.factors as [{ k: 'fn'; name: string; arg: Expr }, { k: 'fn'; name: string; arg: Expr }];
@@ -867,13 +924,24 @@ function integrateTable(expr: Expr, v: string): Expr {
       const overA = (u: Expr) => (split.a.equals(Frac.ONE) ? u : mul(num(Frac.ONE.div(split.a)), u));
       if (split.sign === 1 && expr.exp.v.equals(new Frac(-1))) return mul(scale, num(Frac.ONE.div(split.a)), call('atan', overA(split.u)));
       if (split.sign === -1 && expr.exp.v.equals(new Frac(-1, 2))) return mul(scale, call('asin', overA(split.u)));
-      // ∫ √(a²−u²) du = (u/2)√(a²−u²) + (a²/2) arcsin(u/a): the HSC standard, and the circle's area falls out of it
-      if (split.sign === -1 && expr.exp.v.equals(new Frac(1, 2))) {
+      // ∫ √(a²−u²) du = (u/2)√(a²−u²) + (a²/2) arcsin(u/a): the HSC standard, and the circle's area falls out of it.
+      // The orientation matters — `a² − u²` takes the arcsin, `u² − a²` takes the logarithm below. Answering both with
+      // arcsin (which this branch did until ADR-156) printed a wrong antiderivative for ∫√(x² − 1) dx.
+      if (split.sign === -1 && split.a2First && expr.exp.v.equals(new Frac(1, 2))) {
         // the radicand is the base itself (`a² − u²`), so the root is printed exactly once and keeps the coefficient
         const root = power(expr.base, num(new Frac(1, 2)));
         const halfU = mul(num(new Frac(1, 2)), split.u, root);
         const halfA = mul(num(split.a.mul(split.a).div(new Frac(2))), call('asin', overA(split.u)));
         return mul(scale, add(halfU, halfA));
+      }
+      // ∫ √(u²+a²) du = (u/2)√(u²+a²) + (a²/2) ln(u+√(u²+a²)) and
+      // ∫ √(u²−a²) du = (u/2)√(u²−a²) − (a²/2) ln(u+√(u²−a²)): the arsinh/arcosh pair, written with the log the tree
+      // owns. No modulus and no `arsinh` name, so the note says where |·| belongs.
+      if (expr.exp.v.equals(new Frac(1, 2)) && (split.sign === 1 || !split.a2First)) {
+        const root = power(expr.base, num(new Frac(1, 2)));
+        const halfU = mul(num(new Frac(1, 2)), split.u, root);
+        const logTerm = mul(num(split.a.mul(split.a).div(new Frac(2))), call('ln', add(split.u, root)));
+        return mul(scale, add(halfU, split.sign === 1 ? logTerm : mul(num(-1), logTerm)));
       }
       if (split.sign === -1 && expr.exp.v.equals(new Frac(-1))) {
         // ∫ 1/(a²−u²) = (1/2a) ln((a+u)/(a−u)) and ∫ 1/(u²−a²) = (1/2a) ln((u−a)/(u+a)): the two differ by a sign of
@@ -900,6 +968,17 @@ function integrateTable(expr: Expr, v: string): Expr {
   }
   if (expr.k === 'fn') {
     const line = linearForm(expr.arg, v);
+    // ∫ ln((ax+b)^k) dx = k[(ax+b) ln(ax+b) − (ax+b)]/a: a logarithm of a power is a multiple of the logarithm, so the
+    // textbook answer to ∫ ln(x²) dx is written offline instead of asking for the maths service (ADR-156)
+    if (expr.name === 'ln' && !(line && !line.a.isZero()) && expr.arg.k === 'pow') {
+      const exponent = exactNumber(expr.arg.exp);
+      const inner = linearForm(expr.arg.base, v);
+      if (exponent && inner && !inner.a.isZero()) {
+        const base = expr.arg.base;
+        const antiderivative = add(mul(base, call('ln', base)), mul(num(-1), base));
+        return mul(num(exponent.div(inner.a)), antiderivative);
+      }
+    }
     if (line && !line.a.isZero()) {
       const scale = num(Frac.ONE.div(line.a));
       if (expr.name === 'sin') return mul(scale, num(-1), call('cos', expr.arg));

@@ -79,6 +79,9 @@ type Roster struct {
 	dir    string
 	secret []byte
 	now    func() time.Time
+	// audit is the room's trail, the same chain the quiz writes: who put a name on the roll and whose code was taken
+	// away is the one question a school asks after a lost card, and until now nothing recorded it (ADR-156).
+	audit *auditLog
 }
 
 func NewRosterAt(dir string) *Roster {
@@ -369,6 +372,10 @@ func (r *Roster) publish(w http.ResponseWriter, req *http.Request, room string) 
 		http.Error(w, "the roll could not be saved", http.StatusInternalServerError)
 		return
 	}
+	if err := r.recordLocked(room, "roster.publish", strconv.Itoa(len(entry.entries))+" names"); err != nil {
+		http.Error(w, "the roll was saved but the audit line could not be written", http.StatusInternalServerError)
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "room": room, "students": len(entry.entries), "entries": entry.entries})
 }
 
@@ -426,7 +433,24 @@ func (r *Roster) rotate(w http.ResponseWriter, req *http.Request, room string) {
 		http.Error(w, "the new code could not be saved", http.StatusInternalServerError)
 		return
 	}
+	detail := target.Name
+	if target.RotateReason != "" {
+		detail += " · " + target.RotateReason
+	}
+	if err := r.recordLocked(room, "roster.rotate", detail); err != nil {
+		http.Error(w, "the new code was saved but the audit line could not be written", http.StatusInternalServerError)
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "room": room, "entry": *target})
+}
+
+// recordLocked writes one line of the room's audit chain after the roll has been saved, so a failed append is reported
+// instead of a change that looks recorded and is not.
+func (r *Roster) recordLocked(room, event, detail string) error {
+	if r.audit == nil {
+		return nil
+	}
+	return r.audit.append(room, event, "", detail, r.now().UnixMilli())
 }
 
 func (r *Roster) uniqueCode(entry *roomRoster) string {

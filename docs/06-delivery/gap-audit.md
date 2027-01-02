@@ -1,17 +1,19 @@
 # Gap audit — what is missing, what is partial, what is unverified
 
-Audited on **2027-01-02** against the tree at commit `34a6f44`, by reading the source and by running every suite that
-this container can run. This file is the honest answer to "what is still not there", and it is meant to be edited as
-gaps close — a gap that has closed must not stay on this list.
+Audited on **2027-01-02** against the tree at commit `34a6f44`, then re-read and re-run after ADR-156 on the same day,
+by reading the source and by running every suite that this container can run. This file is the honest answer to "what is
+still not there", and it is meant to be edited as gaps close — a gap that has closed must not stay on this list. The
+ADR-156 pass closed four defects: a wrong `∫√(x²−1)` answer, the two archyperbolic integrals, the roll's absence from
+the room trail, and 44.1 kHz being resampled in JavaScript.
 
 ## How each claim was checked
 
 | Suite | Command | Result on 2027-01-02 |
 |---|---|---|
-| web | `npm test` in `apps/web` | **126 files, 1342 tests**, all green |
-| gateway | `go test ./...` in `services/gateway` | **89 tests**, `go vet` clean (local Go 1.24.6) |
-| Rust | `cargo test --workspace` | **88 tests** (core + server) |
-| Python | `python3 -m pytest -q` in `services/ai` | **84 passed, 1 skipped** — all of them run now that `sympy` and `pytest` are installed here |
+| web | `npm test` in `apps/web` | **145 files, 1506 tests** (1497 green, 9 skipped: they need a built Rust server) |
+| gateway | `go test ./...` in `services/gateway` | **93 tests**, `go vet` clean (local Go 1.24.6) |
+| Rust | `cargo test --workspace` | **103 tests** (core + server) |
+| Python | `python3 -m pytest -q` in `services/ai` | **95 passed, 1 skipped** — all of them run now that `sympy` and `pytest` are installed here |
 
 Every row below names the file that decides it. Where a claim was checked by running something, the test file is named
 too: a claim without a test or a run is either listed under **(গ)** or not made at all.
@@ -74,12 +76,15 @@ too: a claim without a test or a run is either listed under **(গ)** or not mad
 - **DOCX**: a reading view — styles, headers, footnotes, equations and tracked changes are not reproduced, and a table
   arrives as its paragraphs rather than a grid (`docxBlocks` walks `w:p` in document order).
 - **Board**: groups nest inside the id path; a group with a locked member refuses to move; a rubber band replaces the
-  selection unless Shift adds (ADR-095); a connector is a straight arrow (no elbow, no curve, ADR-112/124).
+  selection unless Shift adds (ADR-095); a connector is a straight, elbow or curved arrow (ADR-112/124/148).
 - **Offline maths** covers polynomials, linear/quadratic/cubic-with-rational-root, pairs and triples of linear
   equations, exact calculus through its own table (now including `sin²u`, `cos²u`, `sec²u`, `csc²u`, `1/(1+u²)` and
   `1/√(1−u²)`), 0/0 limits by cancellation, an infinite GP, and since ADR-134 the five Maclaurin series a school asks for.
-  Still escalated to the SymPy sidecar: an integral of a product, a general trig identity, a shifted expansion
-  (`e^{x+1}`), a rootless cubic.
+  ADR-156 closed the two archyperbolic roots (`√(u²±a²)`, answered with the log pair) and added the logarithmic
+  derivative (`1/(x ln x)`, `ln x / x`) and `ln((ax+b)^k)`; every printed antiderivative is now differentiated back by
+  `tests/integral-correctness.test.ts` and by `services/ai/tests/test_integral_parity.py`.
+  Still escalated to the SymPy sidecar: `e^{x²}`, a shifted `ln` inside a product, a repeated irreducible quadratic, a
+  general trig identity, a shifted expansion (`e^{x+1}`), a rootless cubic.
 
 ### খ৫ Features added late in this cycle
 - **Page sorter** (`PageSorterPanel`): a row drags onto another row to move a page, `↑`/`↓` move one step, 🗑 deletes

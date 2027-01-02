@@ -161,6 +161,10 @@ func New(cfg Config) (*gateway, error) {
 	register.roster = g.roster
 	assessment.roster = g.roster
 	homework.roster = g.roster
+	// one room trail for the whole room: a quiz publish, a roll open and a reissued code land in the same chain, so
+	// `/api/gateway/assessment/{room}/audit` answers "what happened in this class" (ADR-156)
+	g.roster.audit = assessment.audit
+	register.audit = assessment.audit
 	for _, config := range shardConfigs {
 		if err := validShard(config); err != nil {
 			return nil, err

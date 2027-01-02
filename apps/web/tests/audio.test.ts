@@ -62,14 +62,15 @@ describe('classroom audio frames', () => {
   });
 });
 
-describe('a browser may send its own rate when the server can decimate', () => {
+describe('a browser may send its own rate when the server can convert it', () => {
   it('accepts an integer multiple of 16 kHz and refuses a fractional one', () => {
     expect(nativeRate(48000)).toBe(48000);
     expect(nativeRate(32000)).toBe(32000);
     expect(nativeRate(64000)).toBe(64000);
-    // 44.1 kHz needs a fractional ratio, so the page keeps resampling it
-    expect(nativeRate(44100)).toBeNull();
+    // 44.1 kHz has no integer factor, but the relay's C++ kernel resamples it (ADR-156), so it goes natively too
+    expect(nativeRate(44100)).toBe(44100);
     expect(nativeRate(16000)).toBeNull();
+    expect(nativeRate(22050)).toBeNull();
     expect(nativeRate(Number.NaN)).toBeNull();
     expect(nativeRate(192000)).toBeNull();
   });

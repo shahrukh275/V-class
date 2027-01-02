@@ -70,7 +70,8 @@ describe('the integral table at the HSC edge (ADR-143)', () => {
   });
 
   it('refuses the shapes it does not own, so the maths service answers them', () => {
-    expect(() => integrate(parse('sqrt(9+x^2)').expr, 'x')).toThrow();
+    // √(u²+a²) and √(u²−a²) are answered since ADR-156; a radicand with no square form still is not
+    expect(() => integrate(parse('sqrt(x^3+1)').expr, 'x')).toThrow();
     expect(() => integrate(parse('e^(x^2)').expr, 'x')).toThrow();
     // a repeated irreducible quadratic is outside partial fractions (ADR-147)
     expect(() => integrate(parse('1/(x^2+1)^2').expr, 'x')).toThrow();

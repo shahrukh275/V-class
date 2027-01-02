@@ -342,6 +342,24 @@ sees in sync.
   return only the first two, so `solve x+y+z=6, x-y+z=2, 2x+y-z=1` lost `z` and **threw out of `say()`**. `runMathAction`
   now catches every engine throw and answers `maths engine: …` — a new engine that throws must ask, never break the
   window. `plotFunction` reads the `y = …`/`f(x) = …` form of a function and still refuses any other equation.
+- **An integral is checked by differentiating it back** (ADR-156). `∫√(x²−1) dx` printed `arcsin(x)/2` because the
+  `√(a²−u²)` branch of `integrateTable` never read `split.a2First` — only the `1/(a²−u²)` branch did. The arcsin form is
+  now gated on the constant being first, and `√(u²+a²)`/`√(u²−a²)` answer with the archyperbolic log pair. The table also
+  owns the **logarithmic derivative** (`1/(x ln x)`, `1/(x ln²x)`, `ln x / x`, `1/(3x·ln 3x)`, via `factorPowers` +
+  `logDerivative`) and `∫ln((ax+b)^k) = k[(ax+b)ln(ax+b) − (ax+b)]/a`. `apps/web/tests/integral-correctness.test.ts`
+  differentiates every printed answer back at sample points, and `services/ai/tests/test_integral_parity.py` carries the
+  same rows for SymPy (the `ln(x²)` row compares under `logcombine(force=True)`: the answer holds for `x > 0`).
+- **The room trail covers the roll, not only the quiz** (ADR-156). `Roster` and `Register` hold the same `*auditLog` as
+  `Assessment`; `roster.publish`, `roster.rotate` (name + reason), `roll.open` and `roll.close` (count present) are
+  appended after the book is saved, and a failed append is a 500. A student check-in is deliberately not written. Read
+  with `/api/gateway/assessment/{room}/audit` (teacher token only) — one chain per room, no fleet read. The LAN server
+  keeps no audit at all.
+- **The C++ kernel resamples 44.1 kHz** (ADR-156). `vclass_resample_to_16k` is a 64-tap Blackman-windowed sinc at the
+  16 kHz Nyquist, positioned at the exact rational `k·rate/16000`; the passband is flat to 5 kHz, 9 kHz is −26 dB and
+  8/10/12/16 kHz are −76 dB or better on generated tones. Each frame's first and last ~12 output samples are cosine-tapered
+  (a block cannot see its neighbours; without the taper a 12 kHz input spiked 20 % at every 20 ms edge). `audioRates` is
+  now `audio_codec::supported_rates()` and `nativeRate(44100)` returns 44100, so a laptop microphone sends native samples.
+  Not claimed: real-microphone or listening tests, and the resampler is stateless per frame (no history).
 - **Physics refuses a value it cannot use** (ADR-154). `solvePhysics` answers nothing when an `x=value` in the
   sentence is not a variable of the matched formula, or when the word after "find/calculate" is not one of them:
   `find v u=30 f=10` used to answer `T = 0.1 s` while ignoring `u`. `d` is transferred to the work formula's `s`.
@@ -597,8 +615,9 @@ sees in sync.
   `cross`, `magnitude`, `unit`, `angle`) and `limit`, `series`, `trig` operations, wired through bn/en/mixed
   intent; and offline ASR returns a CTC peak `confidence` with a low-confidence marker in the voice panel.
   The confidence is a hesitation cue, not a WER; the audit log is a local file, not a remote sink.
-- **Verified**: 1486 web tests in 144 files, 93 Python tests (1 skipped), 91 Go tests, 65 Rust tests (all green here on 2027-01-02), 84 Pytest cases / 1 skipped (`services/ai`, with `sympy` installed), 89 Go gateway tests
-  (`go test ./...` in `services/gateway`) and 88 Rust workspace tests (`cargo test`, core + server); teacher→student
+- **Verified**: 1506 web tests in 145 files (1497 passed, 9 skipped — the nine need a built Rust server), 95 Python
+  tests (1 skipped), 93 Go gateway tests (`go test ./...` in `services/gateway`) and 103 Rust workspace tests
+  (`cargo test`, core + server) — all green here on 2027-01-02, after ADR-156; teacher→student
   sessions in two live windows over the SSE relay; solve → autosave → full reload → restore with the
   board intact; selective erase by the name the teacher spoke (`ABC মুছে দাও`, `3x + 4y = 12 মুছে দাও`);
   narration writing nothing while dictation writes; Bengali → English switch inside one lesson; the class

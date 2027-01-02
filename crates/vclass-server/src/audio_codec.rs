@@ -28,6 +28,13 @@ extern "C" {
         out: *mut i16,
         capacity: usize,
     ) -> usize;
+    fn vclass_resample_to_16k(
+        pcm: *const i16,
+        samples: usize,
+        rate: u32,
+        out: *mut i16,
+        capacity: usize,
+    ) -> usize;
 }
 
 /// Normalised RMS of one PCM16 frame (0..1), computed in the C++ hot path.
@@ -143,8 +150,7 @@ mod tests {
 /// The relay's sample rate. The teacher's voice is always broadcast at 16 kHz PCM16.
 pub const RELAY_RATE: u32 = 16_000;
 
-/// Rates the C++ kernel can reach by integer decimation. 44.1 kHz is not one of them: it needs a fractional ratio, and
-/// aliasing a teacher's voice to avoid a resampler would trade a dialect for a whistle.
+/// A rate the C++ kernel resamples by an integer factor: 32/48/64/96 kHz, or the relay rate itself.
 pub fn decimation_factor(input_rate: u32) -> Option<usize> {
     if input_rate < RELAY_RATE || input_rate % RELAY_RATE != 0 {
         return None;
@@ -153,8 +159,47 @@ pub fn decimation_factor(input_rate: u32) -> Option<usize> {
     (2..=8).contains(&factor).then_some(factor)
 }
 
+/// A rate the kernel reaches with a fractional ratio: 44.1 kHz, the one a laptop microphone really uses.
+pub fn fractional_rate(input_rate: u32) -> bool {
+    input_rate == 44_100
+}
+
+/// Every rate `/api/health` advertises, so a page only sends its native samples when the server can take them.
+pub fn supported_rates() -> Vec<u32> {
+    let mut rates = vec![RELAY_RATE];
+    rates.extend((2..=8).map(|factor| factor as u32 * RELAY_RATE));
+    rates.push(44_100);
+    rates
+}
+
 /// One teacher frame at its recorded rate → the relay's 16 kHz, through the C++ kernel.
-/// `None` when the rate is not an integer multiple or the frame is too short to decimate.
+/// `None` when the rate is one the kernel cannot take or the frame is too short to convert.
+pub fn resample_to_relay_rate(pcm: &[i16], input_rate: u32) -> Option<Vec<i16>> {
+    if input_rate == RELAY_RATE {
+        return Some(pcm.to_vec());
+    }
+    let produced = (pcm.len() as u64 * RELAY_RATE as u64 / input_rate as u64) as usize;
+    if produced == 0 {
+        return None;
+    }
+    let mut out = vec![0i16; produced];
+    let written = if let Some(factor) = decimation_factor(input_rate) {
+        unsafe { vclass_decimate(pcm.as_ptr(), pcm.len(), factor, out.as_mut_ptr(), out.len()) }
+    } else if fractional_rate(input_rate) {
+        unsafe {
+            vclass_resample_to_16k(pcm.as_ptr(), pcm.len(), input_rate, out.as_mut_ptr(), out.len())
+        }
+    } else {
+        return None;
+    };
+    if written == 0 {
+        return None;
+    }
+    out.truncate(written);
+    Some(out)
+}
+
+/// The integer-decimation path on its own, kept named for the tests that pin the box filter.
 pub fn downsample_to_relay_rate(pcm: &[i16], input_rate: u32) -> Option<Vec<i16>> {
     if input_rate == RELAY_RATE {
         return Some(pcm.to_vec());
@@ -221,5 +266,104 @@ mod decimation_tests {
     #[test]
     fn a_frame_too_short_to_decimate_is_refused() {
         assert!(downsample_to_relay_rate(&[1, 2], 48_000).is_none());
+    }
+}
+
+#[cfg(test)]
+mod resample_tests {
+    use super::*;
+
+    fn tone(rate: u32, hertz: f64, milliseconds: u32, amplitude: f64) -> Vec<i16> {
+        let count = (rate as f64 * milliseconds as f64 / 1000.0) as usize;
+        (0..count)
+            .map(|i| (amplitude * (2.0 * std::f64::consts::PI * hertz * i as f64 / rate as f64).sin()) as i16)
+            .collect()
+    }
+
+    fn peak(pcm: &[i16]) -> i32 {
+        pcm.iter().map(|s| (*s as i32).abs()).max().unwrap_or(0)
+    }
+
+    /// 44.1 kHz is the rate a laptop microphone really uses, and it is the one rate with no integer factor to 16 kHz.
+    #[test]
+    fn forty_four_one_becomes_sixteen_with_the_right_sample_count() {
+        // 20 ms at 44.1 kHz is 882 samples; at 16 kHz it is 320
+        let pcm = tone(44_100, 440.0, 20, 12_000.0);
+        assert_eq!(pcm.len(), 882);
+        let out = resample_to_relay_rate(&pcm, 44_100).expect("44.1 kHz resamples");
+        assert_eq!(out.len(), 320);
+    }
+
+    /// The whole point of interpolation instead of dropping samples: a voice in the passband keeps its amplitude.
+    #[test]
+    fn a_voice_in_the_passband_survives_at_its_own_pitch() {
+        let pcm = tone(44_100, 1_000.0, 100, 12_000.0);
+        let out = resample_to_relay_rate(&pcm, 44_100).expect("44.1 kHz resamples");
+        // 100 ms of 1 kHz is 100 cycles in both rates
+        assert_eq!(out.len(), 1_600);
+        let level = peak(&out);
+        assert!((level as f64 - 12_000.0).abs() / 12_000.0 < 0.1, "the tone lost its amplitude: {level}");
+        // and it is still a sine, not a staircase: the sign changes about twice per cycle
+        let crossings = out.windows(2).filter(|pair| (pair[0] < 0) != (pair[1] < 0)).count();
+        assert!((190..=210).contains(&crossings), "1 kHz at 16 kHz should cross zero ~200 times, saw {crossings}");
+    }
+
+    /// A tone above the 16 kHz Nyquist must be filtered, not folded back as a whistle. This is exactly what the old
+    /// "44.1 kHz is refused" rule protected, and the windowed-sinc has to keep that promise — measured over the whole
+    /// frame, edges included, because a spike at a block boundary is a click every 20 ms.
+    #[test]
+    fn a_tone_above_the_new_nyquist_is_removed() {
+        let pcm = tone(44_100, 12_000.0, 100, 12_000.0);
+        let out = resample_to_relay_rate(&pcm, 44_100).expect("44.1 kHz resamples");
+        let level = peak(&out);
+        assert!(level < 240, "12 kHz was not filtered out: peak {level} of 12000");
+    }
+
+    /// A flat frame must stay flat through the whole block, which is what makes a sustained vowel sound steady. The
+    /// first and last ~12 output samples are tapered (a block cannot see its neighbours), so the claim is about the
+    /// body of the frame, and the taper itself is measured.
+    #[test]
+    fn a_constant_frame_stays_constant() {
+        let pcm = vec![1_000i16; 882];
+        let out = resample_to_relay_rate(&pcm, 44_100).expect("44.1 kHz resamples");
+        assert_eq!(out.len(), 320);
+        assert!(
+            out[16..out.len() - 16].iter().all(|sample| (sample - 1_000i16).abs() <= 2),
+            "a flat frame gained a ripple in its body: {:?}",
+            &out[12..20]
+        );
+        // the taper is short and smooth: 32 kernel samples at 44.1 kHz is ~12 output samples, 0.7 ms
+        assert!(out[0] < 20, "the first sample should be faded in, not a step: {}", out[0]);
+        assert_eq!(out[12], 1_000);
+        assert!(out[out.len() - 1] < 20);
+    }
+
+    #[test]
+    fn the_integer_rates_go_through_the_box_filter_unchanged() {
+        let pcm = vec![900i16; 960];
+        let through_resampler = resample_to_relay_rate(&pcm, 48_000).expect("48 kHz");
+        let through_decimation = downsample_to_relay_rate(&pcm, 48_000).expect("48 kHz");
+        assert_eq!(through_resampler, through_decimation);
+        assert_eq!(through_resampler.len(), 320);
+    }
+
+    #[test]
+    fn a_rate_the_kernel_does_not_own_is_refused() {
+        assert!(resample_to_relay_rate(&[1, 2, 3, 4], 22_050).is_none());
+        assert!(resample_to_relay_rate(&[1, 2, 3, 4], 8_000).is_none());
+        // a frame shorter than one output sample has nothing to convert
+        assert!(resample_to_relay_rate(&[1, 2], 44_100).is_none());
+    }
+
+    #[test]
+    fn the_health_list_is_the_kernel_list() {
+        let rates = supported_rates();
+        assert!(rates.contains(&16_000));
+        assert!(rates.contains(&44_100));
+        assert!(rates.contains(&48_000));
+        assert!(!rates.contains(&22_050));
+        for rate in rates {
+            assert!(resample_to_relay_rate(&tone(rate, 440.0, 20, 1_000.0), rate).is_some(), "{rate} is advertised but refused");
+        }
     }
 }

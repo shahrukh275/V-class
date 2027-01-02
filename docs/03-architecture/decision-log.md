@@ -4218,3 +4218,69 @@ language paths, the pair path, the no-throw contract and the plot form.
 **Rejected alternatives.** Making `solveThree` accept two equations and a constant (a different, weaker claim);
 letting the exception reach the React error boundary (the teacher loses the board for a sentence-level problem);
 plotting `x+y=4` by solving it for `y` (that silently picks one variable to be y).
+### ADR-156 — A wrong antiderivative, a silent room, and 44.1 kHz
+
+**Context.** A fourth probe pass, this time *differentiating the engine's own answers back* and reading the gateway's
+trail, found three defects that every green suite had missed:
+
+- **`∫√(x²−1) dx` printed `arcsin(x)/2`.** The `a² ± u²` branch of the integral table reads the constant and the
+  variable of a difference of squares, and `squareWithConstant` reports `a2First` precisely so the two orientations can be
+  told apart — but only the `1/(a²−u²)` branch used it. The `√(a²−u²)` branch matched both orientations, so a
+  *difference* of squares was answered as if the **variable** were the constant. `∫√(1−x²)` and `∫√(4−x²)` were
+  therefore right and `∫√(x²−1)` was wrong: a wrong answer in a class, printed in green.
+- **`∫√(a²+u²)` was refused** ("this needs the maths service") even though it is in the same HSC table as its
+  difference-of-squares sibling.
+- **The gateway's room trail covered the quiz and nothing else.** `audit.jsonl` is a hash-chained, teacher-read record of
+  one room, and until now it recorded publish/answer/close. A school's real question after a lost card — *who was put on
+  the roll, whose code was reissued and why* — had no answer anywhere, although ADR-141 already stores the reason on the
+  entry.
+- **A 44.1 kHz microphone kept its resampling in JavaScript.** ADR-136 advertises the rates the C++ kernel can take, and
+  the page sends native samples only for those; 44.1 kHz was refused because it needs a fractional ratio. A laptop's
+  built-in microphone is one of the commonest capture devices, and it was the one that paid the per-block sample loop the
+  ADR exists to remove.
+
+**Decision.**
+- The `√(a²−u²)` branch is now gated on `split.a2First`, and the other orientation gets the archyperbolic pair written
+  with the logarithm the tree owns: `∫√(u²+a²) = (u/2)√(u²+a²) + (a²/2)ln(u+√(u²+a²))` and
+  `∫√(u²−a²) = (u/2)√(u²−a²) − (a²/2)ln(u+√(u²−a²))`. The tree has no modulus and no `arsinh`, so the note on the board
+  says where `|·|` belongs.
+- Two entries the table used to refuse are answered: the **logarithmic derivative** `∫ f(ln w)·w′/w dw = F(ln w)` (so
+  `1/(x ln x)`, `1/(x ln²x)`, `ln x / x`, `1/(3x·ln 3x)`) and **`∫ln((ax+b)^k) dx = k[(ax+b)ln(ax+b) − (ax+b)]/a`**.
+  `factorPowers` flattens a product into `base^exponent` factors — an integer power may be spread over a product, a
+  fractional one may not — and the substitution demands exactly `(ax+b)^-1` and `ln(ax+b)^q` with a **proportional**
+  argument, so `1/(x·ln(2x+1))` still refuses.
+- **Every new answer is checked by differentiating it back.** `apps/web/tests/integral-correctness.test.ts` (20) does that
+  numerically at sample points for the shapes above, and `services/ai/tests/test_integral_parity.py` now carries the same
+  rows for SymPy (the `ln(x²)` row is compared under `logcombine(force=True)` because the tree has no modulus: the answer
+  is the one that holds for `x > 0`).
+- **The room trail is one chain per room and the roll writes to it.** `Roster` and `Register` hold the same `*auditLog`
+  the quiz uses; `roster.publish`, `roster.rotate` (with the name and the reason), `roll.open` and `roll.close` (with the
+  count present) are appended after the book is saved, and a failed append is a 500 rather than a change that looks
+  recorded and is not. A student's check-in is deliberately **not** written: forty names fifty times a term is not a
+  trail a person can read, and the register itself already holds it.
+- **The C++ kernel resamples 44.1 kHz.** `vclass_resample_to_16k` interpolates with a 64-tap Blackman-windowed sinc whose
+  cutoff sits at the 16 kHz Nyquist, evaluated at the exact rational position `k·rate/16000`. Measured here on a
+  generated tone: the passband is flat to 5 kHz (−0.4 dB at 7 kHz), 9 kHz is −26 dB, and 8/10/12/16 kHz are −76 dB or
+  better. A block cannot see its neighbours, so the first and last ~12 output samples (0.7 ms) are tapered by a cosine
+  instead of being extrapolated — without that taper a 12 kHz input left a 20 % spike at each block edge, which is a click
+  every 20 ms. `/api/health` now advertises `audioRates` from `audio_codec::supported_rates()` (16/32/44.1/48/64/80/96/
+  112/128 kHz, plus 44.1 kHz), and `nativeRate()` in `audio.ts` accepts 44.1 kHz, so the page sends its own samples and
+  does no sample loop at all.
+
+**Consequences.** `∫√(x²−1) dx` answers `x√(x²−1)/2 − ln(x+√(x²−1))/2`; `∫√(1+x²) dx` and `∫√(x²+4) dx` answer
+instead of escalating; `∫1/(x ln x) dx` answers `ln(ln x)` and `∫ln(x²) dx` answers `2(x ln x − x)`. The gateway's
+`/api/gateway/assessment/{room}/audit` now answers the school's question for the roll as well as the quiz, on one chain
+(`services/gateway/audit_room_test.go`, 2). A 44.1 kHz teacher sends native samples (`crates/vclass-server/src/
+audio_codec.rs`, 7 new tests; `apps/web/tests/audio.test.ts`).
+
+**Not claimed.** The resampler is stateless per frame, so its edges are tapered rather than continuous — a streaming
+version with history would be better and is not built. No real 44.1 kHz microphone, no real classroom recording and no
+listening test was run: the measurements above are generated tones. The trail is gateway-only; the LAN server keeps no
+audit at all. The roll's audit says *that* a code was reissued, not *who* asked: there are no accounts, so `actor` is
+empty.
+
+**Rejected alternatives.** Printing `arcsin` for both orientations and adding a note (a wrong number with a caveat is
+still a wrong number in green); refusing `√(u²±a²)` altogether (it is in the table the product promises); deriving the
+archyperbolic forms at run time from the log (a second derivation is a second place to be wrong); writing every audit
+event including each check-in (unreadable, and the register is already the record); resampling 44.1 kHz by nearest-sample
+decimation (aliases a voice into a whistle — the reason the rate was refused in the first place).

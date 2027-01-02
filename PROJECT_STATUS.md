@@ -2854,3 +2854,39 @@ with the link.
 **Not verified.** A real 30-minute screen recording end to end (the uploaded files were 4 KB stand-ins), a
 phone download through the Android bridge, seeking inside a WebM that `MediaRecorder` left unfinalised, and
 a gateway round trip with a real TLS front.
+
+## Milestone 87 — A fourth probe pass: a wrong integral, a silent room, and 44.1 kHz (2027-01-02)
+
+**Built.** Three defects that every green suite had missed, found by *differentiating the engine's own answers back*
+and by reading the gateway's trail.
+
+- `∫√(x²−1) dx` printed `arcsin(x)/2`. The `√(a²−u²)` branch of the integral table never read `split.a2First`, so a
+  difference of squares whose **variable** came first was answered as if the constant did. The arcsin form is now gated
+  on the constant being first, and the other orientation answers with the archyperbolic log pair —
+  `∫√(u²+a²) = (u/2)√(u²+a²) + (a²/2)ln(u+√(u²+a²))`, `∫√(u²−a²)` with the sign flipped — which also closed the
+  `√(a²+u²)` refusal.
+- The table owns the **logarithmic derivative** (`1/(x ln x)` → `ln(ln x)`, `1/(x ln²x)` → `−1/ln x`, `ln x / x` →
+  `ln²x/2`, `1/(3x·ln 3x)`) and `∫ln((ax+b)^k) = k[(ax+b)ln(ax+b) − (ax+b)]/a`. `factorPowers` flattens a product into
+  `base^exponent` factors and the substitution demands `(ax+b)^-1` beside `ln(ax+b)^q` with a proportional argument, so
+  `1/(x·ln(2x+1))` still refuses.
+- The gateway's room trail now carries the **roll**: `roster.publish`, `roster.rotate` (name and reason), `roll.open`
+  and `roll.close` (count present) are appended to the same hash chain the quiz writes, after the book is saved, and a
+  failed append is a 500.
+- `vclass_resample_to_16k` in C++ takes **44.1 kHz**, the rate a laptop microphone really uses: a 64-tap
+  Blackman-windowed sinc at the 16 kHz Nyquist, positioned at the exact rational `k·rate/16000`. `/api/health`
+  advertises `audio_codec::supported_rates()` and `nativeRate(44100)` now returns 44100, so the page sends its own
+  samples and the teacher's device does no sample loop.
+
+**Verified.** Web **1506 tests / 145 files** (1497 green, 9 skipped: they need a built Rust server), Go **93**,
+Rust **103** (core + server), Python **95 passed / 1 skipped**. The resampler's response was measured with a standalone
+`g++` harness at 100 Hz … 16 kHz: flat to 5 kHz, −0.4 dB at 7 kHz, −26 dB at 9 kHz, −76 dB or better at 8/10/12/16 kHz;
+a 12 kHz input leaves a 16/12000 peak over a whole frame once the 0.7 ms block-edge taper is applied (it was 2424 with
+edge clamping and 2452 with a Hann window, which is why the kernel was widened and re-windowed). Every new antiderivative
+is differentiated back at sample points (`apps/web/tests/integral-correctness.test.ts`, 20) and against SymPy
+(`services/ai/tests/test_integral_parity.py`). `npx tsc --noEmit` is clean again: the ADR-155 test passed a language
+string where `parseUtterance` wants a `ParseContext`, which vitest tolerated and the type checker did not.
+
+**Not verified.** No real 44.1 kHz microphone, no classroom recording and no listening test — the numbers above are
+generated tones. The resampler is stateless per frame, so its edges are tapered rather than continuous; a streaming
+resampler with history would be better and is not built. The audit trail is gateway-only (the LAN server keeps no audit),
+says *that* a code was reissued and not *who* asked, and `actor` is empty because there are no accounts.

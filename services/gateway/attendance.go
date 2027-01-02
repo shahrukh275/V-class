@@ -49,6 +49,10 @@ type Register struct {
 	dir    string
 	now    func() time.Time
 	roster *Roster
+	// audit records the roll opening and closing, so a class sheet can be tied to the moment the teacher called it
+	// (ADR-156). It is the same chain as the quiz; a student's check-in is not written, because a roll call of forty
+	// names fifty times a term is not an audit trail a person can read.
+	audit *auditLog
 }
 
 // rollCopy is the register as the mark sheet reads it: a copied, sorted list, so the derivation never holds the
@@ -290,6 +294,10 @@ func (r *Register) openRegister(w http.ResponseWriter, room string) {
 		http.Error(w, "attendance sheet could not be saved", http.StatusInternalServerError)
 		return
 	}
+	if err := r.recordLocked(room, "roll.open", ""); err != nil {
+		http.Error(w, "the roll was opened but the audit line could not be written", http.StatusInternalServerError)
+		return
+	}
 	writeJSON(w, http.StatusOK, r.viewLocked(room, entry))
 }
 
@@ -302,7 +310,28 @@ func (r *Register) closeRegister(w http.ResponseWriter, room string) {
 		http.Error(w, "attendance sheet could not be saved", http.StatusInternalServerError)
 		return
 	}
+	if err := r.recordLocked(room, "roll.close", strconv.Itoa(presentCount(entry))+" present"); err != nil {
+		http.Error(w, "the roll was closed but the audit line could not be written", http.StatusInternalServerError)
+		return
+	}
 	writeJSON(w, http.StatusOK, r.viewLocked(room, entry))
+}
+
+func presentCount(entry *roomRegister) int {
+	present := 0
+	for _, attendee := range entry.names {
+		if attendee.FirstAt > 0 || attendee.Checked {
+			present += 1
+		}
+	}
+	return present
+}
+
+func (r *Register) recordLocked(room, event, detail string) error {
+	if r.audit == nil {
+		return nil
+	}
+	return r.audit.append(room, event, "", detail, r.now().UnixMilli())
 }
 
 // checkIn is the student's call: unauthenticated, like a quiz answer, because the room is the

@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { Classroom } from '../src/engine/classroom';
-import { parseUtterance } from '../src/engine/intent';
+import { parseUtterance, type ParseContext } from '../src/engine/intent';
+
+const ctx = (over: Partial<ParseContext> = {}): ParseContext => ({
+  writingState: 'IDLE',
+  lang: 'bn',
+  hasBoardContent: false,
+  lastEquation: null,
+  hasSelection: false,
+  ...over,
+});
 
 const lastLine = (line: string): string => {
   const classroom = new Classroom();
@@ -10,7 +19,7 @@ const lastLine = (line: string): string => {
 
 describe('a spoken system keeps all of its equations (ADR-155)', () => {
   it('carries the third equation into the intent', () => {
-    const action = parseUtterance('solve x+y+z=6, x-y+z=2, 2x+y-z=1', 'bn').actions[0] as { input?: string };
+    const action = parseUtterance('solve x+y+z=6, x-y+z=2, 2x+y-z=1', ctx()).actions[0] as { input?: string };
     expect(action.input).toBe('x+y+z=6, x-y+z=2, 2x+y-z=1');
   });
 

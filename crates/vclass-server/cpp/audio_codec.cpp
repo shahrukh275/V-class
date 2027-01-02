@@ -146,11 +146,69 @@ std::size_t vclass_adpcm_decode(const std::uint8_t* data, std::size_t bytes,
 // Rate conversion for the teacher's microphone. A browser records at 48 kHz; resampling that in JavaScript costs the
 // teacher's device a sample loop on every 20 ms block, which is exactly the latency budget this project cares about.
 // The client may therefore send its native rate with `x-vclass-rate`, and this kernel — the audio hot path next to the
-// ADPCM code — decimates it to the relay's 16 kHz.
+// ADPCM code — brings it to the relay's 16 kHz.
 //
-// The decimation is an integer ratio (48/32/64 kHz → 16 kHz) with a box pre-filter of the same width as the factor:
-// cheap, allocation-free, and it keeps the passband a voice lives in. It is not a polyphase resampler, and 44.1 kHz —
-// which needs a fractional ratio — is refused rather than aliased.
+// The integer path (48/32/64 kHz → 16 kHz) is a box pre-filter of the same width as the factor: cheap, allocation-free,
+// and it keeps the passband a voice lives in.
+//
+// A microphone that records at 44.1 kHz needs a fractional ratio, and resampling it by dropping samples would alias the
+// voice into a whistle. `vclass_resample_to_16k` therefore interpolates with a windowed-sinc low-pass whose cutoff sits
+// at the 16 kHz Nyquist: `2·fc·sinc(2·fc·d)` under a Blackman window, 64 taps wide, evaluated at the exact rational
+// position `k·rate/16000`, so no phase drifts over a long lesson. Blackman (not Hann) is what makes a 12 kHz component
+// of the microphone actually disappear instead of landing in the transition band. Samples outside the frame are
+// edge-clamped (a 20 ms block cannot see past its own edge); the cost is ~64 multiply-adds per output sample, about
+// 1 M per second of audio.
+const int kResampleHalfWidth = 32;
+
+inline double sinc(double x) {
+    if (std::abs(x) < 1e-9) return 1.0;
+    const double px = 3.14159265358979323846 * x;
+    return std::sin(px) / px;
+}
+
+std::size_t vclass_resample_to_16k(const std::int16_t* pcm, std::size_t samples, std::uint32_t rate,
+                                   std::int16_t* out, std::size_t capacity) {
+    if (pcm == nullptr || out == nullptr || rate < 16000 || samples == 0) return 0;
+    const std::size_t produced = (samples * 16000u) / rate;
+    if (produced == 0 || produced > capacity) return 0;
+    // cutoff in cycles per input sample: 8 kHz, or the input Nyquist when it is already below 16 kHz
+    const double cutoff = (rate <= 16000) ? 0.5 : 8000.0 / static_cast<double>(rate);
+    const double step = static_cast<double>(rate) / 16000.0;
+    const std::size_t last = samples - 1;
+    // A frame cannot see its neighbours, so the outputs whose kernel reaches past an edge are tapered instead of being
+    // extrapolated from a made-up sample: a 20 ms block is one of fifty in a second, and a 0.7 ms cosine fade is not
+    // audible, while an unfaded edge would be a click every block.
+    const std::size_t fade = (static_cast<std::size_t>(kResampleHalfWidth) * 16000u) / rate + 1;
+    for (std::size_t k = 0; k < produced; k += 1) {
+        const double position = static_cast<double>(k) * step;
+        const long long nearest = static_cast<long long>(position);
+        const double frac = position - static_cast<double>(nearest);
+        double sum = 0.0;
+        double weight = 0.0;
+        for (int tap = -kResampleHalfWidth + 1; tap <= kResampleHalfWidth; tap += 1) {
+            const long long index = nearest + tap;
+            if (index < 0 || static_cast<std::size_t>(index) > last) continue;
+            const double distance = frac - static_cast<double>(tap);
+            const double phase = 3.14159265358979323846 * distance / (kResampleHalfWidth + 1);
+            const double window = 0.42 + 0.5 * std::cos(phase) + 0.08 * std::cos(2.0 * phase);
+            const double coefficient = 2.0 * cutoff * sinc(2.0 * cutoff * distance) * window;
+            sum += coefficient * static_cast<double>(pcm[index]);
+            weight += coefficient;
+        }
+        // the kernel sums to 1; dividing by its actual weight keeps the interior exactly at the input level
+        double value = weight > 1e-9 ? sum / weight : 0.0;
+        if (k < fade) {
+            value *= 0.5 - 0.5 * std::cos(3.14159265358979323846 * (static_cast<double>(k) + 0.5) / static_cast<double>(fade));
+        } else if (produced - 1 - k < fade) {
+            const double left = static_cast<double>(produced - 1 - k) + 0.5;
+            value *= 0.5 - 0.5 * std::cos(3.14159265358979323846 * left / static_cast<double>(fade));
+        }
+        out[k] = static_cast<std::int16_t>(clamp16(static_cast<int>(value + (value >= 0.0 ? 0.5 : -0.5))));
+    }
+    return produced;
+}
+
+// Integer decimation: 48/32/64 kHz → 16 kHz by box-averaging the factor's worth of samples.
 std::size_t vclass_decimate(const std::int16_t* pcm, std::size_t samples, std::size_t factor,
                             std::int16_t* out, std::size_t capacity) {
     if (pcm == nullptr || out == nullptr || factor < 2 || factor > 8) return 0;

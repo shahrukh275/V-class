@@ -88,6 +88,49 @@ TABLE = [
     ("ln(x+1)", (x + 1) * sp.log(x + 1) - (x + 1)),
 ]
 
+# The entries ADR-156 added, plus the wrong answer it replaced. `∫√(x²−1) dx` used to print `arcsin(x)/2` because the
+# difference-of-squares branch never looked at which side the constant was on; every row here is differentiated back.
+# The sample points are outside the domain of the arcsin rows on purpose — these are the log forms.
+NEW_TABLE = [
+    ("sqrt(x**2 - 1)", x * sp.sqrt(x**2 - 1) / 2 - sp.log(x + sp.sqrt(x**2 - 1)) / 2, (2.0, 3.0, 5.0)),
+    ("sqrt(x**2 - 4)", x * sp.sqrt(x**2 - 4) / 2 - 2 * sp.log(x + sp.sqrt(x**2 - 4)), (3.0, 4.0, 6.0)),
+    ("sqrt(1 + x**2)", x * sp.sqrt(1 + x**2) / 2 + sp.log(x + sp.sqrt(1 + x**2)) / 2, (-2.0, 0.0, 1.5)),
+    ("sqrt(4 + x**2)", x * sp.sqrt(4 + x**2) / 2 + 2 * sp.log(x + sp.sqrt(4 + x**2)), (-3.0, 0.0, 2.0)),
+    # ∫ln((ax+b)^k) dx = k[(ax+b)ln(ax+b) − (ax+b)]/a: a log of a power is a multiple of the log
+    ("ln(x**2)", 2 * (x * sp.log(x) - x), (1.0, 2.0, 5.0)),
+    ("ln((2*x+1)**3)", 3 * ((2 * x + 1) * sp.log(2 * x + 1) - (2 * x + 1)) / 2, (1.0, 2.0, 4.0)),
+    # the logarithmic derivative: ∫ f(ln w)·w′/w dw = F(ln w)
+    ("1/(x*log(x))", sp.log(sp.log(x)), (2.0, 3.0, 7.0)),
+    ("1/(x*log(x)**2)", -1 / sp.log(x), (2.0, 3.0, 7.0)),
+    ("log(x)/x", sp.log(x) ** 2 / 2, (0.5, 2.0, 5.0)),
+    ("1/(3*x*log(3*x))", sp.log(sp.log(3 * x)) / 3, (2.0, 4.0, 9.0)),
+    ("1/((2*x+1)*log(2*x+1))", sp.log(sp.log(2 * x + 1)) / 2, (1.0, 2.0, 3.0)),
+]
+
+
+def test_the_new_entries_differentiate_back():
+    for integrand, answer, points in NEW_TABLE:
+        given = sp.sympify(integrand, locals={"x": x})
+        difference = sp.simplify(sp.cancel(sp.trigsimp(sp.diff(answer, x) - given)))
+        if difference != 0:
+            # ln(x²) and 2·ln x differ only by the branch of the logarithm, and the tree has no modulus: the engine's
+            # answer is the one that holds for x > 0, which is what the board's note says. logcombine is how the two are
+            # shown to be the same statement there.
+            difference = sp.simplify(sp.logcombine(difference, force=True))
+        assert difference == 0, f"d/dx of {answer} is not {integrand} (off by {difference})"
+        numeric_given = sp.lambdify(x, given, "math")
+        numeric_derivative = sp.lambdify(x, sp.diff(answer, x), "math")
+        for point in points:
+            assert abs(numeric_given(point) - numeric_derivative(point)) < 1e-9, f"{integrand} differs at x={point}"
+
+
+def test_the_root_of_a_difference_of_squares_is_not_an_arcsine():
+    # the defect ADR-156 fixed: d/dx of the printed answer was not √(x² − 1)
+    printed = x * sp.sqrt(x**2 - 1) / 2 + sp.asin(x) / 2
+    assert sp.simplify(sp.diff(printed, x) - sp.sqrt(x**2 - 1)) != 0
+    # and the answer the engine writes now is the right one
+    assert sp.simplify(sp.diff(NEW_TABLE[0][1], x) - sp.sqrt(x**2 - 1)) == 0
+
 
 def test_every_offline_antiderivative_differentiates_back():
     for integrand, answer in TABLE:

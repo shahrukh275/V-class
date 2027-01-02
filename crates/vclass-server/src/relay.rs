@@ -330,7 +330,10 @@ fn requested_audio_rate(headers: &HeaderMap) -> Option<u32> {
         .map(str::trim)
         .filter(|value| !value.is_empty())?;
     let rate = value.parse::<u32>().ok()?;
-    if rate == audio_codec::RELAY_RATE || audio_codec::decimation_factor(rate).is_some() {
+    if rate == audio_codec::RELAY_RATE
+        || audio_codec::decimation_factor(rate).is_some()
+        || audio_codec::fractional_rate(rate)
+    {
         Some(rate)
     } else {
         None
@@ -376,21 +379,21 @@ fn audio_post(
         .chunks_exact(2)
         .map(|pair| i16::from_le_bytes([pair[0], pair[1]]))
         .collect();
-    // A browser records at 48 kHz. It may send that rate and let the C++ kernel decimate, which keeps the JavaScript
-    // sample loop off the teacher's device; a rate the kernel cannot reach is refused rather than aliased.
+    // A browser records at 44.1 or 48 kHz. It may send that rate and let the C++ kernel convert, which keeps the
+    // JavaScript sample loop off the teacher's device; a rate the kernel cannot reach is refused rather than aliased.
     let input_rate = match requested_audio_rate(headers) {
         Some(rate) => rate,
         None => {
             return error(
                 StatusCode::BAD_REQUEST,
-                "the audio rate must be 16000 or an integer multiple of it (32000, 48000, 64000)",
+                "the audio rate must be 16000, 44100 or an integer multiple of 16000 (32000, 48000, 64000)",
             )
         }
     };
     let pcm = if input_rate == audio_codec::RELAY_RATE {
         pcm
     } else {
-        match audio_codec::downsample_to_relay_rate(&pcm, input_rate) {
+        match audio_codec::resample_to_relay_rate(&pcm, input_rate) {
             Some(converted) if !converted.is_empty() => converted,
             _ => return error(StatusCode::BAD_REQUEST, "the audio frame is too short for its rate"),
         }
@@ -856,8 +859,11 @@ mod tests {
         assert_eq!(requested_audio_rate(&headers), Some(48_000));
         headers.insert("x-vclass-rate", "16000".parse().unwrap());
         assert_eq!(requested_audio_rate(&headers), Some(16_000));
-        // 44.1 kHz would need a fractional ratio, so the frame is refused instead of playing at the wrong speed
+        // 44.1 kHz is taken since ADR-156: the C++ kernel resamples it with a windowed-sinc rather than dropping samples
         headers.insert("x-vclass-rate", "44100".parse().unwrap());
+        assert_eq!(requested_audio_rate(&headers), Some(44_100));
+        // 22.05 kHz is neither an integer multiple nor a rate the kernel owns, so the frame is refused
+        headers.insert("x-vclass-rate", "22050".parse().unwrap());
         assert_eq!(requested_audio_rate(&headers), None);
         headers.insert("x-vclass-rate", "fast".parse().unwrap());
         assert_eq!(requested_audio_rate(&headers), None);
